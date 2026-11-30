@@ -246,22 +246,25 @@ class ActionModule(ActionBase):
             return dict(changed=False, failed=True, msg='APPLICATION_PROVIDER_SECRET_FILE_INVALID', _ansible_no_log=True)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/application_preflight_facts.py","mode":420,"size":22525,"sha256":"dadcf1ccf91a9c05683ef9d1f4be005a5b3280bff33d26fb0f41736c6a918349","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22525}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/application_preflight_facts.py","mode":420,"size":19779,"sha256":"3c34d883352174c836ea58a8638f5d9c72ebc78c5f6972124331b91adc96c412","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19779}
 """Bind compact placement inputs and publish checked results in host scope."""
 import hashlib
 import os
 import re
 import stat
 import subprocess
+from collections import defaultdict
+from copy import copy
 from pathlib import Path
 
+from ansible.errors import AnsibleError
 from ansible.plugins.action import ActionBase
 from ansible.plugins.filter.core import to_json
-from jinja2 import Environment, TemplateError, meta, nodes
+from ansible.template import Templar
+from ansible.vars.hostvars import HostVars
 from ansible_collections.platform.core.plugins.action.bind_application_preflight_context import placement_context
 from ansible_collections.platform.core.plugins.filter.application_runtime import preflight_source_jobs
 from ansible_collections.platform.core.plugins.filter.artifact_source import resolve_artifact_source
-from ansible_collections.platform.core.plugins.lookup.application_template import template_names
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import (
     pinned_registry_reference, validate_agent, validate_config_contents,
 )
@@ -269,7 +272,6 @@ from ansible_collections.platform.core.plugins.modules.application_source_file i
 
 
 RUNTIME_ROLE = Path(__file__).resolve().parents[2] / 'roles/application_runtime'
-NATIVE_PLACEMENT_VARIABLES = {'application_runtime_job', 'application_root', 'application_library_path'}
 
 
 def docker_accounts(discoveries, config):
@@ -326,76 +328,6 @@ def collect_assets(jobs):
                 archives={path: archive_record(path) for path in archives})
 
 
-def isolated_config_template(source):
-    if '#jinja2' in source:
-        return False
-    environment = Environment()
-    for name in ('dict2items', 'to_json'):
-        environment.filters[name] = str
-    tree = environment.parse(source)
-    inputs = {'inventory_hostname', 'application_parameters', 'application_name', 'application_runtime_job',
-              'application_instance_id', 'application_instance_path', 'application_project_id', 'hostvars'}
-    reads = {node.name for node in tree.find_all(nodes.Name) if node.ctx == 'load'}
-    if ((meta.find_undeclared_variables(tree) & reads) - inputs or
-            any(tree.find_all((nodes.Include, nodes.Import, nodes.FromImport, nodes.Extends))) or
-            any(node.name not in {'defined', 'undefined'} for node in tree.find_all(nodes.Test)) or
-            any(node.name not in {'dict2items', 'to_json', 'default', 'selectattr', 'map', 'first'}
-                for node in tree.find_all(nodes.Filter))):
-        return False
-    controller_refs = set()
-    for attribute in tree.find_all(nodes.Getattr):
-        item = attribute.node
-        if (attribute.attr in {'application_snapshot', 'platform_endpoint_sources'} and
-                isinstance(item, nodes.Getitem) and isinstance(item.node, nodes.Name) and
-                item.node.name == 'hostvars' and isinstance(item.arg, nodes.Const) and item.arg.value == 'localhost'):
-            controller_refs.add(id(item.node))
-    if any(node.name == 'hostvars' and id(node) not in controller_refs for node in tree.find_all(nodes.Name)):
-        return False
-    macros = {node.name for node in tree.find_all(nodes.Macro)}
-    for call in tree.find_all(nodes.Call):
-        if isinstance(call.node, nodes.Name) and call.node.name in macros | {'namespace'}:
-            continue
-        if not isinstance(call.node, nodes.Getattr) or call.node.attr not in {'values', 'items', 'get', 'keys', 'update'}:
-            return False
-    return True
-
-
-def native_render_indices(jobs, rows):
-    templates = {}
-    native = []
-
-    def scope(path, config=False):
-        key = path, config
-        if key not in templates:
-            try:
-                source = Path(path).read_text(encoding='utf-8')
-                if config:
-                    result = 'compact' if isolated_config_template(source) else 'global'
-                else:
-                    names = template_names(source, NATIVE_PLACEMENT_VARIABLES)
-                    if names is None:
-                        result = 'global'
-                    else:
-                        result = 'compact' if names.isdisjoint(NATIVE_PLACEMENT_VARIABLES) else 'placement'
-            except (OSError, UnicodeError, TemplateError):
-                result = 'global'
-            templates[key] = result
-        return templates[key]
-
-    for index, (job, row) in enumerate(zip(jobs, rows)):
-        scopes = [scope(job['appTemplate'])]
-        if not row['base_key']:
-            scopes.append(scope(job['baseTemplate']))
-        if job['agentTemplate']:
-            scopes.append(scope(job['agentTemplate']))
-        scopes.extend(scope(config['path'], config=True) for config in job['configs'] if 'template' in config)
-        if 'global' in scopes:
-            return set(range(len(rows)))
-        if not row['env_key'] or 'placement' in scopes:
-            native.append(index)
-    return set(native)
-
-
 def validate_library_projection(jobs):
     libraries = {}
     for job in jobs:
@@ -447,71 +379,91 @@ class ActionModule(ActionBase):
     TRANSFERS_FILES = False
     _requires_connection = False
 
-    def render_placement(self, values, job, row, paths, account, index):
-        source = values['_application_preflight_sources'][str(index)]
-        assets = values['hostvars'].raw_get('localhost')['_application_preflight_assets']
+    def render_phases(self, variables, job, row, paths, account, source, index, assets):
+        """Interpret one placement in the original native publication order."""
         root, instance = paths['root'], paths['instance_path']
         archive_path = None
         if source['source'] == 'OFFLINE_BUNDLE':
-            archive_path = values.get('platform_execution_bundle_root', '').rstrip('/') + '/' + job['authority']['offlineBundle']['ref']
-        configs, checksums = [], {}
-        variables = dict(values, **account)
-        variables.update(application_runtime_job=job, application_project_id=job['projectId'],
-                         application_name=job['applicationName'], application_instance_id=job['instanceId'],
-                         application_parameters=job['settings'].get('parameters', {}),
-                         application_root=root, application_library_path=root, application_instance_path=instance,
-                         application_image_source=source, application_selected_archive_path=archive_path,
-                         application_config_contents=configs, application_archive_pairs=[], application_archive_checksums=checksums)
-        with self._templar.set_temporary_context(available_variables=variables):
-            for config in job['configs']:
-                if 'template' in config:
-                    variables['application_config'] = config
-                    content = self._templar.template("{{ lookup('ansible.builtin.template', application_config.path, convert_data=False) }}")
-                    configs.append(dict(destination=config['destination'], content=content,
-                                        sha256=hashlib.sha256(content.encode('utf-8')).hexdigest(),
-                                        mode=config.get('mode', '0644')))
-            variables.pop('application_config', None)
-            for config in source_configs(job):
-                path = config['path']
-                record = asset_record(assets['files'], path)
-                configs.append(dict(destination=config['destination'], path=path, content=record['content'],
-                                    encoding=record['encoding'], sha256=record['sha256'], mode=config.get('mode', '0644')))
-            for archive in job.get('archiveConfigs', []):
-                checksum = asset_record(assets['archives'], archive['path'])['sha256']
-                checksums[archive['destination']] = checksum
-                variables['application_archive_pairs'].append([archive['destination'], checksum])
-            validate_config_contents(configs)
-            pairs = [[record['destination'], record['sha256']] for record in configs]
-            pairs.extend(variables['application_archive_pairs'])
-            pairs.sort(key=lambda pair: pair[0].lower())
-            variables['application_config_pairs'] = pairs
-            variables.update(placement_context(job, row['template_context'], values['inventory_hostname'], root, instance, pairs))
-            agent = ''
-            if job['agentTemplate']:
-                agent = self._templar.template("{{ lookup('platform.core.application_template', application_runtime_job.agentTemplate) }}")
-                validate_agent(agent, variables['application_runtime'])
-                variables['application_config_digest'] = hashlib.sha256(
-                    to_json([variables['application_config_digest'], hashlib.sha256(agent.encode('utf-8')).hexdigest()]).encode('utf-8')).hexdigest()
-            variables['application_agent_content'] = agent
-            compose = self._templar.template("{{ lookup('platform.core.application_template', application_runtime_job.appTemplate) }}")
-            base_cache = values['_application_shared_base']
-            env_cache = values['_application_shared_env']
-            base_key, env_key = row['base_key'], row['env_key']
-            facts = {}
-            if base_key in base_cache:
-                base = base_cache[base_key]
-            else:
-                base = self._templar.template("{{ lookup('ansible.builtin.template', application_runtime_job.baseTemplate) }}")
-                if base_key:
-                    facts['_application_shared_base'] = dict(base_cache, **{base_key: base})
-            if env_key in env_cache:
-                env = env_cache[env_key]
-            else:
-                env = self._templar.template("{{ lookup('ansible.builtin.template', role_path ~ '/templates/library.env.j2') }}")
-                validate_config_contents([{'content': env}])
-                if env_key:
-                    facts['_application_shared_env'] = dict(env_cache, **{env_key: env})
-        facts['_application_preflight_result_' + str(index)] = {
+            archive_path = variables.get('platform_execution_bundle_root', '').rstrip('/') + '/' + job['authority']['offlineBundle']['ref']
+
+        variables.update(application_preflight_index=index, ansible_loop_var='application_preflight_index',
+                         application_runtime_job=job)
+        variables['vars'] = variables
+        templar = Templar(loader=self._loader, variables=variables)
+
+        def phase(**facts):
+            variables.update(facts)
+            return facts
+
+        yield phase(**account, _application_preflight_job=job,
+                    _application_preflight_template_context=row['template_context'],
+                    _application_base_render_key=row['base_key'], _application_env_render_key=row['env_key'],
+                    application_project_id=job['projectId'], application_name=job['applicationName'],
+                    application_instance_id=job['instanceId'], application_parameters=job['settings'].get('parameters', {}),
+                    application_root=root, application_library_path=root, application_instance_path=instance,
+                    application_image_source=source)
+        yield phase(application_config_contents=[], application_archive_pairs=[], application_archive_checksums={})
+        yield phase(application_selected_archive_path=archive_path)
+
+        configs = []
+        variables['ansible_loop_var'] = 'application_config'
+        for config in job['configs']:
+            if 'template' in config:
+                variables['application_config'] = config
+                content = templar.template("{{ lookup('ansible.builtin.template', application_config.path, convert_data=False) }}")
+                configs.append(dict(destination=config['destination'], content=content,
+                                    sha256=hashlib.sha256(content.encode('utf-8')).hexdigest(),
+                                    mode=config.get('mode', '0644')))
+                variables['application_config_contents'] = list(configs)
+        variables.pop('application_config', None)
+        variables['ansible_loop_var'] = 'application_preflight_index'
+        yield phase(application_config_contents=list(configs))
+
+        for config in source_configs(job):
+            path = config['path']
+            record = asset_record(assets['files'], path)
+            configs.append(dict(destination=config['destination'], path=path, content=record['content'],
+                                encoding=record['encoding'], sha256=record['sha256'], mode=config.get('mode', '0644')))
+        checksums, archive_pairs = {}, []
+        for archive in job.get('archiveConfigs', []):
+            checksum = asset_record(assets['archives'], archive['path'])['sha256']
+            checksums[archive['destination']] = checksum
+            archive_pairs.append([archive['destination'], checksum])
+        validate_config_contents(configs)
+        pairs = [[record['destination'], record['sha256']] for record in configs] + archive_pairs
+        pairs.sort(key=lambda pair: pair[0].lower())
+        yield phase(application_config_contents=configs, application_archive_pairs=archive_pairs,
+                    application_archive_checksums=checksums, application_config_pairs=pairs,
+                    **placement_context(job, row['template_context'], variables['inventory_hostname'], root, instance, pairs))
+
+        agent = (templar.template("{{ lookup('platform.core.application_template', application_runtime_job.agentTemplate) }}")
+                 if job['agentTemplate'] else '')
+        yield phase(application_agent_content=agent)
+        if job['agentTemplate']:
+            validate_agent(agent, variables['application_runtime'])
+            # The legacy role could read a preceding placement's higher-precedence set_fact digest here.
+            digest = hashlib.sha256(to_json([
+                variables['application_config_digest'], hashlib.sha256(agent.encode('utf-8')).hexdigest(),
+            ]).encode('utf-8')).hexdigest()
+            yield phase(application_config_digest=digest)
+        else:
+            yield {}
+
+        compose = templar.template("{{ lookup('platform.core.application_template', application_runtime_job.appTemplate) }}")
+        base_cache, env_cache = variables['_application_shared_base'], variables['_application_shared_env']
+        base_key, env_key = row['base_key'], row['env_key']
+        base = (base_cache[base_key] if base_key in base_cache else
+                templar.template("{{ lookup('ansible.builtin.template', application_runtime_job.baseTemplate) }}"))
+        env = (env_cache[env_key] if env_key in env_cache else
+               templar.template("{{ lookup('ansible.builtin.template', role_path ~ '/templates/library.env.j2') }}"))
+        validate_config_contents([{'content': env}])
+        yield phase(application_compose_content=compose, application_base_content=base, application_env_content=env)
+        results = {}
+        if base_key and base_key not in base_cache:
+            results['_application_shared_base'] = dict(base_cache, **{base_key: base})
+        if env_key and env_key not in env_cache:
+            results['_application_shared_env'] = dict(env_cache, **{env_key: env})
+        results['_application_preflight_result_' + str(index)] = {
             'uid': account['application_uid'], 'home': account['application_home'], 'root': root,
             'instancePath': instance, 'libraryPath': root, 'dockerEnvironment': account['application_docker_environment'],
             'source': source, 'configContents': configs, 'configDigest': variables['application_config_digest'],
@@ -520,7 +472,55 @@ class ActionModule(ActionBase):
             'composeArgv': ['docker', 'compose', '--project-name', job['placement']['composeProject'],
                             '--project-directory', instance, '--env-file', root + '/.env', '-f', instance + '/compose.yml'],
         }
-        return facts
+        yield results
+
+    def render_hosts(self, values):
+        original = values['hostvars']
+        # Fork only the ephemeral fact cache. Native VariableManager/HostVars
+        # still own precedence, inventory lookups and role/play variables.
+        manager = copy(original._variable_manager)
+        manager._loader = self._loader
+        manager._nonpersistent_fact_cache = defaultdict(dict, {
+            host: dict(facts) for host, facts in manager._nonpersistent_fact_cache.items()
+        })
+        hostvars = HostVars(original._inventory, manager, self._loader)
+        targets = values['ansible_play_batch']
+        assets = original.raw_get('localhost')['_application_preflight_assets']
+        contexts, inputs, outputs = {}, {}, {}
+        for host in targets:
+            context = manager.get_vars(play=self._task.get_play(), host=original._find_host(host),
+                                       task=self._task, _hosts=values['ansible_play_hosts'],
+                                       _hosts_all=values['ansible_play_hosts_all'])
+            role_path = str(RUNTIME_ROLE)
+            context.update(hostvars=hostvars, role_path=role_path,
+                           ansible_search_path=[role_path, *(path for path in values['ansible_search_path'] if path != role_path)])
+            rows = context['application_host_jobs']
+            jobs = preflight_source_jobs(original, [row['index'] for row in rows])
+            contexts[host], inputs[host], outputs[host] = context, list(zip(rows, jobs)), {}
+
+        for index in range(max(map(len, inputs.values()), default=0)):
+            wave = []
+            for host, rows in inputs.items():
+                if index >= len(rows):
+                    continue
+                row, raw_job = rows[index]
+                context = contexts[host]
+                context['application_preflight_index'] = index
+                job = Templar(loader=self._loader, variables=context).template(raw_job)
+                account = context['_application_preflight_accounts'][row['account']]
+                if account['application_image_platform']['os'] != job['authority']['requirement']['platform']['os']:
+                    raise ValueError('APPLICATION_RUNTIME_DAEMON_INVALID')
+                source = context['_application_preflight_sources'][str(index)]
+                wave.append((host, self.render_phases(dict(context), job, row, context['_application_path_checks'][index],
+                                                      account, source, index, assets)))
+            # No peer can see this phase's results until every active host
+            # has rendered against the previous barrier.
+            for updates in zip(*(phases for _, phases in wave)):
+                for (host, _), facts in zip(wave, updates):
+                    manager.set_nonpersistent_facts(host, facts)
+                    contexts[host].update(facts)
+                    outputs[host].update(facts)
+        return outputs
 
     def run(self, tmp=None, task_vars=None):
         values = task_vars or {}
@@ -532,20 +532,14 @@ class ActionModule(ActionBase):
                 rows = [row for host, placements in local['_application_preflight_inputs'].items()
                         if host in targets for row in placements]
                 jobs = preflight_source_jobs(values['hostvars'], [row['index'] for row in rows])
-                native = native_render_indices(jobs, rows)
-                facts = {'_application_preflight_native_indices': [rows[index]['index'] for index in sorted(native)],
-                         '_application_preflight_assets': collect_assets(
-                             job for index, job in enumerate(jobs) if index not in native)}
+                facts = {'_application_preflight_assets': collect_assets(jobs)}
             elif operation == 'accounts':
                 accounts = docker_accounts(values['application_runtime_discoveries'],
                                            values.get('platform_application_registry_config_directory', ''))
                 jobs = preflight_source_jobs(values['hostvars'], [row['index'] for row in values['application_host_jobs']])
-                native = set(values['hostvars'].raw_get('localhost')['_application_preflight_native_indices'])
                 sources, groups = image_sources(jobs, accounts, values['inventory_hostname'])
                 facts = {'_application_preflight_accounts': accounts, '_application_preflight_sources': sources,
-                         '_application_preflight_registry_groups': groups,
-                         '_application_preflight_native': [index for index, row in enumerate(values['application_host_jobs'])
-                                                           if row['index'] in native]}
+                         '_application_preflight_registry_groups': groups}
             elif operation == 'registry':
                 rows = values['application_host_jobs']
                 probes = values['application_registry_group']['probes']
@@ -563,49 +557,16 @@ class ActionModule(ActionBase):
                                                        values['inventory_hostname'], observations[index])
                 facts = {'_application_preflight_sources': sources}
             elif operation == 'placements':
-                facts = {}
-                # Keep shared render facts visible to subsequent placements on this host.
-                role_path = str(RUNTIME_ROLE)
-                context = dict(values, role_path=role_path, ansible_search_path=[
-                    role_path, *(path for path in values.get('ansible_search_path', []) if path != role_path),
-                ])
-                rows = values['application_host_jobs']
-                jobs = preflight_source_jobs(values['hostvars'], [row['index'] for row in rows])
-                native = set(values['_application_preflight_native'])
-                for index, (row, raw_job) in enumerate(zip(rows, jobs)):
-                    if index in native:
-                        continue
-                    context['application_preflight_index'] = index
-                    with self._templar.set_temporary_context(available_variables=context):
-                        job = self._templar.template(raw_job)
-                    account = values['_application_preflight_accounts'][row['account']]
-                    placement = self.render_placement(context, job, row, values['_application_path_checks'][index],
-                                                      account, index)
-                    facts.update(placement)
-                    context.update(placement)
-            elif operation == 'bind':
-                index = values['application_preflight_index']
-                row = values['application_host_jobs'][index]
-                paths = values['_application_path_checks'][index]
-                job, = self._templar.template(preflight_source_jobs(values['hostvars'], [row['index']]))
-                account = values['_application_preflight_accounts'][row['account']]
-                if account['application_image_platform']['os'] != job['authority']['requirement']['platform']['os']:
-                    raise ValueError('APPLICATION_RUNTIME_DAEMON_INVALID')
-                facts = dict(account, _application_preflight_job=job,
-                             application_image_source=values['_application_preflight_sources'][str(index)],
-                             _application_preflight_template_context=row['template_context'],
-                             _application_base_render_key=row['base_key'], _application_env_render_key=row['env_key'],
-                             application_project_id=job['projectId'], application_name=job['applicationName'],
-                             application_instance_id=job['instanceId'], application_parameters=job['settings'].get('parameters', {}),
-                             application_root=paths['root'], application_library_path=paths['root'],
-                             application_instance_path=paths['instance_path'])
+                facts = {'_application_preflight_batch': self.render_hosts(values)}
             elif operation == 'publish':
                 indices = [row['index'] for row in values['application_host_jobs']]
                 jobs = preflight_source_jobs(values['hostvars'], indices)
-                checked = [dict(job, **values['_application_preflight_result_' + str(index)])
+                resolved = values['hostvars'].raw_get('localhost')['_application_preflight_batch'][values['inventory_hostname']]
+                checked = [dict(job, **resolved['_application_preflight_result_' + str(index)])
                            for index, job in enumerate(jobs)]
                 validate_library_projection(checked)
                 facts = {
+                    **resolved,
                     'platform_application_preflight_jobs': checked,
                     'application_host_offline_archives': [job['authority']['offlineBundle'] for job in checked
                                                          if job['source']['source'] == 'OFFLINE_BUNDLE'],
@@ -621,7 +582,7 @@ class ActionModule(ActionBase):
             return dict(changed=False, failed=True, msg=code)
         except OSError:
             return dict(changed=False, failed=True, msg='APPLICATION_CONFIG_SOURCE_INVALID')
-        except (KeyError, TypeError, AttributeError, IndexError):
+        except (AnsibleError, KeyError, TypeError, AttributeError, IndexError):
             return dict(changed=False, failed=True, msg='APPLICATION_PREFLIGHT_CONTEXT_INVALID')
         return dict(changed=False, ansible_facts=facts, _ansible_facts_cacheable=False)
 
@@ -3356,7 +3317,7 @@ class FilterModule:
                 'application_ready_shared_jobs': shared_vault_jobs}
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":19734,"sha256":"d2e2842c27cc2ae2ef2e19002a87fe4e8a22259e8a230ff75aaa0fb777e8be95","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19734}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":20581,"sha256":"4e10aa222d780d9c9e838566a6882b4d842271a0fe9a90599d84ec1249ab1cb4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20581}
 """Validate Core-owned values from the native Compose JSON projection."""
 import json
 from posixpath import commonpath, dirname, isabs
@@ -3700,6 +3661,21 @@ def bind_sources_changed(sources, changed_paths):
     return False
 
 
+def prepared_volume_changes(jobs, preparation, compose, library_paths):
+    paths = {key: value for batch in preparation for key, value in batch['changed_paths'].items()}
+    configs = {key: value for batch in compose for key, value in batch['configurations'].items()}
+    changed = []
+    for job in jobs:
+        instance = job['instanceId']
+        config = configs[instance]
+        validate_compose(config, job, job['instancePath'], job['configDigest'])
+        sources = [volume['source'] for volume in config['services'][instance].get('volumes', [])
+                   if volume.get('type') == 'bind']
+        if bind_sources_changed(sources, paths[instance] + library_paths):
+            changed.append(job['libraryId'] + '/' + instance)
+    return changed
+
+
 def application_owned_container(output, job, host):
     labels = json.loads(output)[0]['Config'].get('Labels') or {}
     return owned_labels(labels, job, host)
@@ -3746,6 +3722,7 @@ class FilterModule(object):
                 "application_preflight_observation_inputs": preflight_observation_inputs,
                 "application_preflight_validate_observations": preflight_validate_observations,
                 "application_bind_sources_changed": bind_sources_changed,
+                "application_prepared_volume_changes": prepared_volume_changes,
                 "application_validate_configs": validate_config_contents, "application_account_policies": account_policies,
                 "application_selected_archive": selected_archive_path,
                 "application_image_delivery_jobs": image_delivery_jobs,
@@ -3849,7 +3826,7 @@ class FilterModule(object):
                 "platform_java_properties_value": properties_value}
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/lookup/application_template.py","mode":420,"size":2674,"sha256":"311d4a8c6d589e8c1c428fe8154ee8352885cc67e357b1f8f8630e98ee55c68e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2674}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/lookup/application_template.py","mode":420,"size":2621,"sha256":"72391d7ecd4af768146983701580167a6f84b2ad5b14732e8a066cd705535023","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2621}
 """Use a narrow Ansible template context for self-contained placement templates."""
 from ansible.plugins.loader import lookup_loader
 from ansible.plugins.lookup import LookupBase
@@ -3868,7 +3845,7 @@ FILTERS = {'default', 'dirname', 'indent', 'join', 'length', 'list', 'lower', 'r
            'platform.core.application_agent_config'}
 
 
-def template_names(source, additional_variables=()):
+def template_names(source):
     if '#jinja2' in source:
         return None
     try:
@@ -3879,7 +3856,7 @@ def template_names(source, additional_variables=()):
         names = meta.find_undeclared_variables(tree)
     except TemplateError:
         return None
-    if (names - PLACEMENT_VARIABLES - {'undef'} - set(additional_variables) or
+    if (names - PLACEMENT_VARIABLES - {'undef'} or
             any(tree.find_all((nodes.Include, nodes.Import, nodes.FromImport, nodes.Extends))) or
             any(item.name not in {'defined', 'undefined'} for item in tree.find_all(nodes.Test)) or
             any(item.name not in FILTERS for item in tree.find_all(nodes.Filter))):
@@ -33575,17 +33552,47 @@ def resolve_topology(manifest, topology, inventory_hosts, service_catalog, place
     }
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/application_identity_files.py","mode":420,"size":10964,"sha256":"d3bcd74e435c37a04df74fcbe53a299dffad6b2ba79c0b592c86bfd9b195c0af","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10964}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/application_docker_batch.py","mode":420,"size":910,"sha256":"104fea04141da091d844108dc98be053f740ba1af3103fff22705e1343ca31e8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":910}
+#!/usr/bin/python
+"""Read separate Compose projects under the account selected by the playbook."""
+import json
+
+from ansible.module_utils.basic import AnsibleModule
+
+
+def main():
+    module = AnsibleModule(argument_spec=dict(
+        compose=dict(type='list', elements='dict', required=True)),
+        supports_check_mode=True)
+    configurations = {}
+    for job in module.params['compose']:
+        rc, output, _ = module.run_command(job['argv'] + ['config', '--format', 'json'])
+        if rc:
+            module.fail_json(msg='APPLICATION_CORE_COMPOSE_PROJECTION_INVALID', instance=job['id'], rc=rc)
+        try:
+            configurations[job['id']] = json.loads(output)
+        except ValueError:
+            module.fail_json(msg='APPLICATION_CORE_COMPOSE_PROJECTION_INVALID', instance=job['id'])
+    module.exit_json(changed=False, configurations=configurations)
+
+
+if __name__ == '__main__':
+    main()
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/application_identity_files.py","mode":420,"size":19374,"sha256":"dc3f048b2947bf322e4f06c17d79dfa42ba05f5d28f01e461569212f9151edad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19374}
 #!/usr/bin/python
 """Private bind files for the actual rootless container UID, without secret output."""
 import os
 import base64
 import hashlib
+import json
 import pwd
 import re
 import secrets
 import stat
 import tempfile
+from contextlib import ExitStack, contextmanager
 from ansible.module_utils.basic import AnsibleModule
 
 
@@ -33614,13 +33621,13 @@ def custody(path, owners, directory=False):
     return info
 
 
-def write(path, content, uid, gid):
+def write(path, content, uid, gid, exact_mode=False):
     if os.path.lexists(path):
         info = custody(path, {uid})
-        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+        if not stat.S_ISREG(info.st_mode) or (not exact_mode and info.st_mode & 0o077):
             raise ValueError()
         with open(path, 'rb') as stream:
-            if stream.read() == content:
+            if stream.read() == content and (not exact_mode or stat.S_IMODE(info.st_mode) == 0o600):
                 return False
     fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
     try:
@@ -33635,6 +33642,136 @@ def write(path, content, uid, gid):
         if os.path.exists(temporary):
             os.unlink(temporary)
     return True
+
+
+def relative_parts(path):
+    if not isinstance(path, str) or '\x00' in path or any(part in ('', '.', '..') for part in path.split('/')):
+        raise ValueError()
+    return tuple(path.split('/'))
+
+
+@contextmanager
+def open_directory(parent, name):
+    descriptor = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    try:
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def prune_config(parent, prefix, allowed, opaque, check_mode, changed):
+    with os.scandir(parent) as entries:
+        for entry in entries:
+            path = prefix + (entry.name,)
+            if path in allowed:
+                if entry.is_dir(follow_symlinks=False) and path not in opaque:
+                    with open_directory(parent, entry.name) as child:
+                        prune_config(child, path, allowed, opaque, check_mode, changed)
+                continue
+            changed.append(path)
+            if check_mode:
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                with open_directory(parent, entry.name) as child:
+                    if os.fstat(child).st_dev != os.fstat(parent).st_dev:
+                        raise ValueError()
+                    prune_config(child, path, (), (), False, changed)
+                os.rmdir(entry.name, dir_fd=parent)
+            else:
+                os.unlink(entry.name, dir_fd=parent)
+
+
+def reconcile_config_layout(account_name, root, layout, check_mode=False):
+    account = pwd.getpwnam(account_name)
+    if not isinstance(root, str) or not root.startswith('/'):
+        raise ValueError()
+    parts = relative_parts(root[1:])
+    modes, scopes = {(): 0o700}, set()
+    archives = {relative_parts(path) for path in layout['archives']}
+    files = {relative_parts(path) for path in layout['files']}
+    for path in sorted(files | archives):
+        modes[path[:-1]] = 0o700
+    for directory in layout['directories']:
+        path = relative_parts(directory['destination'])
+        scopes.add(path)
+        mode = int(directory.get('directory_mode', '0755'), 8)
+        if mode not in (0o700, 0o750, 0o755):
+            raise ValueError()
+        for relative in directory['subdirectories']:
+            child = relative_parts(relative)
+            if len(child) <= len(path) or child[:len(path)] != path:
+                raise ValueError()
+            modes[child] = mode
+        modes[path] = mode
+        for member in directory['members']:
+            child = relative_parts(member['destination'])
+            if len(child) <= len(path) or child[:len(path)] != path:
+                raise ValueError()
+            files.add(child)
+            for length in range(len(path) + 1, len(child)):
+                modes.setdefault(child[:length], mode)
+    for path in list(modes):
+        for length in range(1, len(path)):
+            modes.setdefault(path[:length], None)
+    if (archives | files) & modes.keys() or archives & files:
+        raise ValueError()
+    allowed = modes.keys() | files | archives
+    children = {}
+    config = parts + ('config',)
+    for relative, mode in modes.items():
+        path = config + relative
+        for length in range(1, len(path) + 1):
+            children.setdefault(path[:length - 1], {}).setdefault(path[length - 1], None)
+        children[path[:-1]][path[-1]] = mode
+    changed, removed = [], []
+
+    def reconcile(parent, path, name, mode):
+        owned = len(path) >= len(parts)
+        try:
+            info = None if parent is None else os.stat(name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            info = None
+        if info is None:
+            if not owned:
+                raise ValueError()
+            if check_mode:
+                if len(path) >= len(config):
+                    changed.append('/' + '/'.join(path))
+                for child, child_mode in children.get(path, {}).items():
+                    reconcile(None, path + (child,), child, child_mode)
+                return
+            os.mkdir(name, 0o700, dir_fd=parent)
+        with open_directory(parent, name) as descriptor:
+            current = os.fstat(descriptor)
+            if owned:
+                if info is None:
+                    os.fchown(descriptor, account.pw_uid, -1)
+                elif current.st_uid != account.pw_uid or (mode is None and current.st_mode & 0o022):
+                    raise ValueError()
+                if mode is not None and stat.S_IMODE(current.st_mode) != mode and not check_mode:
+                    os.fchmod(descriptor, mode)
+                if len(path) >= len(config) and (info is None or
+                        mode is not None and stat.S_IMODE(current.st_mode) != mode):
+                    changed.append('/' + '/'.join(path))
+            for child, child_mode in children.get(path, {}).items():
+                reconcile(descriptor, path + (child,), child, child_mode)
+
+    with open_directory(None, '/') as parent:
+        reconcile(parent, parts[:1], parts[0], None)
+        for scope in sorted(scopes):
+            if any(scope[:length] in scopes for length in range(1, len(scope))):
+                continue
+            with ExitStack() as directories:
+                descriptor = parent
+                try:
+                    for name in config + scope:
+                        descriptor = directories.enter_context(open_directory(descriptor, name))
+                except FileNotFoundError:
+                    if check_mode:
+                        continue
+                    raise
+                prune_config(descriptor, scope, allowed, files | archives, check_mode, removed)
+    return sorted(changed + [root + '/config/' + '/'.join(path) for path in removed])
 
 
 def write_configs(account_name, root, files, check_mode=False):
@@ -33657,10 +33794,7 @@ def write_configs(account_name, root, files, check_mode=False):
         current = os.path.dirname(current)
     prepared, destinations = [], set()
     for item in files:
-        relative = item['destination']
-        if (not isinstance(relative, str) or '\x00' in relative or
-                any(part in ('', '.', '..') for part in relative.split('/'))):
-            raise ValueError()
+        relative = '/'.join(relative_parts(item['destination']))
         if relative in destinations:
             raise ValueError()
         destinations.add(relative)
@@ -33785,15 +33919,79 @@ def inspect_identity(args, accounts):
     return uid, gid, payloads
 
 
+def deliver_identity(args, accounts, check_mode=False):
+    uid, gid, payloads = inspect_identity(args, accounts)
+    if args['preflight'] or check_mode:
+        return uid, gid, []
+    changed_volumes = []
+    for name, contents in payloads.items():
+        volume_changed = False
+        directory = args['instance_path']+'/'+name
+        if not os.path.exists(directory):
+            os.mkdir(directory, 0o700)
+            os.chown(directory, uid, gid)
+            volume_changed = True
+        for filename, content in contents.items():
+            if not content:
+                raise ValueError()
+            volume_changed = write(directory+'/'+filename, content, uid, gid) or volume_changed
+        if volume_changed:
+            changed_volumes.append(directory)
+    return uid, gid, changed_volumes
+
+
+def prepare_instance(job, inherited, accounts, check_mode=False):
+    root, name = job['instancePath'], job['account']
+    if job['archiveConfigs'] or os.path.realpath(root) != root:
+        raise ValueError()
+    account = pwd.getpwnam(name)
+    owner = dict(project=job['projectId'], library=job['libraryId'], instance=job['instanceId'], host=job['hostId'])
+    marker = root + '/.owner.json'
+    if os.path.lexists(marker):
+        custody(marker, {account.pw_uid})
+        with os.fdopen(os.open(marker, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode) or json.loads(stream.read(8193)) != owner:
+                raise ValueError()
+    paths = reconcile_config_layout(name, root, dict(
+        files=[item['destination'] for item in job['configs']],
+        directories=job['directoryConfigs'], archives=[]), check_mode)
+    # The ownership marker is published before any configuration file.
+    metadata_changed = False
+    if not check_mode:
+        gid = os.stat(root).st_gid
+        metadata_changed = write(marker, json.dumps(owner, sort_keys=True).encode(), account.pw_uid, gid, exact_mode=True)
+    paths.extend(write_configs(name, root, job['configContents'], check_mode))
+    if not check_mode:
+        metadata_changed |= write(root+'/compose.yml', job['composeContent'].encode(), account.pw_uid, gid, exact_mode=True)
+    if job.get('agentTemplate') or job.get('pkiPlans'):
+        _, _, volumes = deliver_identity(dict(inherited, **job['identity_inputs']), accounts, check_mode)
+        paths.extend(volumes)
+    return metadata_changed, paths
+
+
 def main():
     module = AnsibleModule(argument_spec=dict(account=dict(), user=dict(default='0:0'),
         instance_path=dict(), role_id=dict(default='', no_log=True), ca=dict(default=''),
         agent=dict(default=''), agent_required=dict(type='bool', default=False),
         pki_plans=dict(type='list', elements='dict', default=[]), preflight=dict(type='bool', default=False),
-        placements=dict(type='list', elements='dict'), config_files=dict(type='list', elements='dict')),
+        placements=dict(type='list', elements='dict'), config_files=dict(type='list', elements='dict'),
+        config_layout=dict(type='dict'), prepare_instances=dict(type='list', elements='dict', no_log=True)),
         supports_check_mode=True)
     try:
         args = module.params
+        if args['prepare_instances'] is not None:
+            changed, paths, accounts = False, {}, {}
+            for index, job in enumerate(args['prepare_instances']):
+                try:
+                    metadata, edited = prepare_instance(job, args, accounts, module.check_mode)
+                except (ValueError, KeyError, OSError, TypeError):
+                    module.fail_json(msg='APPLICATION_INSTANCE_PREPARATION_FAILED', placement_index=index)
+                changed |= bool(metadata or edited)
+                paths[job['instanceId']] = edited
+            module.exit_json(changed=changed, changed_paths=paths)
+        if args['config_layout'] is not None:
+            changed = reconcile_config_layout(args['account'], args['instance_path'], args['config_layout'], module.check_mode)
+            module.exit_json(changed=bool(changed), changed_paths=changed)
         if args['config_files'] is not None:
             changed = write_configs(args['account'], args['instance_path'], args['config_files'], module.check_mode)
             module.exit_json(changed=bool(changed), changed_paths=changed)
@@ -33810,24 +34008,7 @@ def main():
             module.exit_json(changed=False)
         if not args['account'] or not args['instance_path']:
             raise ValueError()
-        uid, gid, payloads = inspect_identity(args, {})
-        root = args['instance_path']
-        if args['preflight'] or module.check_mode:
-            module.exit_json(changed=False, host_uid=uid, host_gid=gid)
-        changed_volumes = []
-        for name, contents in payloads.items():
-            volume_changed = False
-            directory = root+'/'+name
-            if not os.path.exists(directory):
-                os.mkdir(directory, 0o700)
-                os.chown(directory, uid, gid)
-                volume_changed = True
-            for filename, content in contents.items():
-                if not content:
-                    raise ValueError()
-                volume_changed = write(directory+'/'+filename, content, uid, gid) or volume_changed
-            if volume_changed:
-                changed_volumes.append(directory)
+        uid, gid, changed_volumes = deliver_identity(args, {}, module.check_mode)
         module.exit_json(changed=bool(changed_volumes), changed_volumes=changed_volumes, host_uid=uid, host_gid=gid)
     except (ValueError, KeyError, OSError):
         module.fail_json(msg='APPLICATION_PRIVATE_IDENTITY_MATERIALIZATION_INVALID')
@@ -35196,79 +35377,21 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_directory.yml","mode":420,"size":1492,"sha256":"9c3a793f1e4131dc86c95ab02dacafb818adcb81634fe92772b02e7c4781a6bd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1492}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_instance.yml","mode":420,"size":5426,"sha256":"7be7d0e1198a391b9dca4a77c0550c62f057a3ff738069903040a1135a152b09","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5426}
 ---
-- name: Получение списка содержимого объявленного каталога конфигурации
-  ansible.builtin.find:
-    paths: "{{ application_runtime_job.instancePath }}/config/{{ application_directory.destination }}"
-    recurse: true
-    file_type: any
-    hidden: true
-    follow: false
-  register: application_directory_existing
-  no_log: true
-
-- name: Удаление только файлов и каталогов, отсутствующих в объявленном пакете
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  vars:
-    application_directory_allowed: >-
-      {{ (application_directory.members | map(attribute='destination') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list) +
-         (application_directory.subdirectories | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list) }}
-  register: application_removed_config_entries
-  loop: "{{ application_directory_existing.files | sort(attribute='path', reverse=true) }}"
-  when: item.path not in application_directory_allowed
-  no_log: true
-
-- name: Учёт удалённых путей в каталоге конфигурации
-  ansible.builtin.set_fact:
-    application_changed_config_paths: >-
-      {{ application_changed_config_paths +
-         (application_removed_config_entries.results | selectattr('changed') | map(attribute='item.path') | list) }}
-  no_log: true
-
-@@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_instance.yml","mode":420,"size":7351,"sha256":"6e2b8c14bfe753bc966a068c3cf5834af2d48d61bae4e96e3c667130d034180b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7351}
----
-- name: Инициализация списка изменённых путей конфигурации экземпляра
+- name: Инициализация списка изменённых путей архивов экземпляра
   ansible.builtin.set_fact:
     application_changed_config_paths: []
 
-- name: Создание точных каталогов конфигурации экземпляра
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ application_runtime_job.account }}"
-    mode: '0700'
-  register: application_created_config_dirs
-  loop: "{{ ([application_runtime_job.instancePath ~ '/config'] + (application_runtime_job.configs | map(attribute='destination') | map('dirname') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list) + (application_runtime_job.directoryConfigs | map(attribute='destination') | map('dirname') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list) + (application_runtime_job.archiveConfigs | map(attribute='destination') | map('dirname') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list)) | map('regex_replace', '/+$', '') | unique | list }}"
-
-- name: Применение объявленных режимов каталогов к смонтированным каталогам конфигурации
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/{{ item.destination }}"
-    state: directory
-    owner: "{{ application_runtime_job.account }}"
-    mode: "{{ item.directory_mode | default('0755') }}"
-  register: application_config_dirs
-  loop: "{{ application_runtime_job.directoryConfigs }}"
-  no_log: true
-
-- name: Применение объявленных режимов каталогов к вложенным каталогам конфигурации
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/{{ item.1 }}"
-    state: directory
-    owner: "{{ application_runtime_job.account }}"
-    mode: "{{ item.0.directory_mode | default('0755') }}"
-  register: application_config_subdirs
-  loop: "{{ application_runtime_job.directoryConfigs | subelements('subdirectories') }}"
-  no_log: true
-
-- name: Удаление файлов, которые больше не объявлены в каталогах конфигурации
-  ansible.builtin.include_tasks: apply_directory.yml
-  loop: "{{ application_runtime_job.directoryConfigs }}"
-  loop_control:
-    loop_var: application_directory
+- name: Пакетная подготовка каталогов и очистка конфигурации размещения
+  platform.core.application_identity_files:
+    account: "{{ application_runtime_job.account }}"
+    instance_path: "{{ application_runtime_job.instancePath }}"
+    config_layout:
+      files: "{{ application_runtime_job.configs | map(attribute='destination') | list }}"
+      directories: "{{ application_runtime_job.directoryConfigs }}"
+      archives: "{{ application_runtime_job.archiveConfigs | map(attribute='destination') | list }}"
+  register: application_config_layout
   no_log: true
 
 - name: Запись владельца экземпляра как производного состояния среды выполнения
@@ -35337,11 +35460,9 @@ application_runtime_verify_vault: true
          [application_runtime_job.libraryId ~ '/' ~ application_runtime_job.instanceId] }}
   vars:
     application_changed_mount_paths: >-
-      {{ application_changed_config_paths + (application_library_changed_paths | default([])) +
+      {{ application_config_layout.changed_paths + application_changed_config_paths +
+         (application_library_changed_paths | default([])) +
          (application_identity_delivery.changed_volumes | default([])) +
-         (application_created_config_dirs.results | selectattr('changed') | map(attribute='path') | list) +
-         (application_config_dirs.results | selectattr('changed') | map(attribute='path') | list) +
-         (application_config_subdirs.results | selectattr('changed') | map(attribute='path') | list) +
          (application_config_files.changed_paths | default([])) }}
     application_bind_sources: >-
       {{ (application_compose_config.stdout | from_json).services[application_runtime_job.instanceId].volumes |
@@ -35350,7 +35471,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":3842,"sha256":"b099b1df8394f9d0bbd599cf23603769bcb165410da5b76aba23362f76e64740","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3842}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":7331,"sha256":"5e2462cc9a166bdff79996e0f28d2c4ad450b43add8f7b212baf28429fb00587","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7331}
 ---
 - name: Привязка всех размещений с общей проекцией узла библиотеки
   ansible.builtin.set_fact:
@@ -35399,9 +35520,68 @@ application_runtime_verify_vault: true
       ansible.builtin.set_fact:
         application_library_changed_paths: "{{ application_shared_compose_files.results | selectattr('changed') | map(attribute='dest') | list }}"
       no_log: true
-    - name: Подготовка и проверка каждого приложения в отдельном проекте Compose
+    - name: Выбор размещений для пакетной подготовки на узле
+      ansible.builtin.set_fact:
+        application_bulk_jobs: >-
+          {{ application_library_jobs | selectattr('archiveConfigs', 'equalto', []) |
+             rejectattr('instanceId', 'in', application_pending_instance_ids) | list }}
+      vars:
+        application_pending_instance_ids: >-
+          {{ application_library_pending_instances | select('match', '^' ~ (application_library_id | regex_escape) ~ '/') |
+             map('regex_replace', '^[^/]+/', '') | list }}
+      no_log: true
+    - name: Пакетная подготовка файлов размещений на узле
+      platform.core.application_identity_files:
+        prepare_instances: "{{ preparation_jobs }}"
+      vars:
+        preparation_jobs: >-
+          {%- set rows = [] -%}
+          {%- for job in item.1 -%}
+          {%- set values = job | dict2items |
+            selectattr('key', 'in', ['account', 'instancePath', 'instanceId', 'libraryId', 'projectId', 'hostId',
+              'archiveConfigs', 'configs', 'directoryConfigs', 'configContents', 'composeContent', 'agentTemplate', 'pkiPlans']) | items2dict -%}
+          {%- if job.agentTemplate or job.pkiPlans | default([]) -%}
+          {%- set identity = {'account': job.account, 'instance_path': job.instancePath,
+            'user': job.settings.user | default('0:0'), 'agent_required': false,
+            'pki_plans': job.pkiPlans | default([])} -%}
+          {%- if job.agentTemplate -%}
+          {%- set _ = identity.update({'agent_required': true, 'agent': job.agentContent,
+            'role_id': hostvars['localhost'].platform_application_vault_identities[job.libraryId ~ '/' ~ job.instanceId].roleId,
+            'ca': hostvars['localhost'].platform_application_vault_runtime[job.vault.providerId].ca}) -%}
+          {%- endif -%}
+          {%- set _ = values.update({'identity_inputs': identity}) -%}
+          {%- endif -%}
+          {%- set _ = rows.append(values) -%}
+          {%- endfor -%}
+          {{ rows }}
+      loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+      register: application_bulk_preparation
+      no_log: true
+    - name: Пакетное чтение конфигураций Compose отдельных проектов
+      platform.core.application_docker_batch:
+        compose: >-
+          {%- set rows = [] -%}
+          {%- for job in item.1 -%}
+          {%- set _ = rows.append({'id': job.instanceId, 'argv': job.composeArgv}) -%}
+          {%- endfor -%}
+          {{ rows }}
+      become_user: "{{ item.0 }}"
+      environment: "{{ item.1[0].dockerEnvironment }}"
+      loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+      when: not ansible_check_mode
+      register: application_bulk_compose
+      no_log: true
+    - name: Пакетная проверка Compose и учёт изменений в томах размещений
+      ansible.builtin.set_fact:
+        application_changed_volume_instances: >-
+          {{ (application_changed_volume_instances | default([])) +
+             (application_bulk_jobs | platform.core.application_prepared_volume_changes(
+               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths)) }}
+      when: application_bulk_jobs | length > 0 and not ansible_check_mode
+      no_log: true
+    - name: Подготовка размещений с восстановлением архивов конфигурации
       ansible.builtin.include_tasks: apply_instance.yml
-      loop: "{{ application_library_jobs }}"
+      loop: "{{ application_library_jobs | selectattr('archiveConfigs') | list }}"
       when: >-
         (application_runtime_job.libraryId ~ '/' ~ application_runtime_job.instanceId) not in
         application_library_pending_instances
@@ -35649,19 +35829,11 @@ application_runtime_verify_vault: true
   when: not (application_observe_paths_only | default(false) | bool)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/preflight.yml","mode":420,"size":11602,"sha256":"86d0a7041bcebd2415513d66a7c445141d48289234e3b9ec1457a3aabe932681","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11602}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/preflight.yml","mode":420,"size":11254,"sha256":"7504eb991be5c77c136ac80bdfd56a514815f9ac647d016e2b2b7d7c59df7d19","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11254}
 ---
 - name: Подготовка контекста при прямом вызове
   ansible.builtin.include_tasks: preflight_direct_context.yml
   when: (application_preflight_mode | default('direct')) == 'direct'
-
-- name: Подготовка размещения с динамическими шаблонами
-  when: (application_preflight_mode | default('direct')) == 'native'
-  block:
-    - name: Привязка готовых данных размещения
-      platform.core.application_preflight_facts:
-        operation: bind
-      no_log: true
 
 - name: Предварительная проверка реестра при прямом вызове
   ansible.builtin.include_tasks: preflight_registry.yml
@@ -36008,6 +36180,21 @@ application_runtime_verify_vault: true
         operation: registry
       no_log: true
       when: (application_preflight_mode | default('direct')) == 'registry'
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/preflight_render.yml","mode":420,"size":358,"sha256":"3e1797d15aec8cc0f7996463fbb334f3b061b1a0b87939e23c2ab2c7358430d6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":358}
+---
+- name: Фазовый рендеринг размещений всех узлов
+  platform.core.application_preflight_facts:
+    operation: placements
+  delegate_to: localhost
+  delegate_facts: true
+  become: false
+  run_once: true
+  vars:
+    application_preflight_mode: native
+    application_runtime_defer_archive_verification: true
+  no_log: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/pull_registry.yml","mode":420,"size":1133,"sha256":"73f314f108ac31262abd7f35fb78883bdd751ba5dbc335487f8dad39f37d07bf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1133}
@@ -40088,7 +40275,7 @@ artifactLock:
       when: platform_endpoint_source_ids | length > 0
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/stages/preflight.yml","mode":420,"size":7100,"sha256":"2e4427538296ca9e5b78c395c600fe03054dc326db124447a9cf292a7a22f98e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7100}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/stages/preflight.yml","mode":420,"size":6511,"sha256":"11775feea215544585538a37dd5211ab51e3eb2f1a716d1ce154cf62e7021576","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6511}
 ---
 - import_playbook: resolve-runtime.yml
 
@@ -40187,23 +40374,11 @@ artifactLock:
         loop_var: application_registry_group
       no_log: true
     - name: Запись неизменяемого контекста предварительной проверки размещений узла
-      platform.core.application_preflight_facts:
-        operation: placements
-      when:
-        - application_host_jobs | length > 0
-        - application_host_jobs | length > _application_preflight_native | length
-      no_log: true
-    - name: Проверка размещений с динамическими шаблонами
       ansible.builtin.include_role:
         name: platform.core.application_runtime
-        tasks_from: preflight
-      vars:
-        application_preflight_mode: native
-        application_runtime_defer_archive_verification: true
-        application_runtime_job: "{{ _application_preflight_job }}"
-      loop: "{{ _application_preflight_native }}"
-      loop_control:
-        loop_var: application_preflight_index
+        tasks_from: preflight_render
+      run_once: true
+      no_log: true
     - name: Сбор результатов предварительной проверки размещений узла
       platform.core.application_preflight_facts:
         operation: publish
@@ -40709,7 +40884,7 @@ artifactLock:
         fail_msg: "{{ application_runtime_inputs.code | default('APPLICATION_RUNTIME_INPUT_INVALID') }}"
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/stages/vault-preflight.yml","mode":420,"size":2986,"sha256":"c227c5e1df5e0bff826bb3ebefed0d96ea253159184dc95b6859e1cdf4741258","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2986}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/stages/vault-preflight.yml","mode":420,"size":3794,"sha256":"8e4e3ee2c68ab9827c80e043d9ffa60bb5c953d434e7e1d985c91813ffa9ea2e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3794}
 ---
 - name: Расчёт и предварительная проверка провайдеров Vault без внесения изменений
   hosts: localhost
@@ -40756,15 +40931,23 @@ artifactLock:
           {%- endfor -%}
           {{ keys }}
       no_log: true
-    - name: "Проверка секретов библиотеки и экземпляров приложения до внесения изменений"
-      ansible.builtin.include_role:
-        name: platform.vault.application_provider
-        tasks_from: preflight
-      vars:
-        application_vault_check_identity: false
-      loop: "{{ application_vault_inputs.libraryJobs + application_vault_inputs.instanceJobs }}"
-      loop_control:
-        loop_var: platform_vault_application_job
+    - name: Пакетная проверка документов Vault до внесения изменений
+      platform.vault.application_document:
+        operation: preflight_documents
+        jobs: "{{ application_vault_inputs.libraryJobs + application_vault_inputs.instanceJobs }}"
+        providers: "{{ platform_application_vault_runtime }}"
+        secret_root: "{{ platform_application_secret_root }}"
+        secret_files: "{{ platform_application_secret_files | combine(platform_application_credential_files | default({})) }}"
+      register: application_vault_preflight
+      when: application_vault_inputs.libraryJobs or application_vault_inputs.instanceJobs
+      no_log: true
+    - name: Сохранение результатов пакетной проверки документов Vault
+      ansible.builtin.set_fact:
+        platform_application_vault_documents: "{{ application_vault_preflight.prepared.platform_application_vault_documents }}"
+        platform_application_vault_values: "{{ application_vault_preflight.prepared.platform_application_vault_values }}"
+        platform_application_generated_values: "{{ application_vault_preflight.prepared.platform_application_generated_values }}"
+      when: application_vault_preflight.prepared is defined
+      no_log: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/deliver-ready.yml","mode":420,"size":4475,"sha256":"969c8f2db34f43f188ebf9b745bd9f9bbb2c349b619b64dab7a300502106b397","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4475}
