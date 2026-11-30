@@ -141,22 +141,27 @@ def report_library_gaps(tasks, start, end):
             detail = f' | Начато без результата: {opened}' if opened else ''
             stamp = datetime.fromtimestamp(begin, timezone.utc).isoformat()
             print(f'{stop - begin:8.2f} сек | {stamp} | После: {before[1]} | Перед: {after[1]}{detail}')
-    transitions = defaultdict(lambda: [0.0, 0])
+    transitions = defaultdict(list)
     short_transitions = defaultdict(lambda: [0.0, 0])
     for begin, stop, before, after in gaps:
         duration = stop - begin
-        totals = transitions[(before[1], after[1])]
-        totals[0] += duration
-        totals[1] += 1
+        transitions[(before, after)].append(duration)
         if 1 <= duration < 5:
             totals = short_transitions[(before, after)]
             totals[0] += duration
             totals[1] += 1
-    repeated = [(names, totals) for names, totals in transitions.items() if totals[1] > 1]
+    repeated = [(pair, values) for pair, values in transitions.items() if len(values) > 1]
     if repeated:
-        print('Повторяющиеся переходы с наибольшей суммой разрывов:')
-        for (before, after), (seconds, count) in sorted(repeated, key=lambda row: -row[1][0])[:5]:
-            print(f'{seconds:8.2f} сек | {count} раз | в среднем {seconds / count:.2f} сек | {before} → {after}')
+        print('Повторяющиеся переходы с наибольшей суммой положительных разрывов:')
+        print('Сумма, сек | Повторы | Среднее | p50 | p95 | Макс. | ≥10 сек (число / сумма) | Переход')
+        for (before, after), values in sorted(repeated, key=lambda row: -sum(row[1]))[:5]:
+            ordered = sorted(values)
+            count, seconds = len(values), sum(values)
+            long_gaps = [duration for duration in values if duration >= 10]
+            print(f'{seconds:8.2f} | {count:4d} | {seconds / count:.2f} | '
+                  f'{ordered[(count - 1) // 2]:.2f} | {ordered[(95 * count - 1) // 100]:.2f} | '
+                  f'{ordered[-1]:.2f} | {len(long_gaps)} / {sum(long_gaps):.2f} | '
+                  f'{before[1]} → {after[1]}')
     if short_transitions:
         print('Все переходы с разрывами 1–<5 сек, по убыванию суммарного времени:')
         print('Сумма, сек | Повторы | Роль / задача до → Роль / задача после')
@@ -166,6 +171,25 @@ def report_library_gaps(tasks, start, end):
             after_role, after_name = after
             print(f'{seconds:10.2f} | {count:7d} | '
                   f'{before_role or "—"} / {before_name} → {after_role or "—"} / {after_name}')
+
+
+def benchmark_sequence(journal, tail):
+    # Synthetic JSONL always ends on a complete record, as after a clean append.
+    with journal.open('rb') as stream:
+        if tail:
+            end = offset = stream.seek(0, os.SEEK_END)
+            while offset:
+                length = min(4096, offset)
+                offset -= length
+                stream.seek(offset)
+                block = stream.read(length)
+                delimiter = block.rfind(b'\n', 0, min(length, end - 1 - offset))
+                if delimiter >= 0:
+                    offset += delimiter + 1
+                    break
+            stream.seek(offset)
+            return json.loads(stream.readline())['sequence']
+        return json.loads(stream.read().rstrip(b'\n').split(b'\n')[-1])['sequence']
 
 
 def benchmark_journal(directory, size, event_count, status_size, stage_event_count):
@@ -183,11 +207,15 @@ def benchmark_journal(directory, size, event_count, status_size, stage_event_cou
             for _ in range(event_count):
                 stream.write(entry)
 
-        for _ in range(samples):
-            began = time.perf_counter()
-            for _ in range(2):
-                with journal.open('rb') as stream:
-                    json.loads(stream.read().rstrip(b'\n').split(b'\n')[-1])
+        for sample in range(samples):
+            # Alternate order to share cache effects across both read strategies.
+            modes = ('full', 'tail') if sample % 2 == 0 else ('tail', 'full')
+            for mode in modes:
+                began = time.perf_counter()
+                for _ in range(2 if mode == 'full' else 1):
+                    if benchmark_sequence(journal, tail=mode == 'tail') != 1:
+                        raise ValueError('Некорректный номер тестовой записи')
+                measurements[mode].append(time.perf_counter() - began)
             read = time.perf_counter()
             with journal.open('ab') as stream:
                 stream.write(entry)
@@ -201,19 +229,25 @@ def benchmark_journal(directory, size, event_count, status_size, stage_event_cou
             os.replace(temporary.name, work / 'status.json')
             saved = time.perf_counter()
 
-            measurements['Два чтения журнала и разбор номера'].append(read - began)
             measurements['Дописать событие и fsync'].append(appended - read)
             measurements['Записать статус, fsync и заменить файл'].append(saved - appended)
-            measurements['Итого на событие'].append(saved - began)
+            for mode in modes:
+                measurements[mode + '_total'].append(measurements[mode][-1] + saved - read)
 
     print(f'Стендовый замер журнала на том же файловом разделе: {samples} записей, '
           f'исходный размер около {size / (1024 * 1024):.2f} МиБ.')
-    for name, results in measurements.items():
+    labels = [('full', 'Два полных чтения'), ('tail', 'Одно чтение хвоста по 4 КиБ'),
+              ('Дописать событие и fsync', 'Дописать событие и fsync'),
+              ('Записать статус, fsync и заменить файл', 'Записать статус, fsync и заменить файл'),
+              ('full_total', 'Полное чтение + запись'), ('tail_total', 'Чтение хвоста + запись')]
+    for key, name in labels:
+        results = measurements[key]
         average = sum(results) / samples
         percentile = sorted(results)[(samples * 95 + 99) // 100 - 1]
         print(f'{name}: среднее {average * 1000:.2f} мс, p95 {percentile * 1000:.2f} мс.')
-    estimate = sum(measurements['Итого на событие']) / samples * stage_event_count
-    print(f'Ориентир на {stage_event_count} учтённых событий: {estimate:.2f} сек.')
+    for key, name in (('full_total', 'два полных чтения'), ('tail_total', 'одно чтение хвоста')):
+        estimate = sum(measurements[key]) / samples * stage_event_count
+        print(f'Ориентир на {stage_event_count} учтённых событий ({name}): {estimate:.2f} сек.')
     print('Замер на временных данных. Ожидание блокировки, нагрузка Ansible и исходного запуска не измерены.')
 
 
