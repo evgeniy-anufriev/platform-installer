@@ -100,7 +100,12 @@ class ApplicationProgressTests(unittest.TestCase):
                 events = [json.loads(line) for line in Path(journal.events_path).read_text().splitlines()]
                 child = [event for event in events if event.get('actionId') == 'applications:library:sdku']
                 expected = [] if not selected else ['ACTION_STARTED'] + ([] if fail_second else ['ACTION_COMPLETED'])
-                self.assertEqual(expected, [event['eventType'] for event in child])
+                self.assertEqual(expected, [e['eventType'] for e in child if e['eventType'] != 'DIAGNOSTIC'])
+                summaries = [e['safeMessage'] for e in child if e['eventType'] == 'DIAGNOSTIC']
+                self.assertEqual(int(selected), len(summaries))
+                if summaries:
+                    self.assertRegex(summaries[0], r'^Application event timings: events=[1-9]\d* '
+                                     r'context_ns=[1-9]\d* lock_ns=[1-9]\d* write_ns=[1-9]\d*$')
                 if fail_second:
                     self.assertTrue(any(event['eventType'] == 'TASK_COMPLETED' and event['status'] == 'FAILED'
                                         and event.get('host') == 'second' for event in events))

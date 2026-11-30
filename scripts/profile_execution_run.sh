@@ -251,7 +251,7 @@ def benchmark_journal(directory, size, event_count, status_size, stage_event_cou
     print('Замер на временных данных. Ожидание блокировки, нагрузка Ansible и исходного запуска не измерены.')
 
 
-def report(events, status, cutoff, top=None, library=None):
+def report(events, status, cutoff, timing_events, top=None, library=None):
     actions, resolves, tasks, groups = profile(events)
     print(f"Событий прочитано: {len(events)}. Начатых задач: {len(tasks)}. Задач с результатом: {sum(t['elapsed'] is not None for t in tasks)}")
     print(f"Состояние запуска: {status.get('state', 'неизвестно')}")
@@ -261,6 +261,13 @@ def report(events, status, cutoff, top=None, library=None):
         stage_status = stage['status'] if stage['end'] is not None else 'нет маркера завершения'
         print(f"Длительность этапа библиотеки: {max(0, end - stage['start']):.2f} сек ({stage_status})")
     print(f'Сумма по всем задачам с результатом: {sum(group[0] for group in groups.values()):.2f} сек.')
+    for event in timing_events:
+        timing = re.fullmatch(r'Application event timings: events=(\d+) context_ns=(\d+) lock_ns=(\d+) write_ns=(\d+)',
+                              event.get('safeMessage', ''))
+        if timing:
+            count, context_ns, lock_ns, write_ns = map(int, timing.groups())
+            print(f"{event.get('actionId', '')}: записано событий {count}, контекст {context_ns / 1e9:.6f} с, "
+                  f"ожидание flock {lock_ns / 1e9:.6f} с, запись события и статуса {write_ns / 1e9:.6f} с.")
     if library:
         report_library_gaps(tasks, stage['start'], end)
     unmatched = sum(e.get('eventType') == 'TASK_COMPLETED' for e in events) - sum(t['results'] for t in tasks)
@@ -353,6 +360,9 @@ def main():
     except (OSError, ValueError):
         pass
     journal_event_count = len(events)
+    # An incomplete library can publish timing totals after its task boundary.
+    timing_events = [event for event in events if event.get('eventType') == 'DIAGNOSTIC'
+                     and (not args.library or event.get('actionId') == LIBRARY_ACTION_PREFIX + args.library)]
     if args.library:
         events, boundary = library_events(events, args.library)
     cutoff = max(timestamp(e['timestamp']) for e in events)
@@ -369,7 +379,7 @@ def main():
     if broken:
         print(f'Предупреждение: пропущено неполных/некорректных строк: {broken}')
     top = 10 if args.library and args.top is None else args.top
-    report(events, status, cutoff, top=top, library=args.library)
+    report(events, status, cutoff, timing_events, top=top, library=args.library)
     if args.benchmark_journal:
         benchmark_journal(path.parent, len(raw), journal_event_count, len(json.dumps(status)), len(events))
     return 0

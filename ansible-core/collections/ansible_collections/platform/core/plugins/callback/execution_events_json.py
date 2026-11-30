@@ -43,6 +43,8 @@ class CallbackModule(CallbackBase):
     def __init__(self):
         super(CallbackModule, self).__init__()
         self._starts = {}
+        self._library_action = None
+        self._timings = None
 
     def _context(self, task=None):
         context = {
@@ -131,6 +133,12 @@ class CallbackModule(CallbackBase):
         task_uuid = self._uuid(task)
         no_log = self._no_log(task, result)
         try:
+            elapsed = self._elapsed(task_uuid) if event_type == "TASK_COMPLETED" else None
+            if self._timings is not None:
+                started = time.monotonic_ns()
+            context = self._context(task)
+            if self._timings is not None:
+                self._timings['context'] += time.monotonic_ns() - started
             self._journal().task_event(
                 event_type,
                 status,
@@ -138,11 +146,12 @@ class CallbackModule(CallbackBase):
                 host=self._host(result) if result is not None else "",
                 role=self._role(task),
                 name=self._name(task, no_log),
-                elapsed_milliseconds=self._elapsed(task_uuid) if event_type == "TASK_COMPLETED" else None,
+                elapsed_milliseconds=elapsed,
+                timings=self._timings,
                 no_log=no_log,
                 failure_result=getattr(result, "_result", {}) if status == "FAILED" else None,
                 task_result=getattr(result, "_result", None),
-                **self._context(task)
+                **context
             )
             # Only the tagged assertion's closed diagnostic grammar is public.
             if (result is not None and not no_log and
@@ -201,6 +210,16 @@ class CallbackModule(CallbackBase):
     def v2_runner_on_skipped(self, result):
         self._emit("TASK_COMPLETED", "SKIPPED", result._task, result)
 
+    def _finish_library_timings(self):
+        if self._timings is None:
+            return
+        totals, action = self._timings, self._library_action
+        self._timings = self._library_action = None
+        message = ('Application event timings: events={events} context_ns={context} '
+                   'lock_ns={lock} write_ns={write}').format(**totals)
+        self._journal().event('DIAGNOSTIC', 'SUCCESS', message,
+                              **dict(self._context(), actionId=action))
+
     def _application_progress(self, result, payload):
         task = result._task
         if (not self._run_id() or self._no_log(task, result) or
@@ -217,6 +236,11 @@ class CallbackModule(CallbackBase):
                 state not in ('started', 'completed')):
             return
         try:
+            if identity.startswith('applications:library:'):
+                self._finish_library_timings()
+                if state == 'started':
+                    self._library_action = identity
+                    self._timings = dict(events=0, context=0, lock=0, write=0)
             self._journal().event('ACTION_STARTED' if state == 'started' else 'ACTION_COMPLETED',
                                   'RUNNING' if state == 'started' else 'SUCCESS',
                                   'Application progress step ' + state,
@@ -238,6 +262,10 @@ class CallbackModule(CallbackBase):
         self.v2_runner_on_failed(result)
 
     def v2_playbook_on_stats(self, stats):
+        try:
+            self._finish_library_timings()
+        except Exception:
+            self._journal().mark_task_observability_degraded('TASK_EVENT_WRITE_FAILED')
         if os.environ.get('PLATFORM_EXECUTION_VERIFY_EVIDENCE') != '1':
             return
         try:

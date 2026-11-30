@@ -14,6 +14,7 @@ import re
 import stat
 import tempfile
 import errno
+import time
 from datetime import datetime, timezone
 
 
@@ -236,7 +237,7 @@ class Journal(object):
         finally:
             os.close(descriptor)
 
-    def event_lock(self):
+    def event_lock(self, timings=None):
         if not os.path.isdir(self.directory) or os.path.islink(self.directory):
             raise LifecycleError("RUN_JOURNAL_INVALID")
         flags = os.O_CREAT | os.O_RDWR
@@ -248,7 +249,11 @@ class Journal(object):
             os.close(descriptor)
             raise LifecycleError("RUN_JOURNAL_OWNERSHIP_INVALID")
         os.fchmod(descriptor, 0o600)
+        if timings is not None:
+            started = time.monotonic_ns()
         fcntl.flock(descriptor, fcntl.LOCK_EX)
+        if timings is not None:
+            timings['lock'] += time.monotonic_ns() - started
         return descriptor
 
     def initialize(self, metadata):
@@ -372,8 +377,8 @@ class Journal(object):
         finally:
             os.close(event_lock)
 
-    def task_event(self, event_type, status, task_uuid, host="", role="", name="", elapsed_milliseconds=None, no_log=False, failure_result=None, task_result=None, **context):
-        event_lock = self.event_lock()
+    def task_event(self, event_type, status, task_uuid, host="", role="", name="", elapsed_milliseconds=None, no_log=False, failure_result=None, task_result=None, timings=None, **context):
+        event_lock = self.event_lock(timings)
         try:
             validate_task_journal_ownership(self)
             current = self.status()
@@ -418,7 +423,12 @@ class Journal(object):
             if status == "FAILED":
                 from execution_task_error import safe_task_error
                 event["error"] = safe_task_error(failure_result, no_log)
+            if timings is not None:
+                started = time.monotonic_ns()
             committed = self._append_event_locked(current, event, previous_sequence=sequence)
+            if timings is not None:
+                timings['write'] += time.monotonic_ns() - started
+                timings['events'] += 1
             if truncated:
                 _write(self.task_failure_reported_path, {"reported": True})
             return committed

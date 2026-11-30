@@ -35,10 +35,11 @@ class ConfigTreeQATest(unittest.TestCase):
                 "archiveChecksums": {"themes": checksum},
                 "configs": [],
                 "directoryConfigs": [{"destination": "providers", "members": [{"destination": "providers/provider.jar"}],
-                                      "subdirectories": [], "directory_mode": "0755"}],
+                                      "subdirectories": ["providers/nested"], "directory_mode": "0750"}],
                 "archiveConfigs": [{"destination": "themes", "path": str(archive)}],
             }
             placement_tasks = yaml.safe_load((TASKS / "apply_instance.yml").read_text(encoding="utf-8"))[:2]
+            self.assertEqual(1, sum("platform.core.application_identity_files" in task for task in placement_tasks))
             play = [{"hosts": "localhost", "connection": "local", "gather_facts": False,
                      "vars": {"application_runtime_job": job,
                               "application_archive": {"destination": "themes", "path": str(archive)}},
@@ -56,6 +57,8 @@ class ConfigTreeQATest(unittest.TestCase):
                 return result.stdout
 
             run()
+            for path in ("providers", "providers/nested"):
+                self.assertEqual(0o750, (instance / "config" / path).stat().st_mode & 0o777)
             self.assertEqual(b"provider-v1", provider_dest.read_bytes())
             self.assertEqual(b"theme-v1", archive_dest.read_bytes())
             self.assertIn("changed=0", run())
