@@ -151,28 +151,48 @@ def document_fields(args):
     return dict(changed=False, fields=fields, generated=generated)
 
 
+def prepare_job_documents(job, args, request, states, values, generated, reuse=False):
+    provider_id = job['providerId']
+    provider = args['providers'][provider_id]
+    for document in job['documents']:
+        path = document['mount'] + '/' + document['document']
+        key = provider_id + ':' + path
+        if reuse and key in states:
+            state = dict(states[key], reused=True)
+        else:
+            state = request('GET', document['mount'] + '/data/' + document['document'])
+            if state['status'] not in (200, 404):
+                raise VaultOperationError('APPLICATION_VAULT_DOCUMENT_READ_FAILED', state['status'])
+        delta(state, {}, document['owner'])
+        resolved = document_fields(dict(document=document, current=state, provider=provider,
+                                        secret_root=args['secret_root'], secret_files=args['secret_files']))
+        if not reuse:
+            delta(state, resolved['fields'], document['owner'])
+        states[key], values[key] = state, resolved['fields']
+        generated.update(resolved['generated'])
+
+
+def document_facts(states, values, generated):
+    return dict(platform_application_vault_documents=states, platform_application_vault_values=values,
+                platform_application_generated_values=generated)
+
+
+def preflight_documents(args, request_factory):
+    states, values, generated = {}, {}, {}
+    for job in args['jobs']:
+        request = request_factory(job['providerId'], args['providers'][job['providerId']])
+        prepare_job_documents(job, args, request, states, values, generated)
+    return dict(changed=False, prepared=document_facts(states, values, generated))
+
+
 def reconcile_ready_instances(args, request_factory):
     states, values = dict(args['states']), dict(args['values'])
     generated, identities = dict(args['generated']), dict(args['identities'])
     changed = False
     for job in args['jobs']:
         provider_id = job['providerId']
-        provider = args['providers'][provider_id]
-        request = request_factory(provider_id, provider)
-        for document in job['documents']:
-            path = document['mount'] + '/' + document['document']
-            key = provider_id + ':' + path
-            if key in states:
-                state = dict(states[key], reused=True)
-            else:
-                state = request('GET', document['mount'] + '/data/' + document['document'])
-                if state['status'] not in (200, 404):
-                    raise ValueError('APPLICATION_VAULT_DOCUMENT_READ_FAILED')
-            delta(state, {}, document['owner'])
-            resolved = document_fields(dict(document=document, current=state, provider=provider,
-                                           secret_root=args['secret_root'], secret_files=args['secret_files']))
-            states[key], values[key] = state, resolved['fields']
-            generated.update(resolved['generated'])
+        request = request_factory(provider_id, args['providers'][provider_id])
+        prepare_job_documents(job, args, request, states, values, generated, reuse=True)
 
         identity, owner = job['identity'], job['owner']
         current = [request('GET', 'sys/policies/acl/' + identity),
@@ -192,10 +212,8 @@ def reconcile_ready_instances(args, request_factory):
         changed |= result['changed']
         identities[job['libraryId'] + '/' + job['instanceId']] = dict(
             roleId=result['role_id'], providerId=provider_id)
-    return dict(changed=changed, ansible_facts=dict(
-        platform_application_vault_documents=states, platform_application_vault_values=values,
-        platform_application_generated_values=generated, platform_application_vault_identities=identities),
-        _ansible_facts_cacheable=False)
+    return dict(changed=changed, prepared=dict(document_facts(states, values, generated),
+        platform_application_vault_identities=identities))
 
 
 class ActionModule(ActionBase):
@@ -205,7 +223,7 @@ class ActionModule(ActionBase):
         values = task_vars or {}
         args = self._task.args
         try:
-            if args.get('operation') in ('documents', 'identity', 'ready_instances'):
+            if args.get('operation') in ('documents', 'identity', 'ready_instances', 'preflight_documents'):
                 if getattr(self._task, 'check_mode', False):
                     return dict(changed=False, skipped=True)
                 protected_secret_files({}, [], args['secret_root'])
@@ -234,6 +252,8 @@ class ActionModule(ActionBase):
 
                 if args['operation'] == 'ready_instances':
                     return reconcile_ready_instances(args, lambda key, provider: partial(request, key, provider))
+                if args['operation'] == 'preflight_documents':
+                    return preflight_documents(args, lambda key, provider: partial(request, key, provider))
                 bound_request = partial(request, args['provider_id'], args['provider'])
                 if args['operation'] == 'documents':
                     return dict(changed=reconcile_documents(args['documents'], args['provider_id'],

@@ -96,23 +96,11 @@
         loop_var: application_registry_group
       no_log: true
     - name: Запись неизменяемого контекста предварительной проверки размещений узла
-      platform.core.application_preflight_facts:
-        operation: placements
-      when:
-        - application_host_jobs | length > 0
-        - application_host_jobs | length > _application_preflight_native | length
-      no_log: true
-    - name: Проверка размещений с динамическими шаблонами
       ansible.builtin.include_role:
         name: platform.core.application_runtime
-        tasks_from: preflight
-      vars:
-        application_preflight_mode: native
-        application_runtime_defer_archive_verification: true
-        application_runtime_job: "{{ _application_preflight_job }}"
-      loop: "{{ _application_preflight_native }}"
-      loop_control:
-        loop_var: application_preflight_index
+        tasks_from: preflight_render
+      run_once: true
+      no_log: true
     - name: Сбор результатов предварительной проверки размещений узла
       platform.core.application_preflight_facts:
         operation: publish

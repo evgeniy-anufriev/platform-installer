@@ -44,12 +44,20 @@
           {%- endfor -%}
           {{ keys }}
       no_log: true
-    - name: "Проверка секретов библиотеки и экземпляров приложения до внесения изменений"
-      ansible.builtin.include_role:
-        name: platform.vault.application_provider
-        tasks_from: preflight
-      vars:
-        application_vault_check_identity: false
-      loop: "{{ application_vault_inputs.libraryJobs + application_vault_inputs.instanceJobs }}"
-      loop_control:
-        loop_var: platform_vault_application_job
+    - name: Пакетная проверка документов Vault до внесения изменений
+      platform.vault.application_document:
+        operation: preflight_documents
+        jobs: "{{ application_vault_inputs.libraryJobs + application_vault_inputs.instanceJobs }}"
+        providers: "{{ platform_application_vault_runtime }}"
+        secret_root: "{{ platform_application_secret_root }}"
+        secret_files: "{{ platform_application_secret_files | combine(platform_application_credential_files | default({})) }}"
+      register: application_vault_preflight
+      when: application_vault_inputs.libraryJobs or application_vault_inputs.instanceJobs
+      no_log: true
+    - name: Сохранение результатов пакетной проверки документов Vault
+      ansible.builtin.set_fact:
+        platform_application_vault_documents: "{{ application_vault_preflight.prepared.platform_application_vault_documents }}"
+        platform_application_vault_values: "{{ application_vault_preflight.prepared.platform_application_vault_values }}"
+        platform_application_generated_values: "{{ application_vault_preflight.prepared.platform_application_generated_values }}"
+      when: application_vault_preflight.prepared is defined
+      no_log: true

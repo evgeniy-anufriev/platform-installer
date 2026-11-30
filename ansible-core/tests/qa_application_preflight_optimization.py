@@ -95,6 +95,78 @@ class SourceFileTests(unittest.TestCase):
 
 
 class NativePreflightOptimizationTests(unittest.TestCase):
+    def test_render_phases_publish_cross_host_facts_in_placement_order(self):
+        stage = yaml.safe_load((ROOT / 'ansible-core/playbooks/applications/stages/preflight.yml').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            docker = root / 'docker'
+            docker.write_text('#!/bin/sh\ncase "$1 $2" in\n'
+                              "'info --format') echo '{\"OSType\":\"linux\",\"Architecture\":\"x86_64\","
+                              "\"SecurityOptions\":[\"rootless\"],\"Swarm\":{\"LocalNodeState\":\"inactive\"}}';;\n"
+                              "'compose version') echo 2.0;;\n'container ls') exit 0;;\n*) exit 2;;\nesac\n")
+            docker.chmod(0o700)
+            peer = "hostvars['node2' if inventory_hostname == 'node1' else 'node1']"
+            config, compose, base = (root / name for name in ('config.j2', 'compose.j2', 'base.j2'))
+            config.write_text("{{ " + peer + ".application_instance_id }}")
+            compose.write_text("{% include 'body.j2' %}")
+            (root / 'body.j2').write_text("{{ " + peer + ".application_config_digest }}")
+            base.write_text('shared')
+            agent = (ROOT / 'examples/sdku/application-packages/alarm-view-service/1.0.0/roles'
+                     / 'application_alarm-view-service/templates/agent.hcl.j2')
+            vault = dict(endpoint_url='https://vault.example:8200', ca_container_path='/ca.pem',
+                         auth_mount='auth/approle', role_id_container_path='/role-id', env_templates=[])
+            jobs, instances, expected = [], {}, {}
+            for host, other in (('node1', 'node2'), ('node2', 'node1')):
+                expected[host] = []
+                for index in range(2):
+                    name, peer_name = f'app-{host}-{index}', f'app-{other}-{index}'
+                    instances[name] = dict(identityEnvironment={}, connections={})
+                    jobs.append(dict(hostId=host, account=pwd.getpwuid(os.getuid()).pw_name,
+                                     projectId='fixture', libraryId='fixture', applicationName=name, instanceId=name,
+                                     inherited={}, commonDefaults={}, settings=dict(image='test', command=[]),
+                                     placement=dict(runtimeDirectory=str(root / host), runtimePath=name,
+                                                    containerName=name, composeProject=name),
+                                     authority=dict(apiVersion='platform.installer/artifact-source-authority/v1alpha2',
+                                                    kind='ArtifactSourceAuthority', sourcePolicy='REPOSITORY_THEN_OFFLINE',
+                                                    requirement=dict(artifactType='container-image',
+                                                                     platform=dict(os='linux', architecture='amd64')),
+                                                    repository={}, offlineBundle=dict(ref='fixture.tar')),
+                                     configs=[dict(template='config.j2', path=str(config), destination='config.txt')],
+                                     directoryConfigs=[], archiveConfigs=[], vault=vault, agentTemplate=str(agent),
+                                     appTemplate=str(compose), baseTemplate=str(base), baseFilename='base.yml',
+                                     baseService='base', envSource=None))
+                    expected[host].append(peer_name)
+            prepare = {'ansible.builtin.set_fact': dict(application_runtime_inputs=dict(jobs=jobs),
+                application_snapshot=dict(snapshot=dict(applicationLibraries=dict(
+                    libraries=dict(fixture=dict(instances=instances, connections={}))))))}
+            checks = {'ansible.builtin.assert': {'that': [
+                'platform_application_preflight_jobs | map(attribute="configContents.0.content") | list == expected[inventory_hostname]',
+                'platform_application_preflight_jobs | map(attribute="composeContent") | map("trim") | list == '
+                '(hostvars[peer].platform_application_preflight_jobs | map(attribute="configDigest") | list)',
+            ]}}
+            digests = {'ansible.builtin.assert': {'that': [
+                'item.configDigest == ([(config_pairs | to_json(separators=[",", ":"]) | hash("sha256")), '
+                '(item.agentContent | hash("sha256"))] | to_json | hash("sha256"))',
+            ]}, 'vars': {'config_pairs': '{{ [["config.txt", item.configContents[0].sha256]] }}'},
+                'loop': '{{ platform_application_preflight_jobs }}', 'no_log': True}
+            inventory = root / 'inventory.yml'
+            inventory.write_text(yaml.safe_dump({'platform_targets': {'hosts': {'node1': {}, 'node2': {}}}}))
+            play = root / 'play.yml'
+            play.write_text(yaml.safe_dump([
+                dict(hosts='localhost', connection='local', gather_facts=False,
+                     tasks=[prepare, stage[1]['tasks'][-1]]),
+                dict(hosts='platform_targets', connection='local', gather_facts=False, become=False,
+                     vars=dict(expected=expected, application_observe_paths_only=True,
+                               peer="{{ 'node2' if inventory_hostname == 'node1' else 'node1' }}"),
+                     environment={'PATH': str(root) + ':' + os.environ['PATH']}, tasks=stage[2]['tasks']+[checks, digests]),
+            ]))
+            result = subprocess.run(['ansible-playbook', '-i', str(inventory), str(play)], env=dict(os.environ,
+                ANSIBLE_CONFIG=str(ROOT / 'ansible-core/ansible.cfg'),
+                ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')),
+                capture_output=True, text=True, timeout=90)
+            self.assertEqual(0, result.returncode, (result.stdout + result.stderr)[-3500:])
+            self.assertEqual(1, result.stdout.count('Фазовый рендеринг размещений всех узлов'))
+
     def run_play(self, directory, tasks, variables=None, check=False, inventory='localhost,', environment=None):
         play = Path(directory) / 'play.yml'
         play.write_text(yaml.safe_dump([dict(hosts='all', connection='local', gather_facts=False,
@@ -224,7 +296,6 @@ class NativePreflightOptimizationTests(unittest.TestCase):
                     {'application': 0, 'shared': 1, 'different-contexts': 2, 'foreign-marker': 0,
                      'assets-registry': 1, 'dynamic-hostvars': 1, 'mixed-registry': 1}[mode]),
                 '_application_shared_env | length == 1',
-                '_application_preflight_native == ' + {'dynamic-hostvars': '[0, 1]', 'mixed-registry': '[0]'}.get(mode, '[]'),
                 'platform_application_preflight_jobs[0].dockerEnvironment.DOCKER_CONFIG == ' +
                 ('registry_config' if mode == 'application' else 'platform_application_preflight_jobs[0].home ~ "/.docker"'),
             ]}, 'no_log': True}]
@@ -261,9 +332,9 @@ class NativePreflightOptimizationTests(unittest.TestCase):
             self.assertEqual(1, result.stdout.count('Чтение уникальных исходных файлов'))
             self.assertEqual(1, result.stdout.count(
                 'Запись неизменяемого контекста предварительной проверки размещений узла'))
-            self.assertEqual({'dynamic-hostvars': 2, 'mixed-registry': 1}.get(mode, 0),
-                             result.stdout.count(
-                                 'Запись неизменяемого контекста предварительной проверки размещения приложения'))
+            self.assertEqual(1, result.stdout.count('Фазовый рендеринг размещений всех узлов'))
+            self.assertNotIn('Запись неизменяемого контекста предварительной проверки размещения приложения',
+                             result.stdout)
             if mode not in ('dynamic-hostvars', 'assets-registry', 'mixed-registry'):
                 self.assertNotIn('Предварительная проверка выбранного реестра', result.stdout)
                 self.assertNotIn('Чтение объявленных исходных файлов', result.stdout)

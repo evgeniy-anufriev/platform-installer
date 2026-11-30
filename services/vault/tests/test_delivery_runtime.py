@@ -224,13 +224,17 @@ class VaultDeliveryRuntimeTests(unittest.TestCase):
                 play = root / 'probe.yml'
                 preflight_play = yaml.safe_load((DELIVERY.parents[1] / 'stages/vault-preflight.yml').read_text())[0]
                 preflight_task = next(task for task in preflight_play['tasks']
-                                      if task.get('ansible.builtin.include_role', {}).get('tasks_from') == 'preflight')
+                                      if task.get('platform.vault.application_document', {}).get('operation') == 'preflight_documents')
+                publish_preflight = next(task for task in preflight_play['tasks']
+                                         if 'platform_application_vault_documents' in task.get('ansible.builtin.set_fact', {})
+                                         and 'application_vault_preflight' in str(task['ansible.builtin.set_fact']))
                 prepare_network_keys = next(task for task in preflight_play['tasks']
                                             if 'platform_application_vault_network_keys' in task.get('ansible.builtin.set_fact', {}))
                 initial_tasks = [
                     {'ansible.builtin.set_fact': facts},
                     prepare_network_keys,
                     preflight_task,
+                    publish_preflight,
                 ]
                 if grouped_sources:
                     sources = [dict(providerId='p', mount='secret', document='external',
@@ -244,7 +248,11 @@ class VaultDeliveryRuntimeTests(unittest.TestCase):
                     dict(hosts='localhost', gather_facts=False, tasks=initial_tasks),
                     dict(hosts='coordinator', gather_facts=False,
                          environment={'PATH': str(bin_dir) + ':' + os.environ['PATH']},
-                         tasks=[{'ansible.builtin.include_tasks': str(DELIVERY)}])], sort_keys=False))
+                         tasks=[{'ansible.builtin.include_tasks': str(DELIVERY)},
+                                {'ansible.builtin.assert': {'that': [
+                                    "'lib/first' in hostvars['localhost'].platform_application_vault_identities",
+                                    "'lib/second' in hostvars['localhost'].platform_application_vault_identities",
+                                ]}, 'no_log': True}])], sort_keys=False))
                 inventory = root / 'inventory.yml'
                 inventory.write_text(yaml.safe_dump({'all': {'hosts': {
                     'localhost': {'ansible_connection': 'local'}, 'coordinator': {'ansible_connection': 'local'}}}}))
@@ -257,6 +265,7 @@ class VaultDeliveryRuntimeTests(unittest.TestCase):
                                      (result.stdout + result.stderr)[-3000:])
                     self.assertNotIn('fixture-password', result.stdout + result.stderr)
                     if batch:
+                        self.assertEqual(1, result.stdout.count('TASK [Пакетная проверка документов Vault до внесения изменений]'))
                         self.assertEqual(1, result.stdout.count(
                             'TASK [platform.vault.application_provider : Согласование всех готовых экземпляров с контролем владельца и CAS]'))
                 if foreign:

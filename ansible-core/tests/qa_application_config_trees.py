@@ -38,8 +38,7 @@ class ConfigTreeQATest(unittest.TestCase):
                                       "subdirectories": [], "directory_mode": "0755"}],
                 "archiveConfigs": [{"destination": "themes", "path": str(archive)}],
             }
-            placement_tasks = yaml.safe_load((TASKS / "apply_instance.yml").read_text(encoding="utf-8"))[:5]
-            placement_tasks[-1]["ansible.builtin.include_tasks"] = str(TASKS / "apply_directory.yml")
+            placement_tasks = yaml.safe_load((TASKS / "apply_instance.yml").read_text(encoding="utf-8"))[:2]
             play = [{"hosts": "localhost", "connection": "local", "gather_facts": False,
                      "vars": {"application_runtime_job": job,
                               "application_archive": {"destination": "themes", "path": str(archive)}},
@@ -60,9 +59,13 @@ class ConfigTreeQATest(unittest.TestCase):
             self.assertEqual(b"provider-v1", provider_dest.read_bytes())
             self.assertEqual(b"theme-v1", archive_dest.read_bytes())
             self.assertIn("changed=0", run())
-            (instance / "config/providers/stale.jar").write_bytes(b"stale")
+            stale = instance / "config/providers/stale.jar"
+            stale.write_bytes(b"stale")
+            (instance / "config/providers/stale-link").symlink_to(archive_dest)
             run()
-            self.assertFalse((instance / "config/providers/stale.jar").exists())
+            self.assertFalse(stale.exists())
+            self.assertFalse((instance / "config/providers/stale-link").is_symlink())
+            self.assertEqual(b"theme-v1", archive_dest.read_bytes())
             self.assertIn("changed=0", run())
             backup = instance / ("config/.archive-previous-" + hashlib.sha256(b"themes").hexdigest())
             (instance / "config/themes").rename(backup)

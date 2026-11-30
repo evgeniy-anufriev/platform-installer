@@ -1,0 +1,12 @@
+---
+- name: Фазовый рендеринг размещений всех узлов
+  platform.core.application_preflight_facts:
+    operation: placements
+  delegate_to: localhost
+  delegate_facts: true
+  become: false
+  run_once: true
+  vars:
+    application_preflight_mode: native
+    application_runtime_defer_archive_verification: true
+  no_log: true

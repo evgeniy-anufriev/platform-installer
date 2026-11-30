@@ -46,9 +46,68 @@
       ansible.builtin.set_fact:
         application_library_changed_paths: "{{ application_shared_compose_files.results | selectattr('changed') | map(attribute='dest') | list }}"
       no_log: true
-    - name: Подготовка и проверка каждого приложения в отдельном проекте Compose
+    - name: Выбор размещений для пакетной подготовки на узле
+      ansible.builtin.set_fact:
+        application_bulk_jobs: >-
+          {{ application_library_jobs | selectattr('archiveConfigs', 'equalto', []) |
+             rejectattr('instanceId', 'in', application_pending_instance_ids) | list }}
+      vars:
+        application_pending_instance_ids: >-
+          {{ application_library_pending_instances | select('match', '^' ~ (application_library_id | regex_escape) ~ '/') |
+             map('regex_replace', '^[^/]+/', '') | list }}
+      no_log: true
+    - name: Пакетная подготовка файлов размещений на узле
+      platform.core.application_identity_files:
+        prepare_instances: "{{ preparation_jobs }}"
+      vars:
+        preparation_jobs: >-
+          {%- set rows = [] -%}
+          {%- for job in item.1 -%}
+          {%- set values = job | dict2items |
+            selectattr('key', 'in', ['account', 'instancePath', 'instanceId', 'libraryId', 'projectId', 'hostId',
+              'archiveConfigs', 'configs', 'directoryConfigs', 'configContents', 'composeContent', 'agentTemplate', 'pkiPlans']) | items2dict -%}
+          {%- if job.agentTemplate or job.pkiPlans | default([]) -%}
+          {%- set identity = {'account': job.account, 'instance_path': job.instancePath,
+            'user': job.settings.user | default('0:0'), 'agent_required': false,
+            'pki_plans': job.pkiPlans | default([])} -%}
+          {%- if job.agentTemplate -%}
+          {%- set _ = identity.update({'agent_required': true, 'agent': job.agentContent,
+            'role_id': hostvars['localhost'].platform_application_vault_identities[job.libraryId ~ '/' ~ job.instanceId].roleId,
+            'ca': hostvars['localhost'].platform_application_vault_runtime[job.vault.providerId].ca}) -%}
+          {%- endif -%}
+          {%- set _ = values.update({'identity_inputs': identity}) -%}
+          {%- endif -%}
+          {%- set _ = rows.append(values) -%}
+          {%- endfor -%}
+          {{ rows }}
+      loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+      register: application_bulk_preparation
+      no_log: true
+    - name: Пакетное чтение конфигураций Compose отдельных проектов
+      platform.core.application_docker_batch:
+        compose: >-
+          {%- set rows = [] -%}
+          {%- for job in item.1 -%}
+          {%- set _ = rows.append({'id': job.instanceId, 'argv': job.composeArgv}) -%}
+          {%- endfor -%}
+          {{ rows }}
+      become_user: "{{ item.0 }}"
+      environment: "{{ item.1[0].dockerEnvironment }}"
+      loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+      when: not ansible_check_mode
+      register: application_bulk_compose
+      no_log: true
+    - name: Пакетная проверка Compose и учёт изменений в томах размещений
+      ansible.builtin.set_fact:
+        application_changed_volume_instances: >-
+          {{ (application_changed_volume_instances | default([])) +
+             (application_bulk_jobs | platform.core.application_prepared_volume_changes(
+               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths)) }}
+      when: application_bulk_jobs | length > 0 and not ansible_check_mode
+      no_log: true
+    - name: Подготовка размещений с восстановлением архивов конфигурации
       ansible.builtin.include_tasks: apply_instance.yml
-      loop: "{{ application_library_jobs }}"
+      loop: "{{ application_library_jobs | selectattr('archiveConfigs') | list }}"
       when: >-
         (application_runtime_job.libraryId ~ '/' ~ application_runtime_job.instanceId) not in
         application_library_pending_instances

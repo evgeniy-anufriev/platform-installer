@@ -2,6 +2,7 @@
 import base64
 import copy
 import hashlib
+import json
 import os
 from pathlib import Path
 import pwd
@@ -14,8 +15,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'ansible-core/collections'), str(ROOT / 'services/vault')]
-from ansible_collections.platform.core.plugins.filter.application_runtime import image_delivery_jobs
-from ansible_collections.platform.core.plugins.modules.application_identity_files import write_configs
+from ansible_collections.platform.core.plugins.filter.application_runtime import image_delivery_jobs, prepared_volume_changes
+from ansible_collections.platform.core.plugins.modules.application_identity_files import prepare_instance, reconcile_config_layout, write_configs
 from ansible_collections.platform.vault.plugins.action.application_document import ActionModule as VaultAction, reconcile_documents, reconcile_identity
 
 
@@ -114,6 +115,87 @@ class BatchImageTests(unittest.TestCase):
 
 
 class ConfigurationBatchTests(unittest.TestCase):
+    def test_placement_preparation_is_idempotent_and_checks_owner_before_writing(self):
+        account = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory(dir=account.pw_dir) as directory:
+            root = Path(directory) / 'instance'
+            job = dict(instancePath=str(root), account=account.pw_name, projectId='p', hostId='n',
+                       libraryId='l', instanceId='i', archiveConfigs=[], configs=[], directoryConfigs=[],
+                       configContents=[], composeContent='fixture')
+            self.assertEqual((True, [str(root / 'config')]), prepare_instance(job, {}, {}))
+            self.assertEqual((False, []), prepare_instance(job, {}, {}))
+            self.assertEqual('fixture', (root / 'compose.yml').read_text())
+            self.assertEqual('i', json.loads((root / '.owner.json').read_text())['instance'])
+            with self.assertRaises(ValueError):
+                prepare_instance(dict(job, projectId='foreign', composeContent='changed'), {}, {})
+            self.assertEqual('fixture', (root / 'compose.yml').read_text())
+
+    def test_batch_compose_is_validated_before_recording_only_affected_bind_volumes(self):
+        job = dict(instanceId='a', libraryId='l', projectId='p', hostId='n', instancePath='/managed/a',
+                   configDigest='fixture', configs=[], identityNames=[],
+                   settings=dict(image='qa:test', command=['test']),
+                   placement=dict(composeProject='a', containerName='a'))
+        mount = '/managed/a/config/bound'
+        labels = {'platform.installer.' + key: value for key, value in
+                  dict(project='p', library='l', instance='a', host='n', **{'config-digest': 'fixture'}).items()}
+        service = dict(image='qa:test', container_name='a', command=['test'], labels=labels,
+                       volumes=[dict(type='bind', source=mount)])
+        compose = [dict(configurations={'a': dict(name='a', services={'a': service})})]
+        self.assertEqual([], prepared_volume_changes([job], [dict(changed_paths={'a': ['/other']})], compose, []))
+        self.assertEqual(['l/a'], prepared_volume_changes([job], [dict(changed_paths={'a': [mount]})], compose, []))
+        service['image'] = 'wrong'
+        with self.assertRaisesRegex(ValueError, 'APPLICATION_COMPOSE_IDENTITY_INVALID'):
+            prepared_volume_changes([job], [dict(changed_paths={'a': []})], compose, [])
+
+    def test_layout_reports_cleanup_and_permissions_and_preserves_declared_inputs(self):
+        account = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory(dir=account.pw_dir) as directory:
+            root = Path(directory)
+            config = root / 'config'
+            tree = config / 'providers'
+            tree.mkdir(parents=True)
+            tree.chmod(0o755)
+            (tree / 'nested').mkdir()
+            (tree / 'nested/kept').write_text('declared')
+            stale = tree / 'nested/.stale'
+            stale.write_text('old')
+            outside = root / 'outside'
+            outside.write_text('outside')
+            link = tree / 'stale-link'
+            link.symlink_to(outside)
+            archive = tree / 'archive'
+            archive.mkdir()
+            (archive / 'contents').write_text('archive')
+            layout = dict(files=[], archives=['providers/archive'], directories=[
+                dict(destination='providers', directory_mode='0750', subdirectories=['providers/nested'],
+                     members=[dict(destination='providers/nested/kept')])])
+            expected = {str(path) for path in (config, tree, tree / 'nested', stale, link)}
+            self.assertEqual(expected, set(reconcile_config_layout(account.pw_name, directory, layout, True)))
+            self.assertTrue(stale.exists())
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(0o755, tree.stat().st_mode & 0o777)
+            self.assertEqual(expected, set(reconcile_config_layout(account.pw_name, directory, layout)))
+            self.assertFalse(stale.exists())
+            self.assertFalse(link.is_symlink())
+            self.assertEqual('outside', outside.read_text())
+            self.assertEqual('archive', (archive / 'contents').read_text())
+            self.assertEqual([], reconcile_config_layout(account.pw_name, directory, layout))
+
+    def test_layout_rejects_traversal_and_declared_directory_symlink(self):
+        account = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory(dir=account.pw_dir) as directory:
+            root = Path(directory)
+            (root / 'config').mkdir(mode=0o700)
+            (root / 'outside').mkdir()
+            (root / 'outside/keep').write_text('outside')
+            (root / 'config/providers').symlink_to(root / 'outside')
+            for destination, error in (('../outside', ValueError), ('providers', OSError)):
+                layout = dict(files=[], archives=[], directories=[
+                    dict(destination=destination, subdirectories=[], members=[])])
+                with self.subTest(destination=destination), self.assertRaises(error):
+                    reconcile_config_layout(account.pw_name, directory, layout)
+            self.assertEqual('outside', (root / 'outside/keep').read_text())
+
     def test_exact_binary_bytes_modes_noop_and_repair(self):
         account = pwd.getpwuid(os.geteuid())
         with tempfile.TemporaryDirectory(dir=account.pw_dir) as directory:

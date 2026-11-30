@@ -30,6 +30,14 @@
         token_max_ttl: "{{ platform_vault_application_token_max_ttl }}"
       register: application_vault_ready_result
       no_log: true
+    - name: Публикация RoleID и состояния документов готовых потребителей в контексте операции
+      ansible.builtin.set_fact:
+        platform_application_vault_documents: "{{ application_vault_ready_result.prepared.platform_application_vault_documents }}"
+        platform_application_vault_values: "{{ application_vault_ready_result.prepared.platform_application_vault_values }}"
+        platform_application_generated_values: "{{ application_vault_ready_result.prepared.platform_application_generated_values }}"
+        platform_application_vault_identities: "{{ application_vault_ready_result.prepared.platform_application_vault_identities }}"
+      when: application_vault_ready_result.prepared is defined
+      no_log: true
   rescue:
     - name: "Ошибка пакетной доставки Vault (HTTP {{ application_vault_ready_result.http_status | default(-1) | int }}, {{ application_vault_ready_result.category | default('module') }})"
       ansible.builtin.fail:

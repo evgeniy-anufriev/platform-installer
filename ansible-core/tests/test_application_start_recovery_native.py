@@ -106,7 +106,7 @@ p=pathlib.Path(os.environ['PROBE_DIR']); a=sys.argv[1:]
 with (p/'calls').open('a') as f:f.write(json.dumps(a)+'\\n')
 recreated=(p/'recreated').exists()
 if a[:2]==['container','inspect']:
- print(json.dumps([{'Id':'new' if recreated else 'old','Image':'sha256:probe','Config':{'Labels':{'platform.installer.project':'p','platform.installer.library':'l','platform.installer.instance':'app','platform.installer.host':'h'}},'State':{'Running':True,'StartedAt':'start'}}]))
+ print(json.dumps([{'Id':'new' if recreated else 'old','Image':'sha256:probe','Config':{'Labels':{'platform.installer.project':'p','platform.installer.library':'l','platform.installer.instance':'app','platform.installer.host':'localhost'}},'State':{'Running':True,'StartedAt':'start'}}]))
 elif a[:2]==['compose','up']:
  if '--force-recreate' in a:
   if os.environ['PROBE_MODE']=='fail':sys.exit(2)
@@ -121,7 +121,7 @@ else:sys.exit(3)
                            dockerEnvironment=dict(PATH=str(work)+':'+os.environ['PATH'],
                                                   PROBE_DIR=str(work), PROBE_MODE=mode),
                            composeArgv=['docker', 'compose'], instanceId='app', projectId='p',
-                           libraryId='l', hostId='h', instancePath=str(work),
+                           libraryId='l', hostId='localhost', instancePath=str(work),
                            placement=dict(containerName='app-h'),
                            authority=dict(requirement=dict(imageId='sha256:probe')),
                            settings=dict(readiness=dict(mode='container', retries=1, delay=0)))

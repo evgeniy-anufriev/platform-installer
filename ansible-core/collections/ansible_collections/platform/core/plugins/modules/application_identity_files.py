@@ -3,11 +3,13 @@
 import os
 import base64
 import hashlib
+import json
 import pwd
 import re
 import secrets
 import stat
 import tempfile
+from contextlib import ExitStack, contextmanager
 from ansible.module_utils.basic import AnsibleModule
 
 
@@ -36,13 +38,13 @@ def custody(path, owners, directory=False):
     return info
 
 
-def write(path, content, uid, gid):
+def write(path, content, uid, gid, exact_mode=False):
     if os.path.lexists(path):
         info = custody(path, {uid})
-        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+        if not stat.S_ISREG(info.st_mode) or (not exact_mode and info.st_mode & 0o077):
             raise ValueError()
         with open(path, 'rb') as stream:
-            if stream.read() == content:
+            if stream.read() == content and (not exact_mode or stat.S_IMODE(info.st_mode) == 0o600):
                 return False
     fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
     try:
@@ -57,6 +59,136 @@ def write(path, content, uid, gid):
         if os.path.exists(temporary):
             os.unlink(temporary)
     return True
+
+
+def relative_parts(path):
+    if not isinstance(path, str) or '\x00' in path or any(part in ('', '.', '..') for part in path.split('/')):
+        raise ValueError()
+    return tuple(path.split('/'))
+
+
+@contextmanager
+def open_directory(parent, name):
+    descriptor = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    try:
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def prune_config(parent, prefix, allowed, opaque, check_mode, changed):
+    with os.scandir(parent) as entries:
+        for entry in entries:
+            path = prefix + (entry.name,)
+            if path in allowed:
+                if entry.is_dir(follow_symlinks=False) and path not in opaque:
+                    with open_directory(parent, entry.name) as child:
+                        prune_config(child, path, allowed, opaque, check_mode, changed)
+                continue
+            changed.append(path)
+            if check_mode:
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                with open_directory(parent, entry.name) as child:
+                    if os.fstat(child).st_dev != os.fstat(parent).st_dev:
+                        raise ValueError()
+                    prune_config(child, path, (), (), False, changed)
+                os.rmdir(entry.name, dir_fd=parent)
+            else:
+                os.unlink(entry.name, dir_fd=parent)
+
+
+def reconcile_config_layout(account_name, root, layout, check_mode=False):
+    account = pwd.getpwnam(account_name)
+    if not isinstance(root, str) or not root.startswith('/'):
+        raise ValueError()
+    parts = relative_parts(root[1:])
+    modes, scopes = {(): 0o700}, set()
+    archives = {relative_parts(path) for path in layout['archives']}
+    files = {relative_parts(path) for path in layout['files']}
+    for path in sorted(files | archives):
+        modes[path[:-1]] = 0o700
+    for directory in layout['directories']:
+        path = relative_parts(directory['destination'])
+        scopes.add(path)
+        mode = int(directory.get('directory_mode', '0755'), 8)
+        if mode not in (0o700, 0o750, 0o755):
+            raise ValueError()
+        for relative in directory['subdirectories']:
+            child = relative_parts(relative)
+            if len(child) <= len(path) or child[:len(path)] != path:
+                raise ValueError()
+            modes[child] = mode
+        modes[path] = mode
+        for member in directory['members']:
+            child = relative_parts(member['destination'])
+            if len(child) <= len(path) or child[:len(path)] != path:
+                raise ValueError()
+            files.add(child)
+            for length in range(len(path) + 1, len(child)):
+                modes.setdefault(child[:length], mode)
+    for path in list(modes):
+        for length in range(1, len(path)):
+            modes.setdefault(path[:length], None)
+    if (archives | files) & modes.keys() or archives & files:
+        raise ValueError()
+    allowed = modes.keys() | files | archives
+    children = {}
+    config = parts + ('config',)
+    for relative, mode in modes.items():
+        path = config + relative
+        for length in range(1, len(path) + 1):
+            children.setdefault(path[:length - 1], {}).setdefault(path[length - 1], None)
+        children[path[:-1]][path[-1]] = mode
+    changed, removed = [], []
+
+    def reconcile(parent, path, name, mode):
+        owned = len(path) >= len(parts)
+        try:
+            info = None if parent is None else os.stat(name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            info = None
+        if info is None:
+            if not owned:
+                raise ValueError()
+            if check_mode:
+                if len(path) >= len(config):
+                    changed.append('/' + '/'.join(path))
+                for child, child_mode in children.get(path, {}).items():
+                    reconcile(None, path + (child,), child, child_mode)
+                return
+            os.mkdir(name, 0o700, dir_fd=parent)
+        with open_directory(parent, name) as descriptor:
+            current = os.fstat(descriptor)
+            if owned:
+                if info is None:
+                    os.fchown(descriptor, account.pw_uid, -1)
+                elif current.st_uid != account.pw_uid or (mode is None and current.st_mode & 0o022):
+                    raise ValueError()
+                if mode is not None and stat.S_IMODE(current.st_mode) != mode and not check_mode:
+                    os.fchmod(descriptor, mode)
+                if len(path) >= len(config) and (info is None or
+                        mode is not None and stat.S_IMODE(current.st_mode) != mode):
+                    changed.append('/' + '/'.join(path))
+            for child, child_mode in children.get(path, {}).items():
+                reconcile(descriptor, path + (child,), child, child_mode)
+
+    with open_directory(None, '/') as parent:
+        reconcile(parent, parts[:1], parts[0], None)
+        for scope in sorted(scopes):
+            if any(scope[:length] in scopes for length in range(1, len(scope))):
+                continue
+            with ExitStack() as directories:
+                descriptor = parent
+                try:
+                    for name in config + scope:
+                        descriptor = directories.enter_context(open_directory(descriptor, name))
+                except FileNotFoundError:
+                    if check_mode:
+                        continue
+                    raise
+                prune_config(descriptor, scope, allowed, files | archives, check_mode, removed)
+    return sorted(changed + [root + '/config/' + '/'.join(path) for path in removed])
 
 
 def write_configs(account_name, root, files, check_mode=False):
@@ -79,10 +211,7 @@ def write_configs(account_name, root, files, check_mode=False):
         current = os.path.dirname(current)
     prepared, destinations = [], set()
     for item in files:
-        relative = item['destination']
-        if (not isinstance(relative, str) or '\x00' in relative or
-                any(part in ('', '.', '..') for part in relative.split('/'))):
-            raise ValueError()
+        relative = '/'.join(relative_parts(item['destination']))
         if relative in destinations:
             raise ValueError()
         destinations.add(relative)
@@ -207,15 +336,79 @@ def inspect_identity(args, accounts):
     return uid, gid, payloads
 
 
+def deliver_identity(args, accounts, check_mode=False):
+    uid, gid, payloads = inspect_identity(args, accounts)
+    if args['preflight'] or check_mode:
+        return uid, gid, []
+    changed_volumes = []
+    for name, contents in payloads.items():
+        volume_changed = False
+        directory = args['instance_path']+'/'+name
+        if not os.path.exists(directory):
+            os.mkdir(directory, 0o700)
+            os.chown(directory, uid, gid)
+            volume_changed = True
+        for filename, content in contents.items():
+            if not content:
+                raise ValueError()
+            volume_changed = write(directory+'/'+filename, content, uid, gid) or volume_changed
+        if volume_changed:
+            changed_volumes.append(directory)
+    return uid, gid, changed_volumes
+
+
+def prepare_instance(job, inherited, accounts, check_mode=False):
+    root, name = job['instancePath'], job['account']
+    if job['archiveConfigs'] or os.path.realpath(root) != root:
+        raise ValueError()
+    account = pwd.getpwnam(name)
+    owner = dict(project=job['projectId'], library=job['libraryId'], instance=job['instanceId'], host=job['hostId'])
+    marker = root + '/.owner.json'
+    if os.path.lexists(marker):
+        custody(marker, {account.pw_uid})
+        with os.fdopen(os.open(marker, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode) or json.loads(stream.read(8193)) != owner:
+                raise ValueError()
+    paths = reconcile_config_layout(name, root, dict(
+        files=[item['destination'] for item in job['configs']],
+        directories=job['directoryConfigs'], archives=[]), check_mode)
+    # The ownership marker is published before any configuration file.
+    metadata_changed = False
+    if not check_mode:
+        gid = os.stat(root).st_gid
+        metadata_changed = write(marker, json.dumps(owner, sort_keys=True).encode(), account.pw_uid, gid, exact_mode=True)
+    paths.extend(write_configs(name, root, job['configContents'], check_mode))
+    if not check_mode:
+        metadata_changed |= write(root+'/compose.yml', job['composeContent'].encode(), account.pw_uid, gid, exact_mode=True)
+    if job.get('agentTemplate') or job.get('pkiPlans'):
+        _, _, volumes = deliver_identity(dict(inherited, **job['identity_inputs']), accounts, check_mode)
+        paths.extend(volumes)
+    return metadata_changed, paths
+
+
 def main():
     module = AnsibleModule(argument_spec=dict(account=dict(), user=dict(default='0:0'),
         instance_path=dict(), role_id=dict(default='', no_log=True), ca=dict(default=''),
         agent=dict(default=''), agent_required=dict(type='bool', default=False),
         pki_plans=dict(type='list', elements='dict', default=[]), preflight=dict(type='bool', default=False),
-        placements=dict(type='list', elements='dict'), config_files=dict(type='list', elements='dict')),
+        placements=dict(type='list', elements='dict'), config_files=dict(type='list', elements='dict'),
+        config_layout=dict(type='dict'), prepare_instances=dict(type='list', elements='dict', no_log=True)),
         supports_check_mode=True)
     try:
         args = module.params
+        if args['prepare_instances'] is not None:
+            changed, paths, accounts = False, {}, {}
+            for index, job in enumerate(args['prepare_instances']):
+                try:
+                    metadata, edited = prepare_instance(job, args, accounts, module.check_mode)
+                except (ValueError, KeyError, OSError, TypeError):
+                    module.fail_json(msg='APPLICATION_INSTANCE_PREPARATION_FAILED', placement_index=index)
+                changed |= bool(metadata or edited)
+                paths[job['instanceId']] = edited
+            module.exit_json(changed=changed, changed_paths=paths)
+        if args['config_layout'] is not None:
+            changed = reconcile_config_layout(args['account'], args['instance_path'], args['config_layout'], module.check_mode)
+            module.exit_json(changed=bool(changed), changed_paths=changed)
         if args['config_files'] is not None:
             changed = write_configs(args['account'], args['instance_path'], args['config_files'], module.check_mode)
             module.exit_json(changed=bool(changed), changed_paths=changed)
@@ -232,24 +425,7 @@ def main():
             module.exit_json(changed=False)
         if not args['account'] or not args['instance_path']:
             raise ValueError()
-        uid, gid, payloads = inspect_identity(args, {})
-        root = args['instance_path']
-        if args['preflight'] or module.check_mode:
-            module.exit_json(changed=False, host_uid=uid, host_gid=gid)
-        changed_volumes = []
-        for name, contents in payloads.items():
-            volume_changed = False
-            directory = root+'/'+name
-            if not os.path.exists(directory):
-                os.mkdir(directory, 0o700)
-                os.chown(directory, uid, gid)
-                volume_changed = True
-            for filename, content in contents.items():
-                if not content:
-                    raise ValueError()
-                volume_changed = write(directory+'/'+filename, content, uid, gid) or volume_changed
-            if volume_changed:
-                changed_volumes.append(directory)
+        uid, gid, changed_volumes = deliver_identity(args, {}, module.check_mode)
         module.exit_json(changed=bool(changed_volumes), changed_volumes=changed_volumes, host_uid=uid, host_gid=gid)
     except (ValueError, KeyError, OSError):
         module.fail_json(msg='APPLICATION_PRIVATE_IDENTITY_MATERIALIZATION_INVALID')

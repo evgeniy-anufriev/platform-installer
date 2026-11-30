@@ -341,6 +341,21 @@ def bind_sources_changed(sources, changed_paths):
     return False
 
 
+def prepared_volume_changes(jobs, preparation, compose, library_paths):
+    paths = {key: value for batch in preparation for key, value in batch['changed_paths'].items()}
+    configs = {key: value for batch in compose for key, value in batch['configurations'].items()}
+    changed = []
+    for job in jobs:
+        instance = job['instanceId']
+        config = configs[instance]
+        validate_compose(config, job, job['instancePath'], job['configDigest'])
+        sources = [volume['source'] for volume in config['services'][instance].get('volumes', [])
+                   if volume.get('type') == 'bind']
+        if bind_sources_changed(sources, paths[instance] + library_paths):
+            changed.append(job['libraryId'] + '/' + instance)
+    return changed
+
+
 def application_owned_container(output, job, host):
     labels = json.loads(output)[0]['Config'].get('Labels') or {}
     return owned_labels(labels, job, host)
@@ -387,6 +402,7 @@ class FilterModule(object):
                 "application_preflight_observation_inputs": preflight_observation_inputs,
                 "application_preflight_validate_observations": preflight_validate_observations,
                 "application_bind_sources_changed": bind_sources_changed,
+                "application_prepared_volume_changes": prepared_volume_changes,
                 "application_validate_configs": validate_config_contents, "application_account_policies": account_policies,
                 "application_selected_archive": selected_archive_path,
                 "application_image_delivery_jobs": image_delivery_jobs,

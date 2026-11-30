@@ -3,14 +3,6 @@
   ansible.builtin.include_tasks: preflight_direct_context.yml
   when: (application_preflight_mode | default('direct')) == 'direct'
 
-- name: Подготовка размещения с динамическими шаблонами
-  when: (application_preflight_mode | default('direct')) == 'native'
-  block:
-    - name: Привязка готовых данных размещения
-      platform.core.application_preflight_facts:
-        operation: bind
-      no_log: true
-
 - name: Предварительная проверка реестра при прямом вызове
   ansible.builtin.include_tasks: preflight_registry.yml
   when: (application_preflight_mode | default('direct')) == 'direct' and application_runtime_job.authority.repository.reference is defined

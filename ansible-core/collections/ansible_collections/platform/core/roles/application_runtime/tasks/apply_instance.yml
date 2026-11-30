@@ -1,42 +1,17 @@
 ---
-- name: Инициализация списка изменённых путей конфигурации экземпляра
+- name: Инициализация списка изменённых путей архивов экземпляра
   ansible.builtin.set_fact:
     application_changed_config_paths: []
 
-- name: Создание точных каталогов конфигурации экземпляра
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ application_runtime_job.account }}"
-    mode: '0700'
-  register: application_created_config_dirs
-  loop: "{{ ([application_runtime_job.instancePath ~ '/config'] + (application_runtime_job.configs | map(attribute='destination') | map('dirname') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list) + (application_runtime_job.directoryConfigs | map(attribute='destination') | map('dirname') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list) + (application_runtime_job.archiveConfigs | map(attribute='destination') | map('dirname') | map('regex_replace', '^', application_runtime_job.instancePath ~ '/config/') | list)) | map('regex_replace', '/+$', '') | unique | list }}"
-
-- name: Применение объявленных режимов каталогов к смонтированным каталогам конфигурации
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/{{ item.destination }}"
-    state: directory
-    owner: "{{ application_runtime_job.account }}"
-    mode: "{{ item.directory_mode | default('0755') }}"
-  register: application_config_dirs
-  loop: "{{ application_runtime_job.directoryConfigs }}"
-  no_log: true
-
-- name: Применение объявленных режимов каталогов к вложенным каталогам конфигурации
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/{{ item.1 }}"
-    state: directory
-    owner: "{{ application_runtime_job.account }}"
-    mode: "{{ item.0.directory_mode | default('0755') }}"
-  register: application_config_subdirs
-  loop: "{{ application_runtime_job.directoryConfigs | subelements('subdirectories') }}"
-  no_log: true
-
-- name: Удаление файлов, которые больше не объявлены в каталогах конфигурации
-  ansible.builtin.include_tasks: apply_directory.yml
-  loop: "{{ application_runtime_job.directoryConfigs }}"
-  loop_control:
-    loop_var: application_directory
+- name: Пакетная подготовка каталогов и очистка конфигурации размещения
+  platform.core.application_identity_files:
+    account: "{{ application_runtime_job.account }}"
+    instance_path: "{{ application_runtime_job.instancePath }}"
+    config_layout:
+      files: "{{ application_runtime_job.configs | map(attribute='destination') | list }}"
+      directories: "{{ application_runtime_job.directoryConfigs }}"
+      archives: "{{ application_runtime_job.archiveConfigs | map(attribute='destination') | list }}"
+  register: application_config_layout
   no_log: true
 
 - name: Запись владельца экземпляра как производного состояния среды выполнения
@@ -105,11 +80,9 @@
          [application_runtime_job.libraryId ~ '/' ~ application_runtime_job.instanceId] }}
   vars:
     application_changed_mount_paths: >-
-      {{ application_changed_config_paths + (application_library_changed_paths | default([])) +
+      {{ application_config_layout.changed_paths + application_changed_config_paths +
+         (application_library_changed_paths | default([])) +
          (application_identity_delivery.changed_volumes | default([])) +
-         (application_created_config_dirs.results | selectattr('changed') | map(attribute='path') | list) +
-         (application_config_dirs.results | selectattr('changed') | map(attribute='path') | list) +
-         (application_config_subdirs.results | selectattr('changed') | map(attribute='path') | list) +
          (application_config_files.changed_paths | default([])) }}
     application_bind_sources: >-
       {{ (application_compose_config.stdout | from_json).services[application_runtime_job.instanceId].volumes |

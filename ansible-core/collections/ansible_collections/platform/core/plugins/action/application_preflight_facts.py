@@ -4,15 +4,18 @@ import os
 import re
 import stat
 import subprocess
+from collections import defaultdict
+from copy import copy
 from pathlib import Path
 
+from ansible.errors import AnsibleError
 from ansible.plugins.action import ActionBase
 from ansible.plugins.filter.core import to_json
-from jinja2 import Environment, TemplateError, meta, nodes
+from ansible.template import Templar
+from ansible.vars.hostvars import HostVars
 from ansible_collections.platform.core.plugins.action.bind_application_preflight_context import placement_context
 from ansible_collections.platform.core.plugins.filter.application_runtime import preflight_source_jobs
 from ansible_collections.platform.core.plugins.filter.artifact_source import resolve_artifact_source
-from ansible_collections.platform.core.plugins.lookup.application_template import template_names
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import (
     pinned_registry_reference, validate_agent, validate_config_contents,
 )
@@ -20,7 +23,6 @@ from ansible_collections.platform.core.plugins.modules.application_source_file i
 
 
 RUNTIME_ROLE = Path(__file__).resolve().parents[2] / 'roles/application_runtime'
-NATIVE_PLACEMENT_VARIABLES = {'application_runtime_job', 'application_root', 'application_library_path'}
 
 
 def docker_accounts(discoveries, config):
@@ -77,76 +79,6 @@ def collect_assets(jobs):
                 archives={path: archive_record(path) for path in archives})
 
 
-def isolated_config_template(source):
-    if '#jinja2' in source:
-        return False
-    environment = Environment()
-    for name in ('dict2items', 'to_json'):
-        environment.filters[name] = str
-    tree = environment.parse(source)
-    inputs = {'inventory_hostname', 'application_parameters', 'application_name', 'application_runtime_job',
-              'application_instance_id', 'application_instance_path', 'application_project_id', 'hostvars'}
-    reads = {node.name for node in tree.find_all(nodes.Name) if node.ctx == 'load'}
-    if ((meta.find_undeclared_variables(tree) & reads) - inputs or
-            any(tree.find_all((nodes.Include, nodes.Import, nodes.FromImport, nodes.Extends))) or
-            any(node.name not in {'defined', 'undefined'} for node in tree.find_all(nodes.Test)) or
-            any(node.name not in {'dict2items', 'to_json', 'default', 'selectattr', 'map', 'first'}
-                for node in tree.find_all(nodes.Filter))):
-        return False
-    controller_refs = set()
-    for attribute in tree.find_all(nodes.Getattr):
-        item = attribute.node
-        if (attribute.attr in {'application_snapshot', 'platform_endpoint_sources'} and
-                isinstance(item, nodes.Getitem) and isinstance(item.node, nodes.Name) and
-                item.node.name == 'hostvars' and isinstance(item.arg, nodes.Const) and item.arg.value == 'localhost'):
-            controller_refs.add(id(item.node))
-    if any(node.name == 'hostvars' and id(node) not in controller_refs for node in tree.find_all(nodes.Name)):
-        return False
-    macros = {node.name for node in tree.find_all(nodes.Macro)}
-    for call in tree.find_all(nodes.Call):
-        if isinstance(call.node, nodes.Name) and call.node.name in macros | {'namespace'}:
-            continue
-        if not isinstance(call.node, nodes.Getattr) or call.node.attr not in {'values', 'items', 'get', 'keys', 'update'}:
-            return False
-    return True
-
-
-def native_render_indices(jobs, rows):
-    templates = {}
-    native = []
-
-    def scope(path, config=False):
-        key = path, config
-        if key not in templates:
-            try:
-                source = Path(path).read_text(encoding='utf-8')
-                if config:
-                    result = 'compact' if isolated_config_template(source) else 'global'
-                else:
-                    names = template_names(source, NATIVE_PLACEMENT_VARIABLES)
-                    if names is None:
-                        result = 'global'
-                    else:
-                        result = 'compact' if names.isdisjoint(NATIVE_PLACEMENT_VARIABLES) else 'placement'
-            except (OSError, UnicodeError, TemplateError):
-                result = 'global'
-            templates[key] = result
-        return templates[key]
-
-    for index, (job, row) in enumerate(zip(jobs, rows)):
-        scopes = [scope(job['appTemplate'])]
-        if not row['base_key']:
-            scopes.append(scope(job['baseTemplate']))
-        if job['agentTemplate']:
-            scopes.append(scope(job['agentTemplate']))
-        scopes.extend(scope(config['path'], config=True) for config in job['configs'] if 'template' in config)
-        if 'global' in scopes:
-            return set(range(len(rows)))
-        if not row['env_key'] or 'placement' in scopes:
-            native.append(index)
-    return set(native)
-
-
 def validate_library_projection(jobs):
     libraries = {}
     for job in jobs:
@@ -198,71 +130,91 @@ class ActionModule(ActionBase):
     TRANSFERS_FILES = False
     _requires_connection = False
 
-    def render_placement(self, values, job, row, paths, account, index):
-        source = values['_application_preflight_sources'][str(index)]
-        assets = values['hostvars'].raw_get('localhost')['_application_preflight_assets']
+    def render_phases(self, variables, job, row, paths, account, source, index, assets):
+        """Interpret one placement in the original native publication order."""
         root, instance = paths['root'], paths['instance_path']
         archive_path = None
         if source['source'] == 'OFFLINE_BUNDLE':
-            archive_path = values.get('platform_execution_bundle_root', '').rstrip('/') + '/' + job['authority']['offlineBundle']['ref']
-        configs, checksums = [], {}
-        variables = dict(values, **account)
-        variables.update(application_runtime_job=job, application_project_id=job['projectId'],
-                         application_name=job['applicationName'], application_instance_id=job['instanceId'],
-                         application_parameters=job['settings'].get('parameters', {}),
-                         application_root=root, application_library_path=root, application_instance_path=instance,
-                         application_image_source=source, application_selected_archive_path=archive_path,
-                         application_config_contents=configs, application_archive_pairs=[], application_archive_checksums=checksums)
-        with self._templar.set_temporary_context(available_variables=variables):
-            for config in job['configs']:
-                if 'template' in config:
-                    variables['application_config'] = config
-                    content = self._templar.template("{{ lookup('ansible.builtin.template', application_config.path, convert_data=False) }}")
-                    configs.append(dict(destination=config['destination'], content=content,
-                                        sha256=hashlib.sha256(content.encode('utf-8')).hexdigest(),
-                                        mode=config.get('mode', '0644')))
-            variables.pop('application_config', None)
-            for config in source_configs(job):
-                path = config['path']
-                record = asset_record(assets['files'], path)
-                configs.append(dict(destination=config['destination'], path=path, content=record['content'],
-                                    encoding=record['encoding'], sha256=record['sha256'], mode=config.get('mode', '0644')))
-            for archive in job.get('archiveConfigs', []):
-                checksum = asset_record(assets['archives'], archive['path'])['sha256']
-                checksums[archive['destination']] = checksum
-                variables['application_archive_pairs'].append([archive['destination'], checksum])
-            validate_config_contents(configs)
-            pairs = [[record['destination'], record['sha256']] for record in configs]
-            pairs.extend(variables['application_archive_pairs'])
-            pairs.sort(key=lambda pair: pair[0].lower())
-            variables['application_config_pairs'] = pairs
-            variables.update(placement_context(job, row['template_context'], values['inventory_hostname'], root, instance, pairs))
-            agent = ''
-            if job['agentTemplate']:
-                agent = self._templar.template("{{ lookup('platform.core.application_template', application_runtime_job.agentTemplate) }}")
-                validate_agent(agent, variables['application_runtime'])
-                variables['application_config_digest'] = hashlib.sha256(
-                    to_json([variables['application_config_digest'], hashlib.sha256(agent.encode('utf-8')).hexdigest()]).encode('utf-8')).hexdigest()
-            variables['application_agent_content'] = agent
-            compose = self._templar.template("{{ lookup('platform.core.application_template', application_runtime_job.appTemplate) }}")
-            base_cache = values['_application_shared_base']
-            env_cache = values['_application_shared_env']
-            base_key, env_key = row['base_key'], row['env_key']
-            facts = {}
-            if base_key in base_cache:
-                base = base_cache[base_key]
-            else:
-                base = self._templar.template("{{ lookup('ansible.builtin.template', application_runtime_job.baseTemplate) }}")
-                if base_key:
-                    facts['_application_shared_base'] = dict(base_cache, **{base_key: base})
-            if env_key in env_cache:
-                env = env_cache[env_key]
-            else:
-                env = self._templar.template("{{ lookup('ansible.builtin.template', role_path ~ '/templates/library.env.j2') }}")
-                validate_config_contents([{'content': env}])
-                if env_key:
-                    facts['_application_shared_env'] = dict(env_cache, **{env_key: env})
-        facts['_application_preflight_result_' + str(index)] = {
+            archive_path = variables.get('platform_execution_bundle_root', '').rstrip('/') + '/' + job['authority']['offlineBundle']['ref']
+
+        variables.update(application_preflight_index=index, ansible_loop_var='application_preflight_index',
+                         application_runtime_job=job)
+        variables['vars'] = variables
+        templar = Templar(loader=self._loader, variables=variables)
+
+        def phase(**facts):
+            variables.update(facts)
+            return facts
+
+        yield phase(**account, _application_preflight_job=job,
+                    _application_preflight_template_context=row['template_context'],
+                    _application_base_render_key=row['base_key'], _application_env_render_key=row['env_key'],
+                    application_project_id=job['projectId'], application_name=job['applicationName'],
+                    application_instance_id=job['instanceId'], application_parameters=job['settings'].get('parameters', {}),
+                    application_root=root, application_library_path=root, application_instance_path=instance,
+                    application_image_source=source)
+        yield phase(application_config_contents=[], application_archive_pairs=[], application_archive_checksums={})
+        yield phase(application_selected_archive_path=archive_path)
+
+        configs = []
+        variables['ansible_loop_var'] = 'application_config'
+        for config in job['configs']:
+            if 'template' in config:
+                variables['application_config'] = config
+                content = templar.template("{{ lookup('ansible.builtin.template', application_config.path, convert_data=False) }}")
+                configs.append(dict(destination=config['destination'], content=content,
+                                    sha256=hashlib.sha256(content.encode('utf-8')).hexdigest(),
+                                    mode=config.get('mode', '0644')))
+                variables['application_config_contents'] = list(configs)
+        variables.pop('application_config', None)
+        variables['ansible_loop_var'] = 'application_preflight_index'
+        yield phase(application_config_contents=list(configs))
+
+        for config in source_configs(job):
+            path = config['path']
+            record = asset_record(assets['files'], path)
+            configs.append(dict(destination=config['destination'], path=path, content=record['content'],
+                                encoding=record['encoding'], sha256=record['sha256'], mode=config.get('mode', '0644')))
+        checksums, archive_pairs = {}, []
+        for archive in job.get('archiveConfigs', []):
+            checksum = asset_record(assets['archives'], archive['path'])['sha256']
+            checksums[archive['destination']] = checksum
+            archive_pairs.append([archive['destination'], checksum])
+        validate_config_contents(configs)
+        pairs = [[record['destination'], record['sha256']] for record in configs] + archive_pairs
+        pairs.sort(key=lambda pair: pair[0].lower())
+        yield phase(application_config_contents=configs, application_archive_pairs=archive_pairs,
+                    application_archive_checksums=checksums, application_config_pairs=pairs,
+                    **placement_context(job, row['template_context'], variables['inventory_hostname'], root, instance, pairs))
+
+        agent = (templar.template("{{ lookup('platform.core.application_template', application_runtime_job.agentTemplate) }}")
+                 if job['agentTemplate'] else '')
+        yield phase(application_agent_content=agent)
+        if job['agentTemplate']:
+            validate_agent(agent, variables['application_runtime'])
+            # The legacy role could read a preceding placement's higher-precedence set_fact digest here.
+            digest = hashlib.sha256(to_json([
+                variables['application_config_digest'], hashlib.sha256(agent.encode('utf-8')).hexdigest(),
+            ]).encode('utf-8')).hexdigest()
+            yield phase(application_config_digest=digest)
+        else:
+            yield {}
+
+        compose = templar.template("{{ lookup('platform.core.application_template', application_runtime_job.appTemplate) }}")
+        base_cache, env_cache = variables['_application_shared_base'], variables['_application_shared_env']
+        base_key, env_key = row['base_key'], row['env_key']
+        base = (base_cache[base_key] if base_key in base_cache else
+                templar.template("{{ lookup('ansible.builtin.template', application_runtime_job.baseTemplate) }}"))
+        env = (env_cache[env_key] if env_key in env_cache else
+               templar.template("{{ lookup('ansible.builtin.template', role_path ~ '/templates/library.env.j2') }}"))
+        validate_config_contents([{'content': env}])
+        yield phase(application_compose_content=compose, application_base_content=base, application_env_content=env)
+        results = {}
+        if base_key and base_key not in base_cache:
+            results['_application_shared_base'] = dict(base_cache, **{base_key: base})
+        if env_key and env_key not in env_cache:
+            results['_application_shared_env'] = dict(env_cache, **{env_key: env})
+        results['_application_preflight_result_' + str(index)] = {
             'uid': account['application_uid'], 'home': account['application_home'], 'root': root,
             'instancePath': instance, 'libraryPath': root, 'dockerEnvironment': account['application_docker_environment'],
             'source': source, 'configContents': configs, 'configDigest': variables['application_config_digest'],
@@ -271,7 +223,55 @@ class ActionModule(ActionBase):
             'composeArgv': ['docker', 'compose', '--project-name', job['placement']['composeProject'],
                             '--project-directory', instance, '--env-file', root + '/.env', '-f', instance + '/compose.yml'],
         }
-        return facts
+        yield results
+
+    def render_hosts(self, values):
+        original = values['hostvars']
+        # Fork only the ephemeral fact cache. Native VariableManager/HostVars
+        # still own precedence, inventory lookups and role/play variables.
+        manager = copy(original._variable_manager)
+        manager._loader = self._loader
+        manager._nonpersistent_fact_cache = defaultdict(dict, {
+            host: dict(facts) for host, facts in manager._nonpersistent_fact_cache.items()
+        })
+        hostvars = HostVars(original._inventory, manager, self._loader)
+        targets = values['ansible_play_batch']
+        assets = original.raw_get('localhost')['_application_preflight_assets']
+        contexts, inputs, outputs = {}, {}, {}
+        for host in targets:
+            context = manager.get_vars(play=self._task.get_play(), host=original._find_host(host),
+                                       task=self._task, _hosts=values['ansible_play_hosts'],
+                                       _hosts_all=values['ansible_play_hosts_all'])
+            role_path = str(RUNTIME_ROLE)
+            context.update(hostvars=hostvars, role_path=role_path,
+                           ansible_search_path=[role_path, *(path for path in values['ansible_search_path'] if path != role_path)])
+            rows = context['application_host_jobs']
+            jobs = preflight_source_jobs(original, [row['index'] for row in rows])
+            contexts[host], inputs[host], outputs[host] = context, list(zip(rows, jobs)), {}
+
+        for index in range(max(map(len, inputs.values()), default=0)):
+            wave = []
+            for host, rows in inputs.items():
+                if index >= len(rows):
+                    continue
+                row, raw_job = rows[index]
+                context = contexts[host]
+                context['application_preflight_index'] = index
+                job = Templar(loader=self._loader, variables=context).template(raw_job)
+                account = context['_application_preflight_accounts'][row['account']]
+                if account['application_image_platform']['os'] != job['authority']['requirement']['platform']['os']:
+                    raise ValueError('APPLICATION_RUNTIME_DAEMON_INVALID')
+                source = context['_application_preflight_sources'][str(index)]
+                wave.append((host, self.render_phases(dict(context), job, row, context['_application_path_checks'][index],
+                                                      account, source, index, assets)))
+            # No peer can see this phase's results until every active host
+            # has rendered against the previous barrier.
+            for updates in zip(*(phases for _, phases in wave)):
+                for (host, _), facts in zip(wave, updates):
+                    manager.set_nonpersistent_facts(host, facts)
+                    contexts[host].update(facts)
+                    outputs[host].update(facts)
+        return outputs
 
     def run(self, tmp=None, task_vars=None):
         values = task_vars or {}
@@ -283,20 +283,14 @@ class ActionModule(ActionBase):
                 rows = [row for host, placements in local['_application_preflight_inputs'].items()
                         if host in targets for row in placements]
                 jobs = preflight_source_jobs(values['hostvars'], [row['index'] for row in rows])
-                native = native_render_indices(jobs, rows)
-                facts = {'_application_preflight_native_indices': [rows[index]['index'] for index in sorted(native)],
-                         '_application_preflight_assets': collect_assets(
-                             job for index, job in enumerate(jobs) if index not in native)}
+                facts = {'_application_preflight_assets': collect_assets(jobs)}
             elif operation == 'accounts':
                 accounts = docker_accounts(values['application_runtime_discoveries'],
                                            values.get('platform_application_registry_config_directory', ''))
                 jobs = preflight_source_jobs(values['hostvars'], [row['index'] for row in values['application_host_jobs']])
-                native = set(values['hostvars'].raw_get('localhost')['_application_preflight_native_indices'])
                 sources, groups = image_sources(jobs, accounts, values['inventory_hostname'])
                 facts = {'_application_preflight_accounts': accounts, '_application_preflight_sources': sources,
-                         '_application_preflight_registry_groups': groups,
-                         '_application_preflight_native': [index for index, row in enumerate(values['application_host_jobs'])
-                                                           if row['index'] in native]}
+                         '_application_preflight_registry_groups': groups}
             elif operation == 'registry':
                 rows = values['application_host_jobs']
                 probes = values['application_registry_group']['probes']
@@ -314,49 +308,16 @@ class ActionModule(ActionBase):
                                                        values['inventory_hostname'], observations[index])
                 facts = {'_application_preflight_sources': sources}
             elif operation == 'placements':
-                facts = {}
-                # Keep shared render facts visible to subsequent placements on this host.
-                role_path = str(RUNTIME_ROLE)
-                context = dict(values, role_path=role_path, ansible_search_path=[
-                    role_path, *(path for path in values.get('ansible_search_path', []) if path != role_path),
-                ])
-                rows = values['application_host_jobs']
-                jobs = preflight_source_jobs(values['hostvars'], [row['index'] for row in rows])
-                native = set(values['_application_preflight_native'])
-                for index, (row, raw_job) in enumerate(zip(rows, jobs)):
-                    if index in native:
-                        continue
-                    context['application_preflight_index'] = index
-                    with self._templar.set_temporary_context(available_variables=context):
-                        job = self._templar.template(raw_job)
-                    account = values['_application_preflight_accounts'][row['account']]
-                    placement = self.render_placement(context, job, row, values['_application_path_checks'][index],
-                                                      account, index)
-                    facts.update(placement)
-                    context.update(placement)
-            elif operation == 'bind':
-                index = values['application_preflight_index']
-                row = values['application_host_jobs'][index]
-                paths = values['_application_path_checks'][index]
-                job, = self._templar.template(preflight_source_jobs(values['hostvars'], [row['index']]))
-                account = values['_application_preflight_accounts'][row['account']]
-                if account['application_image_platform']['os'] != job['authority']['requirement']['platform']['os']:
-                    raise ValueError('APPLICATION_RUNTIME_DAEMON_INVALID')
-                facts = dict(account, _application_preflight_job=job,
-                             application_image_source=values['_application_preflight_sources'][str(index)],
-                             _application_preflight_template_context=row['template_context'],
-                             _application_base_render_key=row['base_key'], _application_env_render_key=row['env_key'],
-                             application_project_id=job['projectId'], application_name=job['applicationName'],
-                             application_instance_id=job['instanceId'], application_parameters=job['settings'].get('parameters', {}),
-                             application_root=paths['root'], application_library_path=paths['root'],
-                             application_instance_path=paths['instance_path'])
+                facts = {'_application_preflight_batch': self.render_hosts(values)}
             elif operation == 'publish':
                 indices = [row['index'] for row in values['application_host_jobs']]
                 jobs = preflight_source_jobs(values['hostvars'], indices)
-                checked = [dict(job, **values['_application_preflight_result_' + str(index)])
+                resolved = values['hostvars'].raw_get('localhost')['_application_preflight_batch'][values['inventory_hostname']]
+                checked = [dict(job, **resolved['_application_preflight_result_' + str(index)])
                            for index, job in enumerate(jobs)]
                 validate_library_projection(checked)
                 facts = {
+                    **resolved,
                     'platform_application_preflight_jobs': checked,
                     'application_host_offline_archives': [job['authority']['offlineBundle'] for job in checked
                                                          if job['source']['source'] == 'OFFLINE_BUNDLE'],
@@ -372,6 +333,6 @@ class ActionModule(ActionBase):
             return dict(changed=False, failed=True, msg=code)
         except OSError:
             return dict(changed=False, failed=True, msg='APPLICATION_CONFIG_SOURCE_INVALID')
-        except (KeyError, TypeError, AttributeError, IndexError):
+        except (AnsibleError, KeyError, TypeError, AttributeError, IndexError):
             return dict(changed=False, failed=True, msg='APPLICATION_PREFLIGHT_CONTEXT_INVALID')
         return dict(changed=False, ansible_facts=facts, _ansible_facts_cacheable=False)
