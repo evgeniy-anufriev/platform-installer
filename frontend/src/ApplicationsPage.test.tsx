@@ -498,7 +498,7 @@ describe("application editor", () => {
     );
   });
 
-  it("edits and resets a package scenario through the library parameter draft", async () => {
+  it("toggles a package scenario from the library general tab", async () => {
     const view = structuredClone(managed);
     objectValue(view.applicationPackages["library:sdku@1.0.0"]).userScenarios =
       [
@@ -515,7 +515,14 @@ describe("application editor", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Общие параметры" }),
     );
-    const checkbox = screen.getByRole<HTMLInputElement>("checkbox", {
+    expect(
+      screen.queryByRole("checkbox", { name: "Демонстрационный проект" }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Общее" }));
+    const overview = screen
+      .getByText("Экземпляр библиотеки")
+      .closest("section")!;
+    const checkbox = within(overview).getByRole<HTMLInputElement>("checkbox", {
       name: "Демонстрационный проект",
     });
     expect(checkbox.checked).toBe(false);
@@ -527,15 +534,17 @@ describe("application editor", () => {
       value: true,
     });
     expect(checkbox.checked).toBe(true);
-    await userEvent.click(
-      screen.getByRole("button", {
+    expect(
+      within(overview).queryByRole("button", {
         name: "Сбросить «Демонстрационный проект»",
       }),
-    );
+    ).toBeNull();
+    await userEvent.click(checkbox);
     expect(calls.at(-1)).toMatchObject({
-      operation: "RemoveApplicationLibraryOverride",
+      operation: "SetApplicationLibraryOverride",
       property: "parameters",
       setting: "demo_enabled",
+      value: false,
     });
     expect(checkbox.checked).toBe(false);
   });
