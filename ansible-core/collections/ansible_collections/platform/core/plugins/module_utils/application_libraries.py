@@ -389,7 +389,7 @@ def resolve_user_scenarios(library, deployment, applications, package, field):
             app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
             script_id = action['script_ref']
             script = next((item for item in app['scripts'] if item['id'] == script_id), None)
-            if (script is None or script['phase'] != 'post_install' or script.get('execution') != 'once'
+            if (script is None or script.get('execution') != 'once'
                     or (enabled and slot_id not in applications)):
                 findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
                 continue
@@ -488,7 +488,8 @@ def prepare(root, desired, memberships, contract, loader, contracts_root):
                     application = dict(application, scripts=[
                         dict(script, scenarioId=script_selection[script['id']]) if script['id'] in script_selection else script
                         for script in application['scripts']
-                        if script['id'] not in script_selection or script_selection[script['id']] is not None])
+                        if script['id'] not in script_selection or script_selection[script['id']] is not None
+                        or script['phase'] in ('account_apply', 'connection_apply')])
                 connection_pair = (deployment["libraryRef"], slot["applicationRef"])
                 if connection_pair not in connection_maps:
                     declarations = application["definition"].get("connections", {})
@@ -1004,6 +1005,13 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                         'У поставщика подключения не найден единственный сценарий с фазой connection_apply и execution: once.'
                     )
                     findings.append(diagnostic)
+    # Validate export declarations with their callbacks present, then remove
+    # disabled callbacks before checking consumers or returning runnable scripts.
+    for library in libraries.values():
+        for instance in library['instances'].values():
+            instance['scripts'] = [script for script in instance['scripts']
+                                   if script.get('scenarioId', '') is not None]
+    for library_id, library in libraries.items():
         named = {instance['slotId']: instance for instance in library['instances'].values()}
         packages = {}
         for instance in library['instances'].values():
@@ -1013,6 +1021,14 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                 named.setdefault(name, instances[0])
         for consumer in library['instances'].values():
             for alias, connection in consumer.get('connections', {}).items():
+                if connection.get('accountProvisioner') and alias in consumer['credentialRequirements']:
+                    callback = connection['accountProvisioner']['apply_script']
+                    provider = libraries.get(connection['libraryId'], {}).get('instances', {}).get(connection['applicationId'], {})
+                    if not any(script['id'] == callback and script['phase'] == 'account_apply'
+                               for script in provider.get('scripts', [])):
+                        findings.append(finding('APPLICATION_ACCOUNT_CALLBACK_INVALID',
+                                                'applicationLibraryDeployments.' + library_id + '.applications.' +
+                                                consumer['slotId'] + '.accounts.' + alias))
                 if not connection.get('connectionProvisioner'):
                     continue
                 reason = 'У поставщика подключения не найден единственный сценарий с фазой connection_apply и execution: once.'

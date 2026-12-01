@@ -40,11 +40,14 @@ class StandaloneLibrariesQA(unittest.TestCase):
         def app(document):
             document['apiVersion'] = 'platform.installer/application-package/v1alpha3'
             document['files'].append('assets/scenario.sh')
-            document['scripts'] = [dict(id='create-demo', phase='post_install', execution='once',
-                                        source='assets/scenario.sh')]
+            document['scripts'] = [dict(id=script_id, phase=phase, execution='once', source='assets/scenario.sh')
+                                   for script_id, phase in [('create-demo', 'post_install'), ('import-demo', 'after_ready')]]
         self.edit(app_manifest, app)
         # The fixture shares a package between the libraries. Scope the script separately to each slot owner.
         add_scenario('sdku', dict(kind='package_script', slot_ref='gateway', script_ref='create-demo'))
+        self.edit(manifest('library', 'sdku'), lambda document: document['user_scenarios'].update(
+            ready=dict(title='Import demo', description='After application readiness', setting='import_enabled',
+                       action=dict(kind='package_script', slot_ref='gateway', script_ref='import-demo'))))
         cspa_manifest = manifest('library', 'cspa')
         dump = os.path.join(os.path.dirname(cspa_manifest), 'assets/demo.dump')
         os.makedirs(os.path.dirname(dump), exist_ok=True)
@@ -62,15 +65,17 @@ class StandaloneLibrariesQA(unittest.TestCase):
         self.assertEqual(libraries['sdku']['instances']['gateway-sdku']['scripts'], [])
         self.assertNotIn('restore_on_create', libraries['cspa']['resources']['applicationDatabase']['parameters'])
         self.edit(self.vars, lambda data: [
-            lib.setdefault('overrides', {}).setdefault('parameters', {}).update(demo_enabled=True)
+            lib.setdefault('overrides', {}).setdefault('parameters', {}).update(demo_enabled=True, import_enabled=True)
             for lib in data['platform_desired_state']['applicationLibraryDeployments'].values()])
         selected = self.snapshot()
         self.assertEqual(selected['applicationLibraries']['status'], 'PASS', selected['findings'])
         libraries = selected['applicationLibraries']['libraries']
         instance = libraries['sdku']['instances']['gateway-sdku']
-        self.assertEqual([script['scenarioId'] for script in instance['scripts']], ['demo'])
+        self.assertEqual([(script['scenarioId'], script['phase']) for script in instance['scripts']],
+                         [('demo', 'post_install'), ('ready', 'after_ready')])
         for placement in instance['placements'].values():
             self.assertNotIn('demo_enabled', placement['parameters'])
+            self.assertNotIn('import_enabled', placement['parameters'])
         restore = libraries['cspa']['resources']['applicationDatabase']['parameters']['restore_on_create']
         self.assertEqual(restore['source'], 'assets/demo.dump')
         model = application_execution_model(selected, library_order=['sdku', 'cspa'])

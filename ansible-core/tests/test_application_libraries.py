@@ -52,6 +52,14 @@ class ApplicationLibrariesTest(unittest.TestCase):
         self.assertEqual(scripts, {'data-manager': {'create-project': 'create'}})
         self.assertEqual(restores, {'model': {'source': 'assets/demo.dump'}})
         self.assertEqual(errors, [])
+        for phase in ('before_start', 'after_ready', 'provider_prepare', 'account_apply',
+                      'connection_apply', 'integration_apply', 'post_install'):
+            with self.subTest(phase=phase):
+                application['scripts'][0]['phase'] = phase
+                self.assertEqual(resolve(), (scripts, restores, []))
+        application['scripts'][0]['execution'] = 'each_target'
+        self.assertEqual(resolve()[2][0]['code'], 'APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID')
+        application['scripts'][0]['execution'] = 'once'
         deployment['resources']['model']['mode'] = 'existing'
         self.assertEqual([item['code'] for item in resolve({})[2]], [
             'APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', 'APPLICATION_SCENARIO_RESOURCE_TARGET_INVALID'])

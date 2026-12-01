@@ -1,5 +1,5 @@
 {
-  "apiVersion": "platform.installer/application-package/v1alpha4",
+  "apiVersion": "platform.installer/application-package/v1alpha5",
   "files": [
     "roles/library_sdku/defaults/main.yml",
     "roles/library_sdku/templates/.base_compose.yml.j2",
@@ -17,6 +17,18 @@
     "base_service": "base"
   },
   "version": "1.0.0",
+  "user_scenarios": {
+    "demo_project": {
+      "title": "Демонстрационный проект",
+      "description": "Импортирует demo_sdku.xlsx в default_project после готовности evo-scheduler.",
+      "setting": "demo_project_enabled",
+      "action": {
+        "kind": "package_script",
+        "slot_ref": "evo-scheduler",
+        "script_ref": "import-metadata"
+      }
+    }
+  },
   "scripts": [
     {
       "id": "prepare-identity-groups",

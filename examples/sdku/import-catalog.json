@@ -35,7 +35,7 @@
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:19e7d71b60c8d9e2d2eee979c6ca1ec4150b880806a89296d816058f67be0e0f",
+    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -189,7 +189,7 @@
     "digest": "sha256:fef787a39ea10e77a099b8ef758428a12b600ed70405d09f4a5a828d4fff972d"
   },
   {
-    "digest": "sha256:93ee6f86c1d7c4f33157e0b12d69fb21c2ae002c6837d3d645465880ffd556d8",
+    "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",
     "kind": "library",
     "name": "sdku",
     "sourceDirectory": ".",

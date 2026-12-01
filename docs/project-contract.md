@@ -391,9 +391,12 @@ may declare `user_scenarios`. Each scenario declares a title, description, a
 boolean key in the library deployment's existing `overrides.parameters` and
 one action. An absent override means false. The scenario setting is removed
 from the parameters inherited by application placements. `package_script`
-resolves `slot_ref` and `script_ref` to a declared `post_install` script with
-`execution: once`; that declaration runs only when the scenario is enabled
-for the library deployment. `resource_initialization` resolves `resource_ref`
+resolves `slot_ref` and `script_ref` to a declared script with `execution: once`
+in any supported package phase. Enabling the scenario includes that declaration
+in its existing phase. `account_apply` and `connection_apply` run on demand
+through their provider exports; a consumer that requires a disabled callback
+blocks validation. An unused export remains valid. `integration_apply` follows
+the existing rules for providers of selected consumers. `resource_initialization` resolves `resource_ref`
 to a bound managed PostgreSQL database and supplies the existing
 `restore_on_create` job from an allowlisted library package asset. A competing
 restore declaration is rejected. The setting never modifies an existing

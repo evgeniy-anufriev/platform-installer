@@ -611,6 +611,23 @@ class NativeApplicationConnectionsTests(unittest.TestCase):
             self.assertTrue(instance['agentRequired'])
             self.assertEqual('https://gateway-cspa.apps.example.test', rows[-1]['settings']['environment']['API_ENDPOINT'])
             state = json.loads(vars_path.read_text())['platform_desired_state']
+            def disable_provider_callbacks(placement_rows):
+                disabled = copy.deepcopy(placement_rows)
+                for row in disabled:
+                    if row['libraryId'] == 'cspa':
+                        for script in row['applicationScripts']:
+                            script['scenarioId'] = None
+                return disabled
+
+            disabled = disable_provider_callbacks(rows)
+            for placement_rows in (disabled, list(reversed(disabled))):
+                result = project_rows(placement_rows, state)
+                self.assertEqual('BLOCKED', result['status'])
+                self.assertEqual({
+                    ('APPLICATION_ACCOUNT_CALLBACK_INVALID', 'applicationLibraryDeployments.sdku.applications.gateway.accounts.identity'),
+                    ('APPLICATION_CONNECTION_CALLBACK_INVALID', 'applicationLibraryDeployments.sdku.applications.gateway.connections.identity'),
+                }, {(item['code'], item['field']) for item in result['findings']})
+
             for spelling, message in (
                 ('endpoint', 'выключен HTTPS-маршрут'),
                 ('parameter', 'не задан обязательный параметр'),
@@ -631,11 +648,15 @@ class NativeApplicationConnectionsTests(unittest.TestCase):
                                      findings[0]['field'])
                     self.assertIn(message, findings[0]['safeMessage'])
             edit(vars_path, lambda data: data['platform_desired_state']['applicationLibraryDeployments']['sdku']['applications']['gateway']['overrides']['connections']['identity'].update(enabled=False))
-            _, libraries = resolve()
+            rows, libraries = resolve()
             disabled = libraries['sdku']['instances']['gateway-sdku']
             self.assertNotIn('identity', disabled['connections'])
             self.assertEqual({}, disabled['credentialRequirements'])
             self.assertEqual({}, disabled['secretBindings'])
+            state = json.loads(vars_path.read_text())['platform_desired_state']
+            result = project_rows(disable_provider_callbacks(rows), state)
+            self.assertEqual('PASS', result['status'], result['findings'])
+            self.assertEqual([], result['libraries']['cspa']['instances']['gateway-cspa']['scripts'])
             source = {'kind': 'vault_ref', 'binding': 'secrets', 'mount': 'secret', 'document': 'fixture/admin', 'field': 'password'}
             edit(vars_path, lambda data: data['platform_desired_state']['applicationLibraryDeployments']['cspa']['provided_connections']['admin'].update(
                 credentials={'password': {'source': source}}))

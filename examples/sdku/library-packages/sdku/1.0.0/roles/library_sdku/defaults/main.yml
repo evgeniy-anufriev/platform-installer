@@ -352,6 +352,14 @@ platform_library_definition:
         evo-scheduler:
             applicationRef: evo-scheduler@1.0.0
             required: false
+            overrides:
+                parameters:
+                    METADATA_IMPORT_FILE: ./config/demo/demo_sdku.xlsx
+                config_directories:
+                    - source: assets/demo/
+                      destination: demo
+                      file_mode: '0644'
+                      directory_mode: '0755'
         ham-backend:
             applicationRef: ham-backend@1.0.0
             required: false

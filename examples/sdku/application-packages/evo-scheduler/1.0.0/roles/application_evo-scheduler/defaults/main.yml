@@ -73,6 +73,9 @@ platform_application_definition:
             kafka.consumer.client.id: '{{ application_instance_id }}-$${SERVER_ID}-consumer'
             kafka.producer.client.id: '{{ application_instance_id }}-$${SERVER_ID}-producer'
             server.max-http-request-header-size: 100MB
+        parameters:
+            METADATA_SCHEDULER_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
+            METADATA_IMPORT_FILE: ''
         ports:
             port-1:
                 container: 12080
