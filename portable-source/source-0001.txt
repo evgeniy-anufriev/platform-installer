@@ -23954,7 +23954,7 @@ def shared_vault_jobs(jobs, inputs, completed, delivered=()):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77039,"sha256":"77cc8d889b61a4be74c20f4a42745c77d0e92935ca1c35b2e1a460d460ee50d3","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77608,"sha256":"406ae0cf51eb55263070033514a293f3ec82b8c34d4ad7d328c1f16b3ff8d0c1","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
 """Read-only application contract checks. Ansible owns composition and templating."""
 import hashlib
 import copy
@@ -24132,23 +24132,29 @@ def package_user_scenarios(manifest, definition, checksums):
         if setting in settings or setting in defaults:
             raise ValueError("APPLICATION_SCENARIO_SETTING_CONFLICT")
         settings.add(setting)
-        action = scenario["action"]
-        if action["kind"] == "package_script":
-            slot = action["slot_ref"]
-            target = (slot, action["script_ref"])
-            if slot not in definition["slots"] or target in scripts:
-                raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
-            scripts.add(target)
-        else:
+        for action in scenario_actions(scenario):
+            if action["kind"] == "package_script":
+                slot = action["slot_ref"]
+                target = (slot, action["script_ref"])
+                if slot not in definition["slots"] or target in scripts:
+                    raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+                scripts.add(target)
+                continue
             target = action["resource_ref"]
             if target in resources:
                 raise ValueError("APPLICATION_SCENARIO_RESOURCE_TARGET_CONFLICT")
             resources.add(target)
-            restore = action["restore_on_create"]
-            source = restore["source"]
-            if source == "library.yml" or checksums.get(source) != restore["sha256"]:
-                raise ValueError("APPLICATION_SCENARIO_RESTORE_ASSET_INVALID")
+            for key in ("restore_on_create", "restore_when_disabled"):
+                if key in action:
+                    restore = action[key]
+                    source = restore["source"]
+                    if source == "library.yml" or checksums.get(source) != restore["sha256"]:
+                        raise ValueError("APPLICATION_SCENARIO_RESTORE_ASSET_INVALID")
     return scenarios
+
+
+def scenario_actions(scenario):
+    return scenario["actions"] if "actions" in scenario else (scenario["action"],)
 
 
 def load_package(root, reference, kind, loader, validator, inputs=None):
@@ -24163,7 +24169,8 @@ def load_package(root, reference, kind, loader, validator, inputs=None):
                        'platform.installer/application-package/v1alpha2': 'v1alpha2',
                        'platform.installer/application-package/v1alpha3': 'v1alpha3',
                        'platform.installer/application-package/v1alpha4': 'v1alpha4',
-                       'platform.installer/application-package/v1alpha5': 'v1alpha5'}.get(manifest.get('apiVersion'))
+                       'platform.installer/application-package/v1alpha5': 'v1alpha5',
+                       'platform.installer/application-package/v1alpha6': 'v1alpha6'}.get(manifest.get('apiVersion'))
     if package_version is None:
         raise PackageInputError("Неподдерживаемая версия apiVersion в файле: " + manifest_path)
     schema = os.path.join(validator.schema_root, "application-libraries", package_version, "package.schema.json")
@@ -24340,26 +24347,29 @@ def resolve_user_scenarios(library, deployment, applications, package, field):
             findings.append(finding('APPLICATION_SCENARIO_SETTING_INVALID',
                                     field + '.overrides.parameters.' + scenario['setting']))
             continue
-        action = scenario['action']
-        if action['kind'] == 'package_script':
-            slot_id = action['slot_ref']
-            app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
-            script_id = action['script_ref']
-            script = next((item for item in app['scripts'] if item['id'] == script_id), None)
-            if (script is None or script.get('execution') != 'once'
-                    or (enabled and slot_id not in applications)):
-                findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+        for action in scenario_actions(scenario):
+            if action['kind'] == 'package_script':
+                slot_id = action['slot_ref']
+                app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
+                script_id = action['script_ref']
+                script = next((item for item in app['scripts'] if item['id'] == script_id), None)
+                if (script is None or script.get('execution') != 'once'
+                        or (enabled and slot_id not in applications)):
+                    findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+                    continue
+                scripts.setdefault(slot_id, {})[script_id] = scenario_id if enabled else None
                 continue
-            scripts.setdefault(slot_id, {})[script_id] = scenario_id if enabled else None
-        elif enabled:
+            restore = action.get('restore_on_create' if enabled else 'restore_when_disabled')
+            if restore is None:
+                continue
             resource_id = action['resource_ref']
-            resource = deployment['resources'].get(resource_id)
+            resource = deployment.get('resources', {}).get(resource_id)
             if (not resource or resource['kind'] != 'postgresql.database'
                     or resource.get('mode', 'managed') != 'managed'
                     or resource['binding'] not in deployment.get('bindings', {})):
                 findings.append(finding('APPLICATION_SCENARIO_RESOURCE_TARGET_INVALID', scenario_field))
                 continue
-            restores[resource_id] = action['restore_on_create']
+            restores[resource_id] = restore
     return scripts, restores, findings
 
 
@@ -24741,16 +24751,16 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                 source = descriptor["source"]
                 if credential == "password" and source["kind"] == "literal":
                     findings.append(finding("APPLICATION_PLAINTEXT_FORBIDDEN", field + ".accounts." + name))
-                if source["kind"] == "runtime_secret_ref" and not ID.fullmatch(source["ref"]):
+                if source["kind"
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77608,"sha256":"406ae0cf51eb55263070033514a293f3ec82b8c34d4ad7d328c1f16b3ff8d0c1","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":28344}
+] == "runtime_secret_ref" and not ID.fullmatch(source["ref"]):
                     findings.append(finding("APPLICATION_SECRET_REF_INVALID", field + ".accounts." + name))
                 if account["mode"] == "existing" and source["kind"] == "generated":
                     findings.append(finding("APPLICATION_EXISTING_CREDENTIAL_INVALID", field + ".accounts." + name))
         for name, descriptor in row["sharedSecrets"].items():
             if descriptor["source"]["kind"] == "literal":
-                findings.append(finding("APPLICATION_PLAINTEXT_FORBIDDEN", fi
-@@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77039,"sha256":"77cc8d889b61a4be74c20f4a42745c77d0e92935ca1c35b2e1a460d460ee50d3","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":27775}
-eld + ".shared_secrets." + name))
+                findings.append(finding("APPLICATION_PLAINTEXT_FORBIDDEN", field + ".shared_secrets." + name))
         declared_env = settings.get("environment", {})
         if set(secret_bindings).intersection(declared_env) or set(secret_bindings).intersection(row["identityNames"]):
             findings.append(finding("APPLICATION_ENVIRONMENT_CONFLICT", field))
@@ -54604,6 +54614,111 @@ libraryExecutionPriorities:
                 }
               }
             ]
+          }
+        }
+      }
+    }
+  }
+}
+
+@@END
+@@PORTABLE {"path":"contracts/application-libraries/v1alpha6/package.schema.json","mode":420,"size":3373,"sha256":"a15f3de39798f738aecbb4b4761bc6230c89e272c31a58e7ac1e158d0c7dfde1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3373}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platform-installer.local/contracts/application-libraries/v1alpha6/package.schema.json",
+  "title": "Library package installation scenarios with multiple actions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "version",
+    "files",
+    "user_scenarios"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "platform.installer/application-package/v1alpha6"
+    },
+    "kind": {
+      "$ref": "../v1alpha5/package.schema.json#/properties/kind"
+    },
+    "name": {
+      "$ref": "../v1alpha5/package.schema.json#/properties/name"
+    },
+    "version": {
+      "$ref": "../v1alpha5/package.schema.json#/properties/version"
+    },
+    "files": {
+      "$ref": "../v1alpha5/package.schema.json#/properties/files"
+    },
+    "scripts": {
+      "$ref": "../v1alpha5/package.schema.json#/properties/scripts"
+    },
+    "render": {
+      "$ref": "../v1alpha5/package.schema.json#/properties/render"
+    },
+    "user_scenarios": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "propertyNames": {
+        "$ref": "../v1alpha5/package.schema.json#/properties/user_scenarios/propertyNames"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "description",
+          "setting",
+          "actions"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "../v1alpha5/package.schema.json#/properties/user_scenarios/additionalProperties/properties/title"
+          },
+          "description": {
+            "$ref": "../v1alpha5/package.schema.json#/properties/user_scenarios/additionalProperties/properties/description"
+          },
+          "setting": {
+            "$ref": "../v1alpha5/package.schema.json#/properties/user_scenarios/additionalProperties/properties/setting"
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "../v1alpha5/package.schema.json#/properties/user_scenarios/additionalProperties/properties/action/oneOf/0"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "resource_ref",
+                    "restore_on_create"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "resource_initialization"
+                    },
+                    "resource_ref": {
+                      "$ref": "../v1alpha5/package.schema.json#/properties/user_scenarios/additionalProperties/properties/action/oneOf/1/properties/resource_ref"
+                    },
+                    "restore_on_create": {
+                      "$ref": "../v1alpha1/deployments.schema.json#/$defs/restoreOnCreate"
+                    },
+                    "restore_when_disabled": {
+                      "$ref": "../v1alpha1/deployments.schema.json#/$defs/restoreOnCreate"
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
       }
