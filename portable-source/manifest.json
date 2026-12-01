@@ -1,7 +1,7 @@
 {
   "format": "platform-installer-portable-source-v3",
   "maxPartBytes": 5000000,
-  "sourceRevision": "f47d979db56a39f3a722218879ffe0a7e5feb2b0",
+  "sourceRevision": "f249374e65f8436e5c31666047f21d64ca49abd6",
   "files": 6660,
   "sourceBytes": 74297001,
   "textFiles": 6571,
