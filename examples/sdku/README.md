@@ -172,6 +172,86 @@ defaults/inherit_defaults; локальные импорт и Save сами по
 включать только нужные слоты. Сохранение и Project Verify используют штатные
 Core/Go/UI контракты. Никакого специального SDKU-кода в React нет.
 
+## Два набора дампов для «Демонстрационного проекта»
+
+Используйте Installer и Core с поддержкой манифеста `v1alpha6`.
+Относительно корня источника `examples/sdku` разложите файлы так:
+
+```text
+library-packages/sdku/1.0.0/
+  library.yml
+  assets/
+    model-clean.dump
+    model-demo.dump
+    ef-store-clean.dump
+    ef-store-demo.dump
+application-packages/evo-scheduler/1.0.0/
+  assets/demo/demo_sdku.xlsx
+```
+
+Четыре дампа должны быть архивами PostgreSQL в формате `pg_dump -Fc`.
+Из каталога `library-packages/sdku/1.0.0` вычислите SHA-256 каждого файла:
+
+```powershell
+Get-FileHash .\assets\model-clean.dump, .\assets\model-demo.dump,
+             .\assets\ef-store-clean.dump, .\assets\ef-store-demo.dump |
+    ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), $_.Path }
+```
+
+В `library.yml` смените `apiVersion`, допишите четыре пути к существующему
+списку `files` и замените `user_scenarios.demo_project`. Подставьте
+фактические хеши вместо значений в угловых скобках. Сохраните прочие поля
+манифеста, в том числе `render` и `scripts`.
+
+```yaml
+apiVersion: platform.installer/application-package/v1alpha6
+files:
+  # Добавьте к существующему списку.
+  - assets/model-clean.dump
+  - assets/model-demo.dump
+  - assets/ef-store-clean.dump
+  - assets/ef-store-demo.dump
+user_scenarios:
+  demo_project:
+    title: Демонстрационный проект
+    description: Выбирает набор данных для двух новых БД и включает импорт XLSX.
+    setting: demo_project_enabled
+    actions:
+      - kind: resource_initialization
+        resource_ref: model
+        restore_when_disabled:
+          { source: assets/model-clean.dump, format: pg_custom, sha256: "<SHA256 model-clean.dump>" }
+        restore_on_create:
+          { source: assets/model-demo.dump, format: pg_custom, sha256: "<SHA256 model-demo.dump>" }
+      - kind: resource_initialization
+        resource_ref: ef-store
+        restore_when_disabled:
+          { source: assets/ef-store-clean.dump, format: pg_custom, sha256: "<SHA256 ef-store-clean.dump>" }
+        restore_on_create:
+          { source: assets/ef-store-demo.dump, format: pg_custom, sha256: "<SHA256 ef-store-demo.dump>" }
+      - kind: package_script
+        slot_ref: evo-scheduler
+        script_ref: import-metadata
+```
+
+В экземпляре СДКУ настройте управляемые ресурсы `model` и `ef-store` с
+привязкой `database`, как в [примере group_vars](configuration/group_vars.yml.example).
+Удалите отдельные `restore_on_create` из параметров этих двух ресурсов, если
+они уже заданы. Для демо разместите слот `evo-scheduler` и добавьте XLSX в
+его пакет. Installer доставит его в `config/demo/demo_sdku.xlsx`.
+
+После правок заново импортируйте изменённые пакеты. Если используете
+`import-catalog.json`, обновите digest библиотеки `sdku` после добавления
+дампов и digest пакета `evo-scheduler` после добавления XLSX. Сохраните проект
+и выполните проверку с нужным состоянием галочки перед формированием плана.
+
+| Галочка | Дампы при создании баз | Импорт XLSX |
+| --- | --- | --- |
+| Выключена | `model-clean.dump`, `ef-store-clean.dump` | Пропускается |
+| Включена | `model-demo.dump`, `ef-store-demo.dump` | После готовности `evo-scheduler` |
+
+Уже созданные базы не перезаписываются при переключении галочки.
+
 ## Перед будущим запуском
 
 - Для `ham-backend`, `hmi-frontend-viewer-noszi`, `iec60870` точная
