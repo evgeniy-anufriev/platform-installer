@@ -6,10 +6,8 @@ DECLARE n record; c record; r record; a record; g record;
 BEGIN
 {% set db = application_provider_database %}
 {% if db.mode == 'managed' %}
-  IF NOT EXISTS (SELECT FROM pg_database d JOIN pg_roles o ON o.oid=d.datdba
-       WHERE d.datname=current_database() AND o.rolname={{ db.owner | platform.postgresql.application_sql_literal }}
-       AND shobj_description(o.oid,'pg_authid')={{ db.ownerMarker | platform.postgresql.application_sql_literal }}
-       AND NOT o.rolcanlogin AND NOT o.rolsuper AND NOT o.rolcreatedb AND NOT o.rolcreaterole AND NOT o.rolreplication AND NOT o.rolbypassrls
+  IF NOT EXISTS (SELECT FROM pg_database d
+       WHERE d.datname=current_database()
        AND shobj_description(d.oid,'pg_database')={{ db.marker | platform.postgresql.application_sql_literal }}) THEN
     RAISE EXCEPTION 'APPLICATION_PROVIDER_DATABASE_CONFLICT';
   END IF;
@@ -18,8 +16,7 @@ BEGIN
 {% for schema in db.schemas %}
   SELECT * INTO n FROM pg_namespace WHERE nspname={{ schema.name | platform.postgresql.application_sql_literal }};
 {% if schema.mode == 'managed' %}
-  IF FOUND AND (n.nspowner IS DISTINCT FROM (SELECT oid FROM pg_roles WHERE rolname={{ db.owner | platform.postgresql.application_sql_literal }})
-      OR obj_description(n.oid,'pg_namespace') IS DISTINCT FROM {{ schema.marker | platform.postgresql.application_sql_literal }}) THEN
+  IF FOUND AND obj_description(n.oid,'pg_namespace') IS DISTINCT FROM {{ schema.marker | platform.postgresql.application_sql_literal }} THEN
     RAISE EXCEPTION 'APPLICATION_PROVIDER_SCHEMA_CONFLICT';
   END IF;
 {% if application_provider_operation == 'resources' %}
@@ -36,7 +33,15 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_PROVIDER_SCHEMA_REQUIRED'; END IF;
 {% endif %}
 {% endfor %}
-{% for account in db.accounts %}
+{% set ownership = namespace(accounts=[]) %}
+{% if application_provider_operation == 'grants' %}
+{% for account in db.accounts if account.databaseAccess is defined %}
+{% for entry in account.databaseAccess if entry.database == db.name and 'OWNER' in entry.privileges %}
+{% set ownership.accounts = ownership.accounts + [account] %}
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% for account in ownership.accounts + (db.accounts | reject('in', ownership.accounts) | list) %}
   SELECT * INTO r FROM pg_roles WHERE rolname={{ account.name | platform.postgresql.application_sql_literal }};
 {% if application_provider_operation != 'preflight' %}
   IF NOT FOUND OR NOT r.rolcanlogin THEN RAISE EXCEPTION 'APPLICATION_PROVIDER_ACCOUNT_REQUIRED'; END IF;
@@ -66,11 +71,6 @@ BEGIN
   IF NOT FOUND OR c.relkind NOT IN ({% if grant.kind == 'sequence' %}'S'{% else %}'r','p'{% endif %}) THEN
     RAISE EXCEPTION 'APPLICATION_PROVIDER_MIGRATION_REQUIRED';
   END IF;
-{% if account.mode == 'managed' %}
-  IF c.relowner IS DISTINCT FROM (SELECT oid FROM pg_roles WHERE rolname={{ db.owner | platform.postgresql.application_sql_literal }}) THEN
-    RAISE EXCEPTION 'APPLICATION_PROVIDER_OBJECT_CONFLICT';
-  END IF;
-{% endif %}
 {% endif %}
 {% if application_provider_operation != 'preflight' %}
 {% for privilege in grant.privileges %}

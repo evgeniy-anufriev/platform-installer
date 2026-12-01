@@ -1,6 +1,89 @@
 {# Nested PL/pgSQL block: one account, current owned database. No SQL per table. #}
 {% set entries = account.databaseAccess | selectattr('database', 'equalto', db.name) | list %}
 {% set access = entries[0] if entries else {'privileges': [], 'creatorRoles': []} %}
+{% if 'OWNER' in access.privileges %}
+{% if application_provider_operation == 'grants' %}
+{% if db.mode != 'managed' or account.mode != 'managed' %}
+  RAISE EXCEPTION 'APPLICATION_PROVIDER_GRANTS_INVALID';
+{% else %}
+DECLARE item record;
+BEGIN
+  IF EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND datdba<>r.oid) THEN
+    EXECUTE format('ALTER DATABASE %I OWNER TO %I', current_database(), r.rolname);
+    RAISE NOTICE 'APPLICATION_PROVIDER_CHANGED';
+  END IF;
+  FOR item IN
+    WITH user_schemas AS (
+      SELECT oid, nspowner FROM pg_namespace
+      WHERE nspname !~ '^pg_' AND nspname<>'information_schema'
+    ), objects AS (
+      SELECT 'pg_namespace'::regclass AS catalog, oid, nspowner AS owner, 'SCHEMA' AS kind, 0 AS priority
+      FROM user_schemas
+      UNION ALL
+      SELECT 'pg_class'::regclass, rel.oid, rel.relowner,
+             CASE rel.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW'
+               WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, 2
+      FROM pg_class rel JOIN user_schemas ns ON ns.oid=rel.relnamespace
+      WHERE rel.relkind IN ('r','p','v','m','f','S')
+        AND (rel.relkind<>'S' OR NOT EXISTS (
+          SELECT FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=rel.oid
+            AND d.refclassid='pg_class'::regclass AND d.refobjsubid>0 AND d.deptype IN ('a','i')))
+      UNION ALL
+      SELECT 'pg_type'::regclass, t.oid, t.typowner, CASE WHEN t.typtype='d' THEN 'DOMAIN' ELSE 'TYPE' END, 1
+      FROM pg_type t JOIN user_schemas ns ON ns.oid=t.typnamespace
+      LEFT JOIN pg_class composite ON composite.oid=t.typrelid
+      WHERE t.typtype<>'m' AND (t.typrelid=0 OR composite.relkind='c')
+        AND NOT EXISTS (SELECT FROM pg_type element WHERE element.typarray=t.oid)
+      UNION ALL
+      SELECT 'pg_proc'::regclass, p.oid, p.proowner,
+             CASE p.prokind WHEN 'a' THEN 'AGGREGATE' WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END, 3
+      FROM pg_proc p JOIN user_schemas ns ON ns.oid=p.pronamespace
+      UNION ALL
+      SELECT 'pg_collation'::regclass, coll.oid, coll.collowner, 'COLLATION', 1
+      FROM pg_collation coll JOIN user_schemas ns ON ns.oid=coll.collnamespace
+      UNION ALL
+      SELECT 'pg_conversion'::regclass, conv.oid, conv.conowner, 'CONVERSION', 3
+      FROM pg_conversion conv JOIN user_schemas ns ON ns.oid=conv.connamespace
+      UNION ALL
+      SELECT 'pg_operator'::regclass, o.oid, o.oprowner, 'OPERATOR', 3
+      FROM pg_operator o JOIN user_schemas ns ON ns.oid=o.oprnamespace
+      UNION ALL
+      SELECT 'pg_opclass'::regclass, o.oid, o.opcowner, 'OPERATOR CLASS', 3
+      FROM pg_opclass o JOIN user_schemas ns ON ns.oid=o.opcnamespace
+      UNION ALL
+      SELECT 'pg_opfamily'::regclass, o.oid, o.opfowner, 'OPERATOR FAMILY', 3
+      FROM pg_opfamily o JOIN user_schemas ns ON ns.oid=o.opfnamespace
+      UNION ALL
+      SELECT 'pg_ts_config'::regclass, cfg.oid, cfg.cfgowner, 'TEXT SEARCH CONFIGURATION', 3
+      FROM pg_ts_config cfg JOIN user_schemas ns ON ns.oid=cfg.cfgnamespace
+      UNION ALL
+      SELECT 'pg_ts_dict'::regclass, d.oid, d.dictowner, 'TEXT SEARCH DICTIONARY', 3
+      FROM pg_ts_dict d JOIN user_schemas ns ON ns.oid=d.dictnamespace
+      UNION ALL
+      SELECT 'pg_statistic_ext'::regclass, s.oid, s.stxowner, 'STATISTICS', 3
+      FROM pg_statistic_ext s JOIN user_schemas ns ON ns.oid=s.stxnamespace
+      UNION ALL
+      SELECT 'pg_foreign_server'::regclass, s.oid, s.srvowner, 'SERVER', 3 FROM pg_foreign_server s
+      UNION ALL
+      SELECT 'pg_publication'::regclass, p.oid, p.pubowner, 'PUBLICATION', 3 FROM pg_publication p
+      UNION ALL
+      SELECT 'pg_largeobject_metadata'::regclass, l.oid, l.lomowner, 'LARGE OBJECT', 3 FROM pg_largeobject_metadata l
+    )
+    SELECT o.kind, CASE WHEN o.kind='LARGE OBJECT' THEN o.oid::text
+      ELSE (pg_identify_object(o.catalog, o.oid, 0)).identity END AS identity
+    FROM objects o
+    WHERE o.owner<>r.oid
+      AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid=o.catalog AND d.objid=o.oid
+        AND d.refclassid='pg_extension'::regclass AND d.deptype='e')
+    ORDER BY o.priority, o.oid
+  LOOP
+    EXECUTE format('ALTER %s %s OWNER TO %I', item.kind, item.identity, r.rolname);
+    RAISE NOTICE 'APPLICATION_PROVIDER_CHANGED';
+  END LOOP;
+END;
+{% endif %}
+{% endif %}
+{% else %}
 DECLARE
   desired text[] := ARRAY[{% for p in access.privileges if p != 'CREATE' %}{{ p | platform.postgresql.application_sql_literal }}{{ ',' if not loop.last else '' }}{% endfor %}]::text[];
   schema_rights text[] := ARRAY[{% if access.privileges %}'USAGE'{% if 'CREATE' in access.privileges %},'CREATE'{% endif %}{% endif %}]::text[];
@@ -15,6 +98,17 @@ BEGIN
   IF current_setting('server_version_num')::int < 150000 THEN
     RAISE EXCEPTION 'APPLICATION_PROVIDER_DATABASE_ACCESS_VERSION_REQUIRED';
   END IF;
+{% if access.ownerCreatorRole is defined %}
+{% set owner_creator = access.ownerCreatorRole | platform.postgresql.application_sql_literal %}
+{% if application_provider_operation == 'preflight' %}
+  -- The accounts phase creates the planned OWNER when this login is still absent.
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname={{ owner_creator }}) THEN
+    creators := array_append(creators, {{ owner_creator }});
+  END IF;
+{% else %}
+  creators := array_append(creators, {{ owner_creator }});
+{% endif %}
+{% endif %}
   FOR creator IN SELECT unnest(creators) AS name LOOP
     IF NOT EXISTS (SELECT FROM pg_roles cr WHERE cr.rolname=creator.name
         AND NOT cr.rolsuper AND NOT cr.rolcreatedb AND NOT cr.rolcreaterole
@@ -23,8 +117,7 @@ BEGIN
       RAISE EXCEPTION 'APPLICATION_PROVIDER_CREATOR_ROLE_CONFLICT';
     END IF;
   END LOOP;
-  -- Foreign ownership is a conflict; the operator may deliberately make this
-  -- account an object owner. Its owner authority is not a revocable DML grant.
+{% if application_provider_operation == 'grants' %}
   IF EXISTS (SELECT FROM pg_namespace nn WHERE nn.nspname !~ '^pg_' AND nn.nspname <> 'information_schema'
        AND pg_get_userbyid(nn.nspowner) <> owner_name
        AND NOT (nn.nspname='public' AND pg_get_userbyid(nn.nspowner)='pg_database_owner')
@@ -35,6 +128,7 @@ BEGIN
        AND coalesce(left(shobj_description(cc.relowner,'pg_authid'),length(role_prefix)),'')<>role_prefix) THEN
     RAISE EXCEPTION 'APPLICATION_PROVIDER_OBJECT_CONFLICT';
   END IF;
+{% endif %}
   IF EXISTS (SELECT FROM pg_namespace WHERE nspowner=target_oid AND nspname !~ '^pg_' AND nspname<>'information_schema')
      OR EXISTS (SELECT FROM pg_class cc JOIN pg_namespace nn ON nn.oid=cc.relnamespace
        WHERE cc.relowner=target_oid AND nn.nspname !~ '^pg_' AND nn.nspname<>'information_schema'
@@ -161,3 +255,4 @@ BEGIN
   END LOOP;
 {% endif %}
 END;
+{% endif %}

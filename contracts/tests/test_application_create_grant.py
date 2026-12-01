@@ -16,7 +16,9 @@ class ApplicationCreateGrantContractTests(unittest.TestCase):
         rights = settings['$defs']['account']['properties']['databaseAccess']['items']['properties']['privileges']
         previous = copy.deepcopy(rights)
         previous['maxItems'] = 4
+        previous.pop('not')
         previous['items']['enum'].remove('CREATE')
+        previous['items']['enum'].remove('OWNER')
         rights['$id'] = 'https://platform.installer.test/create-grant/current'
         previous['$id'] = 'https://platform.installer.test/create-grant/previous'
         with tempfile.TemporaryDirectory() as directory:
@@ -30,3 +32,6 @@ class ApplicationCreateGrantContractTests(unittest.TestCase):
             self.assertEqual([], validator.validate(['SELECT','INSERT','UPDATE','DELETE'], str(old_path)))
             self.assertTrue(validator.validate(['CREATE','CREATE'], str(current_path)))
             self.assertTrue(validator.validate(['TRUNCATE'], str(current_path)))
+            self.assertEqual([], validator.validate(['OWNER'], str(current_path)))
+            self.assertTrue(validator.validate(['OWNER', 'SELECT'], str(current_path)))
+            self.assertTrue(validator.validate(['OWNER'], str(old_path)))

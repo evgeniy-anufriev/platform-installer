@@ -205,7 +205,7 @@ export function ApplicationAccountAccess({
           </label>
           <div className="application-rights">
             {(pg
-              ? ["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE"]
+              ? ["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "OWNER"]
               : ["SELECT", "INSERT"]
             ).map((right) => (
               <label key={right}>
@@ -216,7 +216,9 @@ export function ApplicationAccountAccess({
                   onChange={(event) =>
                     setRights((current) =>
                       event.target.checked
-                        ? [...current, right]
+                        ? right === "OWNER"
+                          ? ["OWNER"]
+                          : [...current.filter((p) => p !== "OWNER"), right]
                         : current.filter((p) => p !== right),
                     )
                   }
@@ -225,7 +227,7 @@ export function ApplicationAccountAccess({
               </label>
             ))}
           </div>
-          {pg && (
+          {pg && !rights.includes("OWNER") && (
             <details>
               <summary>Создатели будущих объектов</summary>
               <p>
@@ -261,7 +263,7 @@ export function ApplicationAccountAccess({
               !candidates.some(([id]) => id === database)
             }
             onClick={() => {
-              const roles = creators
+              const roles = (rights.includes("OWNER") ? "" : creators)
                 .split(",")
                 .map((v) => v.trim())
                 .filter(Boolean);

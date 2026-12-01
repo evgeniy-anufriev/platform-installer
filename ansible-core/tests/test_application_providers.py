@@ -14,6 +14,29 @@ from application_libraries import resolve_topics, resolve_tables, resolve_connec
 
 
 class ApplicationProvidersTest(unittest.TestCase):
+    def test_owner_creator_is_projected_separately_from_declared_roles(self):
+        reader = self.accounts['postgres']
+        reader.pop('databaseRef')
+        reader.pop('grants')
+        reader['databaseAccess'] = [{'databaseRef': 'db', 'privileges': ['SELECT']}]
+        owner = copy.deepcopy(reader)
+        owner['credentials']['username']['source']['value'] = 'database_owner'
+        owner['databaseAccess'][0]['privileges'] = ['OWNER']
+        library = self.snapshot['applicationLibraries']['libraries']['lib']
+        instance = copy.deepcopy(library['instances']['gateway-lib'])
+        instance['credentialRequirements'] = {'postgres': owner}
+        library['instances']['owner-lib'] = instance
+        self.rows.append(dict(self.rows[0], instanceId='owner-lib', settings={'accounts': {'postgres': owner}}))
+        self.catalog['definitions']['postgresql']['capabilities'].append('service.postgresql.database-access')
+
+        result = self.resolve()
+        self.assertEqual('PASS', result['status'], result['findings'])
+        provider = result['jobs'][0]
+        access = provider['accounts'][0]['databaseAccess'][0]
+        self.assertEqual([provider['databases'][0]['owner']], access['creatorRoles'])
+        self.assertEqual('database_owner', access['ownerCreatorRole'])
+        self.assertNotIn('ownerCreatorRole', provider['accounts'][1]['databaseAccess'][0])
+
     def test_restore_descriptor_is_bound_to_only_the_managed_database(self):
         restore = {'source': 'assets/keycloak-clean.dump', 'format': 'pg_custom', 'sha256': 'a' * 64}
         self.resources['db']['parameters']['restore_on_create'] = restore

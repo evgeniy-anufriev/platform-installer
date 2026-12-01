@@ -519,6 +519,15 @@ policy replaces inherited legacy policy, not inherited credentials. Reset
 restores the package policy. There is no automatic legacy-access broadening.
 The UI requires confirmation and ordinary Review/Save for this switch.
 
+An `OWNER` entry contains only that privilege and uses a managed PostgreSQL
+login. One login may be the owner of a given database. Apply transfers the
+managed database and its supported user schemas and objects to that login in
+the existing grants transaction, after database restore and login creation.
+Objects in system schemas and extension members are excluded. Objects created
+later by another role keep their creator as owner until the next Apply with
+`OWNER`. Preflight and Verify do not compare object owners. Removing `OWNER`
+does not transfer ownership back. Use a matching Core and PostgreSQL runtime.
+
 The PostgreSQL provider requires capability `service.postgresql.database-access`.
 All existing user schemas/tables/sequences are reconciled in bounded SQL batches;
 database-wide default privileges cover future schemas/tables/sequences created

@@ -284,7 +284,8 @@ class ApplicationProviderQA(unittest.TestCase):
         self.play(job, phases=('preflight',), success=False)
         self.sql('REVOKE DELETE ON api.items FROM PUBLIC',db['name'])
         self.sql('CREATE TABLE api.foreign_owned(id int)',db['name'])
-        self.play(job, phases=('preflight',), success=False)
+        self.play(job, phases=('preflight',))
+        self.play(job, phases=('accounts',), success=False)
         self.sql('DROP TABLE api.foreign_owned',db['name'])
         self.sql('ALTER DEFAULT PRIVILEGES FOR ROLE "%s" GRANT DELETE ON TABLES TO PUBLIC' % db['owner'],db['name'])
         self.play(job, phases=('preflight',), success=False)
@@ -297,6 +298,68 @@ class ApplicationProviderQA(unittest.TestCase):
         self.assertEqual('f',self.sql("SELECT has_sequence_privilege('bulknegative_user_0','api.items_id_seq','USAGE')",db['name']))
         self.sql('GRANT SELECT(id) ON api.items TO bulknegative_user_0',db['name'])
         self.play(job, phases=('preflight',), success=False)
+
+    def test_database_access_owner_transfers_only_one_database(self):
+        job = self.make_job('ownergrant', 2)
+        database = job['databases'][0]
+        reader, account = job['accounts']
+        sibling = copy.deepcopy(database)
+        sibling.update(name='ownergrant_other', resourceId='dbother', marker=database['marker']+'other', accounts=[])
+        job['databases'].append(sibling)
+        job['accounts'].remove(account)
+        self.play(job)
+        job['accounts'].append(account)
+        self.sql("CREATE TYPE api.label AS ENUM ('a'); CREATE DOMAIN api.label_domain AS api.label; "
+                 "CREATE TABLE api.items(id serial, label api.label_domain); "
+                 "CREATE SEQUENCE api.standalone; CREATE VIEW api.items_view AS SELECT id FROM api.items; "
+                 "CREATE FUNCTION api.f() RETURNS integer LANGUAGE sql AS 'SELECT 1'; "
+                 "CREATE MATERIALIZED VIEW api.items_mat AS SELECT id FROM api.items; SELECT lo_create(12345)", database['name'])
+        self.sql('SET ROLE '+database['owner']+'; CREATE TABLE api.untouched(id serial)', sibling['name'])
+        account['databaseAccess'] = [dict(database=database['name'], privileges=['OWNER'], creatorRoles=[database['owner']])]
+        account['grants'] = []
+        reader['databaseAccess'] = [dict(database=database['name'], privileges=['SELECT'],
+                                         creatorRoles=[database['owner']], ownerCreatorRole=account['name'])]
+        reader['grants'] = []
+        self.assertEqual('0', self.sql("SELECT count(*) FROM pg_roles WHERE rolname='ownergrant_user_1'"))
+        self.play(job, phases=('preflight_batch', 'resources', 'accounts_batch', 'verify'))
+        self.assertEqual(account['name'], self.sql("SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=current_database()", database['name']))
+        self.assertEqual(account['name'], self.sql("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='api'", database['name']))
+        self.assertEqual(account['name'], self.sql("SELECT DISTINCT pg_get_userbyid(relowner) FROM pg_class WHERE relnamespace='api'::regnamespace", database['name']))
+        self.assertEqual(account['name'], self.sql("SELECT DISTINCT pg_get_userbyid(typowner) FROM pg_type WHERE typnamespace='api'::regnamespace", database['name']))
+        self.assertEqual(account['name'], self.sql("SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='api.f()'::regprocedure", database['name']))
+        self.assertEqual(account['name'], self.sql("SELECT pg_get_userbyid(lomowner) FROM pg_largeobject_metadata WHERE oid=12345", database['name']))
+        self.assertEqual(database['owner'], self.sql("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='api.untouched'::regclass", sibling['name']))
+        self.assertEqual('t', self.sql("SELECT has_table_privilege('ownergrant_user_0','api.items','SELECT')", database['name']))
+        self.sql('SET ROLE '+account['name']+'; CREATE TABLE api.future(id integer)', database['name'])
+        self.assertEqual('t', self.sql("SELECT has_table_privilege('ownergrant_user_0','api.future','SELECT')", database['name']))
+        self.assertEqual('7', self.sql('SET ROLE '+account['name']+'; ALTER SEQUENCE api.items_id_seq RESTART WITH 7; '
+                                      "SELECT nextval('api.items_id_seq')", database['name']))
+        self.sql('ALTER SEQUENCE api.standalone OWNER TO '+database['owner'], database['name'])
+        self.play(job, phases=('preflight', 'verify'))
+        self.play(job, phases=('preflight', 'resources', 'accounts_batch', 'verify'))
+        self.assertEqual(account['name'], self.sql("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='api.standalone'::regclass", database['name']))
+        output, _ = self.play(job, phases=('preflight', 'resources', 'accounts_batch', 'verify'))
+        self.assertRegex(output, r'localhost\s+:\s+ok=\d+\s+changed=0')
+
+    def test_database_access_owner_after_restore(self):
+        source = 'owner_restore_source'
+        self.sql('CREATE DATABASE '+source)
+        self.sql('CREATE TABLE public.project(id serial); INSERT INTO public.project DEFAULT VALUES', source)
+        archive = self.runtime/'owner-restore.dump'
+        dump = subprocess.run(self.pgcmd + ['pg_dump', '-h', str(self.data), '-p', str(self.port),
+                                            '-Fc', source], capture_output=True, check=True)
+        archive.write_bytes(dump.stdout)
+        job = self.make_job('ownerrestore', 1)
+        database, account = job['databases'][0], job['accounts'][0]
+        database.update(restoreOnCreate=dict(format='pg_custom', sha256=hashlib.sha256(archive.read_bytes()).hexdigest()),
+                        restorePath=str(archive), schemas=[])
+        account['databaseAccess'] = [dict(database=database['name'], privileges=['OWNER'], creatorRoles=[database['owner']])]
+        account['grants'] = []
+        self.play(job, phases=('preflight', 'resources', 'accounts', 'verify'))
+        self.assertEqual(account['name'], self.sql(
+            "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='public.project_id_seq'::regclass", database['name']))
+        self.assertEqual('1', self.sql('SELECT id FROM public.project', database['name']))
+        self.sql('SET ROLE '+account['name']+'; ALTER SEQUENCE public.project_id_seq RESTART WITH 7', database['name'])
 
     def test_database_access_owner_authority_is_preserved(self):
         job = self.make_job('bulkowner', 1)

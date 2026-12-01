@@ -94,6 +94,31 @@ describe("account database access", () => {
       ],
     });
   });
+  it("saves OWNER as the only privilege for the selected database", async () => {
+    const save = vi.fn().mockResolvedValue(true);
+    render(
+      <ApplicationAccountAccess
+        serviceType="postgresql"
+        deployment="qa-pg"
+        resources={resources}
+        bindings={bindings}
+        account={{
+          databaseAccess: [{ databaseRef: "main", privileges: ["SELECT"] }],
+        }}
+        inherited={{}}
+        disabled={false}
+        onSave={save}
+        onDirtyChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Изменить" }));
+    await userEvent.click(screen.getByLabelText("OWNER"));
+    expect(screen.getByRole("checkbox", { name: "SELECT", checked: false })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "В черновик" }));
+    expect(save).toHaveBeenCalledWith({
+      databaseAccess: [{ databaseRef: "main", privileges: ["OWNER"] }],
+    });
+  });
   it("requires confirmation before switching precise inherited grants", async () => {
     const save = vi.fn().mockResolvedValue(true),
       confirm = vi.spyOn(window, "confirm").mockReturnValue(false);

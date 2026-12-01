@@ -175,8 +175,13 @@
                     "INSERT",
                     "UPDATE",
                     "DELETE",
-                    "CREATE"
+                    "CREATE",
+                    "OWNER"
                   ]
+                },
+                "not": {
+                  "minItems": 2,
+                  "contains": { "const": "OWNER" }
                 }
               },
               "additionalCreatorRoles": {

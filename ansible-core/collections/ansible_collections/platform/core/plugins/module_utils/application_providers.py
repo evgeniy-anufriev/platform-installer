@@ -105,7 +105,8 @@ def normalize_database_access(values, databases, provider_id, owner):
         if (not database or database['providerId'] != provider_id or database['mode'] != 'managed'
                 or database['name'] in seen or not isinstance(privileges, list) or not privileges
                 or len(privileges) > 5 or any(not isinstance(p, str) for p in privileges)
-                or len(set(privileges)) != len(privileges) or not set(privileges) <= GRANTS['table'] | {'CREATE'}
+                or len(set(privileges)) != len(privileges) or not set(privileges) <= GRANTS['table'] | {'CREATE', 'OWNER'}
+                or ('OWNER' in privileges and (privileges != ['OWNER'] or creators))
                 or not isinstance(creators, list) or len(creators) > 256):
             raise ValueError('APPLICATION_PROVIDER_GRANTS_INVALID')
         creators = [identifier(role, True) for role in creators]
@@ -330,11 +331,29 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                                               'pla-vault-'+hashlib.sha256(repr(sorted(credentials['password']['source'].items())).encode()).hexdigest()[:32]), grants=grants,
                                  marker=marker(project_id, ref, library_id, 'account', instance_id + '/' + account_id))
                     if bulk_access:
+                        if account['mode'] != 'managed' and any('OWNER' in entry['privileges'] for entry in access):
+                            raise ValueError('APPLICATION_PROVIDER_GRANTS_INVALID')
                         value['databaseAccess'] = access
                         value['database'] = database['name'] if database else 'postgres'
                     job['accounts'].append(value)
                     if database:
                         database['accounts'].append(value)
+        for job in jobs.values():
+            owners = {}
+            for account in job['accounts']:
+                for entry in account.get('databaseAccess', []):
+                    if 'OWNER' in entry['privileges']:
+                        claim_key = entry['database']
+                        if claim_key in owners:
+                            raise ValueError('APPLICATION_PROVIDER_OWNER_CONFLICT')
+                        owners[claim_key] = account['name']
+            if not owners:
+                continue
+            for account in job['accounts']:
+                for entry in account.get('databaseAccess', []):
+                    owner = owners.get(entry['database'])
+                    if owner and 'OWNER' not in entry['privileges'] and owner not in entry['creatorRoles']:
+                        entry['ownerCreatorRole'] = owner
     except (KeyError, TypeError, ValueError) as error:
         code = str(error)
         if not code.startswith('APPLICATION_PROVIDER_'):
