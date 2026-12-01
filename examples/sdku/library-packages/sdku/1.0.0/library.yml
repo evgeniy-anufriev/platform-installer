@@ -1,5 +1,5 @@
 {
-  "apiVersion": "platform.installer/application-package/v1alpha5",
+  "apiVersion": "platform.installer/application-package/v1alpha6",
   "files": [
     "roles/library_sdku/defaults/main.yml",
     "roles/library_sdku/templates/.base_compose.yml.j2",
@@ -7,7 +7,11 @@
     "assets/group-roles/sdku-admin.json.j2",
     "assets/group-roles/sdku-dispatcher-control.json.j2",
     "assets/group-roles/sdku-dispatcher-readonly.json.j2",
-    "assets/group-roles/sdku-engineer.json.j2"
+    "assets/group-roles/sdku-engineer.json.j2",
+    "assets/model-clean.dump",
+    "assets/ef_store.dump",
+    "assets/demo/model_demo.dump",
+    "assets/demo/ef_store_demo.dump"
   ],
   "kind": "LibraryPackage",
   "name": "sdku",
@@ -20,13 +24,43 @@
   "user_scenarios": {
     "demo_project": {
       "title": "Демонстрационный проект",
-      "description": "Импортирует demo_sdku.xlsx в default_project после готовности evo-scheduler.",
+      "description": "Выбирает стандартные или демонстрационные дампы для двух новых БД и включает импорт XLSX в default_project.",
       "setting": "demo_project_enabled",
-      "action": {
-        "kind": "package_script",
-        "slot_ref": "evo-scheduler",
-        "script_ref": "import-metadata"
-      }
+      "actions": [
+        {
+          "kind": "resource_initialization",
+          "resource_ref": "model",
+          "restore_when_disabled": {
+            "source": "assets/model-clean.dump",
+            "format": "pg_custom",
+            "sha256": "<SHA256 model-clean.dump>"
+          },
+          "restore_on_create": {
+            "source": "assets/demo/model_demo.dump",
+            "format": "pg_custom",
+            "sha256": "<SHA256 model_demo.dump>"
+          }
+        },
+        {
+          "kind": "resource_initialization",
+          "resource_ref": "ef-store",
+          "restore_when_disabled": {
+            "source": "assets/ef_store.dump",
+            "format": "pg_custom",
+            "sha256": "<SHA256 ef_store.dump>"
+          },
+          "restore_on_create": {
+            "source": "assets/demo/ef_store_demo.dump",
+            "format": "pg_custom",
+            "sha256": "<SHA256 ef_store_demo.dump>"
+          }
+        },
+        {
+          "kind": "package_script",
+          "slot_ref": "evo-scheduler",
+          "script_ref": "import-metadata"
+        }
+      ]
     }
   },
   "scripts": [
