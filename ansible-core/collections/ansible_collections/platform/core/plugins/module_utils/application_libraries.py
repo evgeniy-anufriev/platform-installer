@@ -175,23 +175,29 @@ def package_user_scenarios(manifest, definition, checksums):
         if setting in settings or setting in defaults:
             raise ValueError("APPLICATION_SCENARIO_SETTING_CONFLICT")
         settings.add(setting)
-        action = scenario["action"]
-        if action["kind"] == "package_script":
-            slot = action["slot_ref"]
-            target = (slot, action["script_ref"])
-            if slot not in definition["slots"] or target in scripts:
-                raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
-            scripts.add(target)
-        else:
+        for action in scenario_actions(scenario):
+            if action["kind"] == "package_script":
+                slot = action["slot_ref"]
+                target = (slot, action["script_ref"])
+                if slot not in definition["slots"] or target in scripts:
+                    raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+                scripts.add(target)
+                continue
             target = action["resource_ref"]
             if target in resources:
                 raise ValueError("APPLICATION_SCENARIO_RESOURCE_TARGET_CONFLICT")
             resources.add(target)
-            restore = action["restore_on_create"]
-            source = restore["source"]
-            if source == "library.yml" or checksums.get(source) != restore["sha256"]:
-                raise ValueError("APPLICATION_SCENARIO_RESTORE_ASSET_INVALID")
+            for key in ("restore_on_create", "restore_when_disabled"):
+                if key in action:
+                    restore = action[key]
+                    source = restore["source"]
+                    if source == "library.yml" or checksums.get(source) != restore["sha256"]:
+                        raise ValueError("APPLICATION_SCENARIO_RESTORE_ASSET_INVALID")
     return scenarios
+
+
+def scenario_actions(scenario):
+    return scenario["actions"] if "actions" in scenario else (scenario["action"],)
 
 
 def load_package(root, reference, kind, loader, validator, inputs=None):
@@ -206,7 +212,8 @@ def load_package(root, reference, kind, loader, validator, inputs=None):
                        'platform.installer/application-package/v1alpha2': 'v1alpha2',
                        'platform.installer/application-package/v1alpha3': 'v1alpha3',
                        'platform.installer/application-package/v1alpha4': 'v1alpha4',
-                       'platform.installer/application-package/v1alpha5': 'v1alpha5'}.get(manifest.get('apiVersion'))
+                       'platform.installer/application-package/v1alpha5': 'v1alpha5',
+                       'platform.installer/application-package/v1alpha6': 'v1alpha6'}.get(manifest.get('apiVersion'))
     if package_version is None:
         raise PackageInputError("Неподдерживаемая версия apiVersion в файле: " + manifest_path)
     schema = os.path.join(validator.schema_root, "application-libraries", package_version, "package.schema.json")
@@ -383,26 +390,29 @@ def resolve_user_scenarios(library, deployment, applications, package, field):
             findings.append(finding('APPLICATION_SCENARIO_SETTING_INVALID',
                                     field + '.overrides.parameters.' + scenario['setting']))
             continue
-        action = scenario['action']
-        if action['kind'] == 'package_script':
-            slot_id = action['slot_ref']
-            app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
-            script_id = action['script_ref']
-            script = next((item for item in app['scripts'] if item['id'] == script_id), None)
-            if (script is None or script.get('execution') != 'once'
-                    or (enabled and slot_id not in applications)):
-                findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+        for action in scenario_actions(scenario):
+            if action['kind'] == 'package_script':
+                slot_id = action['slot_ref']
+                app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
+                script_id = action['script_ref']
+                script = next((item for item in app['scripts'] if item['id'] == script_id), None)
+                if (script is None or script.get('execution') != 'once'
+                        or (enabled and slot_id not in applications)):
+                    findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+                    continue
+                scripts.setdefault(slot_id, {})[script_id] = scenario_id if enabled else None
                 continue
-            scripts.setdefault(slot_id, {})[script_id] = scenario_id if enabled else None
-        elif enabled:
+            restore = action.get('restore_on_create' if enabled else 'restore_when_disabled')
+            if restore is None:
+                continue
             resource_id = action['resource_ref']
-            resource = deployment['resources'].get(resource_id)
+            resource = deployment.get('resources', {}).get(resource_id)
             if (not resource or resource['kind'] != 'postgresql.database'
                     or resource.get('mode', 'managed') != 'managed'
                     or resource['binding'] not in deployment.get('bindings', {})):
                 findings.append(finding('APPLICATION_SCENARIO_RESOURCE_TARGET_INVALID', scenario_field))
                 continue
-            restores[resource_id] = action['restore_on_create']
+            restores[resource_id] = restore
     return scripts, restores, findings
 
 

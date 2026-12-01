@@ -403,6 +403,48 @@ restore declaration is rejected. The setting never modifies an existing
 database or runs any action during editing or Project Verify. The derived
 actions participate in the existing plan and approval fingerprint.
 
+Library package manifest `platform.installer/application-package/v1alpha6`
+uses an `actions` list in place of the single `action` field. The same
+boolean setting controls every entry. Script actions run only when enabled.
+Each `resource_initialization` action selects `restore_on_create` when enabled
+or the optional `restore_when_disabled` when disabled or unset. Both descriptors
+use the existing restore format and are checked against the library package
+file allowlist and SHA-256 digests. The PostgreSQL provider receives only the
+selected descriptor for each resource. Existing `v1alpha5` manifests retain
+their single-action behavior.
+
+For example, to switch SDKU's `model` and `ef-store` resources together, list
+the four dump files in `files` and replace the demo scenario in `library.yml`
+with the following entry. Substitute the lowercase 64-character SHA-256 of
+each file. Both resources must be managed PostgreSQL database resources with
+valid bindings. Place restore descriptors for these two resources in the
+scenario, since an additional direct restore declaration for the same resource
+conflicts with the selected one.
+
+```yaml
+user_scenarios:
+  demo_project:
+    title: Демонстрационный проект
+    description: Выбирает данные для двух новых БД и включает импорт XLSX.
+    setting: demo_project_enabled
+    actions:
+      - kind: resource_initialization
+        resource_ref: model
+        restore_when_disabled:
+          { source: assets/model-clean.dump, format: pg_custom, sha256: <model-clean-sha256> }
+        restore_on_create:
+          { source: assets/model-demo.dump, format: pg_custom, sha256: <model-demo-sha256> }
+      - kind: resource_initialization
+        resource_ref: ef-store
+        restore_when_disabled:
+          { source: assets/ef-store-clean.dump, format: pg_custom, sha256: <ef-store-clean-sha256> }
+        restore_on_create:
+          { source: assets/ef-store-demo.dump, format: pg_custom, sha256: <ef-store-demo-sha256> }
+      - kind: package_script
+        slot_ref: evo-scheduler
+        script_ref: import-metadata
+```
+
 Host membership is `platform_application_libraries.<library-id>` in host_vars.
 Application templates receive `application_placements`: the current library/slot's
 placements sorted by host ID, each containing `hostId`, `address` (inventory

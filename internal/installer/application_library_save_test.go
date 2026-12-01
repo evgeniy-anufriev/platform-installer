@@ -200,7 +200,7 @@ func TestLibraryScenarioSaveReopenAndResetPreservesOtherParameters(t *testing.T)
 	root, backend, revision := b2Project(t)
 	writeExportFixture(t, root, "library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml",
 		"platform_library_definition: {name: sdku, version: 1.0.0, slots: {}}\n")
-	writeExportFixture(t, root, "library-packages/sdku/1.0.0/library.yml", `apiVersion: platform.installer/application-package/v1alpha5
+	writeExportFixture(t, root, "library-packages/sdku/1.0.0/library.yml", `apiVersion: platform.installer/application-package/v1alpha6
 kind: LibraryPackage
 name: sdku
 version: 1.0.0
@@ -210,7 +210,12 @@ user_scenarios:
     title: Demo project
     description: Create a sample project
     setting: demo_enabled
-    action: {kind: package_script, slot_ref: gateway, script_ref: create-demo}
+    actions:
+      - {kind: package_script, slot_ref: gateway, script_ref: create-demo}
+      - kind: resource_initialization
+        resource_ref: model
+        restore_on_create: {source: assets/model-demo.dump, format: pg_custom, sha256: demo}
+        restore_when_disabled: {source: assets/model-clean.dump, format: pg_custom, sha256: clean}
 `)
 	revision, err := ProjectRevision(root)
 	if err != nil {

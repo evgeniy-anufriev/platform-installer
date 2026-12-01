@@ -107,10 +107,11 @@ type applicationPackageManifest struct {
 }
 
 type applicationPackageScenario struct {
-	Title       string         `yaml:"title"`
-	Description string         `yaml:"description"`
-	Setting     string         `yaml:"setting"`
-	Action      map[string]any `yaml:"action"`
+	Title       string           `yaml:"title"`
+	Description string           `yaml:"description"`
+	Setting     string           `yaml:"setting"`
+	Action      map[string]any   `yaml:"action"`
+	Actions     []map[string]any `yaml:"actions"`
 }
 
 func packageImportError(path, reason string) *writerError {
@@ -208,22 +209,35 @@ func readPackageManifest(records []exportRecord, kind, name, version string, vie
 		return "", err
 	}
 	const scenarioVersion = "platform.installer/application-package/v1alpha5"
-	if m.APIVersion != "platform.installer/application-package/v1alpha1" && m.APIVersion != "platform.installer/application-package/v1alpha2" && m.APIVersion != "platform.installer/application-package/v1alpha3" && m.APIVersion != "platform.installer/application-package/v1alpha4" && m.APIVersion != scenarioVersion {
+	const multiActionScenarioVersion = "platform.installer/application-package/v1alpha6"
+	hasScenarios := m.APIVersion == scenarioVersion || m.APIVersion == multiActionScenarioVersion
+	if m.APIVersion != "platform.installer/application-package/v1alpha1" && m.APIVersion != "platform.installer/application-package/v1alpha2" && m.APIVersion != "platform.installer/application-package/v1alpha3" && m.APIVersion != "platform.installer/application-package/v1alpha4" && !hasScenarios {
 		return "", packageImportError(prefix+kind+".yml", "Неподдерживаемая apiVersion описания пакета.")
 	}
-	if (m.APIVersion == scenarioVersion && (kind != "library" || len(m.UserScenarios) == 0 || len(m.UserScenarios) > 16)) ||
-		(m.APIVersion != scenarioVersion && m.UserScenarios != nil) {
+	if (hasScenarios && (kind != "library" || len(m.UserScenarios) == 0 || len(m.UserScenarios) > 16)) ||
+		(!hasScenarios && m.UserScenarios != nil) {
 		return "", packageImportError(prefix+kind+".yml", "Недопустимый раздел user_scenarios для этой версии пакета.")
 	}
 	scenarios := make([]ManagedApplicationScenario, 0, len(m.UserScenarios))
 	settings := map[string]bool{}
 	for id, scenario := range m.UserScenarios {
+		actions := scenario.Actions
+		validShape := scenario.Action == nil && len(actions) > 0 && len(actions) <= 16
+		if m.APIVersion == scenarioVersion {
+			actions = []map[string]any{scenario.Action}
+			validShape = scenario.Actions == nil
+		}
 		if !packageScenarioID.MatchString(id) || !packageScenarioID.MatchString(scenario.Setting) ||
 			len(id) > 128 || len(scenario.Setting) > 128 || settings[scenario.Setting] ||
 			scenario.Title == "" || utf8.RuneCountInString(scenario.Title) > 128 ||
 			scenario.Description == "" || utf8.RuneCountInString(scenario.Description) > 512 ||
-			len(scenario.Action) == 0 || safeApplicationInput(scenario.Action, 0) != nil {
+			!validShape {
 			return "", packageImportError(prefix+kind+".yml", "Некорректное описание пользовательского сценария.")
+		}
+		for _, action := range actions {
+			if len(action) == 0 || safeApplicationInput(action, 0) != nil {
+				return "", packageImportError(prefix+kind+".yml", "Некорректное действие пользовательского сценария.")
+			}
 		}
 		settings[scenario.Setting] = true
 		scenarios = append(scenarios, ManagedApplicationScenario{ID: id, Title: scenario.Title, Description: scenario.Description, Setting: scenario.Setting})

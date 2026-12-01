@@ -26,6 +26,67 @@ def load(path):
 
 
 class ApplicationLibrariesTest(unittest.TestCase):
+    def test_scenario_selects_two_standard_or_demo_restores_and_script(self):
+        manifest = load(os.path.join(FIXTURE, "library-packages/sdku/1.0.0/library.yml"))
+        archives = {}
+        actions = []
+        expected = {False: {}, True: {}}
+        for resource in ("model", "ef-store"):
+            action = {"kind": "resource_initialization", "resource_ref": resource}
+            for enabled, key in ((False, "restore_when_disabled"), (True, "restore_on_create")):
+                path = f"assets/{resource}-{'demo' if enabled else 'clean'}.dump"
+                archives[path] = path.encode()
+                restore = {"source": path, "format": "pg_custom",
+                           "sha256": hashlib.sha256(archives[path]).hexdigest()}
+                action[key] = expected[enabled][resource] = restore
+            actions.append(action)
+        actions.append({"kind": "package_script", "slot_ref": "gateway", "script_ref": "import-metadata"})
+        manifest.update(apiVersion="platform.installer/application-package/v1alpha6",
+                        files=manifest["files"] + list(archives),
+                        user_scenarios={"demo": {"title": "Demo", "description": "Select database fixtures",
+                                                  "setting": "demo_enabled", "actions": actions}})
+        validator = SchemaValidator(CONTRACTS)
+        with tempfile.TemporaryDirectory() as root:
+            shutil.copytree(FIXTURE, root, dirs_exist_ok=True)
+            lib = os.path.join(root, "library-packages/sdku/1.0.0")
+            os.makedirs(os.path.join(lib, "assets"), exist_ok=True)
+            for path, content in archives.items():
+                with open(os.path.join(lib, path), "wb") as stream:
+                    stream.write(content)
+            manifest_path = os.path.join(lib, "library.yml")
+            with open(manifest_path, "w", encoding="utf-8") as stream:
+                json.dump(manifest, stream)
+            library = APP.load_package(root, "sdku@1.0.0", "library", load, validator)
+            applications = {"gateway": {"scripts": [{"id": "import-metadata", "phase": "after_ready",
+                                                            "execution": "once"}]}}
+            deployment = {"resources": {name: {"kind": "postgresql.database", "binding": "database"}
+                                         for name in expected[False]},
+                          "bindings": {"database": {"deploymentRef": "postgres"}}}
+            for enabled in (False, True):
+                deployment["overrides"] = {"parameters": {"demo_enabled": enabled}}
+                scripts, restores, findings = APP.resolve_user_scenarios(
+                    library, deployment, applications, None, "applicationLibraryDeployments.sdku")
+                self.assertEqual(findings, [])
+                self.assertEqual(restores, expected[enabled])
+                self.assertEqual(scripts, {"gateway": {"import-metadata": "demo" if enabled else None}})
+            deploy_without_db = dict(deployment, resources={"model": deployment["resources"]["model"]})
+            deploy_without_db.pop("overrides")
+            self.assertEqual(APP.resolve_user_scenarios(
+                library, deploy_without_db, applications, None, "applicationLibraryDeployments.sdku"
+            )[2][0]["code"], "APPLICATION_SCENARIO_RESOURCE_TARGET_INVALID")
+            actions.append(copy.deepcopy(actions[0]))
+            with open(manifest_path, "w", encoding="utf-8") as stream:
+                json.dump(manifest, stream)
+            with self.assertRaisesRegex(ValueError, "APPLICATION_SCENARIO_RESOURCE_TARGET_CONFLICT"):
+                APP.load_package(root, "sdku@1.0.0", "library", load, validator)
+            actions.pop()
+            with open(manifest_path, "w", encoding="utf-8") as stream:
+                json.dump(manifest, stream)
+            with open(os.path.join(lib, expected[False]["model"]["source"]), "ab") as stream:
+                stream.write(b"altered")
+            with self.assertRaisesRegex(ValueError, "APPLICATION_SCENARIO_RESTORE_ASSET_INVALID"):
+                APP.load_package(root, "sdku@1.0.0", "library", load, validator)
+
     def test_scenario_resolves_per_slot_and_only_for_managed_bound_database(self):
         library = {
             'definition': {'slots': {'data-manager': {'applicationRef': 'data-manager@1.0.0'}}},
