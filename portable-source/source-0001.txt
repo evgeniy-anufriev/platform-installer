@@ -25468,7 +25468,7 @@ def describe_progress(result, scope, skip_infrastructure_verify=False):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_providers.py","mode":420,"size":31372,"sha256":"2a76e9418e49abf1528d972f3283cf2e04c566518674b3562e951bba8972d5eb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":31372}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_providers.py","mode":420,"size":32518,"sha256":"4faca8e821caf05c84b2fe166091e5b257067bf60d730bca00df63138636f099","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":32518}
 """Target-free provider hook projection. Ansible remains the variable resolver."""
 import hashlib
 import re
@@ -25576,7 +25576,8 @@ def normalize_database_access(values, databases, provider_id, owner):
         if (not database or database['providerId'] != provider_id or database['mode'] != 'managed'
                 or database['name'] in seen or not isinstance(privileges, list) or not privileges
                 or len(privileges) > 5 or any(not isinstance(p, str) for p in privileges)
-                or len(set(privileges)) != len(privileges) or not set(privileges) <= GRANTS['table'] | {'CREATE'}
+                or len(set(privileges)) != len(privileges) or not set(privileges) <= GRANTS['table'] | {'CREATE', 'OWNER'}
+                or ('OWNER' in privileges and (privileges != ['OWNER'] or creators))
                 or not isinstance(creators, list) or len(creators) > 256):
             raise ValueError('APPLICATION_PROVIDER_GRANTS_INVALID')
         creators = [identifier(role, True) for role in creators]
@@ -25801,11 +25802,29 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                                               'pla-vault-'+hashlib.sha256(repr(sorted(credentials['password']['source'].items())).encode()).hexdigest()[:32]), grants=grants,
                                  marker=marker(project_id, ref, library_id, 'account', instance_id + '/' + account_id))
                     if bulk_access:
+                        if account['mode'] != 'managed' and any('OWNER' in entry['privileges'] for entry in access):
+                            raise ValueError('APPLICATION_PROVIDER_GRANTS_INVALID')
                         value['databaseAccess'] = access
                         value['database'] = database['name'] if database else 'postgres'
                     job['accounts'].append(value)
                     if database:
                         database['accounts'].append(value)
+        for job in jobs.values():
+            owners = {}
+            for account in job['accounts']:
+                for entry in account.get('databaseAccess', []):
+                    if 'OWNER' in entry['privileges']:
+                        claim_key = entry['database']
+                        if claim_key in owners:
+                            raise ValueError('APPLICATION_PROVIDER_OWNER_CONFLICT')
+                        owners[claim_key] = account['name']
+            if not owners:
+                continue
+            for account in job['accounts']:
+                for entry in account.get('databaseAccess', []):
+                    owner = owners.get(entry['database'])
+                    if owner and 'OWNER' not in entry['privileges'] and owner not in entry['creatorRoles']:
+                        entry['ownerCreatorRole'] = owner
     except (KeyError, TypeError, ValueError) as error:
         code = str(error)
         if not code.startswith('APPLICATION_PROVIDER_'):
@@ -52482,7 +52501,7 @@ libraryExecutionPriorities:
 }
 
 @@END
-@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/settings.schema.json","mode":420,"size":20879,"sha256":"b32eafcb4c31c810845823904620e9cd693c8b831e9eb962a468d164c4d2c3c9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20879}
+@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/settings.schema.json","mode":420,"size":21036,"sha256":"4dff1b7089850b0eeec8d87c47f949434d4170157a9405e9018844ca47b662e1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21036}
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://platform-installer.local/contracts/application-libraries/v1alpha1/settings.schema.json",
@@ -52660,8 +52679,13 @@ libraryExecutionPriorities:
                     "INSERT",
                     "UPDATE",
                     "DELETE",
-                    "CREATE"
+                    "CREATE",
+                    "OWNER"
                   ]
+                },
+                "not": {
+                  "minItems": 2,
+                  "contains": { "const": "OWNER" }
                 }
               },
               "additionalCreatorRoles": {
