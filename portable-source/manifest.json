@@ -1,10 +1,10 @@
 {
   "format": "platform-installer-portable-source-v3",
   "maxPartBytes": 5000000,
-  "sourceRevision": "04a4be7d97c412d510b19c4712ed9ad3ddee9507",
-  "files": 6659,
-  "sourceBytes": 74150969,
-  "textFiles": 6570,
+  "sourceRevision": "f47d979db56a39f3a722218879ffe0a7e5feb2b0",
+  "files": 6660,
+  "sourceBytes": 74297001,
+  "textFiles": 6571,
   "binaryFiles": 89,
   "parts": [
     {
@@ -19,78 +19,78 @@
     },
     {
       "name": "source-0003.txt",
-      "bytes": 4930014,
-      "sha256": "03e3632928cf7e8012f337444fc34365391a7fbb70f50613b647b0e7474661d0"
+      "bytes": 4899708,
+      "sha256": "d0b9d0c1b05dea5358b92023fb2e7fa1b3098d234ccc281677dc332e712913b0"
     },
     {
       "name": "source-0004.txt",
-      "bytes": 4911895,
-      "sha256": "c0b1f5f8cae68370b5ee787f3660df0bf42861dcf0ed8eb6b3209746370271d2"
+      "bytes": 4935009,
+      "sha256": "4b9ac196f5197db9fd7b764f69f3c511be218e6e30f72296f6d9cd7df2c34191"
     },
     {
       "name": "source-0005.txt",
-      "bytes": 4965759,
-      "sha256": "d1d12083dcdc7fa51c57acf04ed7b0bb51220e19648a932058998f0fb826441a"
+      "bytes": 4971329,
+      "sha256": "f238132fde1cad72fe386851e0fbd73cba936cb39ffc7e084aed5d6664fbf2a8"
     },
     {
       "name": "source-0006.txt",
-      "bytes": 4875904,
-      "sha256": "c00029c07d4ff193b3fced08bce02a836e89d29eff583d8bf5bc999ee6f68535"
+      "bytes": 4871514,
+      "sha256": "4c453e982ed18ff7f10fcb416d7a5ede4244cd1285de19d90644c0380d14c520"
     },
     {
       "name": "source-0007.txt",
-      "bytes": 4875604,
-      "sha256": "b0fd07220a6bb4462dd92909fa3e49089a6bf1663e69a9d2f0136de3a24540d6"
+      "bytes": 4835479,
+      "sha256": "0427c6954b18f859537205e035f1734081ad5f16b08e53843ceed868666aee7a"
     },
     {
       "name": "source-0008.txt",
-      "bytes": 4899068,
-      "sha256": "58e534c83063ad3b7ec73cbb1903bac05d3da380b4eee9bd44b7c24f026b2758"
+      "bytes": 4899413,
+      "sha256": "ef27b127a1b28e19455a140c7c5c1c4f1a15058f589ffe984f674bdb54a56a09"
     },
     {
       "name": "source-0009.txt",
-      "bytes": 4858894,
-      "sha256": "0008eccb754995af08845747b2e3a23d4214c3ea30e1ce0ba42af9a0ded57588"
+      "bytes": 4855069,
+      "sha256": "7c7ed1061627d15d3c4705a8efea6412cd45bb3d2de90ade024d9016a542fd36"
     },
     {
       "name": "source-0010.txt",
-      "bytes": 4856929,
-      "sha256": "e747fc5c89bd971d3e1b3095514be3b9332f336e0f674867b3f894cd0a95f8a8"
+      "bytes": 4823629,
+      "sha256": "c70a6877395f21e8c00bc90e937e3a913c05577ab5beac6f53bdce220cb37984"
     },
     {
       "name": "source-0011.txt",
-      "bytes": 4839717,
-      "sha256": "afca8c54c4d8ac62c6a49d19baca0fb199aa15e8645821471f86ebf596cc232c"
+      "bytes": 4856817,
+      "sha256": "44631fc290e06c8aac8d830b95acc397b77dbbd0d9e7e2bb5c038556dd28fa1a"
     },
     {
       "name": "source-0012.txt",
-      "bytes": 4833189,
-      "sha256": "3b099f2fe3acb292f5c92f06daecadceb9184d711f6f6be256c60acedfbf1165"
+      "bytes": 4855476,
+      "sha256": "51d051463c0e1e26f229e93c367d15345f88fb30eb48f0288eee23dcb6304ce3"
     },
     {
       "name": "source-0013.txt",
-      "bytes": 4931287,
-      "sha256": "cf30a2302c50146fa69d197e370e29becd2bd4c95e028d02dfce3e76403c922f"
+      "bytes": 4928712,
+      "sha256": "7988d620c1d81eb3b8e6b2279cdd84a9fbf342777575da0877d4b24efdca1cf2"
     },
     {
       "name": "source-0014.txt",
-      "bytes": 4937143,
-      "sha256": "2c1437986bd97aa5a74468f0b8a378ed9eb412bc52c57279fb6cb784d47dd95f"
+      "bytes": 4940327,
+      "sha256": "ee0859ad10ddb343668c83543afcaf7a0eefc4b7102879f81d239f55cbb485a1"
     },
     {
       "name": "source-0015.txt",
-      "bytes": 4853512,
-      "sha256": "fccd91f0c173451029d21b732b626e2efb539abc94504c8e5de4089e3932d5c0"
+      "bytes": 4830520,
+      "sha256": "a67b7c5ab9ad5c1d30c8e95adcd8ed83dad0b9ac287433a78a93fef1ea88f63b"
     },
     {
       "name": "source-0016.txt",
-      "bytes": 4873108,
-      "sha256": "045eb37f9a27425facba95fdfb3d5ada2b557fd7ae0c22cbb73c9c568fb7468e"
+      "bytes": 4870462,
+      "sha256": "0239b22fac57243e12b1dc7e18ae4bcf0ca9583da5aeb3a1887fb7aa32c16a2d"
     },
     {
       "name": "source-0017.txt",
-      "bytes": 1655935,
-      "sha256": "a845de365e2491cbf90e4d58a95076785b90bfb21ce9847433f342408d50cf64"
+      "bytes": 1871529,
+      "sha256": "f763740021b3036a14c900162d98d36da588155bc070dc6449cbb32cdd8ee90c"
     }
   ]
 }
