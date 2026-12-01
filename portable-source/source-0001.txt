@@ -1,4 +1,4 @@
-@@PORTABLE {"path":".gitattributes","mode":420,"size":380,"sha256":"531cfef5d145dca26c917fddc1eadcc57ab3ab1b7a6ac6c5b8e69c36ba9c5286","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":380}
+@@PORTABLE {"path":".gitattributes","mode":420,"size":466,"sha256":"6daf603f61c2af88426efd8a39c4668180539acd4d027810f2b1084a8b4f744d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":466}
 * text=auto
 *.md text eol=lf
 *.yml text eol=lf
@@ -7,6 +7,7 @@
 *.py text eol=lf
 *.sh text eol=lf
 examples/sdku/**/*.j2 text eol=lf
+examples/sdku/application-packages/evo-scheduler/*/assets/demo/README.txt text eol=lf
 examples/szi/**/*.j2 text eol=lf
 examples/szi/library-packages/szi/*/assets/keycloak-clean.dump -text
 services/docker/** text eol=lf
@@ -23953,7 +23954,7 @@ def shared_vault_jobs(jobs, inputs, completed, delivered=()):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":75751,"sha256":"33ae60a0bfe883c9d9641f5b1bee0dabea9e867a945212bd5e9c164ca8527ec9","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77039,"sha256":"77cc8d889b61a4be74c20f4a42745c77d0e92935ca1c35b2e1a460d460ee50d3","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
 """Read-only application contract checks. Ansible owns composition and templating."""
 import hashlib
 import copy
@@ -24345,7 +24346,7 @@ def resolve_user_scenarios(library, deployment, applications, package, field):
             app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
             script_id = action['script_ref']
             script = next((item for item in app['scripts'] if item['id'] == script_id), None)
-            if (script is None or script['phase'] != 'post_install' or script.get('execution') != 'once'
+            if (script is None or script.get('execution') != 'once'
                     or (enabled and slot_id not in applications)):
                 findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
                 continue
@@ -24444,7 +24445,8 @@ def prepare(root, desired, memberships, contract, loader, contracts_root):
                     application = dict(application, scripts=[
                         dict(script, scenarioId=script_selection[script['id']]) if script['id'] in script_selection else script
                         for script in application['scripts']
-                        if script['id'] not in script_selection or script_selection[script['id']] is not None])
+                        if script['id'] not in script_selection or script_selection[script['id']] is not None
+                        or script['phase'] in ('account_apply', 'connection_apply')])
                 connection_pair = (deployment["libraryRef"], slot["applicationRef"])
                 if connection_pair not in connection_maps:
                     declarations = application["definition"].get("connections", {})
@@ -24745,11 +24747,11 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                     findings.append(finding("APPLICATION_EXISTING_CREDENTIAL_INVALID", field + ".accounts." + name))
         for name, descriptor in row["sharedSecrets"].items():
             if descriptor["source"]["kind"] == "literal":
-                findings.append(finding("APPLICATION_PLAINTEXT_FORBIDDEN", field + ".shared_secrets." + name))
-        decla
+                findings.append(finding("APPLICATION_PLAINTEXT_FORBIDDEN", fi
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":75751,"sha256":"33ae60a0bfe883c9d9641f5b1bee0dabea9e867a945212bd5e9c164ca8527ec9","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":26487}
-red_env = settings.get("environment", {})
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77039,"sha256":"77cc8d889b61a4be74c20f4a42745c77d0e92935ca1c35b2e1a460d460ee50d3","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":27775}
+eld + ".shared_secrets." + name))
+        declared_env = settings.get("environment", {})
         if set(secret_bindings).intersection(declared_env) or set(secret_bindings).intersection(row["identityNames"]):
             findings.append(finding("APPLICATION_ENVIRONMENT_CONFLICT", field))
         if any(name in declared_env for name in row["identityNames"]) or "SERVER_ID" in declared_env:
@@ -24963,6 +24965,13 @@ red_env = settings.get("environment", {})
                         'У поставщика подключения не найден единственный сценарий с фазой connection_apply и execution: once.'
                     )
                     findings.append(diagnostic)
+    # Validate export declarations with their callbacks present, then remove
+    # disabled callbacks before checking consumers or returning runnable scripts.
+    for library in libraries.values():
+        for instance in library['instances'].values():
+            instance['scripts'] = [script for script in instance['scripts']
+                                   if script.get('scenarioId', '') is not None]
+    for library_id, library in libraries.items():
         named = {instance['slotId']: instance for instance in library['instances'].values()}
         packages = {}
         for instance in library['instances'].values():
@@ -24972,6 +24981,14 @@ red_env = settings.get("environment", {})
                 named.setdefault(name, instances[0])
         for consumer in library['instances'].values():
             for alias, connection in consumer.get('connections', {}).items():
+                if connection.get('accountProvisioner') and alias in consumer['credentialRequirements']:
+                    callback = connection['accountProvisioner']['apply_script']
+                    provider = libraries.get(connection['libraryId'], {}).get('instances', {}).get(connection['applicationId'], {})
+                    if not any(script['id'] == callback and script['phase'] == 'account_apply'
+                               for script in provider.get('scripts', [])):
+                        findings.append(finding('APPLICATION_ACCOUNT_CALLBACK_INVALID',
+                                                'applicationLibraryDeployments.' + library_id + '.applications.' +
+                                                consumer['slotId'] + '.accounts.' + alias))
                 if not connection.get('connectionProvisioner'):
                     continue
                 reason = 'У поставщика подключения не найден единственный сценарий с фазой connection_apply и execution: once.'
@@ -76302,14 +76319,16 @@ services:
               memory: 4G
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/application.yml","mode":420,"size":571,"sha256":"4c5454c69e36c933b2c22913e23f8084b61c386ec55d396c6cd29bba2d30e548","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":571}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/application.yml","mode":420,"size":954,"sha256":"cbe84f566a62387228739c8a46caa7e144925052a1516e451944acd99ae4b6a4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":954}
 {
   "apiVersion": "platform.installer/application-package/v1alpha1",
   "files": [
     "roles/application_evo-scheduler/defaults/main.yml",
     "roles/application_evo-scheduler/templates/compose.yml.j2",
     "roles/application_evo-scheduler/templates/agent.hcl.j2",
-    "assets/keycloak-client.json.j2"
+    "assets/keycloak-client.json.j2",
+    "assets/import-metadata.sh",
+    "assets/demo/"
   ],
   "kind": "ApplicationPackage",
   "name": "evo-scheduler",
@@ -76317,8 +76336,89 @@ services:
     "agent_template": "roles/application_evo-scheduler/templates/agent.hcl.j2",
     "compose_template": "roles/application_evo-scheduler/templates/compose.yml.j2"
   },
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "scripts": [
+    {
+      "id": "import-metadata",
+      "source": "assets/import-metadata.sh",
+      "phase": "after_ready",
+      "execution": "once",
+      "argv": [
+        { "valueFrom": "parameter", "name": "METADATA_SCHEDULER_URL" },
+        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" }
+      ]
+    }
+  ]
 }
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/import-metadata.sh","mode":420,"size":1834,"sha256":"d29c8a0c4d8d8eedc593a1b87d76193ea135fcd25ccae91c80d1e23aa7e9cbb2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1834}
+#!/bin/sh
+set -eu
+
+upload_url="${1%/}/task/with-upload/IMPORT_METADATA"
+metadata_file=$2
+
+if [ -z "$metadata_file" ]; then
+  printf '%s\n' '{"status":"ok","changed":false}'
+  exit 0
+fi
+if [ ! -f "$metadata_file" ] || [ ! -r "$metadata_file" ] || [ ! -s "$metadata_file" ]; then
+  printf '%s\n' 'EVO_SCHEDULER_METADATA_FILE_UNAVAILABLE' >&2
+  exit 1
+fi
+
+scheduler_request() {
+  curl --fail --silent --show-error --connect-timeout 2 \
+    --header 'referer: referer' --header 'x-user-fullname: x' \
+    --header 'x-user-groups: y' --header 'x-user-id: z' \
+    --header 'x-user-ip: 1' --header 'x-user-login: 2' \
+    "$@" "$upload_url"
+}
+
+if ! headers=$(scheduler_request --max-time 3 --retry 23 --retry-delay 2 \
+  --retry-max-time 120 --retry-all-errors --request OPTIONS --dump-header - --output /dev/null)
+then
+  printf '%s\n' 'EVO_SCHEDULER_METADATA_ENDPOINT_NOT_READY' >&2
+  exit 1
+fi
+
+allows_post() {
+  cr=$(printf '\r')
+  tab=$(printf '\t')
+  allowed=false
+  while IFS= read -r line; do
+    line=${line%"$cr"}
+    case "$line" in
+      HTTP/*) allowed=false ;;
+      [Aa][Ll][Ll][Oo][Ww]:*)
+        methods=${line#*:}
+        IFS=", $tab"
+        set -f
+        for method in $methods; do
+          if [ "$method" = POST ]; then
+            allowed=true
+          fi
+        done
+        ;;
+    esac
+  done
+  [ "$allowed" = true ]
+}
+if ! (allows_post <<EOF
+$headers
+EOF
+); then
+  printf '%s\n' 'EVO_SCHEDULER_METADATA_POST_UNAVAILABLE' >&2
+  exit 1
+fi
+
+http_status=$(scheduler_request --max-time 120 --output /dev/null --write-out '%{http_code}' \
+  --form "file=@$metadata_file" --form 'request={"project":"default_project"};type=application/json')
+case "$http_status" in
+  2[0-9][0-9]) printf '%s\n' '{"status":"ok","changed":true}' ;;
+  *) printf 'EVO_SCHEDULER_METADATA_IMPORT_HTTP_%s\n' "$http_status" >&2; exit 1 ;;
+esac
 
 @@END
 @@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/keycloak-client.json.j2","mode":420,"size":5705,"sha256":"5b3a6a748b8c69fb6d329f05d89685874215e04cad45357ea58e8f8a183d97bb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5705}
@@ -76535,7 +76635,7 @@ services:
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/defaults/main.yml","mode":420,"size":5538,"sha256":"604bad023846f0e0cdcd65673c8345e1caed649346a12f3cb2cefb58925348ca","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5538}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/defaults/main.yml","mode":420,"size":5773,"sha256":"ea734c8f84e2147d81274d6b616e14ffed2eefae159d1a4341e0c81e82aa0330","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5773}
 platform_application_definition:
     name: evo-scheduler
     version: 1.0.0
@@ -76611,6 +76711,9 @@ platform_application_definition:
             kafka.consumer.client.id: '{{ application_instance_id }}-$${SERVER_ID}-consumer'
             kafka.producer.client.id: '{{ application_instance_id }}-$${SERVER_ID}-producer'
             server.max-http-request-header-size: 100MB
+        parameters:
+            METADATA_SCHEDULER_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
+            METADATA_IMPORT_FILE: ''
         ports:
             port-1:
                 container: 12080
@@ -76675,7 +76778,7 @@ platform_application_definition:
 {{ application_runtime | platform.core.application_agent_config }}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/templates/compose.yml.j2","mode":420,"size":1677,"sha256":"cee81f445c1aaf39993f72c2372ba7a08fd1e58b0be393f0baf019a04894a657","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1677}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/templates/compose.yml.j2","mode":420,"size":1909,"sha256":"a14d41fecd7f7abba47377a8a43d9c341fa7d2b9585b679f2d7d8191d7612334","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1909}
 services:
   {{ application_instance_id }}:
     extends:
@@ -76710,6 +76813,9 @@ services:
     volumes:
       - {{ (application_runtime.vault_path ~ ':/opt/vault:ro') | to_json }}
       - {{ (application_runtime.pki_path ~ ':/opt/application/pki:ro') | to_json }}
+{% for config in application_effective.config_directories | default([]) %}
+      - {{ (application_runtime.config_path ~ '/' ~ config.destination ~ ':/opt/application/config/' ~ config.destination ~ ':ro') | to_json }}
+{% endfor %}
     deploy:
       "resources":
           limits:
@@ -82647,7 +82753,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"2935f2bfd63f18ee7a72d4577ff9ad06a030d4ea5c7000c3328228a308545f83","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"97d3c138e3be69b90a89012b1e16475d85ad2803752d3b7bf9407b7ce35efebd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -82685,7 +82791,7 @@ platform_application_libraries:
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:19e7d71b60c8d9e2d2eee979c6ca1ec4150b880806a89296d816058f67be0e0f",
+    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -82839,7 +82945,7 @@ platform_application_libraries:
     "digest": "sha256:fef787a39ea10e77a099b8ef758428a12b600ed70405d09f4a5a828d4fff972d"
   },
   {
-    "digest": "sha256:93ee6f86c1d7c4f33157e0b12d69fb21c2ae002c6837d3d645465880ffd556d8",
+    "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",
     "kind": "library",
     "name": "sdku",
     "sourceDirectory": ".",
@@ -83706,9 +83812,9 @@ set -eu
 exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh "$@"
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/sdku/1.0.0/library.yml","mode":420,"size":2869,"sha256":"42ea489232d1e3b391326970b7df41573a7c14e9606698df52e1d0cc283a78b5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2869}
+@@PORTABLE {"path":"examples/sdku/library-packages/sdku/1.0.0/library.yml","mode":420,"size":3294,"sha256":"18f3154ca83c0155273d12944c00914eb3086bff66bf342b3c15548c8f51f66d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3294}
 {
-  "apiVersion": "platform.installer/application-package/v1alpha4",
+  "apiVersion": "platform.installer/application-package/v1alpha5",
   "files": [
     "roles/library_sdku/defaults/main.yml",
     "roles/library_sdku/templates/.base_compose.yml.j2",
@@ -83726,6 +83832,18 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
     "base_service": "base"
   },
   "version": "1.0.0",
+  "user_scenarios": {
+    "demo_project": {
+      "title": "Демонстрационный проект",
+      "description": "Импортирует demo_sdku.xlsx в default_project после готовности evo-scheduler.",
+      "setting": "demo_project_enabled",
+      "action": {
+        "kind": "package_script",
+        "slot_ref": "evo-scheduler",
+        "script_ref": "import-metadata"
+      }
+    }
+  },
   "scripts": [
     {
       "id": "prepare-identity-groups",
@@ -83827,7 +83945,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml","mode":420,"size":18699,"sha256":"a8f14cc5265b692e1df5df8e2f3b19a0e90e66b32b9491cc03fb26c2cd2459c9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18699}
+@@PORTABLE {"path":"examples/sdku/library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml","mode":420,"size":19025,"sha256":"2d4f907f9b8b59f36d2c36e7a93220d9ec0a7ef7bf1fbb0f47460fb7ca053ee1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19025}
 platform_library_definition:
     name: sdku
     version: 1.0.0
@@ -84182,6 +84300,14 @@ platform_library_definition:
         evo-scheduler:
             applicationRef: evo-scheduler@1.0.0
             required: false
+            overrides:
+                parameters:
+                    METADATA_IMPORT_FILE: ./config/demo/demo_sdku.xlsx
+                config_directories:
+                    - source: assets/demo/
+                      destination: demo
+                      file_mode: '0644'
+                      directory_mode: '0755'
         ham-backend:
             applicationRef: ham-backend@1.0.0
             required: false
@@ -97692,1367 +97818,4 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   ) => {
     if (!api.setSecretOutputEncryptionPassword)
       throw new Err
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":138757,"sha256":"18fcc2865f06e783b68d08d13656a9d1d18d3c2975570765635b3bf366ee78d3","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49601}
-or("SECRET_OUTPUT_UNAVAILABLE");
-    await api.setSecretOutputEncryptionPassword(password, confirm);
-    if (installationPlan?.plan?.id && api.getInstallationPlan) {
-      setInstallationPlan(
-        await api.getInstallationPlan(installationPlan.plan.id),
-      );
-    }
-  };
-  const refreshSecretOutputs = useCallback(async () => {
-    if (!api.listPendingSecretOutputs) return;
-    try {
-      setSecretOutputPackages(await api.listPendingSecretOutputs());
-    } catch {
-      setSecretOutputPackages(secretOutputListingUnavailable());
-    }
-  }, [api]);
-  const collectAndDeliverSecretOutputs = useCallback(
-    async (runId: string, manual = false) => {
-      if (!api.listPendingSecretOutputs) return;
-      let pending: SecretOutputPackagesOperation;
-      try {
-        pending = await api.listPendingSecretOutputs();
-      } catch {
-        setSecretOutputPackages(secretOutputListingUnavailable());
-        return;
-      }
-      setSecretOutputPackages(pending);
-      const plan = installationPlan?.plan;
-      if (
-        pending.status !== "READY" ||
-        (!manual &&
-          (!plan?.secretOutputEncryptionRequired ||
-            !plan.secretOutputEncryptionPasswordPresent))
-      )
-        return;
-      const candidates = [...(pending.packages || [])];
-      let cursor = pending.nextCursor;
-      const seen = new Set<string>();
-      for (let page = 1; cursor && page < 128; page++) {
-        if (seen.has(cursor)) break;
-        seen.add(cursor);
-        let next: SecretOutputPackagesOperation;
-        try {
-          next = await api.listPendingSecretOutputs(cursor);
-        } catch {
-          setSecretOutputPackages(secretOutputListingUnavailable());
-          return;
-        }
-        if (next.status !== "READY") break;
-        candidates.push(...(next.packages || []));
-        cursor = next.nextCursor;
-      }
-      for (const item of candidates) {
-        if (
-          (!manual && runId && item.sourceRunId !== runId) ||
-          item.state === "LOCAL_DELIVERED"
-        )
-          continue;
-        if (!api.deliverPendingSecretOutput) break;
-        try {
-          const delivery = await api.deliverPendingSecretOutput(item.packageId);
-          setOutputDelivery(delivery);
-          if (delivery.status !== "DELIVERED") break;
-        } catch {
-          setOutputDelivery(secretOutputDeliveryUnavailable());
-          return;
-        }
-      }
-      try {
-        setSecretOutputPackages(await api.listPendingSecretOutputs());
-      } catch {
-        setSecretOutputPackages(secretOutputListingUnavailable());
-      }
-    },
-    [api, installationPlan?.plan],
-  );
-  const recoverInstallationRunEvents = useCallback(
-    async (runId: string, afterSequence: number) => {
-      if (
-        !api.subscribeInstallationRun ||
-        !api.unsubscribeInstallationRun ||
-        resyncingRunIdRef.current === runId
-      )
-        return;
-      const lastAttempt = lastRecoveryCursorRef.current.get(runId);
-      if (lastAttempt !== undefined && afterSequence <= lastAttempt) return;
-      lastRecoveryCursorRef.current.set(runId, afterSequence);
-      resyncingRunIdRef.current = runId;
-      const previous = installationSubscriptionRef.current;
-      installationSubscriptionRef.current = "";
-      setInstallationSubscription("");
-      try {
-        if (previous) await api.unsubscribeInstallationRun(previous);
-        const subscription = await api.subscribeInstallationRun(
-          runId,
-          afterSequence,
-        );
-        if (
-          subscription.status === "SUBSCRIBED" &&
-          subscription.subscriptionId
-        ) {
-          installationSubscriptionRef.current = subscription.subscriptionId;
-          setInstallationSubscription(subscription.subscriptionId);
-        } else if (api.getInstallationRun) {
-          setInstallationRun(await api.getInstallationRun(runId));
-        }
-      } catch {
-        if (api.getInstallationRun)
-          void api
-            .getInstallationRun(runId)
-            .then(setInstallationRun)
-            .catch(() => {});
-      } finally {
-        resyncingRunIdRef.current = "";
-      }
-    },
-    [api],
-  );
-  useEffect(() => {
-    if (!api.subscribeInstallationRunEvents) return undefined;
-    return api.subscribeInstallationRunEvents(
-      (value: {
-        subscriptionId?: string;
-        event?: InstallationEventView;
-        errorCode?: string;
-      }) => {
-        if (!value.event) {
-          if (
-            value.errorCode === "OBSERVER_HISTORY_GAP" &&
-            activeRunIdRef.current &&
-            api.getInstallationRun
-          ) {
-            void api
-              .getInstallationRun(activeRunIdRef.current)
-              .then(setInstallationRun)
-              .catch(() => {});
-          }
-          if (
-            value.errorCode === "OBSERVER_SUBSCRIBER_SLOW" &&
-            activeRunIdRef.current
-          ) {
-            void recoverInstallationRunEvents(
-              activeRunIdRef.current,
-              runProgressRef.current?.lastContiguousSequence || 0,
-            );
-          }
-          return;
-        }
-        const subscriptionMatches =
-          value.subscriptionId === installationSubscriptionRef.current;
-        if (
-          !subscriptionMatches &&
-          value.event.runId !== activeRunIdRef.current
-        )
-          return;
-        setInstallationEvents((current) => {
-          if (current.some((event) => event.sequence === value.event!.sequence))
-            return current;
-          return [...current, value.event!].sort(
-            (left, right) => left.sequence - right.sequence,
-          );
-        });
-        const previousProgress = runProgressRef.current;
-        const nextProgress = previousProgress
-          ? observeRunEvent(previousProgress, value.event)
-          : undefined;
-        if (nextProgress) {
-          runProgressRef.current = nextProgress;
-          setRunProgress(nextProgress);
-          if (nextProgress.pendingSequences.length > 0) {
-            void recoverInstallationRunEvents(
-              value.event.runId,
-              nextProgress.lastContiguousSequence,
-            );
-          }
-        }
-        if (
-          ["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
-            value.event.status,
-          ) &&
-          api.getInstallationRun
-        ) {
-          void api
-            .getInstallationRun(value.event.runId)
-            .then((next) => {
-              setInstallationRun(next);
-              if (next.reconnected) {
-                if (next.result) setInstallationTab("result");
-              } else {
-                void collectAndDeliverSecretOutputs(value.event!.runId).catch(
-                  () => setOutputDelivery(secretOutputDeliveryUnavailable()),
-                );
-              }
-            })
-            .catch(() => {});
-        }
-      },
-    );
-  }, [
-    api,
-    installationSubscription,
-    collectAndDeliverSecretOutputs,
-    recoverInstallationRunEvents,
-  ]);
-  useEffect(
-    () => () => {
-      if (installationSubscriptionRef.current && api.unsubscribeInstallationRun)
-        void api.unsubscribeInstallationRun(
-          installationSubscriptionRef.current,
-        );
-    },
-    [api],
-  );
-  useEffect(() => {
-    if (
-      installationRun?.cancelUnconfirmed ||
-      !api.unsubscribeInstallationRun ||
-      !["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
-        installationRun?.run?.state || "",
-      )
-    )
-      return;
-    const terminalRun = installationRun!.run!;
-    if (
-      runProgress?.runId === terminalRun.runId &&
-      runProgress.lastContiguousSequence < terminalRun.sequence
-    ) {
-      // Let the current replay drain instead of replacing it for each event.
-      if (
-        installationSubscription &&
-        lastRecoveryCursorRef.current.has(terminalRun.runId)
-      )
-        return;
-      void recoverInstallationRunEvents(
-        terminalRun.runId,
-        runProgress.lastContiguousSequence,
-      );
-      return;
-    }
-    if (!installationSubscription) return;
-    void api.unsubscribeInstallationRun(installationSubscription);
-    installationSubscriptionRef.current = "";
-    setInstallationSubscription("");
-  }, [
-    api,
-    installationSubscription,
-    installationRun,
-    runProgress,
-    recoverInstallationRunEvents,
-  ]);
-  useEffect(() => {
-    if (
-      !["execution", "result"].includes(installationTab) ||
-      !installationRun?.run ||
-      !api.getInstallationRun
-    )
-      return;
-    api
-      .getInstallationRun(installationRun.run.runId)
-      .then(setInstallationRun)
-      .catch(() => {});
-  }, [api, installationRun?.run?.runId, installationTab]);
-  useEffect(() => {
-    const runId = installationRun?.run?.runId;
-    if (
-      !runId ||
-      !api.getInstallationRun ||
-      (!installationRun?.cancelUnconfirmed &&
-        !["STARTING", "RUNNING", "CANCELLING"].includes(
-          installationRun?.run?.state || "",
-        ))
-    )
-      return;
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const refresh = async () => {
-      try {
-        const next = await api.getInstallationRun!(runId);
-        if (!disposed && next.status === "READY" && next.run?.runId === runId) {
-          setInstallationRun(next);
-          if (
-            !next.cancelUnconfirmed &&
-            ["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
-              next.run.state,
-            )
-          ) {
-            if (next.reconnected) setInstallationTab("result");
-            if (!next.reconnected) {
-              void collectAndDeliverSecretOutputs(runId).catch(() =>
-                setOutputDelivery(secretOutputDeliveryUnavailable()),
-              );
-            }
-            return;
-          }
-        }
-      } catch {
-        // An observation failure does not change the remote execution state.
-      }
-      if (!disposed) timer = setTimeout(() => void refresh(), 2000);
-    };
-    timer = setTimeout(() => void refresh(), 2000);
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-    };
-  }, [
-    api,
-    installationRun?.run?.runId,
-    installationRun?.run?.state,
-    installationRun?.cancelUnconfirmed,
-    collectAndDeliverSecretOutputs,
-  ]);
-  const chooseExportParent = async () => {
-    if (!api.chooseProjectExportParent) return;
-    const selected = await api.chooseProjectExportParent();
-    if (selected) setExportParent(selected);
-  };
-  const previewExport = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!api.planProjectExport) return;
-    setExportBusy(true);
-    try {
-      setExportOperation(await api.planProjectExport(exportParent, exportName));
-    } finally {
-      setExportBusy(false);
-    }
-  };
-  const commitExport = async () => {
-    const digest = exportOperation?.plan?.planDigest;
-    if (!api.commitProjectExport || !digest) return;
-    setExportBusy(true);
-    try {
-      const next = await api.commitProjectExport(digest);
-      setExportOperation(next);
-      if (next.status === "EXPORTED") {
-        setExportParent("");
-        setExportName("");
-      }
-    } finally {
-      setExportBusy(false);
-    }
-  };
-  const openExport = () => {
-    setExportOperation(null);
-    setExportDialog(true);
-  };
-  const reopenExport = async () => {
-    const exportedRoot = exportOperation?.result?.destinationRoot;
-    if (!exportedRoot) return;
-    setExportBusy(true);
-    try {
-      const next = await api.openProject(exportedRoot);
-      if (next.status === "OPEN") {
-        setResult(next);
-        clearRefreshFailure();
-        resetTopologySelection();
-        setExportDialog(false);
-        setPage("project");
-        return;
-      }
-      setExportOperation((current) =>
-        current
-          ? {
-              ...current,
-              error: next.error ?? {
-                code: "EXPORTED_PROJECT_OPEN_FAILED",
-                message: "Экспорт создан, но открыть его не удалось.",
-              },
-            }
-          : current,
-      );
-    } finally {
-      setExportBusy(false);
-    }
-  };
-
-  const appendStructuralIntent = async (
-    intent: StructuralIntent,
-  ): Promise<boolean> => {
-    if (commandCount >= 16) {
-      setEditError({
-        code: "EDIT_COMMAND_LIMIT_EXCEEDED",
-        message: "В одном черновике допускается не более 16 изменений.",
-      });
-      return false;
-    }
-    setEditBusy(true);
-    let id = sessionId;
-    let created = false;
-    try {
-      if (!id) {
-        const started = await api.startEditSession();
-        if (started.error || !started.session?.sessionId) {
-          setEdit(started);
-          setEditError(
-            started.error || {
-              code: "EDIT_SESSION_UNAVAILABLE",
-              message: "Не удалось начать черновик изменений.",
-            },
-          );
-          return false;
-        }
-        id = started.session.sessionId;
-        created = true;
-        setEdit(started);
-        setSessionId(id);
-      }
-      const next = await api.appendEditCommand(id, intent);
-      if (next.error || !next.session) {
-        const appendError = next.error || {
-          code: "EDIT_COMMAND_BLOCKED",
-          message: "Изменение не добавлено в черновик.",
-        };
-        if (created) {
-          await api.discardEditSession(id);
-          clearDraft();
-        } else {
-          setEdit(next);
-        }
-        setEditError(appendError);
-        return false;
-      }
-      setEdit(next);
-      setEditError(null);
-      setSessionId(id);
-      setCommandCount(next.session.commandCount);
-      setIntents((current) => [...current, intent]);
-      endpointPreviewRequest.current += 1;
-      setEndpointPreview({ status: "STALE" });
-      setVerifiedPKI({ status: "STALE" });
-      return true;
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const amendConfigurationIntent = async (
-    previous: ConfigurationIntent | ApplicationIntent,
-    replacement: ConfigurationIntent | ApplicationIntent | null,
-  ): Promise<boolean> => {
-    const index = intents.indexOf(previous);
-    if (!sessionId || index < 0) {
-      setEditError({
-        code: "EDIT_COMMAND_CONFLICT",
-        message:
-          "Черновик изменился. Повторите действие после обновления страницы.",
-      });
-      return false;
-    }
-    setEditBusy(true);
-    try {
-      const amend = isApplicationIntent(previous)
-        ? api.amendApplicationLibraryDraft
-        : api.amendServiceConfigurationDraft;
-      if (!amend) {
-        setEditError({
-          code: "EDIT_OPERATION_NOT_AVAILABLE",
-          message: "Редактирование библиотек недоступно в этом backend.",
-        });
-        return false;
-      }
-      const next = await amend(sessionId, index, previous, replacement);
-      if (replacement === null && next.status === "DISCARDED" && !next.error) {
-        clearDraft();
-        endpointPreviewRequest.current += 1;
-        setEndpointPreview({ status: "STALE" });
-        setVerifiedPKI({ status: "STALE" });
-        return true;
-      }
-      if (next.error || !next.session) {
-        setEditError(
-          next.error || {
-            code: "EDIT_COMMAND_BLOCKED",
-            message: "Не удалось обновить изменение в черновике.",
-          },
-        );
-        return false;
-      }
-      setEdit(next);
-      setEditError(null);
-      setCommandCount(next.session.commandCount);
-      setIntents((current) => {
-        const updated = [...current];
-        if (replacement === null) updated.splice(index, 1);
-        else updated[index] = replacement;
-        return updated;
-      });
-      endpointPreviewRequest.current += 1;
-      setEndpointPreview({ status: "STALE" });
-      setVerifiedPKI({ status: "STALE" });
-      return true;
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const [importReview, setImportReview] = useState(false);
-  const [importCompleted, setImportCompleted] = useState(false);
-  const reviewPackage = async (
-    source: string,
-    kind: string,
-    name: string,
-    version: string,
-    digest: string,
-  ) => {
-    setImportCompleted(false);
-    if (sessionId || !api.reviewApplicationPackageImport) {
-      setEditError({
-        code: "EDIT_SESSION_ACTIVE",
-        message: "Сначала сохраните или отмените текущий черновик.",
-      });
-      return false;
-    }
-    setEditBusy(true);
-    try {
-      const started = await api.startEditSession();
-      if (!started.session) {
-        setEditError(started.error ?? null);
-        return false;
-      }
-      const id = started.session.sessionId;
-      setSessionId(id);
-      setEdit(started);
-      const next = await api.reviewApplicationPackageImport(
-        id,
-        source,
-        kind,
-        name,
-        version,
-        digest,
-      );
-      if (next.status === "NO_CHANGE") {
-        await api.discardEditSession(id);
-        clearDraft();
-        setImportCompleted(true);
-        return true;
-      }
-      setEdit(next);
-      setEditError(next.error ?? null);
-      setImportReview(true);
-      setReviewOpen(true);
-      return !!next.plan?.saveAllowed;
-    } catch {
-      setEditError({
-        code: "APPLICATION_PACKAGE_INVALID",
-        message: "Не удалось подготовить импорт пакета.",
-      });
-      return false;
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const review = async () => {
-    if (applicationFormDirty) {
-      setEditError({
-        code: "LOCAL_FORM_UNSAVED",
-        message:
-          "Добавьте незавершённый ввод приложения в черновик или отбросьте его перед Review.",
-      });
-      return;
-    }
-    if (importReview && edit?.plan) {
-      setReviewOpen(true);
-      return;
-    }
-    if (!sessionId || commandCount === 0) {
-      setReviewOpen(true);
-      setEditError({
-        code: "EDIT_SESSION_EMPTY",
-        message: "В черновике нет изменений для проверки.",
-      });
-      return;
-    }
-    setEditBusy(true);
-    setReviewOpen(true);
-    setEditError(null);
-    try {
-      const next = await api.reviewEditSession(sessionId);
-      setEdit(next);
-      setEditError(next.error || null);
-    } catch {
-      setEditError({
-        code: "EDIT_REVIEW_UNAVAILABLE",
-        message: "Не удалось повторно проверить черновик. Попробуйте ещё раз.",
-      });
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const save = async () => {
-    const planId = edit?.plan?.planId;
-    if (!sessionId || !planId) return;
-    setEditBusy(true);
-    try {
-      const next = await api.commitEditPlan(sessionId, planId);
-      if (next.error) {
-        setEdit(next);
-        setEditError(next.error);
-        return;
-      }
-      if (next.status === "COMMITTED") {
-        if (next.current) setResult(next.current);
-        setInstallationState(undefined);
-        setEndpointPreview(undefined);
-        setVerifiedPKI(undefined);
-        clearDraft();
-        if (importReview) setImportCompleted(true);
-        return;
-      }
-      if (next.status === "COMMITTED_REFRESH_FAILED") {
-        const rootToRefresh = next.current?.root || result.root || "";
-        setResult({
-          ...(next.current || result),
-          snapshot: undefined,
-          managed: undefined,
-        } as OpenResult);
-        setInstallationState(undefined);
-        clearDraft();
-        resetTopologySelection();
-        setRefreshRequired(true);
-        setRefreshRoot(rootToRefresh);
-        setRefreshError("");
-        return;
-      }
-      setEdit(next);
-      setEditError(
-        next.commit?.finding
-          ? {
-              code: next.commit.finding.code,
-              message: next.commit.finding.safeMessage,
-            }
-          : {
-              code: "WRITE_FAILED",
-              message: "Сохранение изменений заблокировано.",
-            },
-      );
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const refreshCommittedProject = async () => {
-    if (!refreshRoot) return;
-    setEditBusy(true);
-    setRefreshError("");
-    try {
-      const next = await api.openProject(refreshRoot);
-      if (
-        next.status === "OPEN" &&
-        (next.classification === "EMPTY_MANAGED_PROJECT" || !!next.managed)
-      ) {
-        setResult(next);
-        clearRefreshFailure();
-        return;
-      }
-      setRefreshError(
-        next.error?.message || "Текущее представление проекта не обновлено.",
-      );
-    } catch {
-      setRefreshError("Текущее представление проекта не обновлено.");
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const discard = async () => {
-    if (!sessionId) return;
-    setEditBusy(true);
-    try {
-      await api.discardEditSession(sessionId);
-      clearDraft();
-      endpointPreviewRequest.current += 1;
-      setEndpointPreview({ status: "STALE" });
-      setVerifiedPKI({ status: "STALE" });
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const applyProjectVerification = async (
-    next: VerificationStatus,
-    requestToken: number,
-    binding: string,
-    allowPreparedRuntime = false,
-  ) => {
-    const current = () =>
-      requestToken === endpointPreviewRequest.current &&
-      binding === informationBindingRef.current &&
-      (verificationRuntimeRef.current === executionNode?.runtimeDigest ||
-        (allowPreparedRuntime &&
-          !!next.runtime?.bundleDigest &&
-          verificationRuntimeRef.current === next.runtime.bundleDigest));
-    if (!current()) return;
-    const { current: checkedProject, ...verification } = next;
-    const snapshot = checkedProject?.snapshot;
-    const hasProjection = ["VERIFIED", "INVALID"].includes(verification.status);
-    const matchingProjection =
-      !!snapshot &&
-      snapshot.projectRevision === verification.projectRevision &&
-      (!checkedProject?.managed ||
-        verification.projectRevision ===
-          checkedProject.managed.projectRevision) &&
-      checkedProject?.root === result.root &&
-      checkedProject?.project?.id === result.project?.id &&
-      (allowPreparedRuntime ||
-        !verification.runtime?.bundleDigest ||
-        !executionNode?.runtimeDigest ||
-        verification.runtime.bundleDigest === executionNode.runtimeDigest) &&
-      (!verification.executionNodeId ||
-        !executionNode?.selectedHostId ||
-        verification.executionNodeId === executionNode.selectedHostId);
-    setResult((previous) => {
-      if (
-        !current() ||
-        previous.root !== result.root ||
-        previous.project?.id !== result.project?.id ||
-        previous.managed?.projectRevision !== result.managed?.projectRevision
-      )
-        return previous;
-      return {
-        ...previous,
-        ...(hasProjection && matchingProjection ? checkedProject : {}),
-        snapshot: hasProjection && matchingProjection ? snapshot : undefined,
-        verification:
-          verification.status === "VERIFIED" && !matchingProjection
-            ? {
-                status: "UNAVAILABLE",
-                error: {
-                  code: "PROJECT_VERIFICATION_SNAPSHOT_UNAVAILABLE",
-                  message:
-                    "Результат проверки не содержит актуального снимка проекта. Повторите проверку.",
-                },
-              }
-            : verification,
-      } as OpenResult;
-    });
-    if (!hasProjection || !matchingProjection) return;
-    if (api.getEndpointPreview) {
-      const preview = await api.getEndpointPreview().catch(() => undefined);
-      if (!current()) return;
-      setEndpointPreview(preview);
-    }
-    if (api.getVerifiedPKIView) {
-      const view = await api.getVerifiedPKIView().catch(() => undefined);
-      if (!current()) return;
-      setVerifiedPKI(view);
-    }
-  };
-  const verify = async () => {
-    if (!api.verifyProject) return;
-    const requestToken = ++endpointPreviewRequest.current;
-    const binding = informationBindingRef.current;
-    setEditBusy(true);
-    // Do not let a previously loaded PKI projection mask the result of this
-    // verification attempt or keep old identity/SAN evidence visible.
-    setVerifiedPKI(undefined);
-    setEndpointPreview(undefined);
-    setResult(
-      (current) =>
-        ({ ...current, verification: { status: "VERIFYING" } }) as OpenResult,
-    );
-    try {
-      const next = await api.verifyProject().catch((): VerificationStatus => ({
-        status: "UNVERIFIED",
-        error: {
-          code: "PROJECT_VERIFY_FAILED",
-          message: "Не удалось выполнить проверку проекта.",
-        },
-      }));
-      await applyProjectVerification(next, requestToken, binding);
-    } finally {
-      setEditBusy(false);
-    }
-  };
-  const setSessionCredential = async (input: SessionCredentialInput) => {
-    if (!api.setSessionCredential)
-      throw new Error("SESSION_CREDENTIAL_UNAVAILABLE");
-    const status = await api.setSessionCredential(input);
-    setCredentialStatus(status);
-    if (api.getExecutionNodeContext)
-      setExecutionNode(await api.getExecutionNodeContext());
-    setResult(
-      (current) =>
-        ({ ...current, verification: { status: "UNVERIFIED" } }) as OpenResult,
-    );
-    return status;
-  };
-  const clearSessionCredential = async () => {
-    if (!api.clearSessionCredential)
-      throw new Error("SESSION_CREDENTIAL_UNAVAILABLE");
-    const status = await api.clearSessionCredential();
-    setCredentialStatus(status);
-    if (api.getExecutionNodeContext)
-      setExecutionNode(await api.getExecutionNodeContext());
-    setResult(
-      (current) =>
-        ({ ...current, verification: { status: "UNVERIFIED" } }) as OpenResult,
-    );
-    return status;
-  };
-  const setPKIStorePassword = async (value: string) => {
-    if (!api.setPKIStorePassword)
-      throw new Error("PKI_STORE_PASSWORD_UNAVAILABLE");
-    const status = await api.setPKIStorePassword(value);
-    setCredentialStatus(status);
-    return status;
-  };
-  const getPendingRuntimeSecretDescriptors = async (
-    serviceDeployment: string,
-  ) => {
-    if (!api.getPendingRuntimeSecretDescriptors)
-      throw new Error("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE");
-    return api.getPendingRuntimeSecretDescriptors(serviceDeployment);
-  };
-  const setPendingDeploymentRuntimeSecretValues = async (
-    input: Parameters<
-      NonNullable<ProjectBackend["setPendingDeploymentRuntimeSecretValues"]>
-    >[0],
-  ) => {
-    if (!api.setPendingDeploymentRuntimeSecretValues)
-      throw new Error("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE");
-    await api.setPendingDeploymentRuntimeSecretValues(input);
-  };
-
-  const choosePendingDeploymentRuntimeSecretFile = async (
-    input: Parameters<
-      NonNullable<ProjectBackend["choosePendingDeploymentRuntimeSecretFile"]>
-    >[0],
-  ) => {
-    if (!api.choosePendingDeploymentRuntimeSecretFile)
-      throw new Error("SECRET_FILE_IMPORT_UNAVAILABLE");
-    return api.choosePendingDeploymentRuntimeSecretFile(input);
-  };
-  const selectExecutionNode = async (hostId: string) => {
-    if (!api.selectExecutionNode)
-      throw new Error("EXECUTION_NODE_SELECTION_UNAVAILABLE");
-    const context = await api.selectExecutionNode(hostId);
-    setExecutionNode(context);
-    endpointPreviewRequest.current += 1;
-    setEndpointPreview({ status: "STALE" });
-    setVerifiedPKI({ status: "STALE" });
-    return context;
-  };
-  const checkExecutionNode = async (): Promise<ExecutionNodeReadiness> => {
-    if (!api.checkExecutionNode)
-      throw new Error("EXECUTION_NODE_CHECK_UNAVAILABLE");
-    const binding = informationBindingRef.current;
-    setNodePreparation(null);
-    const readiness = await api.checkExecutionNode();
-    const refreshed = await api
-      .getExecutionNodeContext?.()
-      .catch(() => undefined);
-    if (binding !== informationBindingRef.current)
-      throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
-    setExecutionNode((current) =>
-      current
-        ? {
-            ...(refreshed || current),
-            status: readiness.status,
-            runtimeDigest: refreshed?.runtimeDigest,
-          }
-        : current,
-    );
-    if (readiness.status === "READY" && (!coreProjectionReady || serviceConfigurationPreviewError)) {
-      if (serviceConfigurationPreviewError)
-        servicePreviewRequests.current.clear();
-      setServicePreviewAttempt((value) => value + 1);
-    }
-    setLastNodeCheck({
-      binding: nodeCheckBinding(refreshed || executionNode),
-      readiness,
-    });
-    return readiness;
-  };
-  const probeExecutionNodeHostKey = async (): Promise<HostKeyProbeResult> => {
-    if (!api.probeExecutionNodeHostKey)
-      throw new Error("EXECUTION_NODE_HOST_KEY_PROBE_UNAVAILABLE");
-    return api.probeExecutionNodeHostKey();
-  };
-  const approveExecutionNodeHostKey = async (
-    probeId: string,
-  ): Promise<HostKeyProbeResult> => {
-    if (!api.approveExecutionNodeHostKey)
-      throw new Error("EXECUTION_NODE_HOST_KEY_APPROVAL_UNAVAILABLE");
-    const result = await api.approveExecutionNodeHostKey(probeId);
-    if (result.status === "APPROVED" && api.getExecutionNodeContext)
-      setExecutionNode(await api.getExecutionNodeContext());
-    return result;
-  };
-  const declineExecutionNodeHostKey = async (): Promise<HostKeyProbeResult> => {
-    if (!api.declineExecutionNodeHostKey)
-      throw new Error("EXECUTION_NODE_HOST_KEY_APPROVAL_UNAVAILABLE");
-    const result = await api.declineExecutionNodeHostKey();
-    if (api.getExecutionNodeContext)
-      setExecutionNode(await api.getExecutionNodeContext());
-    return result;
-  };
-  const probeTargetHostKey = async (
-    hostId: string,
-  ): Promise<HostKeyProbeResult> => {
-    if (!api.probeTargetHostKey)
-      throw new Error("TARGET_HOST_KEY_PROBE_UNAVAILABLE");
-    return api.probeTargetHostKey(hostId);
-  };
-  const approveTargetHostKey = async (
-    probeId: string,
-  ): Promise<HostKeyProbeResult> => {
-    if (!api.approveTargetHostKey)
-      throw new Error("TARGET_HOST_KEY_APPROVAL_UNAVAILABLE");
-    return api.approveTargetHostKey(probeId);
-  };
-  const declineTargetHostKey = async (): Promise<HostKeyProbeResult> => {
-    if (!api.declineTargetHostKey)
-      throw new Error("TARGET_HOST_KEY_APPROVAL_UNAVAILABLE");
-    return api.declineTargetHostKey();
-  };
-  const planExecutionNodePreparation =
-    async (): Promise<ExecutionNodePreparation> => {
-      if (!api.planExecutionNodePreparation)
-        throw new Error("EXECUTION_NODE_PREPARATION_UNAVAILABLE");
-      const binding = informationBindingRef.current;
-      let preparation: ExecutionNodePreparation;
-      try {
-        preparation = await api.planExecutionNodePreparation();
-      } catch (error) {
-        setNodePreparation({ binding, value: { status: "BLOCKED", error: { code: "EXECUTION_NODE_PREPARATION_UNAVAILABLE", message: "Не удалось спланировать подготовку узла." } } });
-        throw error;
-      }
-      const refreshed = await api.getExecutionNodeContext?.().catch(() => undefined);
-      if (binding !== informationBindingRef.current)
-        throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
-      if (refreshed) setExecutionNode(refreshed);
-      setNodePreparation({ binding, value: preparation });
-      return preparation;
-    };
-  const prepareExecutionNode = async (
-    planId: string,
-  ): Promise<ExecutionNodePreparation> => {
-    if (!api.prepareExecutionNode)
-      throw new Error("EXECUTION_NODE_PREPARATION_UNAVAILABLE");
-    const binding = informationBindingRef.current;
-    const requestToken = ++endpointPreviewRequest.current;
-    setVerifiedPKI(undefined);
-    setEndpointPreview(undefined);
-    setNodePreparation({ binding, value: { status: "PREPARING" } });
-    let preparation: ExecutionNodePreparation;
-    try {
-      preparation = await api.prepareExecutionNode(planId);
-    } catch (error) {
-      setNodePreparation({ binding, value: { status: "BLOCKED", error: { code: "EXECUTION_NODE_PREPARATION_UNAVAILABLE", message: "Не удалось выполнить подготовку узла." } } });
-      throw error;
-    }
-    if (binding !== informationBindingRef.current)
-      throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
-    setNodePreparation({ binding, value: preparation });
-    if (preparation.verification) {
-      await applyProjectVerification(preparation.verification, requestToken, binding, true);
-    }
-    if (binding !== informationBindingRef.current || requestToken !== endpointPreviewRequest.current)
-      throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
-    if (preparation.status === "PREPARED") {
-      await checkExecutionNode();
-    } else {
-      const refreshed = await api
-        .getExecutionNodeContext?.()
-        .catch(() => undefined);
-      setExecutionNode((current) =>
-        current
-          ? {
-              ...(refreshed || current),
-              status: preparation.status,
-              runtimeDigest: refreshed?.runtimeDigest,
-            }
-          : current,
-      );
-    }
-    return preparation;
-  };
-
-  return (
-    <div className="shell">
-      <aside className="app-sidebar">
-        <div className="brand">
-          Platform
-          <br />
-          <span>Installer</span>
-        </div>
-        <nav aria-label="Основная навигация">
-          {navigation
-            .filter((item) =>
-              [
-                "project",
-                "servers",
-                "topology",
-                "certificates",
-                "services",
-                "applications",
-                "installation",
-                "logs",
-                "help",
-                "about",
-                "settings",
-              ].includes(item.id),
-            )
-            .map((item) => {
-              const enabled =
-                (!["services", "applications", "installation"].includes(
-                  item.id,
-                ) ||
-                  corePagesAvailable) &&
-                (item.id === "project" ||
-                  (item.id === "servers" && projectOpen) ||
-                  (item.id === "topology" && topologyAvailable) ||
-                  (item.id === "certificates" && topologyAvailable) ||
-                  (item.id === "services" && topologyAvailable) ||
-                  (item.id === "applications" && projectOpen) ||
-                  (item.id === "installation" && projectOpen) ||
-                  item.id === "logs" ||
-                  item.id === "help" ||
-                  item.id === "about" ||
-                  item.id === "settings");
-              return (
-                <button
-                  key={item.id}
-                  className={
-                    item.id === page ? "active" : enabled ? undefined : "future"
-                  }
-                  disabled={!enabled}
-                  title={
-                    !enabled &&
-                    ["services", "applications", "installation"].includes(
-                      item.id,
-                    )
-                      ? serviceConfigurationPreviewNotice
-                      : undefined
-                  }
-                  aria-current={item.id === page ? "page" : undefined}
-                  onClick={() => {
-                    if (
-                      item.id !== "project" &&
-                      item.id !== "servers" &&
-                      item.id !== "topology" &&
-                      item.id !== "certificates" &&
-                      item.id !== "services" &&
-                      item.id !== "applications" &&
-                      item.id !== "installation" &&
-                      item.id !== "logs" &&
-                      item.id !== "help" &&
-                      item.id !== "about" &&
-                      item.id !== "settings"
-                    )
-                      return;
-                    if (
-                      page === "applications" &&
-                      applicationFormDirty &&
-                      !window.confirm(
-                        "Отбросить несохранённый ввод формы приложения?",
-                      )
-                    )
-                      return;
-                    setApplicationFormDirty(false);
-                    setPage(item.id as Page);
-                    if (item.id === "services") setServicesView("list");
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-        </nav>
-      </aside>
-      <main className="app-main">
-        <header className="app-header">
-          <div className="app-project-identity">
-            <strong>{title}</strong>
-            <span>
-              {result.root || "Выберите существующий проект или создайте новый"}
-            </span>
-          </div>
-          <div className="app-header-statuses">
-            {projectOpen && (
-              <div className={sessionId ? "unsaved" : "readonly"}>
-                {sessionId ? "Есть несохранённые изменения" : "Сохранено"}
-              </div>
-            )}
-            {projectOpen &&
-              (verification.error || verification.status === "INVALID" || verificationWarnings ? (
-                <button
-                  className={`status-chip status-chip--${verification.error || verification.status === "INVALID" ? "danger" : "warning"}`}
-                  type="button"
-                  onClick={() => requestPage("project")}
-                  title={verification.error
-                    ? verificationErrorMessage(verification.error.code)
-                    : "Открыть замечания проверки проекта"}
-                >
-                  {verificationLabel(verification.status, !!verification.error, verificationWarnings)}
-                </button>
-              ) : (
-                <div className="readonly">
-                  {verificationLabel(verification.status)}
-                </div>
-              ))}
-          </div>
-          {projectOpen && (
-            <button
-              className={`execution-node-badge status-chip--${nodeDisplayStatus.tone}`}
-              aria-label="Открыть узел выполнения"
-              onClick={() => requestPage("servers")}
-              title="Открыть узел выполнения на странице «Серверы»"
-            >
-              Узел выполнения:{" "}
-              {nodeDisplayStatus.label.replace(/^Проверен: /, "")}
-              {executionNode?.safeLabel
-                ? ` · ${executionNode.safeLabel.split(" · ")[0]}`
-                : ""}
-            </button>
-          )}
-          {projectOpen && (
-            <button
-              type="button"
-              className={`installation-global-status ${installationView.tone}`}
-              disabled={!corePagesAvailable}
-              onClick={() => {
-                if (page === "applications" && !confirmApplicationExit())
-                  return;
-                setPage("installation");
-                setInstallationTab(
-                  installationView.stage === "result"
-                    ? "result"
-                    : installationView.stage === "execution"
-                      ? "execution"
-                      : "summary",
-                );
-              }}
-              aria-label={`Открыть установку: ${installationView.label}${installationView.percent === undefined ? "" : `, ${installationView.percent}%`}`}
-            >
-              <strong>
-                {installationView.label}
-                {installationView.percent === undefined
-                  ? ""
-                  : ` · ${installationView.percent}%`}
-              </strong>
-              <small>{installationView.detail}</small>
-            </button>
-          )}
-          <div className="app-header-actions">
-            <button
-              className="outline"
-              onClick={() => setProjectDialog(true)}
-              disabled={loading || creating || !!sessionId || refreshRequired}
-            >
-              Создать проект
-            </button>
-            <button
-              className="outline"
-              onClick={open}
-              disabled={loading || creating || !!sessionId || refreshRequired}
-            >
-              Открыть проект
-            </button>
-            {sessionId && commandCount > 0 && (
-              <button onClick={review} disabled={editBusy}>
-                Сохранить
-              </button>
-            )}
-            {projectOpen && (
-              <button
-                className={
-                  projectVerificationIsNext ? "outline next-step-hint" : "outline"
-                }
-                onClick={verify}
-                disabled={
-                  editBusy ||
-                  refreshRequired ||
-                  verification.status === "VERIFYING"
-                }
-              >
-                Проверить
-              </button>
-            )}
-            {api.exitApplication && (
-              <button
-                className="outline"
-                type="button"
-                disabled={hostExitStatus !== ""}
-                onClick={() => {
-                  void api.exitApplication!()
-                    .then((exit) => {
-                      setHostExitStatus(
-                        exit.status === "EXIT_AFTER_RUN"
-                          ? "Приложение завершит работу после текущего выполнения."
-                          : "Приложение завершает работу.",
-                      );
-                    })
-                    .catch(() =>
-                      setHostExitStatus("Не удалось завершить приложение."),
-                    );
-                }}
-              >
-                Выйти
-              </button>
-            )}
-            {hostExitStatus && (
-              <span role="status" aria-live="polite">
-                {hostExitStatus}
-              </span>
-            )}
-          </div>
-        </header>
-        <div className="workspace-content">
-          {!loading && !creating && corePagesAvailable && !coreProjectionReady &&
-            ["services", "applications", "installation"].includes(page) && (
-              <section className="card topology-warning" role="status">
-                {serviceConfigurationPreviewNotice}
-              </section>
-            )}
-          {refreshRequired && (
-            <section className="card refresh-required" role="alert">
-              <h2>Проект сохранён, но текущее представление не обновлено</h2>
-              <p>
-                Канонические файлы уже записаны. Повторное сохранение
-                недоступно, пока проект не будет безопасно перечитан.
-              </p>
-              {refreshError && <p className="field-error">{refreshError}</p>}
-              <button
-                onClick={refreshCommittedProject}
-                disabled={editBusy || !refreshRoot}
-              >
-                Обновить проект
-              </button>
-            </section>
-          )}
-          {(loading || creating) && (
-            <section className="card">
-              {creating ? "Безопасное создание проекта…" : "Открытие проекта…"}
-            </section>
-          )}
-          {!loading &&
-            !creating &&
-            result.status === "NO_PROJECT" &&
-            page === "project" && (
-              <section className="empty card">
-                <h1>Создайте или откройте проект</h1>
-                <p>
-                  Новый проект содержит только метаданные и закреплённые версии
-                  из проверенного локального пакета.
-                </p>
-                <button onClick={() => setProjectDialog(true)}>
-                  Создать проект
-                </button>
-                <button className="outline" onClick={open}>
-                  Открыть папку проекта
-                </button>
-              </section>
-            )}
-          {!loading &&
-            !creating &&
-            result.status === "ERROR" &&
-            page === "project" && (
-              <section className="error card">
-                <h1>Проект не открыт</h1>
-                <p>{result.error?.message}</p>
-                <code>{result.error?.code}</code>
-                <button onClick={() => setProjectDialog(true)}>
-                  Создать проект
-                </button>
-                <button className="outline" onClick={open}>
-                  Открыть другой проект
-                </button>
-              </section>
-            )}
-          {!loading && !creating && projectOpen && page === "project" && (
-            <ProjectPage
-              empty={!!empty}
-              snapshot={snapshot}
-              managed={managed}
-              catalogStatus={result.catalog?.status}
-              verification={verification}
-              local={local}
-              onClose={close}
-              onServers={() => setPage("servers")}
-              closeDisabled={!!sessionId || refreshRequired}
-              exportAvailable={
-                !sessionId &&
-                !refreshRequired &&
-                !!api.planProjectExport &&
-                !!api.commitProjectExport
-              }
-              onExport={openExport}
-              bundleUpdate={bundleUpdate}
-              bundleBusy={bundleBusy}
-              onRefreshBundle={refreshBundleUpdate}
-              onConfirmBundle={confirmBundleUpdate}
-            />
-          )}
-          {!loading && !creating && projectOpen && page === "servers" && (
-            <ServersPage
-              snapshot={snapshot}
-              managed={managed}
-              empty={!!empty}
-              intents={intents.filter(
-                (intent): intent is ServerIntent =>
-                  intent.operation === "CreateServer" ||
-                  intent.operation === "UpdateServer" ||
-                  intent.operation === "DeleteServer",
-              )}
-              serverTypes={serverTypes}
-              configError={configError}
-              busy={editBusy || currentPreparation?.status === "PREPARING"}
-              structuralDisabled={refreshRequired}
-              onAppend={appendStructuralIntent}
-              onReview={review}
-              onDiscard={discard}
-              commandCount={commandCount}
-              credentialStatus={credentialStatus}
-              onSetCredential={setSessionCredential}
-              onClearCredential={clearSessionCredential}
-              serverInformation={serverInformation}
-              onProbeServerInformation={
-                api.probeServerInformation ? probeServerInformation : undefined
-              }
-              onCheckServerInformation={
-                api.checkServerInformation ? checkServerInformation : undefined
-              }
-              cachedNodeReadiness={
-                lastNodeCheck?.binding === nodeCheckBinding(executionNode)
-                  ? lastNodeCheck.readiness
-                  : null
-              }
-              executionNode={executionNode}
-              nodeDisplayStatus={nodeDisplayStatus}
-              coreProjectionNotice={
-                !coreProjectionReady
-                  ? serviceConfigurationPreviewNotice
-                  : undefined
-              }
-              onSelectExecutionNode={selectExecutionNode}
-              onCheckExecutionNode={checkExecutionNode}
-              onProbeExecutionNodeHostKey={probeExecutionNodeHostKey}
-              onApproveExecutionNodeHostKey={approveExecutionNodeHostKey}
-              onDeclineExecutionNodeHostKey={declineExecutionNodeHostKey}
-              onProbeTargetHostKey={probeTargetHostKey}
-              onApproveTargetHostKey={approveTargetHostKey}
-              onDeclineTargetHostKey={declineTargetHostKey}
-              onPlanExecutionNodePreparation={planExecutionNodePreparation}
-              runRecoveryPanel={
-                <>
-                  <button
-                    className="outline"
-                    onClick={inspectOrphanRun}
-                    disabled={bundleBusy}
-                  >
-                    Проверить прежний запуск
-                  </button>
-                  {orphanRun?.runId && (
-                    <div className="row" role="status">
-                      <span>Запуск: {orphanRun.runId}</span>
-                      {orphanRun.projectRevision && (
-                        <span>Ревизия: {orphanRun.projectRevision}</span>
-                      )}
-                      <span>{orphanRun.runState}</span>
-                      {["FOUND", "CURRENT"].includes(orphanRun.status) && (
-                        <button
-                          className="outline"
-                          disabled={bundleBusy}
-                       
 @@END

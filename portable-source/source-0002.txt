@@ -1,3 +1,1366 @@
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":138757,"sha256":"18fcc2865f06e783b68d08d13656a9d1d18d3c2975570765635b3bf366ee78d3","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49601}
+or("SECRET_OUTPUT_UNAVAILABLE");
+    await api.setSecretOutputEncryptionPassword(password, confirm);
+    if (installationPlan?.plan?.id && api.getInstallationPlan) {
+      setInstallationPlan(
+        await api.getInstallationPlan(installationPlan.plan.id),
+      );
+    }
+  };
+  const refreshSecretOutputs = useCallback(async () => {
+    if (!api.listPendingSecretOutputs) return;
+    try {
+      setSecretOutputPackages(await api.listPendingSecretOutputs());
+    } catch {
+      setSecretOutputPackages(secretOutputListingUnavailable());
+    }
+  }, [api]);
+  const collectAndDeliverSecretOutputs = useCallback(
+    async (runId: string, manual = false) => {
+      if (!api.listPendingSecretOutputs) return;
+      let pending: SecretOutputPackagesOperation;
+      try {
+        pending = await api.listPendingSecretOutputs();
+      } catch {
+        setSecretOutputPackages(secretOutputListingUnavailable());
+        return;
+      }
+      setSecretOutputPackages(pending);
+      const plan = installationPlan?.plan;
+      if (
+        pending.status !== "READY" ||
+        (!manual &&
+          (!plan?.secretOutputEncryptionRequired ||
+            !plan.secretOutputEncryptionPasswordPresent))
+      )
+        return;
+      const candidates = [...(pending.packages || [])];
+      let cursor = pending.nextCursor;
+      const seen = new Set<string>();
+      for (let page = 1; cursor && page < 128; page++) {
+        if (seen.has(cursor)) break;
+        seen.add(cursor);
+        let next: SecretOutputPackagesOperation;
+        try {
+          next = await api.listPendingSecretOutputs(cursor);
+        } catch {
+          setSecretOutputPackages(secretOutputListingUnavailable());
+          return;
+        }
+        if (next.status !== "READY") break;
+        candidates.push(...(next.packages || []));
+        cursor = next.nextCursor;
+      }
+      for (const item of candidates) {
+        if (
+          (!manual && runId && item.sourceRunId !== runId) ||
+          item.state === "LOCAL_DELIVERED"
+        )
+          continue;
+        if (!api.deliverPendingSecretOutput) break;
+        try {
+          const delivery = await api.deliverPendingSecretOutput(item.packageId);
+          setOutputDelivery(delivery);
+          if (delivery.status !== "DELIVERED") break;
+        } catch {
+          setOutputDelivery(secretOutputDeliveryUnavailable());
+          return;
+        }
+      }
+      try {
+        setSecretOutputPackages(await api.listPendingSecretOutputs());
+      } catch {
+        setSecretOutputPackages(secretOutputListingUnavailable());
+      }
+    },
+    [api, installationPlan?.plan],
+  );
+  const recoverInstallationRunEvents = useCallback(
+    async (runId: string, afterSequence: number) => {
+      if (
+        !api.subscribeInstallationRun ||
+        !api.unsubscribeInstallationRun ||
+        resyncingRunIdRef.current === runId
+      )
+        return;
+      const lastAttempt = lastRecoveryCursorRef.current.get(runId);
+      if (lastAttempt !== undefined && afterSequence <= lastAttempt) return;
+      lastRecoveryCursorRef.current.set(runId, afterSequence);
+      resyncingRunIdRef.current = runId;
+      const previous = installationSubscriptionRef.current;
+      installationSubscriptionRef.current = "";
+      setInstallationSubscription("");
+      try {
+        if (previous) await api.unsubscribeInstallationRun(previous);
+        const subscription = await api.subscribeInstallationRun(
+          runId,
+          afterSequence,
+        );
+        if (
+          subscription.status === "SUBSCRIBED" &&
+          subscription.subscriptionId
+        ) {
+          installationSubscriptionRef.current = subscription.subscriptionId;
+          setInstallationSubscription(subscription.subscriptionId);
+        } else if (api.getInstallationRun) {
+          setInstallationRun(await api.getInstallationRun(runId));
+        }
+      } catch {
+        if (api.getInstallationRun)
+          void api
+            .getInstallationRun(runId)
+            .then(setInstallationRun)
+            .catch(() => {});
+      } finally {
+        resyncingRunIdRef.current = "";
+      }
+    },
+    [api],
+  );
+  useEffect(() => {
+    if (!api.subscribeInstallationRunEvents) return undefined;
+    return api.subscribeInstallationRunEvents(
+      (value: {
+        subscriptionId?: string;
+        event?: InstallationEventView;
+        errorCode?: string;
+      }) => {
+        if (!value.event) {
+          if (
+            value.errorCode === "OBSERVER_HISTORY_GAP" &&
+            activeRunIdRef.current &&
+            api.getInstallationRun
+          ) {
+            void api
+              .getInstallationRun(activeRunIdRef.current)
+              .then(setInstallationRun)
+              .catch(() => {});
+          }
+          if (
+            value.errorCode === "OBSERVER_SUBSCRIBER_SLOW" &&
+            activeRunIdRef.current
+          ) {
+            void recoverInstallationRunEvents(
+              activeRunIdRef.current,
+              runProgressRef.current?.lastContiguousSequence || 0,
+            );
+          }
+          return;
+        }
+        const subscriptionMatches =
+          value.subscriptionId === installationSubscriptionRef.current;
+        if (
+          !subscriptionMatches &&
+          value.event.runId !== activeRunIdRef.current
+        )
+          return;
+        setInstallationEvents((current) => {
+          if (current.some((event) => event.sequence === value.event!.sequence))
+            return current;
+          return [...current, value.event!].sort(
+            (left, right) => left.sequence - right.sequence,
+          );
+        });
+        const previousProgress = runProgressRef.current;
+        const nextProgress = previousProgress
+          ? observeRunEvent(previousProgress, value.event)
+          : undefined;
+        if (nextProgress) {
+          runProgressRef.current = nextProgress;
+          setRunProgress(nextProgress);
+          if (nextProgress.pendingSequences.length > 0) {
+            void recoverInstallationRunEvents(
+              value.event.runId,
+              nextProgress.lastContiguousSequence,
+            );
+          }
+        }
+        if (
+          ["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
+            value.event.status,
+          ) &&
+          api.getInstallationRun
+        ) {
+          void api
+            .getInstallationRun(value.event.runId)
+            .then((next) => {
+              setInstallationRun(next);
+              if (next.reconnected) {
+                if (next.result) setInstallationTab("result");
+              } else {
+                void collectAndDeliverSecretOutputs(value.event!.runId).catch(
+                  () => setOutputDelivery(secretOutputDeliveryUnavailable()),
+                );
+              }
+            })
+            .catch(() => {});
+        }
+      },
+    );
+  }, [
+    api,
+    installationSubscription,
+    collectAndDeliverSecretOutputs,
+    recoverInstallationRunEvents,
+  ]);
+  useEffect(
+    () => () => {
+      if (installationSubscriptionRef.current && api.unsubscribeInstallationRun)
+        void api.unsubscribeInstallationRun(
+          installationSubscriptionRef.current,
+        );
+    },
+    [api],
+  );
+  useEffect(() => {
+    if (
+      installationRun?.cancelUnconfirmed ||
+      !api.unsubscribeInstallationRun ||
+      !["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
+        installationRun?.run?.state || "",
+      )
+    )
+      return;
+    const terminalRun = installationRun!.run!;
+    if (
+      runProgress?.runId === terminalRun.runId &&
+      runProgress.lastContiguousSequence < terminalRun.sequence
+    ) {
+      // Let the current replay drain instead of replacing it for each event.
+      if (
+        installationSubscription &&
+        lastRecoveryCursorRef.current.has(terminalRun.runId)
+      )
+        return;
+      void recoverInstallationRunEvents(
+        terminalRun.runId,
+        runProgress.lastContiguousSequence,
+      );
+      return;
+    }
+    if (!installationSubscription) return;
+    void api.unsubscribeInstallationRun(installationSubscription);
+    installationSubscriptionRef.current = "";
+    setInstallationSubscription("");
+  }, [
+    api,
+    installationSubscription,
+    installationRun,
+    runProgress,
+    recoverInstallationRunEvents,
+  ]);
+  useEffect(() => {
+    if (
+      !["execution", "result"].includes(installationTab) ||
+      !installationRun?.run ||
+      !api.getInstallationRun
+    )
+      return;
+    api
+      .getInstallationRun(installationRun.run.runId)
+      .then(setInstallationRun)
+      .catch(() => {});
+  }, [api, installationRun?.run?.runId, installationTab]);
+  useEffect(() => {
+    const runId = installationRun?.run?.runId;
+    if (
+      !runId ||
+      !api.getInstallationRun ||
+      (!installationRun?.cancelUnconfirmed &&
+        !["STARTING", "RUNNING", "CANCELLING"].includes(
+          installationRun?.run?.state || "",
+        ))
+    )
+      return;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        const next = await api.getInstallationRun!(runId);
+        if (!disposed && next.status === "READY" && next.run?.runId === runId) {
+          setInstallationRun(next);
+          if (
+            !next.cancelUnconfirmed &&
+            ["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
+              next.run.state,
+            )
+          ) {
+            if (next.reconnected) setInstallationTab("result");
+            if (!next.reconnected) {
+              void collectAndDeliverSecretOutputs(runId).catch(() =>
+                setOutputDelivery(secretOutputDeliveryUnavailable()),
+              );
+            }
+            return;
+          }
+        }
+      } catch {
+        // An observation failure does not change the remote execution state.
+      }
+      if (!disposed) timer = setTimeout(() => void refresh(), 2000);
+    };
+    timer = setTimeout(() => void refresh(), 2000);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [
+    api,
+    installationRun?.run?.runId,
+    installationRun?.run?.state,
+    installationRun?.cancelUnconfirmed,
+    collectAndDeliverSecretOutputs,
+  ]);
+  const chooseExportParent = async () => {
+    if (!api.chooseProjectExportParent) return;
+    const selected = await api.chooseProjectExportParent();
+    if (selected) setExportParent(selected);
+  };
+  const previewExport = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!api.planProjectExport) return;
+    setExportBusy(true);
+    try {
+      setExportOperation(await api.planProjectExport(exportParent, exportName));
+    } finally {
+      setExportBusy(false);
+    }
+  };
+  const commitExport = async () => {
+    const digest = exportOperation?.plan?.planDigest;
+    if (!api.commitProjectExport || !digest) return;
+    setExportBusy(true);
+    try {
+      const next = await api.commitProjectExport(digest);
+      setExportOperation(next);
+      if (next.status === "EXPORTED") {
+        setExportParent("");
+        setExportName("");
+      }
+    } finally {
+      setExportBusy(false);
+    }
+  };
+  const openExport = () => {
+    setExportOperation(null);
+    setExportDialog(true);
+  };
+  const reopenExport = async () => {
+    const exportedRoot = exportOperation?.result?.destinationRoot;
+    if (!exportedRoot) return;
+    setExportBusy(true);
+    try {
+      const next = await api.openProject(exportedRoot);
+      if (next.status === "OPEN") {
+        setResult(next);
+        clearRefreshFailure();
+        resetTopologySelection();
+        setExportDialog(false);
+        setPage("project");
+        return;
+      }
+      setExportOperation((current) =>
+        current
+          ? {
+              ...current,
+              error: next.error ?? {
+                code: "EXPORTED_PROJECT_OPEN_FAILED",
+                message: "Экспорт создан, но открыть его не удалось.",
+              },
+            }
+          : current,
+      );
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const appendStructuralIntent = async (
+    intent: StructuralIntent,
+  ): Promise<boolean> => {
+    if (commandCount >= 16) {
+      setEditError({
+        code: "EDIT_COMMAND_LIMIT_EXCEEDED",
+        message: "В одном черновике допускается не более 16 изменений.",
+      });
+      return false;
+    }
+    setEditBusy(true);
+    let id = sessionId;
+    let created = false;
+    try {
+      if (!id) {
+        const started = await api.startEditSession();
+        if (started.error || !started.session?.sessionId) {
+          setEdit(started);
+          setEditError(
+            started.error || {
+              code: "EDIT_SESSION_UNAVAILABLE",
+              message: "Не удалось начать черновик изменений.",
+            },
+          );
+          return false;
+        }
+        id = started.session.sessionId;
+        created = true;
+        setEdit(started);
+        setSessionId(id);
+      }
+      const next = await api.appendEditCommand(id, intent);
+      if (next.error || !next.session) {
+        const appendError = next.error || {
+          code: "EDIT_COMMAND_BLOCKED",
+          message: "Изменение не добавлено в черновик.",
+        };
+        if (created) {
+          await api.discardEditSession(id);
+          clearDraft();
+        } else {
+          setEdit(next);
+        }
+        setEditError(appendError);
+        return false;
+      }
+      setEdit(next);
+      setEditError(null);
+      setSessionId(id);
+      setCommandCount(next.session.commandCount);
+      setIntents((current) => [...current, intent]);
+      endpointPreviewRequest.current += 1;
+      setEndpointPreview({ status: "STALE" });
+      setVerifiedPKI({ status: "STALE" });
+      return true;
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const amendConfigurationIntent = async (
+    previous: ConfigurationIntent | ApplicationIntent,
+    replacement: ConfigurationIntent | ApplicationIntent | null,
+  ): Promise<boolean> => {
+    const index = intents.indexOf(previous);
+    if (!sessionId || index < 0) {
+      setEditError({
+        code: "EDIT_COMMAND_CONFLICT",
+        message:
+          "Черновик изменился. Повторите действие после обновления страницы.",
+      });
+      return false;
+    }
+    setEditBusy(true);
+    try {
+      const amend = isApplicationIntent(previous)
+        ? api.amendApplicationLibraryDraft
+        : api.amendServiceConfigurationDraft;
+      if (!amend) {
+        setEditError({
+          code: "EDIT_OPERATION_NOT_AVAILABLE",
+          message: "Редактирование библиотек недоступно в этом backend.",
+        });
+        return false;
+      }
+      const next = await amend(sessionId, index, previous, replacement);
+      if (replacement === null && next.status === "DISCARDED" && !next.error) {
+        clearDraft();
+        endpointPreviewRequest.current += 1;
+        setEndpointPreview({ status: "STALE" });
+        setVerifiedPKI({ status: "STALE" });
+        return true;
+      }
+      if (next.error || !next.session) {
+        setEditError(
+          next.error || {
+            code: "EDIT_COMMAND_BLOCKED",
+            message: "Не удалось обновить изменение в черновике.",
+          },
+        );
+        return false;
+      }
+      setEdit(next);
+      setEditError(null);
+      setCommandCount(next.session.commandCount);
+      setIntents((current) => {
+        const updated = [...current];
+        if (replacement === null) updated.splice(index, 1);
+        else updated[index] = replacement;
+        return updated;
+      });
+      endpointPreviewRequest.current += 1;
+      setEndpointPreview({ status: "STALE" });
+      setVerifiedPKI({ status: "STALE" });
+      return true;
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const [importReview, setImportReview] = useState(false);
+  const [importCompleted, setImportCompleted] = useState(false);
+  const reviewPackage = async (
+    source: string,
+    kind: string,
+    name: string,
+    version: string,
+    digest: string,
+  ) => {
+    setImportCompleted(false);
+    if (sessionId || !api.reviewApplicationPackageImport) {
+      setEditError({
+        code: "EDIT_SESSION_ACTIVE",
+        message: "Сначала сохраните или отмените текущий черновик.",
+      });
+      return false;
+    }
+    setEditBusy(true);
+    try {
+      const started = await api.startEditSession();
+      if (!started.session) {
+        setEditError(started.error ?? null);
+        return false;
+      }
+      const id = started.session.sessionId;
+      setSessionId(id);
+      setEdit(started);
+      const next = await api.reviewApplicationPackageImport(
+        id,
+        source,
+        kind,
+        name,
+        version,
+        digest,
+      );
+      if (next.status === "NO_CHANGE") {
+        await api.discardEditSession(id);
+        clearDraft();
+        setImportCompleted(true);
+        return true;
+      }
+      setEdit(next);
+      setEditError(next.error ?? null);
+      setImportReview(true);
+      setReviewOpen(true);
+      return !!next.plan?.saveAllowed;
+    } catch {
+      setEditError({
+        code: "APPLICATION_PACKAGE_INVALID",
+        message: "Не удалось подготовить импорт пакета.",
+      });
+      return false;
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const review = async () => {
+    if (applicationFormDirty) {
+      setEditError({
+        code: "LOCAL_FORM_UNSAVED",
+        message:
+          "Добавьте незавершённый ввод приложения в черновик или отбросьте его перед Review.",
+      });
+      return;
+    }
+    if (importReview && edit?.plan) {
+      setReviewOpen(true);
+      return;
+    }
+    if (!sessionId || commandCount === 0) {
+      setReviewOpen(true);
+      setEditError({
+        code: "EDIT_SESSION_EMPTY",
+        message: "В черновике нет изменений для проверки.",
+      });
+      return;
+    }
+    setEditBusy(true);
+    setReviewOpen(true);
+    setEditError(null);
+    try {
+      const next = await api.reviewEditSession(sessionId);
+      setEdit(next);
+      setEditError(next.error || null);
+    } catch {
+      setEditError({
+        code: "EDIT_REVIEW_UNAVAILABLE",
+        message: "Не удалось повторно проверить черновик. Попробуйте ещё раз.",
+      });
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const save = async () => {
+    const planId = edit?.plan?.planId;
+    if (!sessionId || !planId) return;
+    setEditBusy(true);
+    try {
+      const next = await api.commitEditPlan(sessionId, planId);
+      if (next.error) {
+        setEdit(next);
+        setEditError(next.error);
+        return;
+      }
+      if (next.status === "COMMITTED") {
+        if (next.current) setResult(next.current);
+        setInstallationState(undefined);
+        setEndpointPreview(undefined);
+        setVerifiedPKI(undefined);
+        clearDraft();
+        if (importReview) setImportCompleted(true);
+        return;
+      }
+      if (next.status === "COMMITTED_REFRESH_FAILED") {
+        const rootToRefresh = next.current?.root || result.root || "";
+        setResult({
+          ...(next.current || result),
+          snapshot: undefined,
+          managed: undefined,
+        } as OpenResult);
+        setInstallationState(undefined);
+        clearDraft();
+        resetTopologySelection();
+        setRefreshRequired(true);
+        setRefreshRoot(rootToRefresh);
+        setRefreshError("");
+        return;
+      }
+      setEdit(next);
+      setEditError(
+        next.commit?.finding
+          ? {
+              code: next.commit.finding.code,
+              message: next.commit.finding.safeMessage,
+            }
+          : {
+              code: "WRITE_FAILED",
+              message: "Сохранение изменений заблокировано.",
+            },
+      );
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const refreshCommittedProject = async () => {
+    if (!refreshRoot) return;
+    setEditBusy(true);
+    setRefreshError("");
+    try {
+      const next = await api.openProject(refreshRoot);
+      if (
+        next.status === "OPEN" &&
+        (next.classification === "EMPTY_MANAGED_PROJECT" || !!next.managed)
+      ) {
+        setResult(next);
+        clearRefreshFailure();
+        return;
+      }
+      setRefreshError(
+        next.error?.message || "Текущее представление проекта не обновлено.",
+      );
+    } catch {
+      setRefreshError("Текущее представление проекта не обновлено.");
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const discard = async () => {
+    if (!sessionId) return;
+    setEditBusy(true);
+    try {
+      await api.discardEditSession(sessionId);
+      clearDraft();
+      endpointPreviewRequest.current += 1;
+      setEndpointPreview({ status: "STALE" });
+      setVerifiedPKI({ status: "STALE" });
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const applyProjectVerification = async (
+    next: VerificationStatus,
+    requestToken: number,
+    binding: string,
+    allowPreparedRuntime = false,
+  ) => {
+    const current = () =>
+      requestToken === endpointPreviewRequest.current &&
+      binding === informationBindingRef.current &&
+      (verificationRuntimeRef.current === executionNode?.runtimeDigest ||
+        (allowPreparedRuntime &&
+          !!next.runtime?.bundleDigest &&
+          verificationRuntimeRef.current === next.runtime.bundleDigest));
+    if (!current()) return;
+    const { current: checkedProject, ...verification } = next;
+    const snapshot = checkedProject?.snapshot;
+    const hasProjection = ["VERIFIED", "INVALID"].includes(verification.status);
+    const matchingProjection =
+      !!snapshot &&
+      snapshot.projectRevision === verification.projectRevision &&
+      (!checkedProject?.managed ||
+        verification.projectRevision ===
+          checkedProject.managed.projectRevision) &&
+      checkedProject?.root === result.root &&
+      checkedProject?.project?.id === result.project?.id &&
+      (allowPreparedRuntime ||
+        !verification.runtime?.bundleDigest ||
+        !executionNode?.runtimeDigest ||
+        verification.runtime.bundleDigest === executionNode.runtimeDigest) &&
+      (!verification.executionNodeId ||
+        !executionNode?.selectedHostId ||
+        verification.executionNodeId === executionNode.selectedHostId);
+    setResult((previous) => {
+      if (
+        !current() ||
+        previous.root !== result.root ||
+        previous.project?.id !== result.project?.id ||
+        previous.managed?.projectRevision !== result.managed?.projectRevision
+      )
+        return previous;
+      return {
+        ...previous,
+        ...(hasProjection && matchingProjection ? checkedProject : {}),
+        snapshot: hasProjection && matchingProjection ? snapshot : undefined,
+        verification:
+          verification.status === "VERIFIED" && !matchingProjection
+            ? {
+                status: "UNAVAILABLE",
+                error: {
+                  code: "PROJECT_VERIFICATION_SNAPSHOT_UNAVAILABLE",
+                  message:
+                    "Результат проверки не содержит актуального снимка проекта. Повторите проверку.",
+                },
+              }
+            : verification,
+      } as OpenResult;
+    });
+    if (!hasProjection || !matchingProjection) return;
+    if (api.getEndpointPreview) {
+      const preview = await api.getEndpointPreview().catch(() => undefined);
+      if (!current()) return;
+      setEndpointPreview(preview);
+    }
+    if (api.getVerifiedPKIView) {
+      const view = await api.getVerifiedPKIView().catch(() => undefined);
+      if (!current()) return;
+      setVerifiedPKI(view);
+    }
+  };
+  const verify = async () => {
+    if (!api.verifyProject) return;
+    const requestToken = ++endpointPreviewRequest.current;
+    const binding = informationBindingRef.current;
+    setEditBusy(true);
+    // Do not let a previously loaded PKI projection mask the result of this
+    // verification attempt or keep old identity/SAN evidence visible.
+    setVerifiedPKI(undefined);
+    setEndpointPreview(undefined);
+    setResult(
+      (current) =>
+        ({ ...current, verification: { status: "VERIFYING" } }) as OpenResult,
+    );
+    try {
+      const next = await api.verifyProject().catch((): VerificationStatus => ({
+        status: "UNVERIFIED",
+        error: {
+          code: "PROJECT_VERIFY_FAILED",
+          message: "Не удалось выполнить проверку проекта.",
+        },
+      }));
+      await applyProjectVerification(next, requestToken, binding);
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const setSessionCredential = async (input: SessionCredentialInput) => {
+    if (!api.setSessionCredential)
+      throw new Error("SESSION_CREDENTIAL_UNAVAILABLE");
+    const status = await api.setSessionCredential(input);
+    setCredentialStatus(status);
+    if (api.getExecutionNodeContext)
+      setExecutionNode(await api.getExecutionNodeContext());
+    setResult(
+      (current) =>
+        ({ ...current, verification: { status: "UNVERIFIED" } }) as OpenResult,
+    );
+    return status;
+  };
+  const clearSessionCredential = async () => {
+    if (!api.clearSessionCredential)
+      throw new Error("SESSION_CREDENTIAL_UNAVAILABLE");
+    const status = await api.clearSessionCredential();
+    setCredentialStatus(status);
+    if (api.getExecutionNodeContext)
+      setExecutionNode(await api.getExecutionNodeContext());
+    setResult(
+      (current) =>
+        ({ ...current, verification: { status: "UNVERIFIED" } }) as OpenResult,
+    );
+    return status;
+  };
+  const setPKIStorePassword = async (value: string) => {
+    if (!api.setPKIStorePassword)
+      throw new Error("PKI_STORE_PASSWORD_UNAVAILABLE");
+    const status = await api.setPKIStorePassword(value);
+    setCredentialStatus(status);
+    return status;
+  };
+  const getPendingRuntimeSecretDescriptors = async (
+    serviceDeployment: string,
+  ) => {
+    if (!api.getPendingRuntimeSecretDescriptors)
+      throw new Error("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE");
+    return api.getPendingRuntimeSecretDescriptors(serviceDeployment);
+  };
+  const setPendingDeploymentRuntimeSecretValues = async (
+    input: Parameters<
+      NonNullable<ProjectBackend["setPendingDeploymentRuntimeSecretValues"]>
+    >[0],
+  ) => {
+    if (!api.setPendingDeploymentRuntimeSecretValues)
+      throw new Error("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE");
+    await api.setPendingDeploymentRuntimeSecretValues(input);
+  };
+
+  const choosePendingDeploymentRuntimeSecretFile = async (
+    input: Parameters<
+      NonNullable<ProjectBackend["choosePendingDeploymentRuntimeSecretFile"]>
+    >[0],
+  ) => {
+    if (!api.choosePendingDeploymentRuntimeSecretFile)
+      throw new Error("SECRET_FILE_IMPORT_UNAVAILABLE");
+    return api.choosePendingDeploymentRuntimeSecretFile(input);
+  };
+  const selectExecutionNode = async (hostId: string) => {
+    if (!api.selectExecutionNode)
+      throw new Error("EXECUTION_NODE_SELECTION_UNAVAILABLE");
+    const context = await api.selectExecutionNode(hostId);
+    setExecutionNode(context);
+    endpointPreviewRequest.current += 1;
+    setEndpointPreview({ status: "STALE" });
+    setVerifiedPKI({ status: "STALE" });
+    return context;
+  };
+  const checkExecutionNode = async (): Promise<ExecutionNodeReadiness> => {
+    if (!api.checkExecutionNode)
+      throw new Error("EXECUTION_NODE_CHECK_UNAVAILABLE");
+    const binding = informationBindingRef.current;
+    setNodePreparation(null);
+    const readiness = await api.checkExecutionNode();
+    const refreshed = await api
+      .getExecutionNodeContext?.()
+      .catch(() => undefined);
+    if (binding !== informationBindingRef.current)
+      throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
+    setExecutionNode((current) =>
+      current
+        ? {
+            ...(refreshed || current),
+            status: readiness.status,
+            runtimeDigest: refreshed?.runtimeDigest,
+          }
+        : current,
+    );
+    if (readiness.status === "READY" && (!coreProjectionReady || serviceConfigurationPreviewError)) {
+      if (serviceConfigurationPreviewError)
+        servicePreviewRequests.current.clear();
+      setServicePreviewAttempt((value) => value + 1);
+    }
+    setLastNodeCheck({
+      binding: nodeCheckBinding(refreshed || executionNode),
+      readiness,
+    });
+    return readiness;
+  };
+  const probeExecutionNodeHostKey = async (): Promise<HostKeyProbeResult> => {
+    if (!api.probeExecutionNodeHostKey)
+      throw new Error("EXECUTION_NODE_HOST_KEY_PROBE_UNAVAILABLE");
+    return api.probeExecutionNodeHostKey();
+  };
+  const approveExecutionNodeHostKey = async (
+    probeId: string,
+  ): Promise<HostKeyProbeResult> => {
+    if (!api.approveExecutionNodeHostKey)
+      throw new Error("EXECUTION_NODE_HOST_KEY_APPROVAL_UNAVAILABLE");
+    const result = await api.approveExecutionNodeHostKey(probeId);
+    if (result.status === "APPROVED" && api.getExecutionNodeContext)
+      setExecutionNode(await api.getExecutionNodeContext());
+    return result;
+  };
+  const declineExecutionNodeHostKey = async (): Promise<HostKeyProbeResult> => {
+    if (!api.declineExecutionNodeHostKey)
+      throw new Error("EXECUTION_NODE_HOST_KEY_APPROVAL_UNAVAILABLE");
+    const result = await api.declineExecutionNodeHostKey();
+    if (api.getExecutionNodeContext)
+      setExecutionNode(await api.getExecutionNodeContext());
+    return result;
+  };
+  const probeTargetHostKey = async (
+    hostId: string,
+  ): Promise<HostKeyProbeResult> => {
+    if (!api.probeTargetHostKey)
+      throw new Error("TARGET_HOST_KEY_PROBE_UNAVAILABLE");
+    return api.probeTargetHostKey(hostId);
+  };
+  const approveTargetHostKey = async (
+    probeId: string,
+  ): Promise<HostKeyProbeResult> => {
+    if (!api.approveTargetHostKey)
+      throw new Error("TARGET_HOST_KEY_APPROVAL_UNAVAILABLE");
+    return api.approveTargetHostKey(probeId);
+  };
+  const declineTargetHostKey = async (): Promise<HostKeyProbeResult> => {
+    if (!api.declineTargetHostKey)
+      throw new Error("TARGET_HOST_KEY_APPROVAL_UNAVAILABLE");
+    return api.declineTargetHostKey();
+  };
+  const planExecutionNodePreparation =
+    async (): Promise<ExecutionNodePreparation> => {
+      if (!api.planExecutionNodePreparation)
+        throw new Error("EXECUTION_NODE_PREPARATION_UNAVAILABLE");
+      const binding = informationBindingRef.current;
+      let preparation: ExecutionNodePreparation;
+      try {
+        preparation = await api.planExecutionNodePreparation();
+      } catch (error) {
+        setNodePreparation({ binding, value: { status: "BLOCKED", error: { code: "EXECUTION_NODE_PREPARATION_UNAVAILABLE", message: "Не удалось спланировать подготовку узла." } } });
+        throw error;
+      }
+      const refreshed = await api.getExecutionNodeContext?.().catch(() => undefined);
+      if (binding !== informationBindingRef.current)
+        throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
+      if (refreshed) setExecutionNode(refreshed);
+      setNodePreparation({ binding, value: preparation });
+      return preparation;
+    };
+  const prepareExecutionNode = async (
+    planId: string,
+  ): Promise<ExecutionNodePreparation> => {
+    if (!api.prepareExecutionNode)
+      throw new Error("EXECUTION_NODE_PREPARATION_UNAVAILABLE");
+    const binding = informationBindingRef.current;
+    const requestToken = ++endpointPreviewRequest.current;
+    setVerifiedPKI(undefined);
+    setEndpointPreview(undefined);
+    setNodePreparation({ binding, value: { status: "PREPARING" } });
+    let preparation: ExecutionNodePreparation;
+    try {
+      preparation = await api.prepareExecutionNode(planId);
+    } catch (error) {
+      setNodePreparation({ binding, value: { status: "BLOCKED", error: { code: "EXECUTION_NODE_PREPARATION_UNAVAILABLE", message: "Не удалось выполнить подготовку узла." } } });
+      throw error;
+    }
+    if (binding !== informationBindingRef.current)
+      throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
+    setNodePreparation({ binding, value: preparation });
+    if (preparation.verification) {
+      await applyProjectVerification(preparation.verification, requestToken, binding, true);
+    }
+    if (binding !== informationBindingRef.current || requestToken !== endpointPreviewRequest.current)
+      throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
+    if (preparation.status === "PREPARED") {
+      await checkExecutionNode();
+    } else {
+      const refreshed = await api
+        .getExecutionNodeContext?.()
+        .catch(() => undefined);
+      setExecutionNode((current) =>
+        current
+          ? {
+              ...(refreshed || current),
+              status: preparation.status,
+              runtimeDigest: refreshed?.runtimeDigest,
+            }
+          : current,
+      );
+    }
+    return preparation;
+  };
+
+  return (
+    <div className="shell">
+      <aside className="app-sidebar">
+        <div className="brand">
+          Platform
+          <br />
+          <span>Installer</span>
+        </div>
+        <nav aria-label="Основная навигация">
+          {navigation
+            .filter((item) =>
+              [
+                "project",
+                "servers",
+                "topology",
+                "certificates",
+                "services",
+                "applications",
+                "installation",
+                "logs",
+                "help",
+                "about",
+                "settings",
+              ].includes(item.id),
+            )
+            .map((item) => {
+              const enabled =
+                (!["services", "applications", "installation"].includes(
+                  item.id,
+                ) ||
+                  corePagesAvailable) &&
+                (item.id === "project" ||
+                  (item.id === "servers" && projectOpen) ||
+                  (item.id === "topology" && topologyAvailable) ||
+                  (item.id === "certificates" && topologyAvailable) ||
+                  (item.id === "services" && topologyAvailable) ||
+                  (item.id === "applications" && projectOpen) ||
+                  (item.id === "installation" && projectOpen) ||
+                  item.id === "logs" ||
+                  item.id === "help" ||
+                  item.id === "about" ||
+                  item.id === "settings");
+              return (
+                <button
+                  key={item.id}
+                  className={
+                    item.id === page ? "active" : enabled ? undefined : "future"
+                  }
+                  disabled={!enabled}
+                  title={
+                    !enabled &&
+                    ["services", "applications", "installation"].includes(
+                      item.id,
+                    )
+                      ? serviceConfigurationPreviewNotice
+                      : undefined
+                  }
+                  aria-current={item.id === page ? "page" : undefined}
+                  onClick={() => {
+                    if (
+                      item.id !== "project" &&
+                      item.id !== "servers" &&
+                      item.id !== "topology" &&
+                      item.id !== "certificates" &&
+                      item.id !== "services" &&
+                      item.id !== "applications" &&
+                      item.id !== "installation" &&
+                      item.id !== "logs" &&
+                      item.id !== "help" &&
+                      item.id !== "about" &&
+                      item.id !== "settings"
+                    )
+                      return;
+                    if (
+                      page === "applications" &&
+                      applicationFormDirty &&
+                      !window.confirm(
+                        "Отбросить несохранённый ввод формы приложения?",
+                      )
+                    )
+                      return;
+                    setApplicationFormDirty(false);
+                    setPage(item.id as Page);
+                    if (item.id === "services") setServicesView("list");
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+        </nav>
+      </aside>
+      <main className="app-main">
+        <header className="app-header">
+          <div className="app-project-identity">
+            <strong>{title}</strong>
+            <span>
+              {result.root || "Выберите существующий проект или создайте новый"}
+            </span>
+          </div>
+          <div className="app-header-statuses">
+            {projectOpen && (
+              <div className={sessionId ? "unsaved" : "readonly"}>
+                {sessionId ? "Есть несохранённые изменения" : "Сохранено"}
+              </div>
+            )}
+            {projectOpen &&
+              (verification.error || verification.status === "INVALID" || verificationWarnings ? (
+                <button
+                  className={`status-chip status-chip--${verification.error || verification.status === "INVALID" ? "danger" : "warning"}`}
+                  type="button"
+                  onClick={() => requestPage("project")}
+                  title={verification.error
+                    ? verificationErrorMessage(verification.error.code)
+                    : "Открыть замечания проверки проекта"}
+                >
+                  {verificationLabel(verification.status, !!verification.error, verificationWarnings)}
+                </button>
+              ) : (
+                <div className="readonly">
+                  {verificationLabel(verification.status)}
+                </div>
+              ))}
+          </div>
+          {projectOpen && (
+            <button
+              className={`execution-node-badge status-chip--${nodeDisplayStatus.tone}`}
+              aria-label="Открыть узел выполнения"
+              onClick={() => requestPage("servers")}
+              title="Открыть узел выполнения на странице «Серверы»"
+            >
+              Узел выполнения:{" "}
+              {nodeDisplayStatus.label.replace(/^Проверен: /, "")}
+              {executionNode?.safeLabel
+                ? ` · ${executionNode.safeLabel.split(" · ")[0]}`
+                : ""}
+            </button>
+          )}
+          {projectOpen && (
+            <button
+              type="button"
+              className={`installation-global-status ${installationView.tone}`}
+              disabled={!corePagesAvailable}
+              onClick={() => {
+                if (page === "applications" && !confirmApplicationExit())
+                  return;
+                setPage("installation");
+                setInstallationTab(
+                  installationView.stage === "result"
+                    ? "result"
+                    : installationView.stage === "execution"
+                      ? "execution"
+                      : "summary",
+                );
+              }}
+              aria-label={`Открыть установку: ${installationView.label}${installationView.percent === undefined ? "" : `, ${installationView.percent}%`}`}
+            >
+              <strong>
+                {installationView.label}
+                {installationView.percent === undefined
+                  ? ""
+                  : ` · ${installationView.percent}%`}
+              </strong>
+              <small>{installationView.detail}</small>
+            </button>
+          )}
+          <div className="app-header-actions">
+            <button
+              className="outline"
+              onClick={() => setProjectDialog(true)}
+              disabled={loading || creating || !!sessionId || refreshRequired}
+            >
+              Создать проект
+            </button>
+            <button
+              className="outline"
+              onClick={open}
+              disabled={loading || creating || !!sessionId || refreshRequired}
+            >
+              Открыть проект
+            </button>
+            {sessionId && commandCount > 0 && (
+              <button onClick={review} disabled={editBusy}>
+                Сохранить
+              </button>
+            )}
+            {projectOpen && (
+              <button
+                className={
+                  projectVerificationIsNext ? "outline next-step-hint" : "outline"
+                }
+                onClick={verify}
+                disabled={
+                  editBusy ||
+                  refreshRequired ||
+                  verification.status === "VERIFYING"
+                }
+              >
+                Проверить
+              </button>
+            )}
+            {api.exitApplication && (
+              <button
+                className="outline"
+                type="button"
+                disabled={hostExitStatus !== ""}
+                onClick={() => {
+                  void api.exitApplication!()
+                    .then((exit) => {
+                      setHostExitStatus(
+                        exit.status === "EXIT_AFTER_RUN"
+                          ? "Приложение завершит работу после текущего выполнения."
+                          : "Приложение завершает работу.",
+                      );
+                    })
+                    .catch(() =>
+                      setHostExitStatus("Не удалось завершить приложение."),
+                    );
+                }}
+              >
+                Выйти
+              </button>
+            )}
+            {hostExitStatus && (
+              <span role="status" aria-live="polite">
+                {hostExitStatus}
+              </span>
+            )}
+          </div>
+        </header>
+        <div className="workspace-content">
+          {!loading && !creating && corePagesAvailable && !coreProjectionReady &&
+            ["services", "applications", "installation"].includes(page) && (
+              <section className="card topology-warning" role="status">
+                {serviceConfigurationPreviewNotice}
+              </section>
+            )}
+          {refreshRequired && (
+            <section className="card refresh-required" role="alert">
+              <h2>Проект сохранён, но текущее представление не обновлено</h2>
+              <p>
+                Канонические файлы уже записаны. Повторное сохранение
+                недоступно, пока проект не будет безопасно перечитан.
+              </p>
+              {refreshError && <p className="field-error">{refreshError}</p>}
+              <button
+                onClick={refreshCommittedProject}
+                disabled={editBusy || !refreshRoot}
+              >
+                Обновить проект
+              </button>
+            </section>
+          )}
+          {(loading || creating) && (
+            <section className="card">
+              {creating ? "Безопасное создание проекта…" : "Открытие проекта…"}
+            </section>
+          )}
+          {!loading &&
+            !creating &&
+            result.status === "NO_PROJECT" &&
+            page === "project" && (
+              <section className="empty card">
+                <h1>Создайте или откройте проект</h1>
+                <p>
+                  Новый проект содержит только метаданные и закреплённые версии
+                  из проверенного локального пакета.
+                </p>
+                <button onClick={() => setProjectDialog(true)}>
+                  Создать проект
+                </button>
+                <button className="outline" onClick={open}>
+                  Открыть папку проекта
+                </button>
+              </section>
+            )}
+          {!loading &&
+            !creating &&
+            result.status === "ERROR" &&
+            page === "project" && (
+              <section className="error card">
+                <h1>Проект не открыт</h1>
+                <p>{result.error?.message}</p>
+                <code>{result.error?.code}</code>
+                <button onClick={() => setProjectDialog(true)}>
+                  Создать проект
+                </button>
+                <button className="outline" onClick={open}>
+                  Открыть другой проект
+                </button>
+              </section>
+            )}
+          {!loading && !creating && projectOpen && page === "project" && (
+            <ProjectPage
+              empty={!!empty}
+              snapshot={snapshot}
+              managed={managed}
+              catalogStatus={result.catalog?.status}
+              verification={verification}
+              local={local}
+              onClose={close}
+              onServers={() => setPage("servers")}
+              closeDisabled={!!sessionId || refreshRequired}
+              exportAvailable={
+                !sessionId &&
+                !refreshRequired &&
+                !!api.planProjectExport &&
+                !!api.commitProjectExport
+              }
+              onExport={openExport}
+              bundleUpdate={bundleUpdate}
+              bundleBusy={bundleBusy}
+              onRefreshBundle={refreshBundleUpdate}
+              onConfirmBundle={confirmBundleUpdate}
+            />
+          )}
+          {!loading && !creating && projectOpen && page === "servers" && (
+            <ServersPage
+              snapshot={snapshot}
+              managed={managed}
+              empty={!!empty}
+              intents={intents.filter(
+                (intent): intent is ServerIntent =>
+                  intent.operation === "CreateServer" ||
+                  intent.operation === "UpdateServer" ||
+                  intent.operation === "DeleteServer",
+              )}
+              serverTypes={serverTypes}
+              configError={configError}
+              busy={editBusy || currentPreparation?.status === "PREPARING"}
+              structuralDisabled={refreshRequired}
+              onAppend={appendStructuralIntent}
+              onReview={review}
+              onDiscard={discard}
+              commandCount={commandCount}
+              credentialStatus={credentialStatus}
+              onSetCredential={setSessionCredential}
+              onClearCredential={clearSessionCredential}
+              serverInformation={serverInformation}
+              onProbeServerInformation={
+                api.probeServerInformation ? probeServerInformation : undefined
+              }
+              onCheckServerInformation={
+                api.checkServerInformation ? checkServerInformation : undefined
+              }
+              cachedNodeReadiness={
+                lastNodeCheck?.binding === nodeCheckBinding(executionNode)
+                  ? lastNodeCheck.readiness
+                  : null
+              }
+              executionNode={executionNode}
+              nodeDisplayStatus={nodeDisplayStatus}
+              coreProjectionNotice={
+                !coreProjectionReady
+                  ? serviceConfigurationPreviewNotice
+                  : undefined
+              }
+              onSelectExecutionNode={selectExecutionNode}
+              onCheckExecutionNode={checkExecutionNode}
+              onProbeExecutionNodeHostKey={probeExecutionNodeHostKey}
+              onApproveExecutionNodeHostKey={approveExecutionNodeHostKey}
+              onDeclineExecutionNodeHostKey={declineExecutionNodeHostKey}
+              onProbeTargetHostKey={probeTargetHostKey}
+              onApproveTargetHostKey={approveTargetHostKey}
+              onDeclineTargetHostKey={declineTargetHostKey}
+              onPlanExecutionNodePreparation={planExecutionNodePreparation}
+              runRecoveryPanel={
+                <>
+                  <button
+                    className="outline"
+                    onClick={inspectOrphanRun}
+                    disabled={bundleBusy}
+                  >
+                    Проверить прежний запуск
+                  </button>
+                  {orphanRun?.runId && (
+                    <div className="row" role="status">
+                      <span>Запуск: {orphanRun.runId}</span>
+                      {orphanRun.projectRevision && (
+                        <span>Ревизия: {orphanRun.projectRevision}</span>
+                      )}
+                      <span>{orphanRun.runState}</span>
+                      {["FOUND", "CURRENT"].includes(orphanRun.status) && (
+                        <button
+                          className="outline"
+                          disabled={bundleBusy}
+                       
+@@END
 @@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":138757,"sha256":"18fcc2865f06e783b68d08d13656a9d1d18d3c2975570765635b3bf366ee78d3","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":39351}
    onClick={attachOrphanRun}
                         >
@@ -67960,37 +69323,4 @@ QstGL0YUg0LTQsNC90L3Ri9GFINGA0LDQt9C80LXRidC10L3QuNGPCiAgICAgIHBsYXRmb3JtLmNvcmU
       "action": "write",
       "sha256": "f99283b9dbe4be496ef070383c6ae694e9b38382d3e496ba842ff0a1947c855e",
       "data": "LS0tCi0gaW1
-@@END
-@@PORTABLE {"path":"portable-changes/project-verify-performance.txt","mode":420,"size":2641583,"sha256":"14d762bdc9140e8bd289a48b5c4c759e1043cbd0eb33be92b1e8b6ee94e638e1","index":10,"count":56,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
-wb3J0X3BsYXlib29rOiByZXNvbHZlLXJ1bnRpbWUueW1sCgotIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0Y/QstC90L7Qs9C+INC/0L7RgNGP0LTQutCwINCx0LjQsdC70LjQvtGC0LXQutC4INC4INC+0LHQu9Cw0YHRgtC4INC00LXQudGB0YLQstC40Y8g0L/RgNC+0LLQsNC50LTQtdGA0LAg0L/QtdGA0LXQtCDQu9GO0LHRi9C8INGG0LXQu9C10LLRi9C8INC60L7QvdGC0LDQutGC0L7QvAogIGhvc3RzOiBsb2NhbGhvc3QKICBjb25uZWN0aW9uOiBsb2NhbAogIGdhdGhlcl9mYWN0czogZmFsc2UKICB0YXNrczoKICAgIC0gbmFtZTogItCY0YHQv9C+0LvRjNC30L7QstCw0L3QuNC1INC30LDQtNCw0L3QvdC+0LPQviDQv9C+0YDRj9C00LrQsCDRg9GB0YLQsNC90L7QstC60LgsINC90LUg0YDQsNGB0YjQuNGA0Y/RjyDRgdC/0LjRgdC+0Log0LHQuNCx0LvQuNC+0YLQtdC6IgogICAgICBhbnNpYmxlLmJ1aWx0aW4uc2V0X2ZhY3Q6CiAgICAgICAgYXBwbGljYXRpb25fcHJlZmxpZ2h0X2xpYnJhcnlfaWRzOiAie3sgYXBwbGljYXRpb25fc25hcHNob3Quc25hcHNob3QuYXBwbGljYXRpb25MaWJyYXJpZXMubGlicmFyaWVzIHwgbGlzdCB8IHNvcnQgfX0iCiAgICAgICAgYXBwbGljYXRpb25fcHJlZmxpZ2h0X2xpYnJhcnlfb3JkZXI6ID4tCiAgICAgICAgICB7eyBhcHBsaWNhdGlvbl9zZWxlY3Rpb24uc2NvcGUubGlicmFyeU9yZGVyIH19CiAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0Y/QstC90L4g0LfQsNC00LDQvdC90L7Qs9C+INC/0L7RgNGP0LTQutCwINCy0YvQsdGA0LDQvdC90YvRhSDQsdC40LHQu9C40L7RgtC10LoKICAgICAgYW5zaWJsZS5idWlsdGluLmFzc2VydDoKICAgICAgICB0aGF0OgogICAgICAgICAgLSBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9leHBlY3RlZF9saWJyYXJ5X2lkcyBpcyBkZWZpbmVkIG9yIHBsYXRmb3JtX2FwcGxpY2F0aW9uX2xpYnJhcnlfb3JkZXIgaXMgZGVmaW5lZCBvciBhcHBsaWNhdGlvbl9wcmVmbGlnaHRfbGlicmFyeV9pZHMgfCBsZW5ndGggPD0gMQogICAgICAgICAgLSBhcHBsaWNhdGlvbl9wcmVmbGlnaHRfbGlicmFyeV9vcmRlciB8IHVuaXF1ZSB8IGxlbmd0aCA9PSBhcHBsaWNhdGlvbl9wcmVmbGlnaHRfbGlicmFyeV9vcmRlciB8IGxlbmd0aAogICAgICAgICAgLSBhcHBsaWNhdGlvbl9wcmVmbGlnaHRfbGlicmFyeV9vcmRlciB8IHNvcnQgPT0gYXBwbGljYXRpb25fcHJlZmxpZ2h0X2xpYnJhcnlfaWRzCiAgICAgICAgZmFpbF9tc2c6IEFQUExJQ0FUSU9OX0xJQlJBUllfT1JERVJfSU5WQUxJRAogICAgLSBuYW1lOiAi0J/RgNC+0LLQtdGA0LrQsCDRgtC+0LPQviwg0YfRgtC+INC90LXQvtCx0YXQvtC00LjQvNGL0LUg0L/RgNC+0LLQsNC50LTQtdGA0Ysg0YHRgtC+0Y/RgiDRgNCw0L3RjNGI0LUg0L/QvtGC0YDQtdCx0LjRgtC10LvQtdC5INCyINC/0L7RgNGP0LTQutC1INGD0YHRgtCw0L3QvtCy0LrQuCIKICAgICAgYW5zaWJsZS5idWlsdGluLmFzc2VydDoKICAgICAgICB0aGF0OiBhcHBsaWNhdGlvbl9wcm92aWRlcl9vcmRlcl9maW5kaW5ncyB8IGxlbmd0aCA9PSAwCiAgICAgICAgZmFpbF9tc2c6ICJBUFBMSUNBVElPTl9QUk9WSURFRF9DT05ORUNUSU9OX09SREVSX1JFUVVJUkVEIHt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX29yZGVyX2ZpbmRpbmdzIH19IgogICAgICB2YXJzOgogICAgICAgIGFwcGxpY2F0aW9uX3Byb3ZpZGVyX29yZGVyX2ZpbmRpbmdzOiA+LQogICAgICAgICAge3sgYXBwbGljYXRpb25fc25hcHNob3Quc25hcHNob3QuYXBwbGljYXRpb25MaWJyYXJpZXMubGlicmFyaWVzIHwgZGljdDJpdGVtcyB8CiAgICAgICAgICAgICBzZWxlY3RhdHRyKCdrZXknLCAnaW4nLCBhcHBsaWNhdGlvbl9zZWxlY3Rpb24uc2NvcGUuaW5zdGFsbExpYnJhcmllcykgfCBpdGVtczJkaWN0IHwKICAgICAgICAgICAgIHBsYXRmb3JtLmNvcmUuYXBwbGljYXRpb25fY29ubmVjdGlvbl9vcmRlcl9maW5kaW5ncyhhcHBsaWNhdGlvbl9wcmVmbGlnaHRfbGlicmFyeV9vcmRlcikgfX0KICAgIC0gbmFtZTog0J7Qv9GA0LXQtNC10LvQtdC90LjQtSDQvtCx0YnQuNGFINGI0LDQsdC70L7QvdC+0LIg0LHQuNCx0LvQuNC+0YLQtdC6CiAgICAgIGFuc2libGUuYnVpbHRpbi5zZXRfZmFjdDoKICAgICAgICBfYXBwbGljYXRpb25fcHJlZmxpZ2h0X2lucHV0czogPi0KICAgICAgICAgIHt7IGFwcGxpY2F0aW9uX3J1bnRpbWVfaW5wdXRzLmpvYnMgfCBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3ByZWZsaWdodF9ob3N0X2lucHV0cygKICAgICAgICAgICAgIGFwcGxpY2F0aW9uX3NuYXBzaG90LnNuYXBzaG90LmFwcGxpY2F0aW9uTGlicmFyaWVzLmxpYnJhcmllcywgaG9zdHZhcnMpIH19CiAgICAgIG5vX2xvZzogdHJ1ZQoKLSBuYW1lOiDQn9GA0LXQtNCy0LDRgNC40YLQtdC70YzQvdCw0Y8g0L/RgNC+0LLQtdGA0LrQsCDQutCw0LbQtNC+0Lkg0LLRi9Cx0YDQsNC90L3QvtC5INGG0LXQu9C4INGC0L7Qu9GM0LrQviDQtNC70Y8g0YfRgtC10L3QuNGPINC/0LXRgNC10LQg0LzRg9GC0LDRhtC40Y/QvNC4INC/0YDQuNC70L7QttC10L3QuNGPCiAgaG9zdHM6IHBsYXRmb3JtX3RhcmdldHMKICBnYXRoZXJfZmFjdHM6IGZhbHNlCiAgYmVjb21lOiB0cnVlCiAgYW55X2Vycm9yc19mYXRhbDogdHJ1ZQogIHRhc2tzOgogICAgLSBuYW1lOiDQmNC90LjRhtC40LDQu9C40LfQsNGG0LjRjyDQt9Cw0YnQuNGJ0ZHQvdC90YvRhSDQt9Cw0L/QuNGB0LXQuSDQv9GA0LXQtNCy0LDRgNC40YLQtdC70YzQvdC+0Lkg0L/RgNC+0LLQtdGA0LrQuCDQv9GA0LjQu9C+0LbQtdC90LjQuQogICAgICBhbnNpYmxlLmJ1aWx0aW4uc2V0X2ZhY3Q6CiAgICAgICAgYXBwbGljYXRpb25faG9zdF9qb2JzOiAie3sgaG9zdHZhcnNbJ2xvY2FsaG9zdCddLl9hcHBsaWNhdGlvbl9wcmVmbGlnaHRfaW5wdXRzLmdldChpbnZlbnRvcnlfaG9zdG5hbWUsIFtdKSB9fSIKICAgICAgICBhcHBsaWNhdGlvbl9ydW50aW1lX2Rpc2NvdmVyaWVzOiB7fQogICAgICAgIF9hcHBsaWNhdGlvbl9zaGFyZWRfYmFzZToge30KICAgICAgICBfYXBwbGljYXRpb25fc2hhcmVkX2Vudjoge30KICAgICAgbm9fbG9nOiB0cnVlCiAgICAtIG5hbWU6INCn0YLQtdC90LjQtSDRg9C90LjQutCw0LvRjNC90YvRhSDQuNGB0YXQvtC00L3Ri9GFINGE0LDQudC70L7QsiDQuCDQsNGA0YXQuNCy0L7QsiDQutC+0L3RhNC40LPRg9GA0LDRhtC40LgKICAgICAgcGxhdGZvcm0uY29yZS5hcHBsaWNhdGlvbl9wcmVmbGlnaHRfZmFjdHM6CiAgICAgICAgb3BlcmF0aW9uOiBhc3NldHMKICAgICAgZGVsZWdhdGVfdG86IGxvY2FsaG9zdAogICAgICBkZWxlZ2F0ZV9mYWN0czogdHJ1ZQogICAgICBydW5fb25jZTogdHJ1ZQogICAgICBiZWNvbWU6IGZhbHNlCiAgICAgIG5vX2xvZzogdHJ1ZQogICAgLSBuYW1lOiDQntC00L3QvtC60YDQsNGC0L3QsNGPINC/0YDQvtCy0LXRgNC60LAgRG9ja2VyINC00LvRjyDQutCw0LbQtNC+0Lkg0LLRi9Cx0YDQsNC90L3QvtC5INGD0YfRkdGC0L3QvtC5INC30LDQv9C40YHQuAogICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgIG5hbWU6IHBsYXRmb3JtLmNvcmUuYXBwbGljYXRpb25fcnVudGltZQogICAgICAgIHRhc2tzX2Zyb206IGRpc2NvdmVyX3J1bnRpbWUKICAgICAgdmFyczoKICAgICAgICBhcHBsaWNhdGlvbl9ydW50aW1lX2pvYjogInt7IHsnYWNjb3VudCc6IGFwcGxpY2F0aW9uX2RvY2tlcl9hY2NvdW50fSB9fSIKICAgICAgICBhcHBsaWNhdGlvbl9kaXNjb3Zlcnlfa2V5OiAie3sgW2FwcGxpY2F0aW9uX2RvY2tlcl9hY2NvdW50LCBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9yZWdpc3RyeV9jb25maWdfZGlyZWN0b3J5XSB8IHRvX2pzb24gfX0iCiAgICAgICAgYXBwbGljYXRpb25fcnVudGltZV9pbnZlbnRvcnlfY29udGFpbmVyczogdHJ1ZQogICAgICBsb29wOiAie3sgYXBwbGljYXRpb25faG9zdF9qb2JzIHwgbWFwKGF0dHJpYnV0ZT0nYWNjb3VudCcpIHwgdW5pcXVlKGNhc2Vfc2Vuc2l0aXZlPXRydWUpIHwgbGlzdCB9fSIKICAgICAgbG9vcF9jb250cm9sOgogICAgICAgIGxvb3BfdmFyOiBhcHBsaWNhdGlvbl9kb2NrZXJfYWNjb3VudAogICAgICBub19sb2c6IHRydWUKICAgIC0gbmFtZTog0KHQsdC+0YAg0L3QsNCx0LvRjtC00LXQvdC40Lkg0L/Rg9GC0LXQuSDQstGB0LXRhSDQstGL0LHRgNCw0L3QvdGL0YUg0YDQsNC30LzQtdGJ0LXQvdC40Lkg0YPQt9C70LAKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3J1bnRpbWUKICAgICAgICB0YXNrc19mcm9tOiBvYnNlcnZlX3BhdGhzCiAgICAgIHdoZW46IGFwcGxpY2F0aW9uX2hvc3Rfam9icyB8IGxlbmd0aCA+IDAKICAgIC0gbmFtZTog0J/QvtC00LPQvtGC0L7QstC60LAg0LrQvtGA0L3QtdC5INCx0LjQsdC70LjQvtGC0LXQuiDQtNC70Y8g0LLRi9Cx0YDQsNC90L3QvtCz0L4g0YPQt9C70LAKICAgICAgYW5zaWJsZS5idWlsdGluLnNldF9mYWN0OgogICAgICAgIGFwcGxpY2F0aW9uX2hvc3RfbGlicmFyeV9yb290czogPi0KICAgICAgICAgIHt7IGFwcGxpY2F0aW9uX2hvc3Rfam9icyB8IHBsYXRmb3JtLmNvcmUuYXBwbGljYXRpb25fcHJlZmxpZ2h0X2xpYnJhcnlfcm9vdHMoCiAgICAgICAgICAgICBhcHBsaWNhdGlvbl9ydW50aW1lX2Rpc2NvdmVyaWVzKSB9fQogICAgICB3aGVuOiBhcHBsaWNhdGlvbl9ob3N0X2pvYnMgfCBsZW5ndGggPiAwCiAgICAgIG5vX2xvZzogdHJ1ZQogICAgLSBuYW1lOiDQn9C+0LTQs9C+0YLQvtCy0LrQsCDQvtC60YDRg9C20LXQvdC40Y8gRG9ja2VyINC+0LTQuNC9INGA0LDQtyDQtNC70Y8g0LrQsNC20LTQvtC5INGD0YfRkdGC0L3QvtC5INC30LDQv9C40YHQuCDRg9C30LvQsAogICAgICBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3ByZWZsaWdodF9mYWN0czoKICAgICAgICBvcGVyYXRpb246IGFjY291bnRzCiAgICAgIG5vX2xvZzogdHJ1ZQogICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINGD0YLQstC10YDQttC00ZHQvdC90YvRhSDQvNCw0L3QuNGE0LXRgdGC0L7QsiDQv9C+INC+0LHRidC10LzRgyDQutC+0L3RgtC10LrRgdGC0YMg0YDQtdC10YHRgtGA0LAKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3J1bnRpbWUKICAgICAgICB0YXNrc19mcm9tOiBwcmVmbGlnaHQKICAgICAgdmFyczoKICAgICAgICBhcHBsaWNhdGlvbl9wcmVmbGlnaHRfbW9kZTogcmVnaXN0cnkKICAgICAgICBhcHBsaWNhdGlvbl9ydW50aW1lX2pvYjogInt7IGFwcGxpY2F0aW9uX3JlZ2lzdHJ5X2dyb3VwLmpvYiB9fSIKICAgICAgICBhcHBsaWNhdGlvbl9kb2NrZXJfZW52aXJvbm1lbnQ6ICJ7eyBfYXBwbGljYXRpb25fcHJlZmxpZ2h0X2FjY291bnRzW2FwcGxpY2F0aW9uX3JlZ2lzdHJ5X2dyb3VwLmpvYi5hY2NvdW50XS5hcHBsaWNhdGlvbl9kb2NrZXJfZW52aXJvbm1lbnQgfX0iCiAgICAgIGxvb3A6ICJ7eyBfYXBwbGljYXRpb25fcHJlZmxpZ2h0X3JlZ2lzdHJ5X2dyb3VwcyB9fSIKICAgICAgbG9vcF9jb250cm9sOgogICAgICAgIGxvb3BfdmFyOiBhcHBsaWNhdGlvbl9yZWdpc3RyeV9ncm91cAogICAgICBub19sb2c6IHRydWUKICAgIC0gbmFtZTog0JfQsNC/0LjRgdGMINC90LXQuNC30LzQtdC90Y/QtdC80L7Qs9C+INC60L7QvdGC0LXQutGB0YLQsCDQv9GA0LXQtNCy0LDRgNC40YLQtdC70YzQvdC+0Lkg0L/RgNC+0LLQtdGA0LrQuCDRgNCw0LfQvNC10YnQtdC90LjQuSDRg9C30LvQsAogICAgICBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3ByZWZsaWdodF9mYWN0czoKICAgICAgICBvcGVyYXRpb246IHBsYWNlbWVudHMKICAgICAgd2hlbjoKICAgICAgICAtIGFwcGxpY2F0aW9uX2hvc3Rfam9icyB8IGxlbmd0aCA+IDAKICAgICAgICAtIG5vdCBob3N0dmFyc1snbG9jYWxob3N0J10uX2FwcGxpY2F0aW9uX3ByZWZsaWdodF9uYXRpdmUKICAgICAgbm9fbG9nOiB0cnVlCiAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0YDQsNC30LzQtdGJ0LXQvdC40Lkg0YEg0LTQuNC90LDQvNC40YfQtdGB0LrQuNC80Lgg0YjQsNCx0LvQvtC90LDQvNC4CiAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgbmFtZTogcGxhdGZvcm0uY29yZS5hcHBsaWNhdGlvbl9ydW50aW1lCiAgICAgICAgdGFza3NfZnJvbTogcHJlZmxpZ2h0CiAgICAgIHZhcnM6CiAgICAgICAgYXBwbGljYXRpb25fcHJlZmxpZ2h0X21vZGU6IG5hdGl2ZQogICAgICAgIGFwcGxpY2F0aW9uX3J1bnRpbWVfZGVmZXJfYXJjaGl2ZV92ZXJpZmljYXRpb246IHRydWUKICAgICAgICBhcHBsaWNhdGlvbl9ydW50aW1lX2pvYjogInt7IF9hcHBsaWNhdGlvbl9wcmVmbGlnaHRfam9iIH19IgogICAgICBsb29wOiAie3sgcmFuZ2UoYXBwbGljYXRpb25faG9zdF9qb2JzIHwgbGVuZ3RoKSB8IGxpc3QgaWYgaG9zdHZhcnNbJ2xvY2FsaG9zdCddLl9hcHBsaWNhdGlvbl9wcmVmbGlnaHRfbmF0aXZlIGVsc2UgW10gfX0iCiAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICBsb29wX3ZhcjogYXBwbGljYXRpb25fcHJlZmxpZ2h0X2luZGV4CiAgICAtIG5hbWU6INCh0LHQvtGAINGA0LXQt9GD0LvRjNGC0LDRgtC+0LIg0L/RgNC10LTQstCw0YDQuNGC0LXQu9GM0L3QvtC5INC/0YDQvtCy0LXRgNC60Lgg0YDQsNC30LzQtdGJ0LXQvdC40Lkg0YPQt9C70LAKICAgICAgcGxhdGZvcm0uY29yZS5hcHBsaWNhdGlvbl9wcmVmbGlnaHRfZmFjdHM6CiAgICAgICAgb3BlcmF0aW9uOiBwdWJsaXNoCiAgICAgIG5vX2xvZzogdHJ1ZQoKLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINCy0YvQsdGA0LDQvdC90YvRhSDQsNCy0YLQvtC90L7QvNC90YvRhSDQsNGA0YXQuNCy0L7QsiDQvtC00LjQvSDRgNCw0Lcg0L/QtdGA0LXQtCDQuNC30LzQtdC90LXQvdC40LXQvCDQv9GA0L7QstCw0LnQtNC10YDQsAogIGhvc3RzOiBsb2NhbGhvc3QKICBjb25uZWN0aW9uOiBsb2NhbAogIGdhdGhlcl9mYWN0czogZmFsc2UKICBhbnlfZXJyb3JzX2ZhdGFsOiB0cnVlCiAgdGFza3M6CiAgICAtIGFuc2libGUuYnVpbHRpbi5pbXBvcnRfdGFza3M6IC4uL3Rhc2tzL29mZmxpbmUtYXJjaGl2ZXMueW1sCg=="
-    },
-    {
-      "path": "ansible-core/playbooks/applications/stages/provider-stage.yml",
-      "action": "write",
-      "sha256": "877f9f8c787bdaf3a23fc391ff0d7a5071922e5303c4e802d8e598119bf9cdb7",
-      "data": "LS0tCi0gbmFtZTogItCS0YvQv9C+0LvQvdC10L3QuNC1INC+0LHRgNCw0LHQvtGC0YfQuNC60L7QsiDQv9GA0L7QstCw0LnQtNC10YDQvtCyINCx0LjQsdC70LjQvtGC0LXQutC4LCDQt9Cw0YLQtdC8INGN0LrQt9C10LzQv9C70Y/RgNC+0LIg0L/RgNC40LvQvtC20LXQvdC40LkiCiAgaG9zdHM6IGxvY2FsaG9zdAogIGNvbm5lY3Rpb246IGxvY2FsCiAgZ2F0aGVyX2ZhY3RzOiBmYWxzZQogIGFueV9lcnJvcnNfZmF0YWw6IHRydWUKICB0YXNrczoKICAgIC0gbmFtZTog0JLRi9C/0L7Qu9C90LXQvdC40LUg0Y3RgtCw0L/QvtCyINC/0YDQvtCy0LDQudC00LXRgNCwINGBINCy0YDQtdC80LXQvdC90YvQvCDRhdGA0LDQvdC10L3QuNC10Lwg0L/RgNC+0LjQt9Cy0L7QtNC90YvRhSDRg9GH0ZHRgtC90YvRhSDQtNCw0L3QvdGL0YUKICAgICAgYmxvY2s6CiAgICAgICAgLSBuYW1lOiDQmNC90LjRhtC40LDQu9C40LfQsNGG0LjRjyDRgtC+0LvRjNC60L4g0YDQtdC30YPQu9GM0YLQsNGC0L7QsiDQt9Cw0LLQtdGA0YjQtdC90LjRjyDQv9GA0L7QstCw0LnQtNC10YDQsCDQsiDQvtCx0LvQsNGB0YLQuCDQstGL0LfQvtCy0LAKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5zZXRfZmFjdDoKICAgICAgICAgICAgcGxhdGZvcm1fYXBwbGljYXRpb25fY29tcGxldGVkX2JhdGNoZXM6IFtdCiAgICAgICAgICAgIHBsYXRmb3JtX2FwcGxpY2F0aW9uX2RlbGl2ZXJlZF9pbnN0YW5jZXM6IFtdCiAgICAgICAgICAgIHBsYXRmb3JtX2FwcGxpY2F0aW9uX2RlbGl2ZXJlZF9zaGFyZWRfZmllbGRzOiBbXQogICAgICAgICAgbm9fbG9nOiB0cnVlCiAgICAgICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINC30LDRidC40YnRkdC90L3QvtCz0L4gcnVudGltZS3QutCw0YLQsNC70L7Qs9CwINC/0LXRgNC10LQg0L/QtdGA0LXQtNCw0YfQtdC5INGB0LPQtdC90LXRgNC40YDQvtCy0LDQvdC90YvRhSDRg9GH0ZHRgtC90YvRhSDQtNCw0L3QvdGL0YUKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5hc3NlcnQ6CiAgICAgICAgICAgIHRoYXQ6ICJ7fSB8IHBsYXRmb3JtLmNvcmUuYXBwbGljYXRpb25fcHJvdGVjdGVkX3NlY3JldF9maWxlcyhbXSwgcGxhdGZvcm1fYXBwbGljYXRpb25fc2VjcmV0X3Jvb3QpIgogICAgICAgICAgICBmYWlsX21zZzogQVBQTElDQVRJT05fUFJPVklERVJfU0VDUkVUX0ZJTEVfSU5WQUxJRAogICAgICAgICAgd2hlbjogcGxhdGZvcm1fYXBwbGljYXRpb25fZ2VuZXJhdGVkX3ZhbHVlcyB8IGRlZmF1bHQoe30pIHwgbGVuZ3RoID4gMAogICAgICAgICAgbm9fbG9nOiB0cnVlCiAgICAgICAgLSBuYW1lOiDQlNC+0YHRgtCw0LLQutCwINGB0LPQtdC90LXRgNC40YDQvtCy0LDQvdC90YvRhSDQv9Cw0YDQvtC70LXQuSDQv9GA0LjQu9C+0LbQtdC90LjQuSDRh9C10YDQtdC3INGB0YPRidC10YHRgtCy0YPRjtGJ0LjQtSDRhNCw0LnQu9GLINGB0YDQtdC00Ysg0LLRi9C/0L7Qu9C90LXQvdC40Y8KICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5jb3B5OgogICAgICAgICAgICBjb250ZW50OiAie3sgaXRlbS52YWx1ZSB9fSIKICAgICAgICAgICAgZGVzdDogInt7IHBsYXRmb3JtX2FwcGxpY2F0aW9uX3NlY3JldF9yb290IH19L3t7IGl0ZW0ua2V5IH19IgogICAgICAgICAgICBtb2RlOiAnMDYwMCcKICAgICAgICAgICAgZm9sbG93OiBmYWxzZQogICAgICAgICAgbG9vcDogInt7IHBsYXRmb3JtX2FwcGxpY2F0aW9uX2dlbmVyYXRlZF92YWx1ZXMgfCBkZWZhdWx0KHt9KSB8IGRpY3QyaXRlbXMgfX0iCiAgICAgICAgICBjaGFuZ2VkX3doZW46IGZhbHNlCiAgICAgICAgICBub19sb2c6IHRydWUKICAgICAgICAtIG5hbWU6ICLQn9C10YDQtdC00LDRh9CwINGE0LDQudC70L7QsiDRgdCz0LXQvdC10YDQuNGA0L7QstCw0L3QvdGL0YUg0YPRh9GR0YLQvdGL0YUg0LTQsNC90L3Ri9GFINC+0LHRgNCw0LHQvtGC0YfQuNC60LDQvCDQv9GA0L7QstCw0LnQtNC10YDQsCIKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5zZXRfZmFjdDoKICAgICAgICAgICAgcGxhdGZvcm1fYXBwbGljYXRpb25fY3JlZGVudGlhbF9maWxlczogInt7IHBsYXRmb3JtX2FwcGxpY2F0aW9uX2NyZWRlbnRpYWxfZmlsZXMgfCBkZWZhdWx0KHt9KSB8IGNvbWJpbmUoe2l0ZW0ua2V5OiBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9zZWNyZXRfcm9vdCB+ICcvJyB+IGl0ZW0ua2V5fSkgfX0iCiAgICAgICAgICBsb29wOiAie3sgcGxhdGZvcm1fYXBwbGljYXRpb25fZ2VuZXJhdGVkX3ZhbHVlcyB8IGRlZmF1bHQoe30pIHwgZGljdDJpdGVtcyB9fSIKICAgICAgICAgIG5vX2xvZzogdHJ1ZQogICAgICAgIC0gbmFtZTog0KfRgtC10L3QuNC1INGB0YPRidC10YHRgtCy0YPRjtGJ0LjRhSDQuNGB0YLQvtGH0L3QuNC60L7QsiDRg9GH0ZHRgtC90YvRhSDQtNCw0L3QvdGL0YUg0LIg0L/RgNC10LTQtdC70LDRhSDRgtC10LrRg9GJ0LXQuSDQvtC/0LXRgNCw0YbQuNC4CiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS52YXVsdC5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgICAgICB0YXNrc19mcm9tOiBzb3VyY2VzCiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fdmF1bHRfaW5wdXRzLnNvdXJjZUpvYnMgfCBkZWZhdWx0KFtdKSB8IHBsYXRmb3JtLnZhdWx0LmFwcGxpY2F0aW9uX3ZhdWx0X2dyb3VwX3NvdXJjZXMocGxhdGZvcm1fYXBwbGljYXRpb25fY3JlZGVudGlhbF9maWxlcyB8IGRlZmF1bHQoe30pKSB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IGFwcGxpY2F0aW9uX3ZhdWx0X3NvdXJjZQogICAgICAgIC0gbmFtZTogItCf0YDQvtCy0LXRgNC60LAg0YHQvtC+0YLQstC10YLRgdGC0LLQuNGPINGA0LDQvdC10LUg0L/QvtC00LPQvtGC0L7QstC70LXQvdC90L7QvNGDINC90LDQsdC+0YDRgyDRgNC10YHRg9GA0YHQvtCyIFBvc3RncmVTUUwiCiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uYXNzZXJ0OgogICAgICAgICAgICB0aGF0OiBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuc3RhdHVzID09ICdQQVNTJwogICAgICAgICAgICBmYWlsX21zZzogQVBQTElDQVRJT05fUFJPVklERVJfSU5QVVRfSU5WQUxJRAogICAgICAgIC0gbmFtZTog0JjQvdC40YbQuNCw0LvQuNC30LDRhtC40Y8g0L7QsdC90LDRgNGD0LbQtdC90LjRjyDQv9GA0L7QstCw0LnQtNC10YDQsCDQsdC40LHQu9C40L7RgtC10LrQuCDQv9GA0LjQu9C+0LbQtdC90LjQuQogICAgICAgICAgYW5zaWJsZS5idWlsdGluLnNldF9mYWN0OgogICAgICAgICAgICBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9wcm92aWRlcl9ydW50aW1lOiB7fQogICAgICAgIC0gbmFtZTog0J7QtNC90L7QutGA0LDRgtC90L7QtSDQvtCx0L3QsNGA0YPQttC10L3QuNC1INC60LDQttC00L7Qs9C+INGA0LDQt9Cy0ZHRgNGC0YvQstCw0L3QuNGPIFBvc3RncmVTUUwKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnBvc3RncmVzcWwuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogZGlzY292ZXIKICAgICAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuam9icyB8IHNlbGVjdGF0dHIoJ3NlcnZpY2VUeXBlJywgJ2VxdWFsdG8nLCAncG9zdGdyZXNxbCcpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3Bvc3RncmVzcWxfYXBwbGljYXRpb25fam9iCiAgICAgICAgLSBuYW1lOiAi0J/RgNC+0LLQtdGA0LrQsCDQstGB0LXRhSDQstGL0LHRgNCw0L3QvdGL0YUg0YDQtdGB0YPRgNGB0L7QsiBQb3N0Z3JlU1FMINC00L4g0LLQvdC10YHQtdC90LjRjyDQuNC30LzQtdC90LXQvdC40LkiCiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgICAgIHRhc2tzX2Zyb206IHByZWZsaWdodAogICAgICAgICAgbG9vcDogPi0KICAgICAgICAgICAge3sgKGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5saWJyYXJ5Sm9icyArIGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5pbnN0YW5jZUpvYnMpCiAgICAgICAgICAgICAgIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdwb3N0Z3Jlc3FsJykgfCBsaXN0CiAgICAgICAgICAgICAgIHwgcGxhdGZvcm0ucG9zdGdyZXNxbC5hcHBsaWNhdGlvbl9wcmVmbGlnaHRfam9icyB9fQogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcG9zdGdyZXNxbF9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCf0YDQtdC00LLQsNGA0LjRgtC10LvRjNC90LDRjyDQv9GA0L7QstC10YDQutCwINC+0LHQu9Cw0YHRgtC10Lkg0Y3QutC30LXQvNC/0LvRj9GA0L7QsiBSZWRpcyDQuCBTZW50aW5lbCDQv9C10YDQtdC0INC70Y7QsdGL0LzQuCDQvNGD0YLQsNGG0LjRj9C80Lgg0L/RgNC+0LLQsNC50LTQtdGA0LAKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnJlZGlzLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgICAgIHRhc2tzX2Zyb206IHByZWZsaWdodAogICAgICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5qb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdyZWRpcycpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3JlZGlzX2FwcGxpY2F0aW9uX2pvYgogICAgICAgIC0gbmFtZTog0J/RgNC10LTQstCw0YDQuNGC0LXQu9GM0L3QsNGPINC/0YDQvtCy0LXRgNC60LAg0YDQtdGB0YPRgNGB0L7QsiDQuCDRg9GH0ZHRgtC90YvRhSDQt9Cw0L/QuNGB0LXQuSDQv9C+INGA0LDQt9Cy0ZHRgNGC0YvQstCw0L3QuNGP0LwgQ2xpY2tIb3VzZQogICAgICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICAgICAgbmFtZTogcGxhdGZvcm0uY2xpY2tob3VzZS5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgICAgICB0YXNrc19mcm9tOiBwcmVmbGlnaHQKICAgICAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMgfCBwbGF0Zm9ybS5jbGlja2hvdXNlLmFwcGxpY2F0aW9uX3ByZWZsaWdodF9qb2JzIH19IgogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fY2xpY2tob3VzZV9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6ICLQodC+0LfQtNCw0L3QuNC1INGC0L7Qv9C40LrQvtCyINCx0LjQsdC70LjQvtGC0LXQutC4IEthZmthINC/0LXRgNC10LQg0L3QsNGB0YLRgNC+0LnQutC+0Lkg0Y3QutC30LXQvNC/0LvRj9GA0L7QsiDQv9GA0LjQu9C+0LbQtdC90LjRjyIKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLmthZmthLmthZmthX2tyYWZ0CiAgICAgICAgICAgIHRhc2tzX2Zyb206IGFwcGxpY2F0aW9uX3RvcGljcwogICAgICAgICAgdmFyczoKICAgICAgICAgICAgcGxhdGZvcm1fa2Fma2FfYXBwbGljYXRpb25fcGhhc2U6IGFwcGx5CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ2thZmthJykgfCBzZWxlY3RhdHRyKCd0b3BpY3MnKSB8IGxpc3QgfX0iCiAgICAgICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgICAgIGxvb3BfdmFyOiBwbGF0Zm9ybV9rYWZrYV9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCh0L7Qt9C00LDQvdC40LUg0LLRgdC10YUg0YDQtdGB0YPRgNGB0L7QsiDQsdC40LHQu9C40L7RgtC10LrQuCDQv9C10YDQtdC0INGN0LrQt9C10LzQv9C70Y/RgNCw0LzQuAogICAgICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICAgICAgbmFtZTogcGxhdGZvcm0ucG9zdGdyZXNxbC5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgICAgICB0YXNrc19mcm9tOiByZXNvdXJjZXMKICAgICAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMubGlicmFyeUpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3Bvc3RncmVzcWwnKSB8IGxpc3QgfX0iCiAgICAgICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgICAgIGxvb3BfdmFyOiBwbGF0Zm9ybV9wb3N0Z3Jlc3FsX2FwcGxpY2F0aW9uX2pvYgogICAgICAgIC0gbmFtZTogItCh0L7Qt9C00LDQvdC40LUg0LHQsNC3INC00LDQvdC90YvRhSDQuCDRgtCw0LHQu9C40YYg0LHQuNCx0LvQuNC+0YLQtdC60LggQ2xpY2tIb3VzZSDQv9C10YDQtdC0INGD0YfRkdGC0L3Ri9C80Lgg0LfQsNC/0LjRgdGP0LzQuCIKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLmNsaWNraG91c2UuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogcmVzb3VyY2VzCiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmxpYnJhcnlKb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdjbGlja2hvdXNlJykgfCBsaXN0IH19IgogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fY2xpY2tob3VzZV9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCf0YPQsdC70LjQutCw0YbQuNGPINC+0LHRidC40YUg0YHQtdC60YDQtdGC0L7QsiDQutCw0LbQtNC+0Lkg0LHQuNCx0LvQuNC+0YLQtdC60Lgg0L7QtNC40L0g0YDQsNC3CiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS52YXVsdC5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgICAgICB0YXNrc19mcm9tOiBsaWJyYXJ5CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fdmF1bHRfaW5wdXRzLmxpYnJhcnlKb2JzIHwgcGxhdGZvcm0uY29yZS5hcHBsaWNhdGlvbl9yZWFkeV9zaGFyZWRfam9icyhhcHBsaWNhdGlvbl9ydW50aW1lX2lucHV0cy5pbnRlZ3JhdGlvbnMsIFtdKSB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3ZhdWx0X2FwcGxpY2F0aW9uX2pvYgogICAgICAgIC0gbmFtZTog0KHQvtCz0LvQsNGB0L7QstCw0L3QuNC1INGD0YfQtdGC0L3Ri9GFINC30LDQv9C40YHQtdC5IFBvc3RncmVTUUwg0L/QviDRgNCw0LfQstGR0YDRgtGL0LLQsNC90LjRj9C8CiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgICAgIHRhc2tzX2Zyb206IGFjY291bnRzCiAgICAgICAgICBsb29wOiA+LQogICAgICAgICAgICB7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuaW5zdGFuY2VKb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdwb3N0Z3Jlc3FsJykgfAogICAgICAgICAgICAgICBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX2FjY291bnRfam9icyB9fQogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcG9zdGdyZXNxbF9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCh0L7Qs9C70LDRgdC+0LLQsNC90LjQtSDRg9GH0ZHRgtC90YvRhSDQt9Cw0L/QuNGB0LXQuSBSZWRpcyDQuCBTZW50aW5lbCDQv9C+INGA0LDQt9Cy0ZHRgNGC0YvQstCw0L3QuNGP0LwKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnJlZGlzLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgICAgIHRhc2tzX2Zyb206IGFjY291bnRzCiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3JlZGlzJykgfCBzZWxlY3RhdHRyKCdhY2NvdW50cycpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3JlZGlzX2FwcGxpY2F0aW9uX2pvYgogICAgICAgIC0gbmFtZTogItCd0LDRgdGC0YDQvtC50LrQsCDQv9C+0LvRjNC30L7QstCw0YLQtdC70Y8g0Lgg0L/RgNCw0LIg0LTQvtGB0YLRg9C/0LAg0LrQsNC20LTQvtCz0L4g0Y3QutC30LXQvNC/0LvRj9GA0LAgQ2xpY2tIb3VzZSIKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLmNsaWNraG91c2UuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogYWNjb3VudHMKICAgICAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuaW5zdGFuY2VKb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdjbGlja2hvdXNlJykgfCBsaXN0IH19IgogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fY2xpY2tob3VzZV9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0YPRh9C10YLQvdGL0YUg0LfQsNC/0LjRgdC10Lkg0YDQsNC30LLQtdGA0YLRi9Cy0LDQvdC40Y8gS2Fma2Eg0L/QtdGA0LXQtCDQv9GD0LHQu9C40LrQsNGG0LjQtdC5IFZhdWx0CiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS5rYWZrYS5rYWZrYV9rcmFmdAogICAgICAgICAgICB0YXNrc19mcm9tOiBhcHBsaWNhdGlvbl9hY2NvdW50cwogICAgICAgICAgdmFyczoKICAgICAgICAgICAgcGxhdGZvcm1fa2Fma2FfYXBwbGljYXRpb25fcGhhc2U6IGFwcGx5CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ2thZmthJykgfCBzZWxlY3RhdHRyKCdhY2NvdW50cycpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX2thZmthX2FwcGxpY2F0aW9uX2pvYgogICAgICAgIC0gbmFtZTog0J/Rg9Cx0LvQuNC60LDRhtC40Y8g0YPRh9C10YLQvdGL0YUg0LTQsNC90L3Ri9GFINC60LDQttC00L7Qs9C+INGN0LrQt9C10LzQv9C70Y/RgNCwINC4IEFwcFJvbGUg0L7QtNC40L0g0YDQsNC3CiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS52YXVsdC5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgICAgICB0YXNrc19mcm9tOiBpbnN0YW5jZQogICAgICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3ZhdWx0X2lucHV0cy5pbnN0YW5jZUpvYnMgfCBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3JlYWR5X3ZhdWx0X2pvYnMoYXBwbGljYXRpb25fcnVudGltZV9pbnB1dHMuaW50ZWdyYXRpb25zLCBbXSwgW10pIH19IgogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fdmF1bHRfYXBwbGljYXRpb25fam9iCiAgICAgICAgLSBuYW1lOiAi0KHQvtGF0YDQsNC90LXQvdC40LUg0YDQtdC30YPQu9GM0YLQsNGC0L7QsiDQtNC+0YHRgtCw0LLQutC4INGD0YfRkdGC0L3Ri9GFINC00LDQvdC90YvRhSDRjdC60LfQtdC80L/Qu9GP0YDQvtCyINC00LvRjyDQutC+0L7RgNC00LjQvdCw0YLQvtGA0LAg0LLRi9C/0L7Qu9C90LXQvdC40Y8iCiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uc2V0X2ZhY3Q6CiAgICAgICAgICAgIHBsYXRmb3JtX2FwcGxpY2F0aW9uX2RlbGl2ZXJlZF9zaGFyZWRfZmllbGRzOiA+LQogICAgICAgICAgICAgIHt7IGFwcGxpY2F0aW9uX3ZhdWx0X2lucHV0cy5saWJyYXJ5Sm9icyB8CiAgICAgICAgICAgICAgICAgcGxhdGZvcm0uY29yZS5hcHBsaWNhdGlvbl9yZWFkeV9zaGFyZWRfam9icyhhcHBsaWNhdGlvbl9ydW50aW1lX2lucHV0cy5pbnRlZ3JhdGlvbnMsIFtdKSB8CiAgICAgICAgICAgICAgICAgcGxhdGZvcm0uY29yZS5hcHBsaWNhdGlvbl9zaGFyZWRfdmF1bHRfZmllbGRzIH19CiAgICAgICAgICAgIHBsYXRmb3JtX2FwcGxpY2F0aW9uX2RlbGl2ZXJlZF9pbnN0YW5jZXM6ID4tCiAgICAgICAgICAgICAge3sgKGFwcGxpY2F0aW9uX3ZhdWx0X2lucHV0cy5pbnN0YW5jZUpvYnMgfCBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3JlYWR5X3ZhdWx0X2pvYnMoCiAgICAgICAgICAgICAgICAgIGFwcGxpY2F0aW9uX3J1bnRpbWVfaW5wdXRzLmludGVncmF0aW9ucywgW10sIFtdKSkgfAogICAgICAgICAgICAgICAgIG1hcChhdHRyaWJ1dGU9J2xpYnJhcnlJZCcpIHwgemlwKChhcHBsaWNhdGlvbl92YXVsdF9pbnB1dHMuaW5zdGFuY2VKb2JzIHwKICAgICAgICAgICAgICAgICAgIHBsYXRmb3JtLmNvcmUuYXBwbGljYXRpb25fcmVhZHlfdmF1bHRfam9icyhhcHBsaWNhdGlvbl9ydW50aW1lX2lucHV0cy5pbnRlZ3JhdGlvbnMsIFtdLCBbXSkpIHwKICAgICAgICAgICAgICAgICAgIG1hcChhdHRyaWJ1dGU9J2luc3RhbmNlSWQnKSkgfCBtYXAoJ2pvaW4nLCAnLycpIHwgbGlzdCB9fQogICAgICAgICAgbm9fbG9nOiB0cnVlCiAgICAgICAgLSBuYW1lOiDQn9C10YDQtdC00LDRh9CwINC/0YDQvtC40LfQstC+0LTQvdGL0YUg0YPRh9C10YLQvdGL0YUg0LTQsNC90L3Ri9GFINCyINGB0YDQtdC00YMg0LLRi9C/0L7Qu9C90LXQvdC40Y8KICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5zZXRfZmFjdDoKICAgICAgICAgICAgcGxhdGZvcm1fYXBwbGljYXRpb25fcnVudGltZV9jcmVkZW50aWFsX2N1c3RvZHk6IHRydWUKICAgICAgICAgIG5vX2xvZzogdHJ1ZQogICAgICBhbHdheXM6CiAgICAgICAgLSBuYW1lOiAi0KHQsdGA0L7RgSDQstGA0LXQvNC10L3QvdGL0YUg0LfQvdCw0YfQtdC90LjQuSDRgdCz0LXQvdC10YDQuNGA0L7QstCw0L3QvdGL0YUg0L/QsNGA0L7Qu9C10Lkg0L/QvtGB0LvQtSDQv9C10YDQtdC00LDRh9C4INC/0YDQvtCy0LDQudC00LXRgNGDIgogICAgICAgICAgYW5zaWJsZS5idWlsdGluLnNldF9mYWN0OgogICAgICAgICAgICBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9nZW5lcmF0ZWRfdmFsdWVzOiB7fQogICAgICAgICAgbm9fbG9nOiB0cnVlCiAgICAgICAgLSBuYW1lOiDQo9C00LDQu9C10L3QuNC1INGC0L7Qu9GM0LrQviDRhNCw0LnQu9C+0LIg0YPRh9GR0YLQvdGL0YUg0LTQsNC90L3Ri9GFIFZhdWx0INGC0LXQutGD0YnQtdC5INC+0L/QtdGA0LDRhtC40LgKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5maWxlOgogICAgICAgICAgICBwYXRoOiAie3sgcGxhdGZvcm1fYXBwbGljYXRpb25fc2VjcmV0X3Jvb3QgfX0ve3sgaXRlbS5wYXNzd29yZFJlZiB9fSIKICAgICAgICAgICAgc3RhdGU6IGFic2VudAogICAgICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3ZhdWx0X2lucHV0cy5zb3VyY2VKb2JzIHwgZGVmYXVsdChbXSkgfCBzZWxlY3RhdHRyKCdwYXNzd29yZFJlZicsICdkZWZpbmVkJykgfCBsaXN0IH19IgogICAgICAgICAgY2hhbmdlZF93aGVuOiBmYWxzZQogICAgICAgICAgbm9fbG9nOiB0cnVlCiAgICAgICAgICB3aGVuOiBub3QgKHBsYXRmb3JtX2FwcGxpY2F0aW9uX3J1bnRpbWVfY3JlZGVudGlhbF9jdXN0b2R5IHwgZGVmYXVsdChmYWxzZSkpIG9yIGFwcGxpY2F0aW9uX3J1bnRpbWVfaW5wdXRzLmludGVncmF0aW9ucy5iYXRjaGVzIHwgbGVuZ3RoID09IDAK"
-    },
-    {
-      "path": "ansible-core/playbooks/applications/stages/provider-verify-stage.yml",
-      "action": "write",
-      "sha256": "008fc20f013cb1268d559fcca7ff604164e7023d6a297b7ee86e5107f9e8cf90",
-      "data": "LS0tCi0gbmFtZTog0J/RgNC+0LLQtdGA0LrQsCDQv9GA0L7QstCw0LnQtNC10YDQvtCyINC/0YDQuNC70L7QttC10L3QuNC5INCx0LXQtyDQuNC30LzQtdC90LXQvdC40Y8g0YHQtdGA0LLQuNGB0LAKICBob3N0czogbG9jYWxob3N0CiAgY29ubmVjdGlvbjogbG9jYWwKICBnYXRoZXJfZmFjdHM6IGZhbHNlCiAgYW55X2Vycm9yc19mYXRhbDogdHJ1ZQogIHRhc2tzOgogICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINC70L7Qs9C40YfQtdGB0LrQuNGFINC+0LHQu9Cw0YHRgtC10Lkg0YEg0YXRgNCw0L3QtdC90LjQtdC8INGD0YfQtdGC0L3Ri9GFINC00LDQvdC90YvRhSDRgtC+0LvRjNC60L4g0LTQu9GPINCy0YvQt9C+0LLQsAogICAgICB3aGVuOiBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuam9icyB8IGxlbmd0aCA+IDAKICAgICAgYmxvY2s6CiAgICAgICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINC30LDRidC40YnRkdC90L3QvtCz0L4gcnVudGltZS3QutCw0YLQsNC70L7Qs9CwINC/0LXRgNC10LQg0YfRgtC10L3QuNC10Lwg0YPRh9GR0YLQvdGL0YUg0LTQsNC90L3Ri9GFIFZhdWx0CiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uYXNzZXJ0OgogICAgICAgICAgICB0aGF0OiAie30gfCBwbGF0Zm9ybS5jb3JlLmFwcGxpY2F0aW9uX3Byb3RlY3RlZF9zZWNyZXRfZmlsZXMoW10sIHBsYXRmb3JtX2FwcGxpY2F0aW9uX3NlY3JldF9yb290KSIKICAgICAgICAgICAgZmFpbF9tc2c6IEFQUExJQ0FUSU9OX1BST1ZJREVSX1NFQ1JFVF9GSUxFX0lOVkFMSUQKICAgICAgICAgIHdoZW46IGFwcGxpY2F0aW9uX3ZhdWx0X2lucHV0cy5zb3VyY2VKb2JzIHwgZGVmYXVsdChbXSkgfCBsZW5ndGggPiAwCiAgICAgICAgICBub19sb2c6IHRydWUKICAgICAgICAtIG5hbWU6INCY0L3QuNGG0LjQsNC70LjQt9Cw0YbQuNGPINC+0LHQvdCw0YDRg9C20LXQvdC40Y8gVmF1bHQg0YLQvtC70YzQutC+INGC0L7Qs9C00LAsINC60L7Qs9C00LAg0YPRh9C10YLQvdCw0Y8g0LfQsNC/0LjRgdGMINGB0YfQuNGC0YvQstCw0LXRgiDRgdGD0YnQtdGB0YLQstGD0Y7RidC40Lkg0YHQtdC60YDQtdGCCiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uc2V0X2ZhY3Q6CiAgICAgICAgICAgIHBsYXRmb3JtX2FwcGxpY2F0aW9uX3ZhdWx0X3J1bnRpbWU6IHt9CiAgICAgICAgICB3aGVuOiBhcHBsaWNhdGlvbl92YXVsdF9pbnB1dHMuc291cmNlSm9icyB8IGRlZmF1bHQoW10pIHwgbGVuZ3RoID4gMAogICAgICAgICAgbm9fbG9nOiB0cnVlCiAgICAgICAgLSBuYW1lOiDQntC00L3QvtC60YDQsNGC0L3QvtC1INC+0LHQvdCw0YDRg9C20LXQvdC40LUg0LrQsNC20LTQvtCz0L4g0L/RgNC+0LLQsNC50LTQtdGA0LAg0LjRgdGC0L7Rh9C90LjQutCwINGD0YfRkdGC0L3Ri9GFINC00LDQvdC90YvRhSBWYXVsdAogICAgICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICAgICAgbmFtZTogcGxhdGZvcm0udmF1bHQuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogZGlzY292ZXIKICAgICAgICAgIHZhcnM6CiAgICAgICAgICAgIHBsYXRmb3JtX3ZhdWx0X2FwcGxpY2F0aW9uX3NpbmdsZV9wcm92aWRlcjogInt7IGFwcGxpY2F0aW9uX3ZhdWx0X2lucHV0cy5wcm92aWRlcnMgfCBsZW5ndGggPT0gMSB9fSIKICAgICAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl92YXVsdF9pbnB1dHMucHJvdmlkZXJzIHwgZGVmYXVsdChbXSkgfCBzZWxlY3RhdHRyKCdwcm92aWRlcklkJywgJ2luJywgYXBwbGljYXRpb25fdmF1bHRfaW5wdXRzLnNvdXJjZUpvYnMgfCBkZWZhdWx0KFtdKSB8IG1hcChhdHRyaWJ1dGU9J3Byb3ZpZGVySWQnKSB8IHVuaXF1ZSB8IGxpc3QpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3ZhdWx0X2FwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgLSBuYW1lOiDQp9GC0LXQvdC40LUg0YHRg9GJ0LXRgdGC0LLRg9GO0YnQuNGFINC40YHRgtC+0YfQvdC40LrQvtCyINGD0YfRkdGC0L3Ri9GFINC00LDQvdC90YvRhSBWYXVsdCDQtNC70Y8g0L/RgNC+0LLQtdGA0LrQuCDQv9GA0L7QstCw0LnQtNC10YDQvtCyCiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS52YXVsdC5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgICAgICB0YXNrc19mcm9tOiBzb3VyY2VzCiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fdmF1bHRfaW5wdXRzLnNvdXJjZUpvYnMgfCBkZWZhdWx0KFtdKSB8IHBsYXRmb3JtLnZhdWx0LmFwcGxpY2F0aW9uX3ZhdWx0X2dyb3VwX3NvdXJjZXMgfX0iCiAgICAgICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgICAgIGxvb3BfdmFyOiBhcHBsaWNhdGlvbl92YXVsdF9zb3VyY2UKICAgICAgICAtIG5hbWU6ICLQn9GA0L7QstC10YDQutCwINGC0L7Qv9C40LrQvtCyINCx0LjQsdC70LjQvtGC0LXQutC4IEthZmthINCx0LXQtyDQstC90LXRgdC10L3QuNGPINC40LfQvNC10L3QtdC90LjQuSIKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLmthZmthLmthZmthX2tyYWZ0CiAgICAgICAgICAgIHRhc2tzX2Zyb206IGFwcGxpY2F0aW9uX3RvcGljcwogICAgICAgICAgdmFyczoKICAgICAgICAgICAgcGxhdGZvcm1fa2Fma2FfYXBwbGljYXRpb25fcGhhc2U6IHZlcmlmeQogICAgICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5saWJyYXJ5Sm9icyB8IHNlbGVjdGF0dHIoJ3NlcnZpY2VUeXBlJywgJ2VxdWFsdG8nLCAna2Fma2EnKSB8IGxpc3QgfX0iCiAgICAgICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgICAgIGxvb3BfdmFyOiBwbGF0Zm9ybV9rYWZrYV9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0LDRg9GC0LXQvdGC0LjRhNC40LrQsNGG0LjQuCDRjdC60LfQtdC80L/Qu9GP0YDQsCBLYWZrYSDQuCDQt9Cw0LTQsNC90L3Ri9GFIEFDTCDQsdC10Lcg0LLQvdC10YHQtdC90LjRjyDQuNC30LzQtdC90LXQvdC40LkKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLmthZmthLmthZmthX2tyYWZ0CiAgICAgICAgICAgIHRhc2tzX2Zyb206IGFwcGxpY2F0aW9uX2FjY291bnRzCiAgICAgICAgICB2YXJzOgogICAgICAgICAgICBwbGF0Zm9ybV9rYWZrYV9hcHBsaWNhdGlvbl9waGFzZTogdmVyaWZ5CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ2thZmthJykgfCBzZWxlY3RhdHRyKCdhY2NvdW50cycpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX2thZmthX2FwcGxpY2F0aW9uX2pvYgogICAgICAgIC0gbmFtZTog0KHQsdGA0L7RgSDRgNC10LfRg9C70YzRgtCw0YLQvtCyINC+0LHQvdCw0YDRg9C20LXQvdC40Y8gUG9zdGdyZVNRTCDQv9C10YDQtdC0INC/0YDQvtCy0LXRgNC60L7QuSDQv9GA0L7QstCw0LnQtNC10YDQsAogICAgICAgICAgYW5zaWJsZS5idWlsdGluLnNldF9mYWN0OgogICAgICAgICAgICBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9wcm92aWRlcl9ydW50aW1lOiB7fQogICAgICAgIC0gbmFtZTog0J7QtNC90L7QutGA0LDRgtC90L7QtSDQvtCx0L3QsNGA0YPQttC10L3QuNC1INC60LDQttC00L7Qs9C+INGA0LDQt9Cy0ZHRgNGC0YvQstCw0L3QuNGPIFBvc3RncmVTUUwg0LTQu9GPINC/0YDQvtCy0LXRgNC60LgKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnBvc3RncmVzcWwuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogZGlzY292ZXIKICAgICAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuam9icyB8IHNlbGVjdGF0dHIoJ3NlcnZpY2VUeXBlJywgJ2VxdWFsdG8nLCAncG9zdGdyZXNxbCcpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3Bvc3RncmVzcWxfYXBwbGljYXRpb25fam9iCiAgICAgICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINC/0L7QtNC70LjQvdC90L7RgdGC0Lgg0LrQsNC20LTQvtCz0L4g0YDQtdGB0YPRgNGB0LAg0LHQuNCx0LvQuNC+0YLQtdC60LgKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnBvc3RncmVzcWwuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogdmVyaWZ5CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmxpYnJhcnlKb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdwb3N0Z3Jlc3FsJykgfCBsaXN0IH19IgogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcG9zdGdyZXNxbF9hcHBsaWNhdGlvbl9qb2IKICAgICAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0YPRh9GR0YLQvdGL0YUg0LfQsNC/0LjRgdC10LkgUmVkaXMg0LggU2VudGluZWwg0LHQtdC3INC40LfQvNC10L3QtdC90LjRjyBBQ0wKICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnJlZGlzLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgICAgIHRhc2tzX2Zyb206IHZlcmlmeQogICAgICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5pbnN0YW5jZUpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3JlZGlzJykgfCBsaXN0IH19IgogICAgICAgICAgbG9vcF9jb250cm9sOgogICAgICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcmVkaXNfYXBwbGljYXRpb25fam9iCiAgICAgICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINCy0YHQtdGFINC+0LHQu9Cw0YHRgtC10Lkg0LHQuNCx0LvQuNC+0YLQtdC60Lgg0Lgg0Y3QutC30LXQvNC/0LvRj9GA0LAgQ2xpY2tIb3VzZSDQsdC10LcgRERMCiAgICAgICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgICAgICBuYW1lOiBwbGF0Zm9ybS5jbGlja2hvdXNlLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgICAgIHRhc2tzX2Zyb206IHZlcmlmeQogICAgICAgICAgbG9vcDogInt7IChhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMubGlicmFyeUpvYnMgKyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuaW5zdGFuY2VKb2JzKSB8IHNlbGVjdGF0dHIoJ3NlcnZpY2VUeXBlJywgJ2VxdWFsdG8nLCAnY2xpY2tob3VzZScpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX2NsaWNraG91c2VfYXBwbGljYXRpb25fam9iCiAgICAgICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINC/0YDQsNCyINC00L7RgdGC0YPQv9CwINC60LDQttC00L7Qs9C+INGN0LrQt9C10LzQv9C70Y/RgNCwINC/0YDQuNC70L7QttC10L3QuNGPINC+0YLQtNC10LvRjNC90L4KICAgICAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgICAgIG5hbWU6IHBsYXRmb3JtLnBvc3RncmVzcWwuYXBwbGljYXRpb25fcHJvdmlkZXIKICAgICAgICAgICAgdGFza3NfZnJvbTogdmVyaWZ5CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmluc3RhbmNlSm9icyB8IHNlbGVjdGF0dHIoJ3NlcnZpY2VUeXBlJywgJ2VxdWFsdG8nLCAncG9zdGdyZXNxbCcpIHwgbGlzdCB9fSIKICAgICAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3Bvc3RncmVzcWxfYXBwbGljYXRpb25fam9iCiAgICAgIGFsd2F5czoKICAgICAgICAtIG5hbWU6INCj0LTQsNC70LXQvdC40LUg0YLQvtC70YzQutC+INGE0LDQudC70L7QsiDRg9GH0ZHRgtC90YvRhSDQtNCw0L3QvdGL0YUg0YLQtdC60YPRidC10Lkg0L7Qv9C10YDQsNGG0LjQuAogICAgICAgICAgYW5zaWJsZS5idWlsdGluLmZpbGU6CiAgICAgICAgICAgIHBhdGg6ICJ7eyBwbGF0Zm9ybV9hcHBsaWNhdGlvbl9zZWNyZXRfcm9vdCB9fS97eyBpdGVtLnBhc3N3b3JkUmVmIH19IgogICAgICAgICAgICBzdGF0ZTogYWJzZW50CiAgICAgICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fdmF1bHRfaW5wdXRzLnNvdXJjZUpvYnMgfCBkZWZhdWx0KFtdKSB8IHNlbGVjdGF0dHIoJ3Bhc3N3b3JkUmVmJywgJ2RlZmluZWQnKSB8IGxpc3QgfX0iCiAgICAgICAgICBjaGFuZ2VkX3doZW46IGZhbHNlCiAgICAgICAgICBub19sb2c6IHRydWUK"
-    },
-    {
-      "path": "ansible-core/playbooks/applications/stages/providers-apply.yml",
-      "action": "write",
-      "sha256": "bef89b8cf4cb33a126a50a7fc554428e1af244d6b2cbaab8eb44dc15ece49801",
-      "data": "LS0tCi0gaW1wb3J0X3BsYXlib29rOiBwcm92aWRlcnMtcHJlZmxpZ2h0LnltbAotIG5hbWU6INCf0L7QtNCz0L7RgtC+0LLQutCwINCy0YHQtdGFINGA0LXRgdGD0YDRgdC+0LIg0LHQuNCx0LvQuNC+0YLQtdC60Lgg0L/QtdGA0LXQtCDRg9GH0LXRgtC90L7QuSDQt9Cw0L/QuNGB0YzRjiDQv9GA0LjQu9C+0LbQtdC90LjRjwogIGhvc3RzOiBsb2NhbGhvc3QKICBjb25uZWN0aW9uOiBsb2NhbAogIGdhdGhlcl9mYWN0czogZmFsc2UKICBhbnlfZXJyb3JzX2ZhdGFsOiB0cnVlCiAgdGFza3M6CiAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0YDQtdGB0YPRgNGB0L7QsiDQutCw0LbQtNC+0Lkg0LHQuNCx0LvQuNC+0YLQtdC60LgKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgdGFza3NfZnJvbTogcmVzb3VyY2VzCiAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMubGlicmFyeUpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3Bvc3RncmVzcWwnKSB8IGxpc3QgfX0iCiAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcG9zdGdyZXNxbF9hcHBsaWNhdGlvbl9qb2IKICAgIC0gbmFtZTog0J/RgNC+0LLQtdGA0LrQsCDQutCw0LbQtNC+0Lkg0L7QsdC70LDRgdGC0Lgg0LHQsNC30Ysg0LTQsNC90L3Ri9GFINCx0LjQsdC70LjQvtGC0LXQutC4IENsaWNrSG91c2Ug0L/QtdGA0LXQtCDRg9GH0LXRgtC90YvQvNC4INC30LDQv9C40YHRj9C80Lgg0L/RgNC40LvQvtC20LXQvdC40LkKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5jbGlja2hvdXNlLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgdGFza3NfZnJvbTogcmVzb3VyY2VzCiAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMubGlicmFyeUpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ2NsaWNraG91c2UnKSB8IGxpc3QgfX0iCiAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fY2xpY2tob3VzZV9hcHBsaWNhdGlvbl9qb2IKICAgIC0gbmFtZTog0J/RgNC+0LLQtdGA0LrQsCDRgtC+0LPQviwg0YfRgtC+INC60LDQttC00LDRjyDRg9GH0LXRgtC90LDRjyDQt9Cw0L/QuNGB0Ywg0Y3QutC30LXQvNC/0LvRj9GA0LAg0L/RgNC40LvQvtC20LXQvdC40Y8g0L/RgNC10LTQvtGB0YLQsNCy0LvRj9C10YIg0L/RgNCw0LLQsCDQuCDQtNC+0YHRgtGD0L8g0YEg0L/RgNC+0LLQtdGA0LrQvtC5INC/0L7QtNC70LjQvdC90L7RgdGC0LgKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgdGFza3NfZnJvbTogYWNjb3VudHMKICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5pbnN0YW5jZUpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3Bvc3RncmVzcWwnKSB8IGxpc3QgfX0iCiAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcG9zdGdyZXNxbF9hcHBsaWNhdGlvbl9qb2IKICAgIC0gbmFtZTog0KHQvtCz0LvQsNGB0L7QstCw0L3QuNC1INGD0YfRkdGC0L3Ri9GFINC30LDQv9C40YHQtdC5IFJlZGlzINC4IFNlbnRpbmVsINC/0L4g0YDQsNC30LLRkdGA0YLRi9Cy0LDQvdC40Y/QvAogICAgICBhbnNpYmxlLmJ1aWx0aW4uaW5jbHVkZV9yb2xlOgogICAgICAgIG5hbWU6IHBsYXRmb3JtLnJlZGlzLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgdGFza3NfZnJvbTogYWNjb3VudHMKICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5qb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdyZWRpcycpIHwgc2VsZWN0YXR0cignYWNjb3VudHMnKSB8IGxpc3QgfX0iCiAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcmVkaXNfYXBwbGljYXRpb25fam9iCiAgICAtIG5hbWU6ICLQn9GA0L7QstC10YDQutCwINC4INC90LDRgdGC0YDQvtC50LrQsCDRg9GH0ZHRgtC90YvRhSDQt9Cw0L/QuNGB0LXQuSDQuCDQv9GA0LDQsiDQtNC+0YHRgtGD0L/QsCDRjdC60LfQtdC80L/Qu9GP0YDQvtCyIENsaWNrSG91c2UiCiAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgbmFtZTogcGxhdGZvcm0uY2xpY2tob3VzZS5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgIHRhc2tzX2Zyb206IGFjY291bnRzCiAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMuaW5zdGFuY2VKb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdjbGlja2hvdXNlJykgfCBsaXN0IH19IgogICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX2NsaWNraG91c2VfYXBwbGljYXRpb25fam9iCg=="
-    },
-    {
-      "path": "ansible-core/playbooks/applications/stages/providers-preflight.yml",
-      "action": "write",
-      "sha256": "a2eddf6043d392accea9617f44284747e50027df585ff9b0a65327d83305a12c",
-      "data": "LS0tCi0gaW1wb3J0X3BsYXlib29rOiBwcm92aWRlcnMtcmVzb2x2ZS55bWwKLSBuYW1lOiDQn9GA0LXQtNCy0LDRgNC40YLQtdC70YzQvdCw0Y8g0L/RgNC+0LLQtdGA0LrQsCDQstGB0LXRhSDQstGL0LHRgNCw0L3QvdGL0YUg0L/RgNC+0LLQsNC50LTQtdGA0L7QsiDQsdC10Lcg0LLQvdC10YHQtdC90LjRjyDQuNC30LzQtdC90LXQvdC40LkKICBob3N0czogbG9jYWxob3N0CiAgY29ubmVjdGlvbjogbG9jYWwKICBnYXRoZXJfZmFjdHM6IGZhbHNlCiAgYW55X2Vycm9yc19mYXRhbDogdHJ1ZQogIHRhc2tzOgogICAgLSBuYW1lOiDQodCx0YDQvtGBIHJ1bnRpbWUt0YTQsNC60YLQvtCyINC/0YDQtdC00LLQsNGA0LjRgtC10LvRjNC90L7QuSDQv9GA0L7QstC10YDQutC4INC/0YDQvtCy0LDQudC00LXRgNC+0LIg0L/RgNC40LvQvtC20LXQvdC40LkKICAgICAgYW5zaWJsZS5idWlsdGluLnNldF9mYWN0OgogICAgICAgIHBsYXRmb3JtX2FwcGxpY2F0aW9uX3Byb3ZpZGVyX3J1bnRpbWU6IHt9CiAgICAtIG5hbWU6INCe0LTQvdC+0LrRgNCw0YLQvdC+0LUg0L7QsdC90LDRgNGD0LbQtdC90LjQtSDQutCw0LbQtNC+0LPQviDRg9C90LjQutCw0LvRjNC90L7Qs9C+INGA0LDQt9Cy0ZHRgNGC0YvQstCw0L3QuNGPIFBvc3RncmVTUUwKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgdGFza3NfZnJvbTogZGlzY292ZXIKICAgICAgbG9vcDogInt7IGFwcGxpY2F0aW9uX3Byb3ZpZGVyX2lucHV0cy5qb2JzIHwgc2VsZWN0YXR0cignc2VydmljZVR5cGUnLCAnZXF1YWx0bycsICdwb3N0Z3Jlc3FsJykgfCBsaXN0IH19IgogICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3Bvc3RncmVzcWxfYXBwbGljYXRpb25fam9iCiAgICAtIG5hbWU6INCf0YDQtdC00LLQsNGA0LjRgtC10LvRjNC90LDRjyDQv9GA0L7QstC10YDQutCwINC70L7Qs9C40YfQtdGB0LrQuNGFINGN0LrQt9C10LzQv9C70Y/RgNC+0LIgUmVkaXMg0LggU2VudGluZWwKICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5yZWRpcy5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgIHRhc2tzX2Zyb206IHByZWZsaWdodAogICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3JlZGlzJykgfCBsaXN0IH19IgogICAgICBsb29wX2NvbnRyb2w6CiAgICAgICAgbG9vcF92YXI6IHBsYXRmb3JtX3JlZGlzX2FwcGxpY2F0aW9uX2pvYgogICAgLSBuYW1lOiDQn9GA0LXQtNCy0LDRgNC40YLQtdC70YzQvdCw0Y8g0L/RgNC+0LLQtdGA0LrQsCDRgNC10YHRg9GA0YHQvtCyINC4INGD0YfRkdGC0L3Ri9GFINC30LDQv9C40YHQtdC5INC/0L4g0YDQsNC30LLRkdGA0YLRi9Cy0LDQvdC40Y/QvCBDbGlja0hvdXNlCiAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgbmFtZTogcGxhdGZvcm0uY2xpY2tob3VzZS5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgIHRhc2tzX2Zyb206IHByZWZsaWdodAogICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzIHwgcGxhdGZvcm0uY2xpY2tob3VzZS5hcHBsaWNhdGlvbl9wcmVmbGlnaHRfam9icyB9fSIKICAgICAgbG9vcF9jb250cm9sOgogICAgICAgIGxvb3BfdmFyOiBwbGF0Zm9ybV9jbGlja2hvdXNlX2FwcGxpY2F0aW9uX2pvYgogICAgLSBuYW1lOiDQn9GA0LXQtNCy0LDRgNC40YLQtdC70YzQvdCw0Y8g0L/RgNC+0LLQtdGA0LrQsCDRgNC10YHRg9GA0YHQvtCyINCx0LjQsdC70LjQvtGC0LXQutC4INC+0YLQtNC10LvRjNC90L4KICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5wb3N0Z3Jlc3FsLmFwcGxpY2F0aW9uX3Byb3ZpZGVyCiAgICAgICAgdGFza3NfZnJvbTogcHJlZmxpZ2h0CiAgICAgIGxvb3A6ICJ7eyBhcHBsaWNhdGlvbl9wcm92aWRlcl9pbnB1dHMubGlicmFyeUpvYnMgfCBzZWxlY3RhdHRyKCdzZXJ2aWNlVHlwZScsICdlcXVhbHRvJywgJ3Bvc3RncmVzcWwnKSB8IGxpc3QgfX0iCiAgICAgIGxvb3BfY29udHJvbDoKICAgICAgICBsb29wX3ZhcjogcGxhdGZvcm1fcG9zdGdyZXNxbF9hcHBsaWNhdGlvbl9qb2IKICAgIC0gbmFtZTog0J/RgNC10LTQstCw0YDQuNGC0LXQu9GM0L3QsNGPINC/0YDQvtCy0LXRgNC60LAg0LrQsNC20LTQvtCz0L4g0Y3QutC30LXQvNC/0LvRj9GA0LAg0LvQvtCz0LjRh9C10YHQutC+0LPQviDQv9GA0LjQu9C+0LbQtdC90LjRjyDQvtGC0LTQtdC70YzQvdC+CiAgICAgIGFuc2libGUuYnVpbHRpbi5pbmNsdWRlX3JvbGU6CiAgICAgICAgbmFtZTogcGxhdGZvcm0ucG9zdGdyZXNxbC5hcHBsaWNhdGlvbl9wcm92aWRlcgogICAgICAgIHRhc2tzX2Zyb206IHByZWZsaWdodAogICAgICBsb29wOiAie3sgYXBwbGljYXRpb25fcHJvdmlkZXJfaW5wdXRzLmluc3RhbmNlSm9icyB8IHNlbGVjdGF0dHIoJ3NlcnZpY2VUeXBlJywgJ2VxdWFsdG8nLCAncG9zdGdyZXNxbCcpIHwgbGlzdCB9fSIKICAgICAgbG9vcF9jb250cm9sOgogICAgICAgIGxvb3BfdmFyOiBwbGF0Zm9ybV9wb3N0Z3Jlc3FsX2FwcGxpY2F0aW9uX2pvYgo="
-    },
-    {
-      "path": "ansible-core/playbooks/applications/stages/resolve-runtime.yml",
-      "action": "write",
-      "sha256": "6db976ee32d535131c3b071cf81df59ed24c34cc5b9f8fb1a7efae3b81c66044",
-      "data": "LS0tCi0gaW1wb3J0X3BsYXlib29rOiAuLi9pbWFnZXMvZXhlY3V0aW9uLnltbAogIHdoZW46IHBsYXRmb3JtX2FwcGxpY2F0aW9uX2ltYWdlX2ludGVudHMgaXMgZGVmaW5lZAotIGltcG9ydF9wbGF5Ym9vazogY3JlZGVudGlhbC1yb290LnltbAotIG5hbWU6INCe0L/RgNC10LTQtdC70LXQvdC40LUg0Lgg0L/RgNC+0LLQtdGA0LrQsCDQv9C+0LvQvdC+0LPQviDRgdC+0YHRgtCw0LLQsCDQsNCy0YLQvtC90L7QvNC90L7QuSDQvtC/0LXRgNCw0YbQuNC4INC/0YDQuNC70L7QttC10L3QuNGPCiAgaG9zdHM6IGxvY2FsaG9zdAogIGNvbm5lY3Rpb246IGxvY2FsCiAgZ2F0aGVyX2ZhY3RzOiBmYWxzZQogIGFueV9lcnJvcnNfZmF0YWw6IHRydWUKICB0YXNrczoKICAgIC0gbmFtZTog0J/RgNC+0LLQtdGA0LrQsCDQsNC60YLRg9Cw0LvRjNC90L7RgdGC0Lgg0YDQsNGB0YfRkdGC0LAg0L/RgNC40LvQvtC20LXQvdC40LksINC/0L7Qu9GD0YfQtdC90L3QvtCz0L4g0L/RgNC4INC/0L7QtNCz0L7RgtC+0LLQutC1INC+0LHRgNCw0LfQvtCyCiAgICAgIHBsYXRmb3JtLmNvcmUucHJvamVjdF9yZXNvbHV0aW9uOgogICAgICAgIG9wZXJhdGlvbjogcmV1c2VfYXBwbGljYXRpb25fcm93cwogICAgICByZWdpc3RlcjogX2FwcGxpY2F0aW9uX3Jlc29sdXRpb25fcmV1c2UKICAgICAgbm9fbG9nOiB0cnVlCiAgICAtIG5hbWU6INCY0YHQv9C+0LvRjNC30L7QstCw0L3QuNC1INGA0LDRgdGB0YfQuNGC0LDQvdC90YvRhSDQv9GA0LjQu9C+0LbQtdC90LjQuSDQsiDRgtC+0Lwg0LbQtSDQutC+0L3RgtC10LrRgdGC0LUg0L/RgNC+0LXQutGC0LAg0LggcnVudGltZQogICAgICBhbnNpYmxlLmJ1aWx0aW4uc2V0X2ZhY3Q6CiAgICAgICAgcGxhdGZvcm1fYXBwbGljYXRpb25fcm93czogInt7IF9hcHBsaWNhdGlvbl9yZXNvbHV0aW9uX3JldXNlLmFwcGxpY2F0aW9uX3Jvd3MgfX0iCiAgICAgICAgcGxhdGZvcm1fYXBwbGljYXRpb25fZmluZGluZ3M6ICJ7eyBfYXBwbGljYXRpb25fcmVzb2x1dGlvbl9yZXVzZS5hcHBsaWNhdGlvbl9maW5kaW5ncyB9fSIKICAgICAgd2hlbjogX2FwcGxpY2F0aW9uX3Jlc29sdXRpb25fcmV1c2UuaGl0CiAgICAgIG5vX2xvZzogdHJ1ZQogICAgLSBuYW1lOiDQntC/0YDQtdC00LXQu9C10L3QuNC1INC90LDRgdGC0YDQvtC10Log0Lgg0YDQsNC30LzQtdGJ0LXQvdC40Lkg0L/RgNC40LvQvtC20LXQvdC40Lkg0L/QviDRg9C80L7Qu9GH0LDQvdC40Y4KICAgICAgYW5zaWJsZS5idWlsdGluLmluY2x1ZGVfcm9sZToKICAgICAgICBuYW1lOiBwbGF0Zm9ybS5jb3JlLnJlc29sdmVfYXBwbGljYXRpb25fbGlicmFyaWVzCiAgICAgIHdoZW46IG5vdCBfYXBwbGljYXRpb25fcmVzb2x1dGlvbl9yZXVzZS5oaXQKICAgIC0gbmFtZTog0KTQvtGA0LzQuNGA0L7QstCw0L3QuNC1INGB0L3QuNC80LrQsCDRgtC10LrRg9GJ0LXQs9C+INC/0YDQvtC10LrRgtCwINCx0LXQtyDQstC90LXRgdC10L3QuNGPINC40LfQvNC10L3QtdC90LjQuQogICAgICBwbGF0Zm9ybS5jb3JlLnByb2plY3Rfc25hcHNob3Q6CiAgICAgICAgcHJvamVjdF9yb290OiAie3sgcGxhdGZvcm1fcHJvamVjdF9yb290IGlmIHBsYXRmb3JtX3Byb2plY3Rfcm9vdCBpcyBkZWZpbmVkIGVsc2UgKGludmVudG9yeV9kaXIgfCBkaXJuYW1lKSB9fSIKICAgICAgICBzZXJ2aWNlX2NhdGFsb2dfcGF0aDogInt7IHBsYXRmb3JtX3NlcnZpY2VfY2F0YWxvZ19wYXRoIH19IgogICAgICByZWdpc3RlcjogYXBwbGljYXRpb25fc25hcHNob3QKICAgICAgbm9fbG9nOiB0cnVlCiAgICAtIG5hbWU6INCf0YDQvtCy0LXRgNC60LAg0LrQvtGA0YDQtdC60YLQvdC+0YHRgtC4INGB0L3QuNC80LrQsCDQv9C10YDQtdC0INC/0L7QtNCz0L7RgtC+0LLQutC+0Lkg0L7QsdGA0LDQsdC+0YLRh9C40LrQvtCyINCy0YvQv9C+0LvQvdC10L3QuNGPCiAgICAgIGFuc2libGUuYnVpbHRpbi5hc3NlcnQ6CiAgICAgICAgdGhhdDogYXBwbGljYXRpb25fc25hcHNob3Quc25hcHNob3QudmFsaWRhdGlvbi5zdGF0dXMgPT0gJ1BBU1MnCiAgICAgICAgZmFpbF9tc2c6ICJ7eyBhcHBsaWNhdGlvbl9zbmFwc2hvdC5zbmFwc2hvdC5maW5kaW5ncyB8IG1hcChhdHRyaWJ1dGU9J2NvZGUnKSB8IHVuaXF1ZSB8IGxpc3QgfX0iCiAgICAjIENvbnRyb2xsZXIgYWN0aW9ucyByZWFkIHRoZSByZWdpc3RlcmVkIHNuYXBzaG90IGRpcmVjdGx5IHRvIGF2b2lkIHJlLXRlbXBsYXRpbmcgaXQgYXMgYSB0YXNrIGFyZ3VtZW50LgogICAgLSBuYW1lOiDQn9GA0LjQstGP0LfQutCwINCy0YvQsdC+0YDQsCDQstGL0LfQvtCy0LAg0LHQtdC3INGD0LTQsNC70LXQvdC40Y8g0L7Qv9GA0LXQtNC10LvQtdC90LjQuSDQv9GA0L7QstCw0LnQtNC10YDQsAogICAgICBwbGF0Zm9ybS5jb3JlLnByZXBhcmVfYXBwbGljYXRpb25fc2VsZWN0aW9uOiB7fQogICAgICByZWdpc3RlcjogYXBwbGljYXRpb25fc2VsZWN0aW9uCiAgICAgIG5vX2xvZzogdHJ1ZQogICAgLSBuYW1lOiDQn9GA0L7QstC10YDQutCwINCy0YvQsdGA0LDQvdC90L7Qs9C+INGB0L7RgdGC0LDQstCwINC+0L/QtdGA0LDRhtC40Lgg0LTQviDQv9C+0LTQs9C+0YLQvtCy0LrQuCDQv9GA0L7QstCw0LnQtNC10YDQsAogICAgICBhbnNpYmxlLmJ1aWx0aW4uYXNzZXJ0OgogICAgICAgIHRoYXQ6IGFwcGxpY2F0aW9uX3NlbGVjdGlvbi5zdGF0dXMgPT0gJ1BBU1MnCiAgICAgICAgZmFpbF9tc2c6ICJ7eyBhcHBsaWNhdGlvbl9zZWxlY3Rpb24uY29kZSB8IGRlZmF1bHQoJ0FQUExJQ0FUSU9OX0xJQlJBUllfU0VMRUNUSU9OX0lOVkFMSUQnKSB9fSIKICAgIC0gbmFtZTog0JjRgdC/0L7Qu9GM0LfQvtCy0LDQvdC40LUg0LLRi9Cx0YDQsNC90L3QvtCz0L4g0YHQvdC40LzQutCwINC00LvRjyDQstGB0LXRhSDQv9GA0L7QtdC60YbQuNC5INC40YHQv9C+0LvQvdC10L3QuNGPCiAgICAgIGFuc2libGUuYnVpbHRpbi5zZXRfZmFjdDoKICAgICAgICBhcHBsaWNhdGlvbl9zbmFwc2hvdDogInt7IGFwcGxpY2F0aW9uX3NlbGVjdGlvbi5wcmVwYXJlZCB9fSIKICAgICAgbm9fbG9nOiB0cnVlCiAgICAtIG5hbWU6ICLQn9C+0LTQs9C+0YLQvtCy0LrQsCDQvtCx0YDQsNCx0L7RgtGH0LjQutC+0LIgVmF1bHQg0L/QviDQvtCx0YnQtdC80YMg0YHQvdC40LzQutGDINC/0YDQvtC10LrRgtCwIgogICAgICBwbGF0Zm9ybS5jb3JlLnByZXBhcmVfYXBwbGljYXRpb25fdmF1bHQ6IHt9CiAgICAgIHJlZ2lzdGVyOiBhcHBsaWNhdGlvbl92YXVsdF9pbnB1dHMKICAgICAgbm9fbG9nOiB0cnVlCiAgICAtIG5hbWU6INCe0L/RgNC10LTQtdC70LXQvdC40LUg0L7QsdGJ0LjRhSDQuNGB0YLQvtGH0L3QuNC60L7QsiDQutC+0L3QtdGH0L3Ri9GFINGC0L7Rh9C10Log0L/QtdGA0LXQtCDQuNC30LzQtdC90LXQvdC40LXQvCDRhtC10LvQtdCy0YvRhSDRg9C30LvQvtCyCiAgICAgIHBsYXRmb3JtLmNvcmUucHJlcGFyZV9hcHBsaWNhdGlvbl9lbmRwb2ludHM6CiAgICAgICAgc25hcHNob3Q6ICJ7eyBhcHBsaWNhdGlvbl9zbmFwc2hvdC5zbmFwc2hvdCB9fSIKICAgICAgICBzZXJ2aWNlX2NhdGFsb2dfcGF0aDogInt7IHBsYXRmb3JtX3NlcnZpY2VfY2F0YWxvZ19wYXRoIH19IgogICAgICByZWdpc3RlcjogYXBwbGljYXRpb25fZW5kcG9pbnRfaW5wdXRzCiAgICAtIG5hbWU6INCh0L7RhdGA0LDQvdC10L3QuNC1INC/0YDQvtCy0LXRgNC10L3QvdGL0YUg0LjRgdGC0L7Rh9C90LjQutC+0LIg0LrQvtC90LXRh9C90YvRhSDRgtC+0YfQtdC6INC00LvRjyDQvtCx0YnQtdCz0L4g0L7QsdGA0LDQsdC+0YLRh9C40LrQsAogICAgICBhbnNpYmxlLmJ1aWx0aW4uc2V0X2ZhY3Q6CiAgICAgICAgcGxhdGZvcm1fZW5kcG9pbnRfc291cmNlczogInt7IGFwcGxpY2F0aW9uX2VuZHBvaW50X2lucHV0cy5zb3VyY2VzIH19IgogICAgICBmYWlsZWRfd2hlbjogYXBwbGljYXRpb25fZW5kcG9pbnRfaW5wdXRzLnN0YXR1cyAhPSAnUEFTUycKICAgIC0gbmFtZTog0J/RgNC+0LLQtdGA0LrQsCDQv9Cw0YDQsNC80LXRgtGA0L7QsiBWYXVsdCDQtNC+INC+0LHRgNCw0YnQtdC90LjRjyDQuiDRhtC10LvQtdCy0YvQvCDRg9C30LvQsNC8CiAgICAgIGFuc2libGUuYnVpbHRpbi5hc3NlcnQ6CiAgICAgICAgdGhhdDogYXBwbGljYXRpb25fdmF1bHRfaW5wdXRzLnN0YXR1cyA9PSAnUEFTUycKICAgICAgICBmYWlsX21zZzogInt7IGFwcGxpY2F
 @@END
