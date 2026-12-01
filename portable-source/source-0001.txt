@@ -3346,7 +3346,7 @@ class FilterModule:
                 'application_ready_shared_jobs': shared_vault_jobs}
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":20581,"sha256":"4e10aa222d780d9c9e838566a6882b4d842271a0fe9a90599d84ec1249ab1cb4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20581}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":21662,"sha256":"9b17d1577440f80ad0f4c27a792e259754fc2d39d859f604a8daef9fb8b702f5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21662}
 """Validate Core-owned values from the native Compose JSON projection."""
 import json
 from posixpath import commonpath, dirname, isabs
@@ -3696,13 +3696,29 @@ def prepared_volume_changes(jobs, preparation, compose, library_paths):
     changed = []
     for job in jobs:
         instance = job['instanceId']
-        config = configs[instance]
-        validate_compose(config, job, job['instancePath'], job['configDigest'])
-        sources = [volume['source'] for volume in config['services'][instance].get('volumes', [])
-                   if volume.get('type') == 'bind']
-        if bind_sources_changed(sources, paths[instance] + library_paths):
-            changed.append(job['libraryId'] + '/' + instance)
-    return changed
+        try:
+            config = configs[instance]
+            validate_compose(config, job, job['instancePath'], job['configDigest'])
+            sources = [volume['source'] for volume in config['services'][instance].get('volumes', [])
+                       if volume.get('type') == 'bind']
+            if bind_sources_changed(sources, paths[instance] + library_paths):
+                changed.append(job['libraryId'] + '/' + instance)
+        except (KeyError, TypeError, AttributeError, ValueError) as error:
+            # Only known codes and a validated instance ID may leave the no_log task.
+            code = 'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID'
+            if isinstance(error, ValueError) and str(error) in (
+                'APPLICATION_COMPOSE_IDENTITY_INVALID', 'APPLICATION_COMPOSE_COMMAND_INVALID',
+                'APPLICATION_COMPOSE_CONFIGURATION_INVALID', 'APPLICATION_HEALTHCHECK_REQUIRED',
+                'APPLICATION_COMPOSE_LABEL_INVALID', 'APPLICATION_COMPOSE_ENVIRONMENT_INVALID',
+                'APPLICATION_COMPOSE_SECRET_INVALID', 'APPLICATION_COMPOSE_PORT_INVALID',
+                'APPLICATION_COMPOSE_MOUNT_INVALID',
+            ):
+                code = str(error)
+            failure = {'code': code}
+            if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
+                failure['compose_instance'] = instance
+            return {'changed_instances': [], 'failure': failure}
+    return {'changed_instances': changed, 'failure': None}
 
 
 def application_owned_container(output, job, host):
@@ -35545,7 +35561,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":7331,"sha256":"5e2462cc9a166bdff79996e0f28d2c4ad450b43add8f7b212baf28429fb00587","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7331}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":7844,"sha256":"9130eae64eb61d70f7312f7ada7e437521a9300925c16283a27c1e80c5cb359a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7844}
 ---
 - name: Привязка всех размещений с общей проекцией узла библиотеки
   ansible.builtin.set_fact:
@@ -35647,12 +35663,18 @@ application_runtime_verify_vault: true
       no_log: true
     - name: Пакетная проверка Compose и учёт изменений в томах размещений
       ansible.builtin.set_fact:
-        application_changed_volume_instances: >-
-          {{ (application_changed_volume_instances | default([])) +
-             (application_bulk_jobs | platform.core.application_prepared_volume_changes(
-               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths)) }}
+        application_bulk_compose_check: >-
+          {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
+               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths) }}
       when: application_bulk_jobs | length > 0 and not ansible_check_mode
       no_log: true
+    - name: Сообщение об ошибке проверки Compose экземпляра
+      ansible.builtin.fail:
+        msg: "{{ application_bulk_compose_check.failure }}"
+      when:
+        - application_bulk_jobs | length > 0
+        - not ansible_check_mode
+        - application_bulk_compose_check.failure is not none
     - name: Подготовка размещений с восстановлением архивов конфигурации
       ansible.builtin.include_tasks: apply_instance.yml
       loop: "{{ application_library_jobs | selectattr('archiveConfigs') | list }}"
@@ -35664,6 +35686,10 @@ application_runtime_verify_vault: true
 
 - name: Фиксация успешно подготовленных размещений текущей библиотеки
   ansible.builtin.set_fact:
+    application_changed_volume_instances: >-
+      {{ (application_changed_volume_instances | default([])) +
+         (application_bulk_compose_check.changed_instances
+          if application_bulk_jobs | length > 0 and not ansible_check_mode else []) }}
     application_prepared_instance_ids: >-
       {{ application_library_jobs | map(attribute='instanceId') | list |
          difference(application_library_pending_instances | map('regex_replace', '^' ~ (application_library_id | regex_escape) ~ '/', '') | list) }}
@@ -48588,10 +48614,25 @@ def required(manifest):
                for item in manifest.get("operations", []))
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":17405,"sha256":"475ab0c5199b4fb271b7e89dcd62118edc8a882f3ec0fd30e2eb2a7e91b560e0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17405}
+@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":19183,"sha256":"fe0c9600666f14f06759a65a6c9cae2b791de7817baa19596aeda8133ce60345","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19183}
 """Task diagnostics and bounded output respecting Ansible's no_log boundary."""
 
 import json
+import re
+
+
+COMPOSE_FAILURE_SUMMARIES = {
+    'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID': 'Не удалось обработать итоговую конфигурацию Compose',
+    'APPLICATION_COMPOSE_IDENTITY_INVALID': 'Имя проекта, сервис, контейнер или образ расходится с планом',
+    'APPLICATION_COMPOSE_COMMAND_INVALID': 'Команда запуска или entrypoint расходится с планом',
+    'APPLICATION_COMPOSE_CONFIGURATION_INVALID': 'Пользователь контейнера или политика перезапуска расходится с планом',
+    'APPLICATION_HEALTHCHECK_REQUIRED': 'В Compose отсутствует обязательный healthcheck',
+    'APPLICATION_COMPOSE_LABEL_INVALID': 'Метки контейнера расходятся с планом',
+    'APPLICATION_COMPOSE_ENVIRONMENT_INVALID': 'Переменные окружения расходятся с планом',
+    'APPLICATION_COMPOSE_SECRET_INVALID': 'В конфигурации окружения обнаружено недопустимое секретное значение',
+    'APPLICATION_COMPOSE_PORT_INVALID': 'Порты расходятся с планом',
+    'APPLICATION_COMPOSE_MOUNT_INVALID': 'Обязательное монтирование отсутствует или настроено неверно',
+}
 
 
 def task_result_output(result, no_log=False, limit=8192):
@@ -48656,6 +48697,7 @@ CORE_DIAGNOSTIC_CODES = frozenset(('PROJECT_SNAPSHOT_INPUT_INVALID',
     'APPLICATION_COMPOSE_PORT_INVALID',
     'APPLICATION_COMPOSE_PROJECT_INVALID',
     'APPLICATION_COMPOSE_SECRET_INVALID',
+    'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID',
     'APPLICATION_CONFIG_CONTENT_INVALID',
     'APPLICATION_CONFIG_DESTINATION_COLLISION',
     'APPLICATION_CONFIG_NOT_ALLOWLISTED',
@@ -48846,6 +48888,9 @@ def safe_task_error(result, no_log=False):
                        'Для нового кластера выберите quorumMode=static или совместимый дистрибутив.')
         value = result.get('msg')
         if isinstance(value, dict):
+            instance = value.get('compose_instance')
+            if code in COMPOSE_FAILURE_SUMMARIES and isinstance(instance, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
+                summary = '%s/compose.yml: %s' % (instance, COMPOSE_FAILURE_SUMMARIES[code])
             for key, minimum, maximum in (('rc', -255, 65535), ('step', 0, 65535), ('http_status', 0, 599), ('curl_exit', 0, 255), ('partial_count', 0, 65535), ('elapsed_ms', 0, 86400000)):
                 item = value.get(key)
                 if type(item) is int and minimum <= item <= maximum:
