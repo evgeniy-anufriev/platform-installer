@@ -3346,7 +3346,7 @@ class FilterModule:
                 'application_ready_shared_jobs': shared_vault_jobs}
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":21662,"sha256":"9b17d1577440f80ad0f4c27a792e259754fc2d39d859f604a8daef9fb8b702f5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21662}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":21878,"sha256":"41f51aa95cfb33b52d672af07e06360d938ddef38245e0a0002ea3f8a3ea77ff","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21878}
 """Validate Core-owned values from the native Compose JSON projection."""
 import json
 from posixpath import commonpath, dirname, isabs
@@ -3358,6 +3358,7 @@ from ansible.parsing.dataloader import DataLoader
 from ansible.plugins.loader import filter_loader, test_loader
 from jinja2 import Environment, TemplateError, nodes
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import account_policies
+from ansible_collections.platform.core.plugins.module_utils.application_runtime import ComposeEnvironmentError
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import validate_compose, validate_config_contents, selected_archive, pinned_registry_reference, agent_config, validate_agent
 
 
@@ -3717,6 +3718,8 @@ def prepared_volume_changes(jobs, preparation, compose, library_paths):
             failure = {'code': code}
             if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
                 failure['compose_instance'] = instance
+            if isinstance(error, ComposeEnvironmentError):
+                failure.update(error.details)
             return {'changed_instances': [], 'failure': failure}
     return {'changed_instances': changed, 'failure': None}
 
@@ -25955,7 +25958,7 @@ def split_provider_jobs(providers):
     return library_jobs, instance_jobs
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_runtime.py","mode":420,"size":21732,"sha256":"99c9213c7cd030d96f0826f7d62fc754ee93f5ee89fdbd84924df63f3cd5a037","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21732}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_runtime.py","mode":420,"size":22540,"sha256":"eb68ebe9b96e72c61f98d5670cd572d003510a702e926f2460265e83ed430efd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22540}
 """Typed A2 preflight. Ansible owns precedence, templates and target execution."""
 import base64
 import hashlib
@@ -26072,6 +26075,21 @@ def selected_archive(root, source, offline, loader):
     return bundle_archive(root, offline["bundleDigest"], offline, loader)
 
 
+class ComposeEnvironmentError(ValueError):
+    def __init__(self, missing, different):
+        super().__init__('APPLICATION_COMPOSE_ENVIRONMENT_INVALID')
+        self.details = {}
+        omitted = 0
+        for field, names in (('env_missing', missing), ('env_different', different)):
+            safe_names = sorted(name for name in names if isinstance(name, str)
+                                and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', name))[:16]
+            if safe_names:
+                self.details[field] = safe_names
+            omitted += len(names) - len(safe_names)
+        if omitted:
+            self.details['env_omitted'] = omitted
+
+
 def validate_compose(config, job, instance_path, digest):
     """Check only values projected by Core; leave package-authored Compose fields alone."""
     services = config.get("services", {})
@@ -26098,8 +26116,14 @@ def validate_compose(config, job, instance_path, digest):
         raise ValueError("APPLICATION_COMPOSE_LABEL_INVALID")
     expected_env = dict(job["settings"].get("environment", {}), **{key: job["instanceId"] for key in job["identityNames"]})
     environment = service.get("environment", {})
-    if any(environment.get(key) != str(value) for key, value in expected_env.items()):
-        raise ValueError("APPLICATION_COMPOSE_ENVIRONMENT_INVALID")
+    missing, different = [], []
+    for key, value in expected_env.items():
+        if key not in environment:
+            missing.append(key)
+        elif environment[key] != str(value):
+            different.append(key)
+    if missing or different:
+        raise ComposeEnvironmentError(missing, different)
     findings = []
     nonsecret_values(environment, "environment", findings)
     if findings:
@@ -48614,7 +48638,7 @@ def required(manifest):
                for item in manifest.get("operations", []))
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":19183,"sha256":"fe0c9600666f14f06759a65a6c9cae2b791de7817baa19596aeda8133ce60345","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19183}
+@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":19993,"sha256":"bee3123eda2bc082cf21b6783cacd1c9a58ad185333c863df0eac767550252e6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19993}
 """Task diagnostics and bounded output respecting Ansible's no_log boundary."""
 
 import json
@@ -48891,6 +48915,17 @@ def safe_task_error(result, no_log=False):
             instance = value.get('compose_instance')
             if code in COMPOSE_FAILURE_SUMMARIES and isinstance(instance, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
                 summary = '%s/compose.yml: %s' % (instance, COMPOSE_FAILURE_SUMMARIES[code])
+            if code == 'APPLICATION_COMPOSE_ENVIRONMENT_INVALID':
+                for field, label in (('env_missing', 'Отсутствуют'), ('env_different', 'Отличаются')):
+                    names = value.get(field)
+                    if isinstance(names, list):
+                        safe_names = [name for name in names[:16] if isinstance(name, str)
+                                      and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', name)]
+                        if safe_names:
+                            summary += '. %s: %s' % (label, ', '.join(safe_names))
+                omitted = value.get('env_omitted')
+                if type(omitted) is int and 0 < omitted <= 65535:
+                    summary += '. Имена ещё %d переменных не показаны' % omitted
             for key, minimum, maximum in (('rc', -255, 65535), ('step', 0, 65535), ('http_status', 0, 599), ('curl_exit', 0, 255), ('partial_count', 0, 65535), ('elapsed_ms', 0, 86400000)):
                 item = value.get(key)
                 if type(item) is int and minimum <= item <= maximum:
