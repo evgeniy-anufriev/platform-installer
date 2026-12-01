@@ -274,6 +274,17 @@ def safe_task_error(result, no_log=False):
             instance = value.get('compose_instance')
             if code in COMPOSE_FAILURE_SUMMARIES and isinstance(instance, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
                 summary = '%s/compose.yml: %s' % (instance, COMPOSE_FAILURE_SUMMARIES[code])
+            if code == 'APPLICATION_COMPOSE_ENVIRONMENT_INVALID':
+                for field, label in (('env_missing', 'Отсутствуют'), ('env_different', 'Отличаются')):
+                    names = value.get(field)
+                    if isinstance(names, list):
+                        safe_names = [name for name in names[:16] if isinstance(name, str)
+                                      and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', name)]
+                        if safe_names:
+                            summary += '. %s: %s' % (label, ', '.join(safe_names))
+                omitted = value.get('env_omitted')
+                if type(omitted) is int and 0 < omitted <= 65535:
+                    summary += '. Имена ещё %d переменных не показаны' % omitted
             for key, minimum, maximum in (('rc', -255, 65535), ('step', 0, 65535), ('http_status', 0, 599), ('curl_exit', 0, 255), ('partial_count', 0, 65535), ('elapsed_ms', 0, 86400000)):
                 item = value.get(key)
                 if type(item) is int and minimum <= item <= maximum:

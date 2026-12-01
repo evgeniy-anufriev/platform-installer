@@ -19,6 +19,19 @@ class TaskErrorTests(unittest.TestCase):
         self.assertNotIn('canary', safe_task_error(result)['summary'])
         self.assertEqual('ANSIBLE_FAILURE_REDACTED', safe_task_error(result, no_log=True)['code'])
 
+    def test_compose_environment_summary_distinguishes_missing_and_different_names(self):
+        error = safe_task_error({'msg': {
+            'code': 'APPLICATION_COMPOSE_ENVIRONMENT_INVALID',
+            'compose_instance': 'hmi-frontend-hydro-sdku',
+            'env_missing': ['OIDC_CLIENT_ID', 'BAD=private-canary'],
+            'env_different': ['PROJECTS'],
+            'env_omitted': 1,
+        }})
+        self.assertIn('hmi-frontend-hydro-sdku/compose.yml', error['summary'])
+        self.assertIn('Отсутствуют: OIDC_CLIENT_ID. Отличаются: PROJECTS', error['summary'])
+        self.assertIn('Имена ещё 1 переменных не показаны', error['summary'])
+        self.assertNotIn('private-canary', error['summary'])
+
     def test_public_output_retains_arbitrary_result_fields_and_escapes_controls(self):
         result = {'msg': 'исходная ошибка', 'stdout': 'out\n\x1b[31m', 'stderr': 'err',
                   'exception': 'traceback', 'invocation': {'module_args': {'path': '/tmp/example'}}}

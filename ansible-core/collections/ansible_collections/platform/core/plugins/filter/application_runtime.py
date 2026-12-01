@@ -9,6 +9,7 @@ from ansible.parsing.dataloader import DataLoader
 from ansible.plugins.loader import filter_loader, test_loader
 from jinja2 import Environment, TemplateError, nodes
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import account_policies
+from ansible_collections.platform.core.plugins.module_utils.application_runtime import ComposeEnvironmentError
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import validate_compose, validate_config_contents, selected_archive, pinned_registry_reference, agent_config, validate_agent
 
 
@@ -368,6 +369,8 @@ def prepared_volume_changes(jobs, preparation, compose, library_paths):
             failure = {'code': code}
             if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
                 failure['compose_instance'] = instance
+            if isinstance(error, ComposeEnvironmentError):
+                failure.update(error.details)
             return {'changed_instances': [], 'failure': failure}
     return {'changed_instances': changed, 'failure': None}
 

@@ -114,6 +114,21 @@ def selected_archive(root, source, offline, loader):
     return bundle_archive(root, offline["bundleDigest"], offline, loader)
 
 
+class ComposeEnvironmentError(ValueError):
+    def __init__(self, missing, different):
+        super().__init__('APPLICATION_COMPOSE_ENVIRONMENT_INVALID')
+        self.details = {}
+        omitted = 0
+        for field, names in (('env_missing', missing), ('env_different', different)):
+            safe_names = sorted(name for name in names if isinstance(name, str)
+                                and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', name))[:16]
+            if safe_names:
+                self.details[field] = safe_names
+            omitted += len(names) - len(safe_names)
+        if omitted:
+            self.details['env_omitted'] = omitted
+
+
 def validate_compose(config, job, instance_path, digest):
     """Check only values projected by Core; leave package-authored Compose fields alone."""
     services = config.get("services", {})
@@ -140,8 +155,14 @@ def validate_compose(config, job, instance_path, digest):
         raise ValueError("APPLICATION_COMPOSE_LABEL_INVALID")
     expected_env = dict(job["settings"].get("environment", {}), **{key: job["instanceId"] for key in job["identityNames"]})
     environment = service.get("environment", {})
-    if any(environment.get(key) != str(value) for key, value in expected_env.items()):
-        raise ValueError("APPLICATION_COMPOSE_ENVIRONMENT_INVALID")
+    missing, different = [], []
+    for key, value in expected_env.items():
+        if key not in environment:
+            missing.append(key)
+        elif environment[key] != str(value):
+            different.append(key)
+    if missing or different:
+        raise ComposeEnvironmentError(missing, different)
     findings = []
     nonsecret_values(environment, "environment", findings)
     if findings:

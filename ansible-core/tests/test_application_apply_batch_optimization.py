@@ -152,6 +152,16 @@ class ConfigurationBatchTests(unittest.TestCase):
         self.assertEqual(
             dict(changed_instances=[], failure=dict(code='APPLICATION_CORE_COMPOSE_PROJECTION_INVALID', compose_instance='a')),
             prepared_volume_changes([job], [dict(changed_paths={'a': []})], [dict(configurations={})], []))
+        service['image'] = 'qa:test'
+        job['settings']['environment'] = {
+            'OIDC_CLIENT_ID': 'private-missing-canary', 'PROJECTS': 'private-expected-canary',
+            'UNCHANGED': 'private-unchanged-canary', 'BAD=private-key-canary': 'unused',
+        }
+        service['environment'] = {'PROJECTS': 'private-actual-canary', 'UNCHANGED': 'private-unchanged-canary'}
+        self.assertEqual(
+            dict(changed_instances=[], failure=dict(code='APPLICATION_COMPOSE_ENVIRONMENT_INVALID',
+                compose_instance='a', env_missing=['OIDC_CLIENT_ID'], env_different=['PROJECTS'], env_omitted=1)),
+            prepared_volume_changes([job], [dict(changed_paths={'a': []})], compose, []))
         role = ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml'
         block = next(task['block'] for task in yaml.safe_load(role.read_text(encoding='utf-8')) if 'block' in task)
         tasks = [task for task in block if task['name'] in (
@@ -168,9 +178,12 @@ class ConfigurationBatchTests(unittest.TestCase):
                 ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')))
         output = result.stdout + result.stderr
         self.assertNotEqual(0, result.returncode, output)
-        self.assertIn('APPLICATION_COMPOSE_IDENTITY_INVALID', output)
+        self.assertIn('APPLICATION_COMPOSE_ENVIRONMENT_INVALID', output)
         self.assertIn('"compose_instance": "a"', output)
-        self.assertNotIn('private-image-canary', output)
+        self.assertIn('"env_missing": ["OIDC_CLIENT_ID"]', output)
+        self.assertIn('"env_different": ["PROJECTS"]', output)
+        self.assertNotIn('private-', output)
+        self.assertNotIn('UNCHANGED', output)
 
     def test_layout_reports_cleanup_and_permissions_and_preserves_declared_inputs(self):
         account = pwd.getpwuid(os.geteuid())
