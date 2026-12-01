@@ -1,6 +1,21 @@
 """Task diagnostics and bounded output respecting Ansible's no_log boundary."""
 
 import json
+import re
+
+
+COMPOSE_FAILURE_SUMMARIES = {
+    'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID': 'Не удалось обработать итоговую конфигурацию Compose',
+    'APPLICATION_COMPOSE_IDENTITY_INVALID': 'Имя проекта, сервис, контейнер или образ расходится с планом',
+    'APPLICATION_COMPOSE_COMMAND_INVALID': 'Команда запуска или entrypoint расходится с планом',
+    'APPLICATION_COMPOSE_CONFIGURATION_INVALID': 'Пользователь контейнера или политика перезапуска расходится с планом',
+    'APPLICATION_HEALTHCHECK_REQUIRED': 'В Compose отсутствует обязательный healthcheck',
+    'APPLICATION_COMPOSE_LABEL_INVALID': 'Метки контейнера расходятся с планом',
+    'APPLICATION_COMPOSE_ENVIRONMENT_INVALID': 'Переменные окружения расходятся с планом',
+    'APPLICATION_COMPOSE_SECRET_INVALID': 'В конфигурации окружения обнаружено недопустимое секретное значение',
+    'APPLICATION_COMPOSE_PORT_INVALID': 'Порты расходятся с планом',
+    'APPLICATION_COMPOSE_MOUNT_INVALID': 'Обязательное монтирование отсутствует или настроено неверно',
+}
 
 
 def task_result_output(result, no_log=False, limit=8192):
@@ -65,6 +80,7 @@ CORE_DIAGNOSTIC_CODES = frozenset(('PROJECT_SNAPSHOT_INPUT_INVALID',
     'APPLICATION_COMPOSE_PORT_INVALID',
     'APPLICATION_COMPOSE_PROJECT_INVALID',
     'APPLICATION_COMPOSE_SECRET_INVALID',
+    'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID',
     'APPLICATION_CONFIG_CONTENT_INVALID',
     'APPLICATION_CONFIG_DESTINATION_COLLISION',
     'APPLICATION_CONFIG_NOT_ALLOWLISTED',
@@ -255,6 +271,9 @@ def safe_task_error(result, no_log=False):
                        'Для нового кластера выберите quorumMode=static или совместимый дистрибутив.')
         value = result.get('msg')
         if isinstance(value, dict):
+            instance = value.get('compose_instance')
+            if code in COMPOSE_FAILURE_SUMMARIES and isinstance(instance, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
+                summary = '%s/compose.yml: %s' % (instance, COMPOSE_FAILURE_SUMMARIES[code])
             for key, minimum, maximum in (('rc', -255, 65535), ('step', 0, 65535), ('http_status', 0, 599), ('curl_exit', 0, 255), ('partial_count', 0, 65535), ('elapsed_ms', 0, 86400000)):
                 item = value.get(key)
                 if type(item) is int and minimum <= item <= maximum:

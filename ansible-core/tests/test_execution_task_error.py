@@ -8,6 +8,17 @@ from execution_task_error import safe_task_error, task_result_output
 
 
 class TaskErrorTests(unittest.TestCase):
+    def test_compose_failure_uses_only_the_safe_instance_and_reason(self):
+        code = 'APPLICATION_COMPOSE_MOUNT_INVALID'
+        result = {'msg': dict(code=code, compose_instance='evo-scheduler')}
+        error = safe_task_error(result)
+        self.assertEqual(code, error['code'])
+        self.assertEqual('evo-scheduler/compose.yml: Обязательное монтирование отсутствует или настроено неверно',
+                         error['summary'])
+        result['msg']['compose_instance'] = '/private/path\npassword=canary'
+        self.assertNotIn('canary', safe_task_error(result)['summary'])
+        self.assertEqual('ANSIBLE_FAILURE_REDACTED', safe_task_error(result, no_log=True)['code'])
+
     def test_public_output_retains_arbitrary_result_fields_and_escapes_controls(self):
         result = {'msg': 'исходная ошибка', 'stdout': 'out\n\x1b[31m', 'stderr': 'err',
                   'exception': 'traceback', 'invocation': {'module_args': {'path': '/tmp/example'}}}

@@ -347,13 +347,29 @@ def prepared_volume_changes(jobs, preparation, compose, library_paths):
     changed = []
     for job in jobs:
         instance = job['instanceId']
-        config = configs[instance]
-        validate_compose(config, job, job['instancePath'], job['configDigest'])
-        sources = [volume['source'] for volume in config['services'][instance].get('volumes', [])
-                   if volume.get('type') == 'bind']
-        if bind_sources_changed(sources, paths[instance] + library_paths):
-            changed.append(job['libraryId'] + '/' + instance)
-    return changed
+        try:
+            config = configs[instance]
+            validate_compose(config, job, job['instancePath'], job['configDigest'])
+            sources = [volume['source'] for volume in config['services'][instance].get('volumes', [])
+                       if volume.get('type') == 'bind']
+            if bind_sources_changed(sources, paths[instance] + library_paths):
+                changed.append(job['libraryId'] + '/' + instance)
+        except (KeyError, TypeError, AttributeError, ValueError) as error:
+            # Only known codes and a validated instance ID may leave the no_log task.
+            code = 'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID'
+            if isinstance(error, ValueError) and str(error) in (
+                'APPLICATION_COMPOSE_IDENTITY_INVALID', 'APPLICATION_COMPOSE_COMMAND_INVALID',
+                'APPLICATION_COMPOSE_CONFIGURATION_INVALID', 'APPLICATION_HEALTHCHECK_REQUIRED',
+                'APPLICATION_COMPOSE_LABEL_INVALID', 'APPLICATION_COMPOSE_ENVIRONMENT_INVALID',
+                'APPLICATION_COMPOSE_SECRET_INVALID', 'APPLICATION_COMPOSE_PORT_INVALID',
+                'APPLICATION_COMPOSE_MOUNT_INVALID',
+            ):
+                code = str(error)
+            failure = {'code': code}
+            if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
+                failure['compose_instance'] = instance
+            return {'changed_instances': [], 'failure': failure}
+    return {'changed_instances': changed, 'failure': None}
 
 
 def application_owned_container(output, job, host):

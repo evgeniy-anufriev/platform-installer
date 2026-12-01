@@ -99,12 +99,18 @@
       no_log: true
     - name: Пакетная проверка Compose и учёт изменений в томах размещений
       ansible.builtin.set_fact:
-        application_changed_volume_instances: >-
-          {{ (application_changed_volume_instances | default([])) +
-             (application_bulk_jobs | platform.core.application_prepared_volume_changes(
-               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths)) }}
+        application_bulk_compose_check: >-
+          {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
+               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths) }}
       when: application_bulk_jobs | length > 0 and not ansible_check_mode
       no_log: true
+    - name: Сообщение об ошибке проверки Compose экземпляра
+      ansible.builtin.fail:
+        msg: "{{ application_bulk_compose_check.failure }}"
+      when:
+        - application_bulk_jobs | length > 0
+        - not ansible_check_mode
+        - application_bulk_compose_check.failure is not none
     - name: Подготовка размещений с восстановлением архивов конфигурации
       ansible.builtin.include_tasks: apply_instance.yml
       loop: "{{ application_library_jobs | selectattr('archiveConfigs') | list }}"
@@ -116,6 +122,10 @@
 
 - name: Фиксация успешно подготовленных размещений текущей библиотеки
   ansible.builtin.set_fact:
+    application_changed_volume_instances: >-
+      {{ (application_changed_volume_instances | default([])) +
+         (application_bulk_compose_check.changed_instances
+          if application_bulk_jobs | length > 0 and not ansible_check_mode else []) }}
     application_prepared_instance_ids: >-
       {{ application_library_jobs | map(attribute='instanceId') | list |
          difference(application_library_pending_instances | map('regex_replace', '^' ~ (application_library_id | regex_escape) ~ '/', '') | list) }}

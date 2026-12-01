@@ -141,11 +141,36 @@ class ConfigurationBatchTests(unittest.TestCase):
         service = dict(image='qa:test', container_name='a', command=['test'], labels=labels,
                        volumes=[dict(type='bind', source=mount)])
         compose = [dict(configurations={'a': dict(name='a', services={'a': service})})]
-        self.assertEqual([], prepared_volume_changes([job], [dict(changed_paths={'a': ['/other']})], compose, []))
-        self.assertEqual(['l/a'], prepared_volume_changes([job], [dict(changed_paths={'a': [mount]})], compose, []))
-        service['image'] = 'wrong'
-        with self.assertRaisesRegex(ValueError, 'APPLICATION_COMPOSE_IDENTITY_INVALID'):
-            prepared_volume_changes([job], [dict(changed_paths={'a': []})], compose, [])
+        self.assertEqual(dict(changed_instances=[], failure=None),
+                         prepared_volume_changes([job], [dict(changed_paths={'a': ['/other']})], compose, []))
+        self.assertEqual(dict(changed_instances=['l/a'], failure=None),
+                         prepared_volume_changes([job], [dict(changed_paths={'a': [mount]})], compose, []))
+        service['image'] = 'private-image-canary'
+        self.assertEqual(
+            dict(changed_instances=[], failure=dict(code='APPLICATION_COMPOSE_IDENTITY_INVALID', compose_instance='a')),
+            prepared_volume_changes([job], [dict(changed_paths={'a': []})], compose, []))
+        self.assertEqual(
+            dict(changed_instances=[], failure=dict(code='APPLICATION_CORE_COMPOSE_PROJECTION_INVALID', compose_instance='a')),
+            prepared_volume_changes([job], [dict(changed_paths={'a': []})], [dict(configurations={})], []))
+        role = ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml'
+        block = next(task['block'] for task in yaml.safe_load(role.read_text(encoding='utf-8')) if 'block' in task)
+        tasks = [task for task in block if task['name'] in (
+            'Пакетная проверка Compose и учёт изменений в томах размещений',
+            'Сообщение об ошибке проверки Compose экземпляра')]
+        with tempfile.TemporaryDirectory() as directory:
+            play = Path(directory) / 'play.yml'
+            play.write_text(yaml.safe_dump([dict(hosts='localhost', connection='local', gather_facts=False,
+                vars=dict(application_bulk_jobs=[job], application_library_changed_paths=[],
+                          application_bulk_preparation=dict(results=[dict(changed_paths={'a': []})]),
+                          application_bulk_compose=dict(results=compose)), tasks=tasks)]))
+            result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(play)], capture_output=True,
+                text=True, timeout=30, env=dict(os.environ,
+                ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')))
+        output = result.stdout + result.stderr
+        self.assertNotEqual(0, result.returncode, output)
+        self.assertIn('APPLICATION_COMPOSE_IDENTITY_INVALID', output)
+        self.assertIn('"compose_instance": "a"', output)
+        self.assertNotIn('private-image-canary', output)
 
     def test_layout_reports_cleanup_and_permissions_and_preserves_declared_inputs(self):
         account = pwd.getpwuid(os.geteuid())
