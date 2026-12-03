@@ -181,12 +181,21 @@
   font: inherit;
   font-size: 12px;
 }
-.danger,
-.danger-button {
+button.danger,
+button.danger-button {
   color: #b42318;
-}
-.danger-button {
+  background: #fff;
   border-color: #b42318;
+}
+button.danger:enabled:hover,
+button.danger-button:enabled:hover {
+  background: #fff1ef;
+}
+button.danger:disabled,
+button.danger-button:disabled {
+  color: #596575;
+  background: #f4f6f8;
+  border-color: #c3cbd4;
 }
 .review-dialog {
   max-width: 720px;
