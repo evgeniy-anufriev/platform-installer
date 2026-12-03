@@ -1331,14 +1331,14 @@ export function UtilityPages({
           <header className="utility-page-title">
             <div>
               <h1 id="about-title">О программе</h1>
-              <p>Platform Installer V2</p>
+              <p>Установщик Платформы ЭВО</p>
             </div>
           </header>
           <section className="utility-card">
             <h2>Сведения о программе</h2>
             <dl className="about-details">
               <dt>Продукт</dt>
-              <dd>Platform Installer V2</dd>
+              <dd>Установщик Платформы ЭВО</dd>
               <dt>Интерфейс</dt>
               <dd>Wails · React</dd>
               <dt>Схема конфигурации приложения</dt>

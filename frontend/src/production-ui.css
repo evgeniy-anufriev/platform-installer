@@ -1,5 +1,9 @@
 /* Desktop target from UI-DESIGN-01. Work regions, not the window, own overflow. */
 :root {
+  --evo-navy: #00447c;
+  --evo-blue: #005596;
+  color: #020a0a;
+  font-synthesis: none;
   --ui-font-page-title: 22px;
   --ui-font-section-title: 14px;
   --ui-font-subsection-title: 13px;
@@ -17,7 +21,8 @@
   --status-neutral-ink: #52647a;
   --status-neutral-fill: #edf1f6;
   font:
-    14px / 1.4 Inter,
+    14px / 1.4 "Franklin Gothic Book",
+    "Franklin Gothic Medium",
     "Segoe UI",
     Arial,
     sans-serif;
@@ -37,29 +42,85 @@ body {
   min-height: 0;
   overflow: hidden;
   grid-template-columns: 190px minmax(0, 1fr);
-  background: #f4f7fb;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #f3f6f9;
+}
+.app-brandbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 13px 22px;
+  background: #fff;
+  border-bottom: 1px solid #d8e2e9;
+}
+.app-brandbar img {
+  width: 172px;
+  height: auto;
+}
+.app-brandbar span {
+  border-left: 1px solid #d8e2e9;
+  padding-left: 20px;
+  font-size: 18px;
+}
+.app-brandbar span,
+.shell :is(h1, h2, h3, strong, b),
+.shell .primary {
+  font-family:
+    "Franklin Gothic Medium", "Franklin Gothic Book", Arial, sans-serif;
+  font-weight: 400;
+}
+.shell h1 {
+  color: var(--evo-navy);
 }
 .app-sidebar {
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 12px;
-  background: #17233a;
+  padding: 15px 10px;
+  background: var(--evo-navy);
+  color: white;
 }
-.app-sidebar .brand {
-  margin: 4px 8px 22px;
-  font-size: 18px;
-  line-height: 1.12;
+.app-sidebar nav {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 .app-sidebar nav button {
-  padding: 10px 12px;
-  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  border-radius: 5px;
   text-align: left;
 }
-.app-sidebar nav button.active {
-  background: #3268a4;
+.app-sidebar svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app-sidebar button:nth-last-child(3) {
+  margin-top: auto;
+}
+.app-sidebar button:enabled:not([aria-current]):hover {
+  background: #ffffff20;
 }
 .app-sidebar nav button[aria-current="page"] {
-  color: #fff;
+  color: var(--evo-navy);
+  background: #fff;
+}
+.app-sidebar button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+button.primary {
+  background: var(--evo-blue);
+  border-color: var(--evo-blue);
 }
 .app-main {
   width: 100%;
@@ -86,7 +147,7 @@ body {
   grid-template-areas: "identity statuses node installation" "actions actions actions actions";
   align-items: center;
   gap: 5px 10px;
-  background: #f4f7fb;
+  background: #fff;
 }
 .app-project-identity {
   grid-area: identity;
@@ -174,7 +235,8 @@ body {
   animation: next-step-outline 3s ease-in-out infinite;
 }
 @keyframes next-step-outline {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgb(75 164 111 / 8%);
   }
   50% {
@@ -854,7 +916,7 @@ body {
 }
 .installation-page > .installation-tabs button.active {
   background: #fff;
-  color: #194d8b;
+  color: var(--evo-blue);
   border-color: #fff;
   box-shadow: 0 1px 3px #0002;
 }
@@ -1044,14 +1106,22 @@ button:disabled {
     white-space: normal;
   }
 }
-@media (max-width: 800px) {
+
+@media (max-width: 1050px) {
   .shell {
-    grid-template-columns: 140px minmax(0, 1fr);
+    grid-template-columns: 54px minmax(0, 1fr);
   }
-  .app-sidebar nav {
-    display: grid;
-    grid-template-columns: 1fr;
+  .app-sidebar {
+    padding-inline: 4px;
   }
+  .app-sidebar nav button {
+    justify-content: center;
+  }
+  .app-sidebar nav button span {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
   .app-header {
     grid-template-columns: minmax(110px, 1fr) minmax(145px, 180px);
     grid-template-areas: "identity installation" "statuses node" "actions actions";
@@ -1176,7 +1246,7 @@ button:disabled {
   padding: 5px 9px;
   border-radius: 6px;
   background: #e8f2ff;
-  color: #194d8b;
+  color: var(--evo-blue);
   font-size: 11px;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -2822,9 +2892,9 @@ label.plan-action-row > span > small {
   flex: 0 0 auto;
   min-height: 34px;
   padding: 6px 12px;
-  border: 1px solid #1f6feb;
+  border: 1px solid var(--evo-blue);
   border-radius: 6px;
-  background: #1f6feb;
+  background: var(--evo-blue);
   color: #fff;
 }
 .installation-stage-content {
@@ -3099,7 +3169,7 @@ label.plan-action-row > span > small {
   font-size: 10px;
 }
 .execution-event-details > strong {
-  color: #194d8b;
+  color: var(--evo-blue);
   font-size: 11px;
 }
 .execution-event-details > p {

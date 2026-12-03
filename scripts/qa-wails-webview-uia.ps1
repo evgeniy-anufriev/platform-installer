@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Windows', 'TreeSummary', 'Restore', 'CloseWindow', 'Snapshot', 'ListOptions', 'Fingerprint', 'FindText', 'ReadStatus', 'ReadCapacity', 'ReadFindings', 'ReadPlanState', 'ReadDeploymentTargets', 'ReadPlanTail', 'ReadRunEvents', 'ReadServerTail', 'ReadSensitivePresence', 'ReadValue', 'ReadSelectedOption', 'ReadToggle', 'Invoke', 'ConfirmPreparation', 'Select', 'SelectTab', 'AddSelection', 'Expand', 'ChooseOption', 'ChooseOptionByKeyboard', 'Toggle', 'Focus', 'ScrollIntoView', 'SetText', 'TypeText')]
     [string]$Action = 'Snapshot',
-    [string]$WindowTitle = 'Platform Installer',
+    [string]$WindowTitle = 'Установщик Платформы ЭВО',
     [string]$Name = '',
     [string]$OptionName = '',
     [ValidateRange(0, 32)]
@@ -153,7 +153,7 @@ if ($Action -eq 'TreeSummary') {
     [pscustomobject]@{ count = $children.Count; types = $types; windowState = $windowState; offscreen = $root.Current.IsOffscreen } | ConvertTo-Json -Compress
     return
 }
-if ($WindowTitle -eq 'Platform Installer') {
+if ($WindowTitle -eq 'Установщик Платформы ЭВО') {
     $documents = $root.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.PropertyCondition]::new(

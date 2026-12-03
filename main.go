@@ -45,7 +45,7 @@ func main() {
 	}
 	onStartup, onShutdown := desktop.WailsLifecycle(app)
 	if err := wails.Run(&options.App{
-		Title: "Platform Installer", Width: 1280, Height: 800,
+		Title: "Установщик Платформы ЭВО", Width: 1280, Height: 800,
 		MinWidth: 1024, MinHeight: 720,
 		AssetServer: &assetserver.Options{Assets: assets},
 		OnStartup:   onStartup, OnShutdown: onShutdown,

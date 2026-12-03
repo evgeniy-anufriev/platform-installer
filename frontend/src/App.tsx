@@ -119,18 +119,58 @@ const retainResolvedPreviewValues = (previous: PreviewValues = {}, next: Preview
   ...Object.fromEntries(Object.entries(next).filter(([key, item]) =>
     item.state === "RESOLVED" && item.value !== undefined || previous[key]?.state !== "RESOLVED" || previous[key]?.value === undefined)),
 });
-const navigation: Array<{ id: Page | string; label: string }> = [
-  { id: "project", label: "Проект" },
-  { id: "servers", label: "Серверы" },
-  { id: "topology", label: "Топология" },
-  { id: "certificates", label: "Сертификаты" },
-  { id: "services", label: "Сервисы" },
-  { id: "applications", label: "Приложения" },
-  { id: "installation", label: "Установка" },
-  { id: "logs", label: "Журналы" },
-  { id: "help", label: "Справка" },
-  { id: "about", label: "О программе" },
-  { id: "settings", label: "Настройки" },
+const navigation: Array<{ id: Page | string; label: string; icon: string }> = [
+  { id: "project", icon: "M2 6h8l2 3h10v11H2z", label: "Проект" },
+  {
+    id: "servers",
+    icon: "M3 3h18v7H3z M3 14h18v7H3z M6 6.5h2 M6 17.5h2",
+    label: "Серверы",
+  },
+  {
+    id: "topology",
+    icon: "M9 2h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 7v5 M6 16v-4h12v4",
+    label: "Топология",
+  },
+  {
+    id: "certificates",
+    icon: "M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z M8 11l3 3 5-6",
+    label: "Сертификаты",
+  },
+  {
+    id: "services",
+    icon: "M3 6h6m4 0h8 M3 12h12m4 0h2 M3 18h2m4 0h12 M9 3v6m6 0v6M5 15v6",
+    label: "Сервисы",
+  },
+  {
+    id: "applications",
+    icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    label: "Приложения",
+  },
+  {
+    id: "installation",
+    icon: "M12 2v12m-5-5 5 5 5-5 M3 15v6h18v-6",
+    label: "Установка",
+  },
+  {
+    id: "logs",
+    icon: "M5 2h14v20H5z M8 7h8 M8 12h8 M8 17h5",
+    label: "Журналы",
+  },
+  {
+    id: "help",
+    icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M9 9a3 3 0 1 1 5 2.3c-1.3.9-2 1.3-2 3 M12 17v.2",
+    label: "Справка",
+  },
+  {
+    id: "about",
+    icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 11v6 M12 7v.2",
+    label: "О программе",
+  },
+  {
+    id: "settings",
+    icon: "M10 3h4l1 3 3 1 2 1-1 3 1 3-2 2-3 1-1 3h-4l-1-3-3-1-2-2 1-3-1-3 2-1 3-1z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+    label: "Настройки",
+  },
 ];
 const count = (value: unknown) =>
   value && typeof value === "object" ? Object.keys(value).length : 0;
@@ -2288,12 +2328,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
 
   return (
     <div className="shell">
+      <div className="app-brandbar">
+        <img src="./transneft.svg" alt="Транснефть" />
+        <span>Установщик Платформы ЭВО</span>
+      </div>
       <aside className="app-sidebar">
-        <div className="brand">
-          Platform
-          <br />
-          <span>Installer</span>
-        </div>
         <nav aria-label="Основная навигация">
           {navigation
             .filter((item) =>
@@ -2340,9 +2379,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                     ["services", "applications", "installation"].includes(
                       item.id,
                     )
-                      ? serviceConfigurationPreviewNotice
-                      : undefined
+                      ? item.label + " · " + serviceConfigurationPreviewNotice
+                      : item.label
                   }
+                  aria-label={item.label}
                   aria-current={item.id === page ? "page" : undefined}
                   onClick={() => {
                     if (
@@ -2372,7 +2412,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                     if (item.id === "services") setServicesView("list");
                   }}
                 >
-                  {item.label}
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d={item.icon} />
+                  </svg>
+                  <span>{item.label}</span>
                 </button>
               );
             })}

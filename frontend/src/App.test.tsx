@@ -774,7 +774,7 @@ it("restores Logs, Help, About and Settings navigation without requiring an open
 
   await userEvent.click(screen.getByRole("button", { name: "О программе" }));
   expect(screen.getByRole("heading", { name: "О программе" })).toBeTruthy();
-  expect(screen.getAllByText("Platform Installer V2").length).toBeGreaterThan(
+  expect(screen.getAllByText("Установщик Платформы ЭВО").length).toBeGreaterThan(
     0,
   );
   expect(screen.getByText("v1")).toBeTruthy();
