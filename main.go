@@ -12,10 +12,14 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed build/linux/icon.png
+var windowIcon []byte
 
 // App preserves the Wails binding namespace while the implementation lives in
 // the internal desktop package.
@@ -48,6 +52,7 @@ func main() {
 		Title: "Установщик Платформы ЭВО", Width: 1280, Height: 800,
 		MinWidth: 1024, MinHeight: 720,
 		AssetServer: &assetserver.Options{Assets: assets},
+		Linux:       &linux.Options{Icon: windowIcon},
 		OnStartup:   onStartup, OnShutdown: onShutdown,
 		Bind: []interface{}{&App{App: app}},
 	}); err != nil {
