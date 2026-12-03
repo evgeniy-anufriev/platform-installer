@@ -42,18 +42,30 @@ body {
   min-height: 0;
   overflow: hidden;
   grid-template-columns: 218px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "brand context" "navigation workspace";
+  grid-template-rows: auto minmax(0, 1fr);
   background: #f3f6f9;
 }
 .sidebar-brand {
-  flex: none;
+  grid-area: brand;
+  position: relative;
   display: grid;
-  gap: 9px;
-  margin-bottom: 15px;
+  align-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: #fff;
+  color: var(--evo-navy);
+  border-bottom: 1px solid #e1e6ed;
+}
+.sidebar-brand::after {
+  content: "";
+  position: absolute;
+  inset: 12px 0 12px auto;
+  width: 1px;
+  background: #a9becd;
 }
 .sidebar-brand picture {
   display: block;
-  padding: 10px 0;
 }
 .sidebar-brand img {
   display: block;
@@ -61,8 +73,7 @@ body {
   height: auto;
 }
 .sidebar-brand .product-name {
-  padding-inline: 8px;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.2;
 }
 .sidebar-brand .product-short {
@@ -79,6 +90,7 @@ body {
   color: var(--evo-navy);
 }
 .app-sidebar {
+  grid-area: navigation;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -130,6 +142,7 @@ button.primary {
   border-color: var(--evo-blue);
 }
 .app-main {
+  grid-area: workspace;
   width: 100%;
   max-width: none;
   height: 100%;
@@ -142,10 +155,11 @@ button.primary {
   overflow: hidden;
 }
 .app-header {
+  grid-area: context;
   flex: 0 0 auto;
   height: auto;
   min-height: 68px;
-  padding: 8px 0;
+  padding: 8px 18px;
   display: grid;
   grid-template-columns: minmax(130px, 1fr) auto minmax(180px, 245px) minmax(
       155px,
@@ -1122,6 +1136,7 @@ button:disabled {
     padding-inline: 4px;
   }
   .sidebar-brand {
+    padding-inline: 4px;
     gap: 4px;
     text-align: center;
   }

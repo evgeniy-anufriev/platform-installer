@@ -2328,8 +2328,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
 
   return (
     <div className="shell">
-      <aside className="app-sidebar">
-        <div className="sidebar-brand" title="Транснефть · Установщик Платформы ЭВО">
+      <div className="sidebar-brand" title="Транснефть · Установщик Платформы ЭВО">
           <picture>
             <source media="(max-width: 1050px)" srcSet="./transneft-symbol.svg" />
             <img src="./transneft.svg" alt="Транснефть" />
@@ -2337,6 +2336,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           <span className="product-name">Установщик Платформы ЭВО</span>
           <span className="product-short" aria-hidden="true">ЭВО</span>
         </div>
+      <aside className="app-sidebar">
         <nav aria-label="Основная навигация">
           {navigation
             .filter((item) =>
@@ -2425,8 +2425,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             })}
         </nav>
       </aside>
-      <main className="app-main">
-        <header className="app-header">
+      <header className="app-header">
           <div className="app-project-identity">
             <strong>{title}</strong>
             <span>
@@ -2562,7 +2561,8 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
               </span>
             )}
           </div>
-        </header>
+      </header>
+      <main className="app-main">
         <div className="workspace-content">
           {!loading && !creating && corePagesAvailable && !coreProjectionReady &&
             ["services", "applications", "installation"].includes(page) && (
