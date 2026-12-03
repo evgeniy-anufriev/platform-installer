@@ -41,7 +41,7 @@ body {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 218px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   background: #f3f6f9;
 }
@@ -53,7 +53,7 @@ body {
 }
 .sidebar-brand picture {
   display: block;
-  padding: 10px 8px;
+  padding: 10px 0;
 }
 .sidebar-brand img {
   display: block;
@@ -1081,7 +1081,7 @@ button:disabled {
 }
 @media (max-width: 1150px) {
   .shell {
-    grid-template-columns: 160px minmax(0, 1fr);
+    grid-template-columns: 186px minmax(0, 1fr);
   }
   .app-main {
     padding-inline: 10px;
