@@ -273,7 +273,8 @@ def build(source, root, target, webkit="auto"):
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     subprocess.run([npm, "run", "build"], cwd=str(root / "frontend"), env=environment, check=True)
     wails = root / ".runtime/tools" / ("wails.exe" if os.name == "nt" else "wails")
-    subprocess.run([str(wails), "build", "-platform", target, "-nopackage", "-clean", "-m",
+    packaging = ["-nopackage"] if target_linux else []
+    subprocess.run([str(wails), "build", "-platform", target, *packaging, "-clean", "-m",
                     "-nosyncgomod", "-skipbindings", "-s", *tags], cwd=str(root), env=environment, check=True)
     if target_linux:
         resources = root / "build/bin/linux-resources"

@@ -382,11 +382,12 @@ def build(root, webkit="auto"):
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     require(npm and shutil.which("go"), "Build requires Node/npm and Go")
     tags = linux_build_tags(webkit) if sys.platform.startswith("linux") else []
+    packaging = [] if os.name == "nt" else ["-nopackage"]
     wails = str(build_wails(root))
     environment = dict(os.environ, GOFLAGS="-mod=vendor", GOPROXY="off", GOSUMDB="off", GOWORK="off", GOTOOLCHAIN="local")
     for command, cwd in [([npm, "ci"], root / "frontend"),
                          ([npm, "run", "build"], root / "frontend"),
-                         ([wails, "build", "-nopackage", "-clean", "-m", "-nosyncgomod", "-skipbindings", "-s", *tags], root)]:
+                         ([wails, "build", *packaging, "-clean", "-m", "-nosyncgomod", "-skipbindings", "-s", *tags], root)]:
         print("+ " + " ".join(command), flush=True)
         subprocess.run(command, cwd=str(cwd), env=environment, check=True)
     if sys.platform.startswith("linux"):
