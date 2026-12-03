@@ -20,12 +20,11 @@
   --status-info-fill: #e8f2ff;
   --status-neutral-ink: #52647a;
   --status-neutral-fill: #edf1f6;
-  font:
-    14px / 1.4 "Franklin Gothic Book",
-    "Franklin Gothic Medium",
-    "Segoe UI",
-    Arial,
-    sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+:where(button, input, select, textarea) {
+  font-family: inherit;
 }
 html,
 body,
@@ -82,8 +81,6 @@ body {
 .sidebar-brand,
 .shell :is(h1, h2, h3, strong, b),
 .shell .primary {
-  font-family:
-    "Franklin Gothic Medium", "Franklin Gothic Book", Arial, sans-serif;
   font-weight: 400;
 }
 .shell h1 {
