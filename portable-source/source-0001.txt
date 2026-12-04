@@ -1,4 +1,4 @@
-@@PORTABLE {"path":".gitattributes","mode":420,"size":466,"sha256":"6daf603f61c2af88426efd8a39c4668180539acd4d027810f2b1084a8b4f744d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":466}
+@@PORTABLE {"path":".gitattributes","mode":420,"size":556,"sha256":"def02a5f7219e970006dc6b457b8721e341daa56c9980d4a54ff4be534852646","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":556}
 * text=auto
 *.md text eol=lf
 *.yml text eol=lf
@@ -8,6 +8,7 @@
 *.sh text eol=lf
 examples/sdku/**/*.j2 text eol=lf
 examples/sdku/application-packages/evo-scheduler/*/assets/demo/README.txt text eol=lf
+examples/sdku/application-packages/evo-scheduler/*/assets/cspa-demo/csv/*.csv text eol=lf
 examples/szi/**/*.j2 text eol=lf
 examples/szi/library-packages/szi/*/assets/keycloak-clean.dump -text
 services/docker/** text eol=lf
@@ -76503,7 +76504,7 @@ services:
               memory: 4G
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/application.yml","mode":420,"size":954,"sha256":"cbe84f566a62387228739c8a46caa7e144925052a1516e451944acd99ae4b6a4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":954}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/application.yml","mode":420,"size":1046,"sha256":"0775d812d71a91f57de5cc7ac694903435741de637a9369efa2342ab1a21e824","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1046}
 {
   "apiVersion": "platform.installer/application-package/v1alpha1",
   "files": [
@@ -76512,7 +76513,8 @@ services:
     "roles/application_evo-scheduler/templates/agent.hcl.j2",
     "assets/keycloak-client.json.j2",
     "assets/import-metadata.sh",
-    "assets/demo/"
+    "assets/demo/",
+    "assets/cspa-demo/"
   ],
   "kind": "ApplicationPackage",
   "name": "evo-scheduler",
@@ -76529,19 +76531,166 @@ services:
       "execution": "once",
       "argv": [
         { "valueFrom": "parameter", "name": "METADATA_SCHEDULER_URL" },
-        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" }
+        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" },
+        { "valueFrom": "parameter", "name": "CSPA_DEMO_CONTEXT" }
       ]
     }
   ]
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/import-metadata.sh","mode":420,"size":1834,"sha256":"d29c8a0c4d8d8eedc593a1b87d76193ea135fcd25ccae91c80d1e23aa7e9cbb2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1834}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/build_zip.py","mode":420,"size":4762,"sha256":"57c30e0ff6a2aa0a07a9a8e66ba8aed84574e7e39926455f90d94c8284faee56","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4762}
+"""Build the flat evo-scheduler IMPORT_METADATA archive from library placements."""
+import csv
+import io
+import json
+from pathlib import Path
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile
+
+
+TYPE = "_tnCSPA_AlgDiag"
+SOURCE_TOPIC = "cspa-main-topic"
+
+
+class Dictionary:
+    def __init__(self, path, columns, key):
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            self.rows = list(csv.reader(stream, delimiter=";", strict=True))
+        header = self.rows[0] if self.rows else []
+        if not set(columns).issubset(header) or len(header) != len(set(header)):
+            raise ValueError(f"{path.name}: invalid header")
+        self.header = header
+        self.key = key
+        self.index = {}
+        self.data = []
+        separator = False
+        for row in self.rows[1:]:
+            if not any(row):
+                row[:] = [""] * len(header)
+                separator = True
+            elif len(row) != len(header):
+                raise ValueError(f"{path.name}: inconsistent column count")
+            elif separator:
+                self.data.append(row)
+        if not separator:
+            raise ValueError(f"{path.name}: missing empty row after header")
+
+    def index_rows(self):
+        for row in self.data:
+            key = tuple(row[self.header.index(col)] for col in self.key)
+            if key in self.index:
+                raise ValueError("duplicate metadata key in source CSV")
+            self.index[key] = row
+
+    def add(self, **fields):
+        key = tuple(fields[col] for col in self.key)
+        if key in self.index:
+            if any(self.index[key][self.header.index(col)] != value for col, value in fields.items()):
+                raise ValueError("generated metadata conflicts with source CSV")
+            return
+        row = [fields.get(col, "") for col in self.header]
+        self.rows.append(row)
+        self.index[key] = row
+
+    def replace_topic(self, column, topic):
+        index = self.header.index(column)
+        for row in self.data:
+            if row[index] == SOURCE_TOPIC:
+                row[index] = topic
+
+    def encode(self):
+        stream = io.StringIO(newline="")
+        csv.writer(stream, delimiter=";").writerows(self.rows)
+        return stream.getvalue().encode("utf-8")
+
+
+def build(source, output, context):
+    files = {}
+    for path in sorted(source.iterdir()):
+        if path.is_dir():
+            raise ValueError("CSV files must be at the root of the source directory")
+        if path.suffix.lower() == ".csv":
+            key = path.stem.lower()
+            if key in files:
+                raise ValueError("duplicate dictionary filename")
+            files[key] = path
+    objects = Dictionary(files["objects"], ("parent", "name", "label", "type"), ("name",))
+    routes = Dictionary(files["routeattrs"], ("object", "parameter", "descentRule", "topic"),
+                        ("object", "parameter"))
+    topics = Dictionary(files["topics"], ("name", "properties"), ("name",))
+    topic = context["topic"]
+    if not isinstance(topic, str) or not topic or not context["slots"]:
+        raise ValueError("missing main topic or application placements")
+    routes.replace_topic("topic", topic)
+    topics.replace_topic("name", topic)
+    for table in (objects, routes, topics):
+        table.index_rows()
+    if (topic,) not in topics.index:
+        topics.add(name=topic, properties='""')
+    names = set()
+    for app in context["slots"]:
+        for host in sorted(app["hosts"]):
+            container = app["instance"] + "-" + host
+            name = TYPE + "_" + container.replace("-", "_")
+            if name in names:
+                raise ValueError("container names collide after CSV normalization")
+            names.add(name)
+            label = TYPE + "_" + (app["slot"] + "-" + host).replace("-", "_")
+            objects.add(parent="", name=name, label=label, type=TYPE)
+            route = dict(object=name, parameter=".", descentRule="rcv", topic=topic)
+            if "active" in routes.header:
+                route["active"] = "true"
+            routes.add(**route)
+    if not names:
+        raise ValueError("no placed containers")
+    generated = {"objects": objects, "routeattrs": routes, "topics": topics}
+    with ZipFile(output, "x", ZIP_DEFLATED) as archive:
+        for key, path in files.items():
+            if key in generated:
+                archive.writestr(path.name, generated[key].encode())
+            else:
+                archive.write(path, path.name)
+
+
+if __name__ == "__main__":
+    try:
+        build(Path(sys.argv[1]), Path(sys.argv[2]), json.loads(sys.argv[3]))
+    except (KeyError, TypeError, ValueError, OSError, csv.Error) as error:
+        sys.exit(f"CSPA_DEMO_CSV_INVALID: {error}")
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/csv/objects.csv","mode":420,"size":27,"sha256":"f021395d0643c2fdf66a6c567f684118642533666068983bdad1e38182b0e6ec","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":27}
+parent;name;label;type
+;;;
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/csv/routeAttrs.csv","mode":420,"size":39,"sha256":"a18cfede8ba484b2bdb5fb2ecc65af7659329f19d0180fadb0dbe21af3be7470","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":39}
+object;parameter;descentRule;topic
+;;;
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/csv/topics.csv","mode":420,"size":41,"sha256":"5be04d6284eba2631aef2b46726dd2f8eb65efdf852a168da93796722ea3887e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":41}
+name;properties
+;
+cspa-main-topic;""""""
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/import-metadata.sh","mode":420,"size":3237,"sha256":"d37ef89fa97aaaa20b0c47e8eebacc3f618fece31b2ab9d51109a1d4fb5df03e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3237}
 #!/bin/sh
 set -eu
 
 upload_url="${1%/}/task/with-upload/IMPORT_METADATA"
 metadata_file=$2
+cspa_context=${3:-}
+work=
+if [ -n "$cspa_context" ] && [ "$cspa_context" != '{}' ]; then
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  trap 'exit 1' HUP INT TERM
+  python3 ./config/cspa-demo/build_zip.py "$metadata_file" "$work/cspa-demo.zip" "$cspa_context"
+  metadata_file=$work/cspa-demo.zip
+fi
 
 if [ -z "$metadata_file" ]; then
   printf '%s\n' '{"status":"ok","changed":false}'
@@ -76557,11 +76706,11 @@ scheduler_request() {
     --header 'referer: referer' --header 'x-user-fullname: x' \
     --header 'x-user-groups: y' --header 'x-user-id: z' \
     --header 'x-user-ip: 1' --header 'x-user-login: 2' \
-    "$@" "$upload_url"
+    "$@"
 }
 
 if ! headers=$(scheduler_request --max-time 3 --retry 23 --retry-delay 2 \
-  --retry-max-time 120 --retry-all-errors --request OPTIONS --dump-header - --output /dev/null)
+  --retry-max-time 120 --retry-all-errors --request OPTIONS --dump-header - --output /dev/null "$upload_url")
 then
   printf '%s\n' 'EVO_SCHEDULER_METADATA_ENDPOINT_NOT_READY' >&2
   exit 1
@@ -76597,12 +76746,49 @@ EOF
   exit 1
 fi
 
-http_status=$(scheduler_request --max-time 120 --output /dev/null --write-out '%{http_code}' \
-  --form "file=@$metadata_file" --form 'request={"project":"default_project"};type=application/json')
+response=/dev/null
+upload_timeout=120
+if [ -n "$work" ]; then
+  response=$work/job
+  upload_timeout=60
+fi
+http_status=$(scheduler_request --max-time "$upload_timeout" --output "$response" --write-out '%{http_code}' \
+  --form "file=@$metadata_file" --form 'request={"project":"default_project"};type=application/json' "$upload_url")
 case "$http_status" in
-  2[0-9][0-9]) printf '%s\n' '{"status":"ok","changed":true}' ;;
+  2[0-9][0-9]) ;;
   *) printf 'EVO_SCHEDULER_METADATA_IMPORT_HTTP_%s\n' "$http_status" >&2; exit 1 ;;
 esac
+
+if [ -n "$work" ]; then
+  job=$(cat "$response")
+  case "$job" in
+    ''|*[!0-9]*) printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_ID_INVALID' >&2; exit 1 ;;
+  esac
+  deadline=$(( $(date +%s) + 95 ))
+  while :; do
+    scheduler_request --max-time 5 --output "$work/status" "${1%/}/info/$job"
+    status=$(python3 -c '
+import json, sys
+info = json.load(sys.stdin)
+if str(info["id"]) != sys.argv[1]:
+    sys.exit("EVO_SCHEDULER_IMPORT_JOB_ID_MISMATCH")
+steps = (info.get("progress") or {}).get("steps") or []
+failed = any((step.get("value") or "").startswith("ERROR") for step in steps)
+print("FAILED" if failed else info["status"])
+' "$job" < "$work/status")
+    case "$status" in
+      COMPLETED) break ;;
+      STARTING|STARTED) ;;
+      *) printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_UNSUCCESSFUL' >&2; exit 1 ;;
+    esac
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_TIMEOUT' >&2
+      exit 1
+    fi
+    sleep 2
+  done
+fi
+printf '%s\n' '{"status":"ok","changed":true}'
 
 @@END
 @@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/keycloak-client.json.j2","mode":420,"size":5705,"sha256":"5b3a6a748b8c69fb6d329f05d89685874215e04cad45357ea58e8f8a183d97bb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5705}
@@ -76819,7 +77005,7 @@ esac
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/defaults/main.yml","mode":420,"size":5773,"sha256":"ea734c8f84e2147d81274d6b616e14ffed2eefae159d1a4341e0c81e82aa0330","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5773}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/defaults/main.yml","mode":420,"size":6446,"sha256":"6aa58923bc2b805eaf9aa931dfe81534590b73e93b9a87224120f219e5c9356b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6446}
 platform_application_definition:
     name: evo-scheduler
     version: 1.0.0
@@ -76898,6 +77084,15 @@ platform_application_definition:
         parameters:
             METADATA_SCHEDULER_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
             METADATA_IMPORT_FILE: ''
+            CSPA_DEMO_CONTEXT: >-
+                {% if application_parameters.CSPA_DEMO_CSV | default(false) and
+                      application_job.application.scripts | selectattr('id', 'equalto', 'import-metadata') | list %}
+                {"topic": {{ application_topics.kafka.main.name | to_json }}, "slots": [
+                {% for slot, app in application_topology[library_instance_id] | dictsort %}
+                {"slot": {{ slot | to_json }}, "instance": {{ app.instanceId | to_json }},
+                 "hosts": {{ app.placements | sort | to_json }}}{{ "," if not loop.last else "" }}
+                {% endfor %}]}
+                {% else %}{}{% endif %}
         ports:
             port-1:
                 container: 12080
@@ -82937,7 +83132,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"97d3c138e3be69b90a89012b1e16475d85ad2803752d3b7bf9407b7ce35efebd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"3627f3dcbc93d06c7b1a74bd829e8f598362ff22c7bca44b255c75f8402f7bf6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -82975,7 +83170,7 @@ platform_application_libraries:
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
+    "digest": "sha256:1bda998abc3c88ada74f2362c68c3d801cb0ecb4bf5a3ee62a58caad2a1b0f6b",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -83126,7 +83321,7 @@ platform_application_libraries:
     "name": "cspa",
     "version": "1.0.0",
     "sourceDirectory": ".",
-    "digest": "sha256:fef787a39ea10e77a099b8ef758428a12b600ed70405d09f4a5a828d4fff972d"
+    "digest": "sha256:8939091a5a1bf62e15c9662dff9a6285c96bee5c690e4e02893ab166afbeb88c"
   },
   {
     "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",
@@ -83342,9 +83537,9 @@ set -eu
 exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh "$@"
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":2752,"sha256":"6ba0b3eddf8cdc029c169851c3e06da4a4ebf2970efaa423a42d95292a470608","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2752}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":3227,"sha256":"9c04bfdc2a10deb1070bd0ebd3c3e2d472a6d1d255db7a56c3dfb7a175bc8c12","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3227}
 {
-  "apiVersion": "platform.installer/application-package/v1alpha4",
+  "apiVersion": "platform.installer/application-package/v1alpha5",
   "files": [
     "roles/library_cspa/defaults/main.yml",
     "roles/library_cspa/templates/.base_compose.yml.j2",
@@ -83360,6 +83555,18 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
     "base_service": "base"
   },
   "version": "1.0.0",
+  "user_scenarios": {
+    "demo_project": {
+      "title": "Демонстрационный проект ЦСПА",
+      "description": "Импортирует CSV с диагностикой размещённых контейнеров и маршрутами в main-топик.",
+      "setting": "demo_project_enabled",
+      "action": {
+        "kind": "package_script",
+        "slot_ref": "evo-scheduler",
+        "script_ref": "import-metadata"
+      }
+    }
+  },
   "scripts": [
     {
       "id": "prepare-identity-groups",
@@ -83461,7 +83668,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/roles/library_cspa/defaults/main.yml","mode":420,"size":18169,"sha256":"91ad604c4939eb80ce76e381f8edba11a0c5741a68374ca373bfd20a5adc9c42","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18169}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/roles/library_cspa/defaults/main.yml","mode":420,"size":18539,"sha256":"1122b3bfb0876331bb127e417f4a8bf6f16d46d0a11ab7071a4970b4e19c0a3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18539}
 platform_library_definition:
     name: cspa
     version: 1.0.0
@@ -83812,6 +84019,15 @@ platform_library_definition:
         evo-scheduler:
             applicationRef: evo-scheduler@1.0.0
             required: false
+            overrides:
+                config_directories:
+                    - source: assets/cspa-demo/
+                      destination: cspa-demo
+                      file_mode: '0644'
+                      directory_mode: '0755'
+                parameters:
+                    METADATA_IMPORT_FILE: ./config/cspa-demo/csv
+                    CSPA_DEMO_CSV: true
         ham-backend:
             applicationRef: ham-backend@1.0.0
             required: false
@@ -105067,1316 +105283,4 @@ export function inferParameterValue(text: string): string | number | boolean {
   return text;
 }
 
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationsPage.tsx","mode":420,"size":83947,"sha256":"54c66869fcd61c6c73e06909de2a015d74a2dad3c236f990ef9136f32e8b2856","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49752}
-import { ApplicationProvidedConnections } from "./ApplicationProvidedConnections";
-import { type ApplicationSecretSession } from "./ApplicationRuntimeSecretField";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ApplicationLibraryResources } from "./ApplicationLibraryResources";
-import { ApplicationTopicBindings } from "./ApplicationTopicBindings";
-import { ApplicationPorts, type PortSource } from "./ApplicationPorts";
-import { ApplicationReadiness } from "./ApplicationReadiness";
-import { ApplicationRegistryCredentials } from "./ApplicationRegistryCredentials";
-import {
-  ApplicationBindings,
-  connectionCandidates,
-} from "./ApplicationBindings";
-import { ApplicationSecretBindings } from "./ApplicationSecretBindings";
-import { ApplicationCredentials } from "./ApplicationCredentials";
-import { ApplicationValueFields } from "./ApplicationValueFields";
-import { ApplicationFileSettings } from "./ApplicationFileSettings";
-import { ApplicationPackageImport } from "./ApplicationPackageImport";
-import type {
-  OpenResult,
-  ProjectBackend,
-  RuntimeSecretDescriptorOperation,
-  RuntimeSecretValuesInput,
-} from "./backend";
-import {
-  RuntimeSecretStatus,
-  useRuntimeSecretStatuses,
-} from "./RuntimeSecretStatus";
-import "./applications.css";
-
-import {
-  applicationDraft,
-  objectValue,
-  type ApplicationIntent,
-  type ObjectValue,
-} from "./application-draft";
-export {
-  isApplicationIntent,
-  type ApplicationIntent,
-} from "./application-draft";
-
-export function ApplicationsPage({
-  managed,
-  snapshot,
-  intents,
-  busy,
-  onAppend,
-  onAmend,
-  onReview,
-  onInstallation,
-  onDirtyChange,
-  loadSecrets,
-  loadPendingSecrets,
-  saveSecrets,
-  loadSecretAvailability,
-  loadSecretStatuses,
-  executionContextKey = "",
-  choosePackage,
-  onImport,
-  draftActive,
-  backendError,
-  importCompleted = false,
-}: {
-  choosePackage?: () => Promise<string>;
-  onImport: (
-    source: string,
-    kind: string,
-    name: string,
-    version: string,
-    digest: string,
-  ) => Promise<boolean>;
-  draftActive: boolean;
-  backendError?: string;
-  importCompleted?: boolean;
-  onProviderSecrets?: (deploymentId: string) => void;
-  loadSecrets?: () => Promise<RuntimeSecretDescriptorOperation>;
-  loadPendingSecrets?: (context: {
-    applicationLibrary: string;
-    applicationSlot?: string;
-  }) => Promise<RuntimeSecretDescriptorOperation>;
-  saveSecrets?: (input: RuntimeSecretValuesInput) => Promise<void>;
-  loadSecretAvailability?: () => Promise<RuntimeSecretDescriptorOperation>;
-  loadSecretStatuses?: ProjectBackend["getRuntimeSecretStatuses"];
-  executionContextKey?: string;
-  managed: OpenResult["managed"];
-  snapshot: OpenResult["snapshot"];
-  intents: ApplicationIntent[];
-  busy: boolean;
-  onAppend: (intent: ApplicationIntent) => Promise<boolean>;
-  onAmend: (
-    previous: ApplicationIntent,
-    replacement: ApplicationIntent | null,
-  ) => Promise<boolean>;
-  onReview: () => void;
-  onInstallation: () => void;
-  onDirtyChange: (dirty: boolean) => void;
-}) {
-  const { libraries, placements, libraryEndpointGroups } = applicationDraft(
-    managed,
-    intents,
-  );
-  const packages = objectValue(managed?.applicationPackages);
-  const [selected, setSelected] = useState("");
-  const [slot, setSlot] = useState("");
-  const [tab, setTab] = useState("Общее");
-  const [search, setSearch] = useState("");
-  const [formEpoch, setFormEpoch] = useState(0);
-  const [addingEnvironment, setAddingEnvironment] = useState(false);
-  const [create, setCreate] = useState(false);
-  const [id, setId] = useState("");
-  const [ref, setRef] = useState("");
-  const [runtime, setRuntime] = useState("");
-  const runtimeOptions = Object.entries(managed?.deployments ?? {})
-    .filter(([, row]) => row.serviceType === "docker")
-    .map(([key]) => key);
-  const selectedRuntime =
-    runtime || (runtimeOptions.length === 1 ? runtimeOptions[0] : "");
-  const [local, setLocal] = useState<Record<string, string>>({});
-  const [editing, setEditing] = useState<Set<string>>(new Set());
-  const [error, setError] = useState("");
-  const [secretStatusVersion, setSecretStatusVersion] = useState(0);
-  const listSecretStatuses = useRuntimeSecretStatuses(
-    loadSecretStatuses,
-    "applications",
-    managed,
-    secretStatusVersion,
-    executionContextKey,
-  )?.applications;
-  // One public descriptor query per saved revision and execution context.
-  // A fresh query intentionally invalidates attached service inputs on the backend.
-  const secretDescriptors = useRef<
-    { context: string; operation: RuntimeSecretDescriptorOperation } | undefined
-  >(undefined);
-  const descriptorContext = JSON.stringify([
-    managed?.projectRevision,
-    executionContextKey,
-  ]);
-  const secretScope = JSON.stringify([
-    selected,
-    slot,
-    managed?.projectRevision,
-    executionContextKey,
-  ]);
-  const [secretAvailability, setSecretAvailability] = useState<{
-    value: RuntimeSecretDescriptorOperation;
-    snapshot: OpenResult["snapshot"];
-    scope: string;
-  }>();
-  const availabilityGeneration = useRef(0);
-  const availabilityQueue = useRef<Promise<void>>(Promise.resolve());
-  const secretDescriptorLoad = useRef<
-    | {
-        context: string;
-        promise: Promise<RuntimeSecretDescriptorOperation>;
-      }
-    | undefined
-  >(undefined);
-  const loadApplicationSecrets = useCallback(async () => {
-    if (
-      secretDescriptors.current &&
-      secretDescriptors.current.context === descriptorContext
-    )
-      return secretDescriptors.current.operation;
-    const revision = managed?.projectRevision ?? "";
-    if (secretDescriptorLoad.current?.context === descriptorContext)
-      return secretDescriptorLoad.current.promise;
-    const promise = loadSecrets!()
-      .then((result) => {
-        if (secretDescriptorLoad.current?.promise === promise) {
-          secretDescriptors.current =
-            result.status === "READY" && result.projectRevision === revision
-              ? { context: descriptorContext, operation: result }
-              : undefined;
-        }
-        return result;
-      })
-      .finally(() => {
-        if (secretDescriptorLoad.current?.promise === promise)
-          secretDescriptorLoad.current = undefined;
-      });
-    secretDescriptorLoad.current = { context: descriptorContext, promise };
-    return promise;
-  }, [loadSecrets, managed?.projectRevision, descriptorContext]);
-  const refreshSecretAvailability = useCallback(() => {
-    const generation = ++availabilityGeneration.current;
-    const request = availabilityQueue.current
-      .catch(() => {})
-      .then(async () => {
-        if (generation !== availabilityGeneration.current) return;
-        try {
-          const cached = secretDescriptors.current;
-          const descriptors =
-            cached?.context === descriptorContext
-              ? cached.operation
-              : undefined;
-          const result = await loadSecretAvailability!();
-          if (generation !== availabilityGeneration.current) return;
-          setSecretAvailability(
-            result.status === "READY" &&
-              result.projectRevision === managed?.projectRevision &&
-              descriptors?.status === "READY" &&
-              result.descriptorSetFingerprint ===
-                descriptors.descriptorSetFingerprint
-              ? {
-                  value: {
-                    ...descriptors,
-                    applicationSecretAvailability:
-                      result.applicationSecretAvailability,
-                  },
-                  snapshot,
-                  scope: secretScope,
-                }
-              : undefined,
-          );
-        } catch {
-          if (generation === availabilityGeneration.current)
-            setSecretAvailability(undefined);
-        }
-      });
-    availabilityQueue.current = request;
-    return request;
-  }, [
-    loadSecretAvailability,
-    managed?.projectRevision,
-    snapshot,
-    secretScope,
-    descriptorContext,
-  ]);
-  const saveApplicationSecrets = async (input: RuntimeSecretValuesInput) => {
-    ++availabilityGeneration.current;
-    setSecretAvailability(undefined);
-    try {
-      await saveSecrets!(input);
-      setSecretStatusVersion((version) => version + 1);
-      if (loadSecretAvailability) await refreshSecretAvailability();
-    } catch (error) {
-      secretDescriptors.current = undefined;
-      ++availabilityGeneration.current;
-      setSecretAvailability(undefined);
-      throw error;
-    }
-  };
-  const childDirtyKeys = useRef(new Set<string>());
-  const [childDirty, setChildDirty] = useState(false);
-  const dirty = Object.keys(local).length > 0 || childDirty;
-  const markChildDirty = (value: boolean, key = "active") => {
-    if (value) childDirtyKeys.current.add(key);
-    else childDirtyKeys.current.delete(key);
-    setChildDirty(childDirtyKeys.current.size > 0);
-    onDirtyChange(
-      childDirtyKeys.current.size > 0 || Object.keys(local).length > 0,
-    );
-  };
-  const library = libraries[selected] ?? {};
-  const placementHosts = new Set(
-    managed?.deployments[String(library.runtimeRef)]?.serviceType === "docker"
-      ? [...(managed.hostPlacements ?? []), ...(managed.memberPlacements ?? [])]
-          .filter((row) => row.deploymentId === library.runtimeRef)
-          .map((row) => row.hostId)
-      : [],
-  );
-  const availablePlacementHosts = Object.keys(managed?.servers ?? {}).filter(
-    (host) => placementHosts.has(host),
-  );
-  const packageDefinition = (kind: string, reference: unknown) =>
-    objectValue(
-      objectValue(packages[kind + ":" + String(reference)]).definition,
-    );
-  const definition = packageDefinition("library", library.libraryRef);
-  const scenarioMetadata = objectValue(
-    packages["library:" + String(library.libraryRef)],
-  ).userScenarios;
-  const scenarios = Array.isArray(scenarioMetadata)
-    ? scenarioMetadata
-        .map(objectValue)
-        .filter((item) => typeof item.setting === "string")
-    : [];
-  const libraryParameters = objectValue(
-    objectValue(library.overrides).parameters,
-  );
-  const resourceDefaults = (provider: string, section: string): ObjectValue => {
-    const defaults = (value: unknown) =>
-      objectValue(objectValue(objectValue(value)[provider])[section]);
-    const packaged = defaults(definition.resource_defaults);
-    const instance = defaults(library.resource_defaults);
-    return Object.fromEntries(
-      [...new Set([...Object.keys(packaged), ...Object.keys(instance)])].map(
-        (id) => [
-          id,
-          { ...objectValue(packaged[id]), ...objectValue(instance[id]) },
-        ],
-      ),
-    );
-  };
-  const declaredConnections = (value: unknown): ObjectValue =>
-    Array.isArray(value)
-      ? Object.fromEntries(
-          value.map((key) => [
-            String(key),
-            objectValue(objectValue(definition.connections)[String(key)]),
-          ]),
-        )
-      : objectValue(value);
-  const recipe = objectValue(definition.slots);
-  const bindingHints: Record<string, string> = {};
-  const bindingConnectionNames: Record<string, string[]> = {};
-  const declareConnection = (connectionName: string, connection: unknown) => {
-    const name = objectValue(connection).library_binding;
-    if (typeof name === "string") {
-      bindingHints[name] = "deployment";
-      (bindingConnectionNames[name] ??= []).push(connectionName);
-    }
-  };
-  for (const [name, connection] of Object.entries(
-    objectValue(definition.connections),
-  )) {
-    declareConnection(name, connection);
-  }
-  for (const raw of Object.values(recipe)) {
-    const def = packageDefinition(
-      "application",
-      objectValue(raw).applicationRef,
-    );
-    for (const [name, connection] of Object.entries(
-      declaredConnections(def.connections),
-    )) {
-      declareConnection(name, connection);
-    }
-  }
-  for (const raw of Object.values(objectValue(definition.shared_secrets))) {
-    const source = objectValue(objectValue(raw).source);
-    if (source.kind === "pki_credential" && typeof source.binding === "string")
-      bindingHints[source.binding] = "pki";
-  }
-  const slotDefinition = objectValue(recipe[slot]);
-  const appDefinition = packageDefinition(
-    "application",
-    slotDefinition.applicationRef,
-  );
-  const appConnections = declaredConnections(appDefinition.connections);
-  const defaults = objectValue(appDefinition.defaults);
-  const authored = objectValue(objectValue(library.applications)[slot]);
-  const overrides = objectValue(authored.overrides);
-  const change = (key: string, value: string) => {
-    setLocal((v) => ({ ...v, [key]: value }));
-    onDirtyChange(true);
-  };
-  const clearLocal = () => {
-    setAddingEnvironment(false);
-    setLocal({});
-    setEditing(new Set());
-    setChildDirty(false);
-    childDirtyKeys.current.clear();
-    setFormEpoch((v) => v + 1);
-    onDirtyChange(false);
-  };
-  const navigate = (next: () => void) => {
-    if (
-      dirty &&
-      !window.confirm(
-        "Отбросить несохранённый ввод формы? Изменения, уже добавленные в черновик проекта, сохранятся.",
-      )
-    )
-      return;
-    clearLocal();
-    setError("");
-    next();
-  };
-  const send = async (c: ApplicationIntent) => {
-    const pendingCreate =
-      c.operation === "UpdateApplicationLibraryDeployment"
-        ? intents.find(
-            (p) =>
-              p.deploymentId === c.deploymentId &&
-              p.operation === "CreateApplicationLibraryDeployment",
-          )
-        : undefined;
-    const previous =
-      pendingCreate ??
-      [...intents]
-        .reverse()
-        .find(
-          (p) =>
-            p.deploymentId === c.deploymentId &&
-            p.entityId === c.entityId &&
-            p.hostId === c.hostId &&
-            p.setting === c.setting &&
-            p.property === c.property &&
-            p.operation.replace(/^(Set|Remove|Clear)/, "") ===
-              c.operation.replace(/^(Set|Remove|Clear)/, ""),
-        );
-    try {
-      if (
-        previous &&
-        c.entity &&
-        (c.operation === "UpdateApplicationLibraryDeployment" ||
-          c.operation === "SetApplicationLibrarySlot")
-      )
-        c = { ...c, entity: { ...previous.entity, ...c.entity } };
-      if (pendingCreate)
-        c = { ...c, operation: "CreateApplicationLibraryDeployment" };
-      const ok = previous ? await onAmend(previous, c) : await onAppend(c);
-      if (ok) {
-        setError("");
-      }
-      return ok;
-    } catch {
-      setError(
-        "Не удалось добавить изменение. Проверьте состояние черновика и повторите.",
-      );
-      return false;
-    }
-  };
-  const override = (
-    setting: string,
-    value: unknown,
-    property?: string,
-  ): ApplicationIntent => ({
-    operation: "SetApplicationLibraryOverride",
-    deploymentId: selected,
-    entityId: slot,
-    setting,
-    ...(property ? { property } : {}),
-    value,
-  });
-  const remove = (setting: string, property?: string): ApplicationIntent => ({
-    operation: "RemoveApplicationLibraryOverride",
-    deploymentId: selected,
-    entityId: slot,
-    setting,
-    ...(property ? { property } : {}),
-  });
-  const clearField = (key: string, ok: boolean) => {
-    if (!ok) return;
-    const next = { ...local };
-    delete next[key];
-    setLocal(next);
-    onDirtyChange(childDirty || Object.keys(next).length > 0);
-  };
-  const scalar = (
-    key: string,
-    label: string,
-    defaultValue: unknown,
-    authoredValue: unknown,
-    save: (v: string) => Promise<boolean>,
-    reset?: () => Promise<boolean>,
-    type = "text",
-  ) => (
-    <div
-      className={
-        "application-field" +
-        (key === "image" ? " application-image-field" : "")
-      }
-      key={key}
-    >
-      <div className="application-field-origin">
-        <span>
-          {authoredValue === undefined
-            ? defaultValue === undefined
-              ? "Не задано в пакете"
-              : "Из пакета"
-            : "Переопределено"}
-        </span>
-        <button
-          className="application-link"
-          type="button"
-          disabled={busy}
-          aria-label={`Переопределить: ${label}`}
-          onClick={() => setEditing((current) => new Set(current).add(key))}
-        >
-          Переопределить
-        </button>
-      </div>
-      <label>
-        {label}
-        {type === "multiline" ? (
-          <textarea
-            value={local[key] ?? String(authoredValue ?? defaultValue ?? "")}
-            disabled={
-              busy || (authoredValue === undefined && !editing.has(key))
-            }
-            onChange={(e) => change(key, e.target.value)}
-          />
-        ) : (
-          <input
-            type={type}
-            placeholder={
-              key.startsWith("port:") && defaultValue === undefined
-                ? "См. источники портов"
-                : undefined
-            }
-            min={type === "number" ? 1 : undefined}
-            max={type === "number" ? 65535 : undefined}
-            value={local[key] ?? String(authoredValue ?? defaultValue ?? "")}
-            onChange={(e) => change(key, e.target.value)}
-            disabled={
-              busy || (authoredValue === undefined && !editing.has(key))
-            }
-          />
-        )}
-      </label>
-      <small>
-        {authoredValue !== undefined
-          ? "Переопределено в экземпляре"
-          : "Значение пакета · без вычисления Ansible"}
-      </small>
-      <div className="row">
-        <button
-          hidden={key === "image" && local[key] === undefined}
-          disabled={
-            busy ||
-            local[key] === undefined ||
-            (type === "number" &&
-              (!Number.isInteger(Number(local[key])) ||
-                Number(local[key]) < 1 ||
-                Number(local[key]) > 65535))
-          }
-          onClick={() =>
-            void save(local[key]).then((ok) => clearField(key, ok))
-          }
-        >
-          В черновик
-        </button>
-        {reset && (
-          <button
-            className="outline"
-            hidden={key === "image" && authoredValue === undefined}
-            disabled={busy || authoredValue === undefined}
-            onClick={() =>
-              void reset().then((ok) => {
-                clearField(key, ok);
-                if (ok)
-                  setEditing((current) => {
-                    const next = new Set(current);
-                    next.delete(key);
-                    return next;
-                  });
-              })
-            }
-          >
-            Сбросить к default
-          </button>
-        )}
-      </div>
-    </div>
-  );
-  const tabs = slot
-    ? ["Основное", "Секреты", "Файлы", "Запуск", "Состояние"]
-    : ["Общее", "Общие параметры", "Подключения", "Ресурсы и секреты"];
-  const selectedTab = tabs.includes(tab) ? tab : tabs[0];
-  const resolved = snapshot?.applicationLibraries?.libraries?.[selected];
-  const freshSecrets =
-    !busy &&
-    !draftActive &&
-    !dirty &&
-    intents.length === 0 &&
-    snapshot?.projectRevision === managed?.projectRevision;
-  const editableSecretSession =
-    !busy && !draftActive && !dirty && intents.length === 0;
-  const pendingSecretContext = JSON.stringify([
-    selected,
-    slot,
-    managed?.projectRevision,
-  ]);
-  const [pendingAvailability, setPendingAvailability] = useState<{
-    context: string;
-    value: RuntimeSecretDescriptorOperation;
-  }>();
-  const pendingGeneration = useRef(0);
-  const loadPendingApplicationSecrets = useCallback(async () => {
-    const generation = ++pendingGeneration.current;
-    const value = await loadPendingSecrets!({
-      applicationLibrary: selected,
-      applicationSlot: slot,
-    });
-    if (pendingGeneration.current === generation)
-      setPendingAvailability({ context: pendingSecretContext, value });
-    return value;
-  }, [loadPendingSecrets, selected, slot, pendingSecretContext]);
-  useEffect(() => {
-    if (
-      !loadPendingSecrets ||
-      !editableSecretSession ||
-      !["Секреты", "Подключения", "Ресурсы и секреты"].includes(selectedTab)
-    )
-      return;
-    const refresh = () => {
-      void loadPendingApplicationSecrets().catch(() =>
-        setPendingAvailability(undefined),
-      );
-    };
-    refresh();
-    const interval = window.setInterval(refresh, 10000);
-    return () => {
-      ++pendingGeneration.current;
-      window.clearInterval(interval);
-    };
-  }, [
-    loadPendingSecrets,
-    editableSecretSession,
-    selectedTab,
-    loadPendingApplicationSecrets,
-  ]);
-  // Selecting an authored reference must not depend on successful Core resolution.
-  const providedConnectionChoices = Object.entries(libraries).flatMap(
-    ([id, lib]) =>
-      Object.keys(
-        objectValue(
-          packageDefinition("library", lib.libraryRef).provided_connections,
-        ),
-      ).map((name) => id + "/" + name),
-  );
-  const secretContext = JSON.stringify([
-    selected,
-    slot,
-    managed?.projectRevision,
-    freshSecrets,
-  ]);
-  useEffect(() => {
-    ++availabilityGeneration.current;
-    if (
-      !["Секреты", "Подключения", "Ресурсы и секреты"].includes(selectedTab) ||
-      !!loadPendingSecrets ||
-      !freshSecrets ||
-      !loadSecrets ||
-      !loadSecretAvailability
-    )
-      return;
-    let active = true;
-    let pending = false;
-    const refresh = async () => {
-      if (!active || pending) return;
-      pending = true;
-      try {
-        await refreshSecretAvailability();
-      } finally {
-        pending = false;
-      }
-    };
-    // Descriptor discovery is an explicit context-entry operation, never a poll.
-    void loadApplicationSecrets()
-      .then(() => {
-        if (active) void refresh();
-      })
-      .catch(() => {
-        if (active) setSecretAvailability(undefined);
-      });
-    const interval = window.setInterval(() => void refresh(), 10000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      active = false;
-      ++availabilityGeneration.current;
-      window.clearInterval(interval);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [
-    secretContext,
-    slot,
-    selectedTab,
-    freshSecrets,
-    loadSecrets,
-    loadPendingSecrets,
-    loadSecretAvailability,
-    loadApplicationSecrets,
-    refreshSecretAvailability,
-  ]);
-  const resolvedSecretAccounts = freshSecrets
-    ? objectValue(
-        Object.values(resolved?.instances ?? {}).find(
-          (instance) => instance.slotId === slot,
-        )?.credentialRequirements,
-      )
-    : {};
-  const librarySecretSession: ApplicationSecretSession | undefined =
-    (loadSecrets || loadPendingSecrets) && saveSecrets
-      ? {
-          projectRevision: managed?.projectRevision ?? "",
-          contextKey: executionContextKey,
-          libraryId: selected,
-          pending: !!loadPendingSecrets,
-          applicationSlot: slot,
-          disabled: loadPendingSecrets
-            ? !editableSecretSession
-            : busy || !freshSecrets,
-          availability: loadPendingSecrets
-            ? pendingAvailability?.context === pendingSecretContext
-              ? pendingAvailability.value
-              : undefined
-            : freshSecrets &&
-                secretAvailability &&
-                secretAvailability?.snapshot === snapshot &&
-                secretAvailability.scope === secretScope
-              ? secretAvailability.value
-              : undefined,
-          load: loadPendingSecrets
-            ? loadPendingApplicationSecrets
-            : loadApplicationSecrets,
-          save: loadPendingSecrets
-            ? async (input) => {
-                await saveSecrets(input);
-                setSecretStatusVersion((version) => version + 1);
-                await loadPendingApplicationSecrets();
-              }
-            : saveApplicationSecrets,
-        }
-      : undefined;
-  const secretRefCounts: Record<string, number> = {};
-  for (const resolvedLibrary of Object.values(
-    snapshot?.applicationLibraries?.libraries ?? {},
-  )) {
-    for (const secret of Object.values(
-      objectValue(resolvedLibrary.sharedSecretRequirements),
-    )) {
-      const source = objectValue(objectValue(secret).source);
-      if (
-        source.kind === "runtime_secret_ref" &&
-        typeof source.ref === "string"
-      )
-        secretRefCounts[source.ref] = (secretRefCounts[source.ref] ?? 0) + 1;
-    }
-    for (const instance of Object.values(resolvedLibrary.instances ?? {})) {
-      for (const account of Object.values(
-        objectValue(instance.credentialRequirements),
-      )) {
-        for (const credential of Object.values(
-          objectValue(objectValue(account).credentials),
-        )) {
-          const source = objectValue(objectValue(credential).source);
-          if (
-            source.kind === "runtime_secret_ref" &&
-            typeof source.ref === "string"
-          )
-            secretRefCounts[source.ref] =
-              (secretRefCounts[source.ref] ?? 0) + 1;
-        }
-      }
-    }
-  }
-  const resolvedTopics =
-    !draftActive && snapshot?.projectRevision === managed?.projectRevision
-      ? objectValue(resolved?.topics)
-      : {};
-  const resolvedResources =
-    !draftActive && snapshot?.projectRevision === managed?.projectRevision
-      ? objectValue(resolved?.resources)
-      : {};
-  const [baselineHost, setBaselineHost] = useState("");
-  const resolvedInstance = Object.values(resolved?.instances ?? {}).find(
-    (instance) => instance.slotId === slot,
-  );
-  const instancePlacements = resolvedInstance?.placements ?? {};
-  const hosts = Object.keys(instancePlacements);
-  const selectedBaselineHost = hosts.includes(baselineHost)
-    ? baselineHost
-    : hosts[0];
-  const inherited = objectValue(
-    objectValue(instancePlacements[selectedBaselineHost]).inherited,
-  );
-  const commonActive =
-    slotDefinition.inherit_defaults !== false &&
-    (Object.keys(objectValue(definition.defaults)).length > 0 ||
-      Object.keys(objectValue(library.overrides)).length > 0);
-  const freshBaseline =
-    snapshot?.projectRevision === managed?.projectRevision &&
-    !draftActive &&
-    intents.length === 0 &&
-    Object.keys(inherited).length > 0;
-  const startupDefaults = freshBaseline
-    ? inherited
-    : commonActive
-      ? {}
-      : defaults;
-  const portSources: PortSource[] = [
-    { label: "Пакет приложения", ports: objectValue(defaults.ports) },
-    {
-      label: "Пакет библиотеки · " + slot,
-      ports: objectValue(objectValue(slotDefinition.overrides).ports),
-    },
-    { label: "Экземпляр", ports: objectValue(overrides.ports) },
-    ...Object.entries(placements)
-      .filter(([, members]) => Object.hasOwn(members, selected))
-      .map(([host, members]) => ({
-        label: "Размещение · " + host,
-        ports: objectValue(
-          objectValue(objectValue(members[selected]).overrides).ports,
-        ),
-      })),
-    ...Object.entries(resolved?.instances ?? {})
-      .filter(([, instance]) => instance.slotId === slot)
-      .flatMap(([, instance]) =>
-        Object.entries(instance.placements ?? {}).map(([host, placement]) => ({
-          label:
-            "Core · " +
-            host +
-            " · " +
-            (snapshot?.projectRevision ?? "последняя проверка"),
-          ports: objectValue(placement.ports),
-        })),
-      ),
-  ];
-  return (
-    <section className="applications-page">
-      <header className="page-heading">
-        <div>
-          <h1>Приложения</h1>
-          <p>Пакеты, настройки экземпляров и подключения к сервисам</p>
-        </div>
-        <button className="outline" onClick={() => navigate(onInstallation)}>
-          К плану установки
-        </button>
-      </header>
-      {(error || backendError) && <p role="alert">{error || backendError}</p>}
-      {importCompleted && (
-        <p role="status">
-          Пакет успешно импортирован и доступен для выбора при добавлении
-          библиотеки или приложения. Чтобы добавить библиотеку, нажмите
-          «Добавить библиотеку».
-        </p>
-      )}
-      <div className="applications-layout">
-        <aside className="application-list">
-          <label>
-            Поиск
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
-          </label>
-          <button
-            disabled={busy}
-            onClick={() =>
-              navigate(() => {
-                setCreate(true);
-                setSelected("");
-                setSlot("");
-              })
-            }
-          >
-            Добавить библиотеку
-          </button>
-          <ApplicationPackageImport
-            disabled={busy || draftActive || dirty}
-            choose={choosePackage}
-            review={onImport}
-          />
-          {Object.keys(libraries).length === 0 && (
-            <p>Библиотеки ещё не добавлены.</p>
-          )}
-          {Object.entries(libraries)
-            .filter(([key, row]) =>
-              [
-                key,
-                String(row.libraryRef),
-                ...Object.keys(objectValue(row.applications)),
-              ]
-                .join(" ")
-                .toLocaleLowerCase()
-                .includes(search.toLocaleLowerCase()),
-            )
-            .map(([key, row]) => (
-              <div className="application-group" key={key}>
-                <button
-                  className="outline"
-                  aria-current={selected === key && !slot ? "true" : undefined}
-                  onClick={() =>
-                    navigate(() => {
-                      setSelected(key);
-                      setSlot("");
-                      setCreate(false);
-                    })
-                  }
-                >
-                  <strong>{key}</strong>
-                  <small>{String(row.libraryRef)}</small>
-                  <RuntimeSecretStatus
-                    compact
-                    present={listSecretStatuses?.[key]?.[""]}
-                  />
-                </button>
-                {Object.keys(objectValue(row.applications)).map((name) => (
-                  <button
-                    className="outline application-slot"
-                    key={name}
-                    aria-current={
-                      selected === key && slot === name ? "true" : undefined
-                    }
-                    onClick={() =>
-                      navigate(() => {
-                        setSelected(key);
-                        setSlot(name);
-                        setCreate(false);
-                      })
-                    }
-                  >
-                    <span>↳ {name}</span>
-                    <RuntimeSecretStatus
-                      compact
-                      present={listSecretStatuses?.[key]?.[name]}
-                    />
-                  </button>
-                ))}
-              </div>
-            ))}
-        </aside>
-        <article className="application-editor" key={formEpoch}>
-          {create ? (
-            <>
-              <h2>Добавить библиотеку</h2>
-              <label>
-                ID библиотеки
-                <input
-                  value={id}
-                  onChange={(e) => {
-                    setId(e.target.value);
-                    markChildDirty(true, "create");
-                  }}
-                />
-              </label>
-              <div className="row">
-                <small>
-                  По умолчанию — имя выбранной библиотеки. Можно изменить до
-                  создания.
-                </small>
-                <button
-                  type="button"
-                  className="outline"
-                  disabled={busy || !ref || id === ref.split("@")[0]}
-                  onClick={() => {
-                    setId(ref.split("@")[0]);
-                    markChildDirty(true, "create");
-                  }}
-                >
-                  Сбросить ID к имени библиотеки
-                </button>
-              </div>
-              <label>
-                Пакет
-                <select
-                  value={ref}
-                  onChange={(e) => {
-                    setRef(e.target.value);
-                    if (!id || id === ref.split("@")[0])
-                      setId(e.target.value.split("@")[0]);
-                    markChildDirty(true, "create");
-                  }}
-                >
-                  <option value="">Выберите пакет</option>
-                  {Object.values(packages)
-                    .map(objectValue)
-                    .filter((p) => p.kind === "library")
-                    .map((p) => (
-                      <option key={String(p.ref)}>{String(p.ref)}</option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Docker runtime
-                <select
-                  value={selectedRuntime}
-                  onChange={(e) => {
-                    setRuntime(e.target.value);
-                    markChildDirty(true, "create");
-                  }}
-                >
-                  <option value="">Выберите deployment</option>
-                  {runtimeOptions.map((key) => (
-                    <option key={key}>{key}</option>
-                  ))}
-                </select>
-              </label>
-              <p>Совместимость runtime и пакета проверяет Core.</p>
-              <button
-                disabled={busy || !id || !ref || !selectedRuntime}
-                onClick={() =>
-                  void send({
-                    operation: "CreateApplicationLibraryDeployment",
-                    deploymentId: id,
-                    entity: {
-                      libraryRef: ref,
-                      runtimeRef: selectedRuntime,
-                      applications: Object.fromEntries(
-                        Object.entries(
-                          objectValue(packageDefinition("library", ref).slots),
-                        )
-                          .filter(([, value]) =>
-                            Object.hasOwn(
-                              packages,
-                              "application:" +
-                                String(objectValue(value).applicationRef),
-                            ),
-                          )
-                          .map(([name]) => [name, {}]),
-                      ),
-                    },
-                  }).then((ok) => {
-                    if (ok) {
-                      markChildDirty(false, "create");
-                      setSelected(id);
-                      setCreate(false);
-                    }
-                  })
-                }
-              >
-                В черновик
-              </button>
-            </>
-          ) : !Object.hasOwn(libraries, selected) ? (
-            <p>Выберите библиотеку или приложение.</p>
-          ) : (
-            <>
-              <header>
-                <div className="application-breadcrumb">
-                  <button
-                    className="application-link"
-                    onClick={() =>
-                      navigate(() => {
-                        setSlot("");
-                        setTab("Общее");
-                      })
-                    }
-                  >
-                    {selected}
-                  </button>
-                  {slot && <span> / {slot}</span>}
-                </div>
-                <h2>{slot || selected}</h2>
-                {slot && typeof slotDefinition.applicationRef === "string" && (
-                  <ApplicationPackageImport
-                    key={slotDefinition.applicationRef}
-                    applicationRef={slotDefinition.applicationRef}
-                    disabled={busy || draftActive || dirty}
-                    choose={choosePackage}
-                    review={onImport}
-                  />
-                )}
-                <small>
-                  {String(
-                    slot
-                      ? (slotDefinition.applicationRef ?? "Пакет недоступен")
-                      : library.libraryRef,
-                  )}
-                </small>
-                {slot && (
-                  <button
-                    className="outline"
-                    disabled={busy || !Object.keys(authored).length}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "Сбросить настройки экземпляра к пакету? Это не отключает приложение и не удаляет установленные ресурсы.",
-                        )
-                      )
-                        void send({
-                          operation: "SetApplicationLibrarySlot",
-                          deploymentId: selected,
-                          entityId: slot,
-                          entity: {
-                            overrides: {},
-                            accounts: {},
-                            credentials: {},
-                          },
-                        });
-                    }}
-                  >
-                    Сбросить настройки
-                  </button>
-                )}
-                <button
-                  className="outline"
-                  disabled={busy || dirty}
-                  onClick={() => {
-                    if (
-                      !window.confirm(
-                        slot
-                          ? "Удалить экземпляр приложения из проекта? Установленные ресурсы и данные сохранятся."
-                          : "Удалить экземпляр библиотеки со всеми приложениями и размещениями из проекта? Установленные ресурсы и данные сохранятся.",
-                      )
-                    )
-                      return;
-                    void send(
-                      slot
-                        ? {
-                            operation: "RemoveApplicationLibrarySlot",
-                            deploymentId: selected,
-                            entityId: slot,
-                          }
-                        : {
-                            operation: "DeleteApplicationLibraryWithPlacements",
-                            deploymentId: selected,
-                          },
-                    ).then((ok) => {
-                      if (!ok) return;
-                      clearLocal();
-                      setSlot("");
-                      if (!slot) setSelected("");
-                    });
-                  }}
-                >
-                  {slot ? "Удалить приложение" : "Удалить библиотеку"}
-                </button>
-                {((slot && selectedTab === "Запуск") ||
-                  (!slot && selectedTab === "Общие параметры")) && (
-                  <button
-                    className="outline"
-                    disabled={busy || addingEnvironment}
-                    onClick={() => setAddingEnvironment(true)}
-                  >
-                    Добавить параметр
-                  </button>
-                )}
-                <nav className="application-tabs">
-                  {tabs.map((t) => (
-                    <button
-                      key={t}
-                      className="outline"
-                      aria-pressed={selectedTab === t}
-                      onClick={() => navigate(() => setTab(t))}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </nav>
-              </header>
-              <div className="application-content">
-                {!Object.keys(definition).length && (
-                  <p role="alert">
-                    Определение пакета недоступно. Существующие настройки
-                    сохранены.
-                  </p>
-                )}
-                {!slot && selectedTab === "Общее" && (
-                  <>
-                    <section className="application-library-overview">
-                      <h3>Экземпляр библиотеки</h3>
-                      {Object.keys(recipe).some(
-                        (name) =>
-                          !Object.hasOwn(
-                            objectValue(library.applications),
-                            name,
-                          ),
-                      ) && (
-                        <label>
-                          Добавить приложение
-                          <select
-                            aria-label="Добавить приложение"
-                            value=""
-                            disabled={busy || dirty}
-                            onChange={(event) => {
-                              const name = event.target.value;
-                              if (name)
-                                void send({
-                                  operation: "SetApplicationLibrarySlot",
-                                  deploymentId: selected,
-                                  entityId: name,
-                                  entity: {},
-                                }).then((ok) => {
-                                  if (ok) {
-                                    setSlot(name);
-                                    setTab("Общее");
-                                  }
-                                });
-                            }}
-                          >
-                            <option value="">Выберите приложение</option>
-                            {Object.keys(recipe)
-                              .filter(
-                                (name) =>
-                                  !Object.hasOwn(
-                                    objectValue(library.applications),
-                                    name,
-                                  ),
-                              )
-                              .map((name) => (
-                                <option key={name}>{name}</option>
-                              ))}
-                          </select>
-                        </label>
-                      )}
-                      <label>
-                        ID экземпляра библиотеки
-                        <input value={selected} readOnly />
-                      </label>
-                      <label>
-                        Среда контейнеризации
-                        <select
-                          aria-label="Среда контейнеризации"
-                          value={String(library.runtimeRef ?? "")}
-                          disabled={busy}
-                          onChange={(e) =>
-                            void send({
-                              operation: "UpdateApplicationLibraryDeployment",
-                              deploymentId: selected,
-                              entity: { runtimeRef: e.target.value },
-                            })
-                          }
-                        >
-                          <option value="">Выберите среду</option>
-                          {!!library.runtimeRef &&
-                            !Object.hasOwn(
-                              managed?.deployments ?? {},
-                              String(library.runtimeRef),
-                            ) && (
-                              <option value={String(library.runtimeRef)}>
-                                {String(library.runtimeRef)} · недоступна
-                              </option>
-                            )}
-                          {Object.entries(managed?.deployments ?? {})
-                            .filter(
-                              ([key, row]) =>
-                                row.serviceType === "docker" ||
-                                key === library.runtimeRef,
-                            )
-                            .map(([key]) => (
-                              <option key={key}>{key}</option>
-                            ))}
-                        </select>
-                      </label>
-                      <label>
-                        Каталог библиотеки
-                        <input
-                          aria-label="Каталог библиотеки"
-                          defaultValue={String(library.runtime_directory ?? "")}
-                          key={
-                            selected + String(library.runtime_directory ?? "")
-                          }
-                          placeholder={
-                            resolved?.runtimeDirectory ||
-                            "По умолчанию из пакета: ~/<ID библиотеки>"
-                          }
-                          disabled={busy}
-                          onBlur={(e) => {
-                            if (
-                              e.target.value !==
-                              String(library.runtime_directory ?? "")
-                            )
-                              void send({
-                                operation: "UpdateApplicationLibraryDeployment",
-                                deploymentId: selected,
-                                entity: { runtime_directory: e.target.value },
-                              });
-                          }}
-                        />
-                      </label>
-                      <button
-                        className="outline"
-                        disabled={busy || !library.runtime_directory}
-                        onClick={() =>
-                          void send({
-                            operation: "UpdateApplicationLibraryDeployment",
-                            deploymentId: selected,
-                            entity: { runtime_directory: "" },
-                          })
-                        }
-                      >
-                        По умолчанию
-                      </button>
-                      <p className="muted">
-                        Пакет: {String(library.libraryRef)} · ID задаётся при
-                        создании
-                      </p>
-                    </section>
-                    <ApplicationRegistryCredentials
-                      key={`${selected}:${managed?.projectRevision}`}
-                      libraryId={selected}
-                      projectRevision={managed?.projectRevision}
-                      value={library.registry_credentials}
-                      registries={resolved?.registries ?? []}
-                      disabled={busy}
-                      runtimeDisabled={busy || draftActive || dirty}
-                      onChange={(value) =>
-                        void send({
-                          operation: "UpdateApplicationLibraryDeployment",
-                          deploymentId: selected,
-                          entity: { registry_credentials: value },
-                        })
-                      }
-                      save={saveSecrets ? saveApplicationSecrets : undefined}
-                    />
-                    <section className="application-library-placement">
-                      <h3>Размещение</h3>
-                      <p className="muted">
-                        Серверы для экземпляров этой библиотеки
-                      </p>
-                      {availablePlacementHosts.length === 0 && (
-                        <p>Нет серверов с выбранной средой контейнеризации.</p>
-                      )}
-                      {availablePlacementHosts.map((host) => (
-                        <label className="application-placement" key={host}>
-                          <input
-                            type="checkbox"
-                            checked={Object.hasOwn(
-                              placements[host] ?? {},
-                              selected,
-                            )}
-                            disabled={busy}
-                            onChange={() =>
-                              void send({
-                                operation: Object.hasOwn(
-                                  placements[host] ?? {},
-                                  selected,
-                                )
-                                  ? "RemoveApplicationLibraryPlacement"
-                                  : "SetApplicationLibraryPlacement",
-                                deploymentId: selected,
-                                hostId: host,
-                                ...(Object.hasOwn(
-                                  placements[host] ?? {},
-                                  selected,
-                                )
-                                  ? {}
-                                  : { placement: {} }),
-                              })
-                            }
-                          /
 @@END

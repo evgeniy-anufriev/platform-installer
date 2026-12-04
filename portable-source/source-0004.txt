@@ -1,3 +1,2379 @@
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/frontend.go","mode":420,"size":28164,"sha256":"9598c7f21779e2332db788a9e09f3b4856d563ab5fc2c93bf7035743b9d7befa","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":28164}
+//go:build windows
+// +build windows
+
+package windows
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net"
+	"net/url"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"text/template"
+	"time"
+	"unsafe"
+
+	"github.com/bep/debounce"
+	"github.com/wailsapp/go-webview2/pkg/edge"
+	"github.com/wailsapp/wails/v2/internal/binding"
+	"github.com/wailsapp/wails/v2/internal/frontend"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/win32"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc/w32"
+	"github.com/wailsapp/wails/v2/internal/frontend/originvalidator"
+	wailsruntime "github.com/wailsapp/wails/v2/internal/frontend/runtime"
+	"github.com/wailsapp/wails/v2/internal/logger"
+	w32consts "github.com/wailsapp/wails/v2/internal/platform/win32"
+	"github.com/wailsapp/wails/v2/internal/system/operatingsystem"
+	"github.com/wailsapp/wails/v2/pkg/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/assetserver/webview"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	w "golang.org/x/sys/windows"
+)
+
+const startURL = "http://wails.localhost/"
+
+var secondInstanceBuffer = make(chan options.SecondInstanceData, 1)
+
+type Screen = frontend.Screen
+
+type Frontend struct {
+
+	// Context
+	ctx context.Context
+
+	frontendOptions *options.App
+	logger          *logger.Logger
+	chromium        *edge.Chromium
+	debug           bool
+	devtoolsEnabled bool
+
+	// Assets
+	assets   *assetserver.AssetServer
+	startURL *url.URL
+
+	// main window handle
+	mainWindow *Window
+	bindings   *binding.Bindings
+	dispatcher frontend.Dispatcher
+
+	hasStarted bool
+
+	originValidator *originvalidator.OriginValidator
+
+	// Windows build number
+	versionInfo     *operatingsystem.WindowsVersionInfo
+	resizeDebouncer func(f func())
+
+	// Pending JS callbacks are batched to avoid saturating WebView2's
+	// ExecuteScript queue under heavy concurrent Go->JS call load.
+	callbackMu      sync.Mutex
+	pendingCallbacks []string
+	drainScheduled  bool
+}
+
+func NewFrontend(ctx context.Context, appoptions *options.App, myLogger *logger.Logger, appBindings *binding.Bindings, dispatcher frontend.Dispatcher) *Frontend {
+
+	// Get Windows build number
+	versionInfo, _ := operatingsystem.GetWindowsVersionInfo()
+
+	// Apply DLL search path settings if specified
+	if appoptions.Windows != nil && appoptions.Windows.DLLSearchPaths != 0 {
+		w.SetDefaultDllDirectories(appoptions.Windows.DLLSearchPaths)
+	}
+	// Now initialize packages that load DLLs
+	w32.Init()
+	w32consts.Init()
+	result := &Frontend{
+		frontendOptions: appoptions,
+		logger:          myLogger,
+		bindings:        appBindings,
+		dispatcher:      dispatcher,
+		ctx:             ctx,
+		versionInfo:     versionInfo,
+	}
+
+	if appoptions.Windows != nil {
+		if appoptions.Windows.ResizeDebounceMS > 0 {
+			result.resizeDebouncer = debounce.New(time.Duration(appoptions.Windows.ResizeDebounceMS) * time.Millisecond)
+		}
+	}
+
+	// We currently can't use wails://wails/ as other platforms do, therefore we map the assets sever onto the following url.
+	result.startURL, _ = url.Parse(startURL)
+	result.originValidator = originvalidator.NewOriginValidator(result.startURL, appoptions.BindingsAllowedOrigins)
+
+	if _starturl, _ := ctx.Value("starturl").(*url.URL); _starturl != nil {
+		result.startURL = _starturl
+		result.originValidator = originvalidator.NewOriginValidator(result.startURL, appoptions.BindingsAllowedOrigins)
+		return result
+	}
+
+	if port, _ := ctx.Value("assetserverport").(string); port != "" {
+		result.startURL.Host = net.JoinHostPort(result.startURL.Host, port)
+		result.originValidator = originvalidator.NewOriginValidator(result.startURL, appoptions.BindingsAllowedOrigins)
+	}
+
+	var bindings string
+	var err error
+	if _obfuscated, _ := ctx.Value("obfuscated").(bool); !_obfuscated {
+		bindings, err = appBindings.ToJSON()
+		if err != nil {
+			log.Fatal(err)
+		}
+	} else {
+		appBindings.DB().UpdateObfuscatedCallMap()
+	}
+
+	assets, err := assetserver.NewAssetServerMainPage(bindings, appoptions, ctx.Value("assetdir") != nil, myLogger, wailsruntime.RuntimeAssetsBundle)
+	if err != nil {
+		log.Fatal(err)
+	}
+	result.assets = assets
+
+	go result.startSecondInstanceProcessor()
+
+	return result
+}
+
+func (f *Frontend) WindowReload() {
+	f.ExecJS("runtime.WindowReload();")
+}
+
+func (f *Frontend) WindowSetSystemDefaultTheme() {
+	f.mainWindow.SetTheme(windows.SystemDefault)
+}
+
+func (f *Frontend) WindowSetLightTheme() {
+	f.mainWindow.SetTheme(windows.Light)
+}
+
+func (f *Frontend) WindowSetDarkTheme() {
+	f.mainWindow.SetTheme(windows.Dark)
+}
+
+func (f *Frontend) Run(ctx context.Context) error {
+	f.ctx = ctx
+
+	f.chromium = edge.NewChromium()
+
+	if f.frontendOptions.SingleInstanceLock != nil {
+		SetupSingleInstance(f.frontendOptions.SingleInstanceLock.UniqueId)
+	}
+
+	mainWindow := NewWindow(nil, f.frontendOptions, f.versionInfo, f.chromium)
+	f.mainWindow = mainWindow
+
+	var _debug = ctx.Value("debug")
+	var _devtoolsEnabled = ctx.Value("devtoolsEnabled")
+
+	if _debug != nil {
+		f.debug = _debug.(bool)
+	}
+	if _devtoolsEnabled != nil {
+		f.devtoolsEnabled = _devtoolsEnabled.(bool)
+	}
+
+	f.WindowCenter()
+	f.setupChromium()
+
+	mainWindow.OnSize().Bind(func(arg *winc.Event) {
+		if f.frontendOptions.Frameless {
+			// If the window is frameless and we are minimizing, then we need to suppress the Resize on the
+			// WebView2. If we don't do this, restoring does not work as expected and first restores with some wrong
+			// size during the restore animation and only fully renders when the animation is done. This highly
+			// depends on the content in the WebView, see https://github.com/wailsapp/wails/issues/1319
+			event, _ := arg.Data.(*winc.SizeEventData)
+			if event != nil && event.Type == w32.SIZE_MINIMIZED {
+				// Set minimizing flag to prevent unnecessary redraws during minimize/restore for frameless windows
+				// 设置最小化标志以防止无边框窗口在最小化/恢复过程中的不必要重绘
+				// This fixes window flickering when minimizing/restoring frameless windows
+				// 这修复了无边框窗口在最小化/恢复时的闪烁问题
+				// Reference: https://github.com/wailsapp/wails/issues/3951
+				f.mainWindow.isMinimizing = true
+				return
+			}
+		}
+
+		// Clear minimizing flag for all non-minimize size events
+		// 对于所有非最小化的尺寸变化事件,清除最小化标志
+		// Reference: https://github.com/wailsapp/wails/issues/3951
+		f.mainWindow.isMinimizing = false
+
+		if f.resizeDebouncer != nil {
+			f.resizeDebouncer(func() {
+				f.mainWindow.Invoke(func() {
+					f.chromium.Resize()
+				})
+			})
+		} else {
+			f.chromium.Resize()
+		}
+	})
+
+	mainWindow.OnClose().Bind(func(arg *winc.Event) {
+		if f.frontendOptions.HideWindowOnClose {
+			f.WindowHide()
+		} else {
+			f.Quit()
+		}
+	})
+
+	go func() {
+		if f.frontendOptions.OnStartup != nil {
+			f.frontendOptions.OnStartup(f.ctx)
+		}
+	}()
+	mainWindow.UpdateTheme()
+	return nil
+}
+
+func (f *Frontend) WindowClose() {
+	if f.mainWindow != nil {
+		f.mainWindow.Close()
+	}
+}
+
+func (f *Frontend) RunMainLoop() {
+	_ = winc.RunMainLoop()
+}
+
+func (f *Frontend) WindowCenter() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.Center()
+}
+
+func (f *Frontend) WindowSetAlwaysOnTop(b bool) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.SetAlwaysOnTop(b)
+}
+
+func (f *Frontend) WindowSetPosition(x, y int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.SetPos(x, y)
+}
+func (f *Frontend) WindowGetPosition() (int, int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	return f.mainWindow.Pos()
+}
+
+func (f *Frontend) WindowSetSize(width, height int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.SetSize(width, height)
+}
+
+func (f *Frontend) WindowGetSize() (int, int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	return f.mainWindow.Size()
+}
+
+func (f *Frontend) WindowSetTitle(title string) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.SetText(title)
+}
+
+func (f *Frontend) WindowFullscreen() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if f.frontendOptions.Frameless && f.frontendOptions.DisableResize == false {
+		f.ExecJS("window.wails.flags.enableResize = false;")
+	}
+	f.mainWindow.Fullscreen()
+}
+
+func (f *Frontend) WindowReloadApp() {
+	f.ExecJS(fmt.Sprintf("window.location.href = '%s';", f.startURL))
+}
+
+func (f *Frontend) WindowUnfullscreen() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if f.frontendOptions.Frameless && f.frontendOptions.DisableResize == false {
+		f.ExecJS("window.wails.flags.enableResize = true;")
+	}
+	f.mainWindow.UnFullscreen()
+}
+
+func (f *Frontend) WindowShow() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.ShowWindow()
+}
+
+func (f *Frontend) WindowHide() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.Hide()
+}
+
+func (f *Frontend) WindowMaximise() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if f.hasStarted {
+		if !f.frontendOptions.DisableResize {
+			f.mainWindow.Maximise()
+		}
+	} else {
+		f.frontendOptions.WindowStartState = options.Maximised
+	}
+}
+
+func (f *Frontend) WindowToggleMaximise() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if !f.hasStarted {
+		return
+	}
+	if f.mainWindow.IsMaximised() {
+		f.WindowUnmaximise()
+	} else {
+		f.WindowMaximise()
+	}
+}
+
+func (f *Frontend) WindowUnmaximise() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if f.mainWindow.Form.IsFullScreen() {
+		return
+	}
+	f.mainWindow.Restore()
+}
+
+func (f *Frontend) WindowMinimise() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if f.hasStarted {
+		f.mainWindow.Minimise()
+	} else {
+		f.frontendOptions.WindowStartState = options.Minimised
+	}
+}
+
+func (f *Frontend) WindowUnminimise() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if f.mainWindow.Form.IsFullScreen() {
+		return
+	}
+	f.mainWindow.Restore()
+}
+
+func (f *Frontend) WindowSetMinSize(width int, height int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.SetMinSize(width, height)
+}
+func (f *Frontend) WindowSetMaxSize(width int, height int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f.mainWindow.SetMaxSize(width, height)
+}
+
+func (f *Frontend) WindowSetBackgroundColour(col *options.RGBA) {
+	if col == nil {
+		return
+	}
+
+	f.mainWindow.Invoke(func() {
+		win32.SetBackgroundColour(f.mainWindow.Handle(), col.R, col.G, col.B)
+
+		controller := f.chromium.GetController()
+		controller2 := controller.GetICoreWebView2Controller2()
+
+		backgroundCol := edge.COREWEBVIEW2_COLOR{
+			A: col.A,
+			R: col.R,
+			G: col.G,
+			B: col.B,
+		}
+
+		// WebView2 only has 0 and 255 as valid values.
+		if backgroundCol.A > 0 && backgroundCol.A < 255 {
+			backgroundCol.A = 255
+		}
+
+		if f.frontendOptions.Windows != nil && f.frontendOptions.Windows.WebviewIsTransparent {
+			backgroundCol.A = 0
+		}
+
+		err := controller2.PutDefaultBackgroundColor(backgroundCol)
+		if err != nil {
+			log.Fatal(err)
+		}
+	})
+
+}
+
+func (f *Frontend) ScreenGetAll() ([]Screen, error) {
+	var wg sync.WaitGroup
+	wg.Add(1)
+	screens := []Screen{}
+	err := error(nil)
+	f.mainWindow.Invoke(func() {
+		screens, err = GetAllScreens(f.mainWindow.Handle())
+		wg.Done()
+
+	})
+	wg.Wait()
+	return screens, err
+}
+
+func (f *Frontend) Show() {
+	f.mainWindow.Show()
+}
+
+func (f *Frontend) Hide() {
+	f.mainWindow.Hide()
+}
+
+func (f *Frontend) WindowIsMaximised() bool {
+	return f.mainWindow.IsMaximised()
+}
+
+func (f *Frontend) WindowIsMinimised() bool {
+	return f.mainWindow.IsMinimised()
+}
+
+func (f *Frontend) WindowIsNormal() bool {
+	return f.mainWindow.IsNormal()
+}
+
+func (f *Frontend) WindowIsFullscreen() bool {
+	return f.mainWindow.IsFullScreen()
+}
+
+func (f *Frontend) Quit() {
+	if f.frontendOptions.OnBeforeClose != nil && f.frontendOptions.OnBeforeClose(f.ctx) {
+		return
+	}
+	// Exit must be called on the Main-Thread. It calls PostQuitMessage which sends the WM_QUIT message to the thread's
+	// message queue and our message queue runs on the Main-Thread.
+	f.mainWindow.Invoke(winc.Exit)
+}
+
+func (f *Frontend) WindowPrint() {
+	f.ExecJS("window.print();")
+}
+
+func (f *Frontend) setupChromium() {
+	chromium := f.chromium
+
+	disableFeatues := []string{}
+	if !f.frontendOptions.EnableFraudulentWebsiteDetection {
+		disableFeatues = append(disableFeatues, "msSmartScreenProtection")
+	}
+
+	if opts := f.frontendOptions.Windows; opts != nil {
+		chromium.DataPath = opts.WebviewUserDataPath
+		chromium.BrowserPath = opts.WebviewBrowserPath
+
+		if opts.WebviewGpuIsDisabled {
+			chromium.AdditionalBrowserArgs = append(chromium.AdditionalBrowserArgs, "--disable-gpu")
+		}
+		if opts.WebviewDisableRendererCodeIntegrity {
+			disableFeatues = append(disableFeatues, "RendererCodeIntegrity")
+		}
+	}
+
+	if len(disableFeatues) > 0 {
+		arg := fmt.Sprintf("--disable-features=%s", strings.Join(disableFeatues, ","))
+		chromium.AdditionalBrowserArgs = append(chromium.AdditionalBrowserArgs, arg)
+	}
+
+	if f.frontendOptions.DragAndDrop != nil && f.frontendOptions.DragAndDrop.DisableWebViewDrop {
+		if err := chromium.AllowExternalDrag(false); err != nil {
+			f.logger.Warning("WebView failed to set AllowExternalDrag to false!")
+		}
+	}
+
+	chromium.MessageCallback = f.processMessage
+	chromium.MessageWithAdditionalObjectsCallback = f.processMessageWithAdditionalObjects
+	chromium.WebResourceRequestedCallback = f.processRequest
+	chromium.NavigationCompletedCallback = f.navigationCompleted
+	chromium.AcceleratorKeyCallback = func(vkey uint) bool {
+		if vkey == w32.VK_F12 && f.devtoolsEnabled {
+			var keyState [256]byte
+			if w32.GetKeyboardState(keyState[:]) {
+				// Check if CTRL is pressed
+				if keyState[w32.VK_CONTROL]&0x80 != 0 && keyState[w32.VK_SHIFT]&0x80 != 0 {
+					chromium.OpenDevToolsWindow()
+					return true
+				}
+			} else {
+				f.logger.Error("Call to GetKeyboardState failed")
+			}
+		}
+		w32.PostMessage(f.mainWindow.Handle(), w32.WM_KEYDOWN, uintptr(vkey), 0)
+		return false
+	}
+	chromium.ProcessFailedCallback = func(sender *edge.ICoreWebView2, args *edge.ICoreWebView2ProcessFailedEventArgs) {
+		kind, err := args.GetProcessFailedKind()
+		if err != nil {
+			f.logger.Error("GetProcessFailedKind: %s", err)
+			return
+		}
+
+		f.logger.Error("WebVie2wProcess failed with kind %d", kind)
+		switch kind {
+		case edge.COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED:
+			// => The app has to recreate a new WebView to recover from this failure.
+			messages := windows.DefaultMessages()
+			if f.frontendOptions.Windows != nil && f.frontendOptions.Windows.Messages != nil {
+				messages = f.frontendOptions.Windows.Messages
+			}
+			winc.Errorf(f.mainWindow, "%s", messages.WebView2ProcessCrash)
+			os.Exit(-1)
+		case edge.COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+			edge.COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED:
+			// => A new render process is created automatically and navigated to an error page.
+			// => Make sure that the error page is shown.
+			if !f.hasStarted {
+				// NavgiationCompleted didn't come in, make sure the chromium is shown
+				chromium.Show()
+			}
+			if !f.mainWindow.hasBeenShown {
+				// The window has never been shown, make sure to show it
+				f.ShowWindow()
+			}
+		}
+	}
+
+	chromium.Embed(f.mainWindow.Handle())
+
+	if chromium.HasCapability(edge.SwipeNavigation) {
+		swipeGesturesEnabled := f.frontendOptions.Windows != nil && f.frontendOptions.Windows.EnableSwipeGestures
+		err := chromium.PutIsSwipeNavigationEnabled(swipeGesturesEnabled)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	chromium.Resize()
+	settings, err := chromium.GetSettings()
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = settings.PutAreDefaultContextMenusEnabled(f.debug || f.frontendOptions.EnableDefaultContextMenu)
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = settings.PutAreDevToolsEnabled(f.devtoolsEnabled)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if opts := f.frontendOptions.Windows; opts != nil {
+		if opts.ZoomFactor > 0.0 {
+			chromium.PutZoomFactor(opts.ZoomFactor)
+		}
+		err = settings.PutIsZoomControlEnabled(opts.IsZoomControlEnabled)
+		if err != nil {
+			log.Fatal(err)
+		}
+		err = settings.PutIsPinchZoomEnabled(!opts.DisablePinchZoom)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	err = settings.PutIsStatusBarEnabled(false)
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = settings.PutAreBrowserAcceleratorKeysEnabled(false)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if f.debug && f.frontendOptions.Debug.OpenInspectorOnStartup {
+		chromium.OpenDevToolsWindow()
+	}
+
+	// Setup focus event handler
+	onFocus := f.mainWindow.OnSetFocus()
+	onFocus.Bind(f.onFocus)
+
+	// Set background colour
+	f.WindowSetBackgroundColour(f.frontendOptions.BackgroundColour)
+
+	chromium.SetGlobalPermission(edge.CoreWebView2PermissionStateAllow)
+	chromium.AddWebResourceRequestedFilter("*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+	chromium.Navigate(f.startURL.String())
+}
+
+type EventNotify struct {
+	Name string        `json:"name"`
+	Data []interface{} `json:"data"`
+}
+
+func (f *Frontend) Notify(name string, data ...interface{}) {
+	notification := EventNotify{
+		Name: name,
+		Data: data,
+	}
+	payload, err := json.Marshal(notification)
+	if err != nil {
+		f.logger.Error("%s", err.Error())
+		return
+	}
+	f.ExecJS(`window.wails.EventsNotify('` + template.JSEscapeString(string(payload)) + `');`)
+}
+
+func (f *Frontend) processRequest(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
+	// Setting the UserAgent on the CoreWebView2Settings clears the whole default UserAgent of the Edge browser, but
+	// we want to just append our ApplicationIdentifier. So we adjust the UserAgent for every request.
+	if reqHeaders, err := req.GetHeaders(); err == nil {
+		useragent, _ := reqHeaders.GetHeader(assetserver.HeaderUserAgent)
+		useragent = strings.Join([]string{useragent, assetserver.WailsUserAgentValue}, " ")
+		reqHeaders.SetHeader(assetserver.HeaderUserAgent, useragent)
+		reqHeaders.Release()
+	}
+
+	if f.assets == nil {
+		// We are using the devServer let the WebView2 handle the request with its default handler
+		return
+	}
+
+	//Get the request
+	uri, _ := req.GetUri()
+	reqUri, err := url.ParseRequestURI(uri)
+	if err != nil {
+		f.logger.Error("Unable to parse equest uri %s: %s", uri, err)
+		return
+	}
+
+	if reqUri.Scheme != f.startURL.Scheme {
+		// Let the WebView2 handle the request with its default handler
+		return
+	} else if reqUri.Host != f.startURL.Host {
+		// Let the WebView2 handle the request with its default handler
+		return
+	}
+
+	webviewRequest, err := webview.NewRequest(
+		f.chromium.Environment(),
+		args,
+		func(fn func()) {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			if f.mainWindow.InvokeRequired() {
+				var wg sync.WaitGroup
+				wg.Add(1)
+				f.mainWindow.Invoke(func() {
+					fn()
+					wg.Done()
+				})
+				wg.Wait()
+			} else {
+				fn()
+			}
+		})
+
+	if err != nil {
+		f.logger.Error("%s: NewRequest failed: %s", uri, err)
+		return
+	}
+
+	f.assets.ServeWebViewRequest(webviewRequest)
+}
+
+var edgeMap = map[string]uintptr{
+	"n-resize":  w32.HTTOP,
+	"ne-resize": w32.HTTOPRIGHT,
+	"e-resize":  w32.HTRIGHT,
+	"se-resize": w32.HTBOTTOMRIGHT,
+	"s-resize":  w32.HTBOTTOM,
+	"sw-resize": w32.HTBOTTOMLEFT,
+	"w-resize":  w32.HTLEFT,
+	"nw-resize": w32.HTTOPLEFT,
+}
+
+func (f *Frontend) processMessage(message string, sender *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+	topSource, err := sender.GetSource()
+	if err != nil {
+		f.logger.Error("Unable to get source from sender: %s", err.Error())
+		return
+	}
+
+	senderSource, err := args.GetSource()
+	if err != nil {
+		f.logger.Error("Unable to get source from args: %s", err.Error())
+		return
+	}
+
+	// verify both topSource and sender are allowed origins
+	if !f.validBindingOrigin(topSource) || !f.validBindingOrigin(senderSource) {
+		return
+	}
+
+	if message == "drag" {
+		if !f.mainWindow.IsFullScreen() {
+			err := f.startDrag()
+			if err != nil {
+				f.logger.Error("%s", err.Error())
+			}
+		}
+		return
+	}
+
+	if message == "runtime:ready" {
+		cmd := fmt.Sprintf(
+			"window.wails.setCSSDragProperties('%s', '%s');\n"+
+				"window.wails.setCSSDropProperties('%s', '%s');",
+			f.frontendOptions.CSSDragProperty,
+			f.frontendOptions.CSSDragValue,
+			f.frontendOptions.DragAndDrop.CSSDropProperty,
+			f.frontendOptions.DragAndDrop.CSSDropValue,
+		)
+
+		f.ExecJS(cmd)
+		return
+	}
+
+	if strings.HasPrefix(message, "resize:") {
+		if !f.mainWindow.IsFullScreen() {
+			sl := strings.Split(message, ":")
+			if len(sl) != 2 {
+				f.logger.Info("Unknown message returned from dispatcher: %+v", message)
+				return
+			}
+			edge := edgeMap[sl[1]]
+			err := f.startResize(edge)
+			if err != nil {
+				f.logger.Error("%s", err.Error())
+			}
+		}
+		return
+	}
+
+	go f.dispatchMessage(message)
+}
+
+func (f *Frontend) processMessageWithAdditionalObjects(message string, sender *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+	topSource, err := sender.GetSource()
+	if err != nil {
+		f.logger.Error("Unable to get source from sender: %s", err.Error())
+		return
+	}
+
+	senderSource, err := args.GetSource()
+	if err != nil {
+		f.logger.Error("Unable to get source from args: %s", err.Error())
+		return
+	}
+
+	// verify both topSource and sender are allowed origins
+	if !f.validBindingOrigin(topSource) || !f.validBindingOrigin(senderSource) {
+		return
+	}
+
+	if strings.HasPrefix(message, "file:drop") {
+		if !f.frontendOptions.DragAndDrop.EnableFileDrop {
+			return
+		}
+		objs, err := args.GetAdditionalObjects()
+		if err != nil {
+			f.logger.Error("%s", err.Error())
+			return
+		}
+
+		defer objs.Release()
+
+		count, err := objs.GetCount()
+		if err != nil {
+			f.logger.Error("%s", err.Error())
+			return
+		}
+
+		files := make([]string, count)
+		for i := uint32(0); i < count; i++ {
+			_file, err := objs.GetValueAtIndex(i)
+			if err != nil {
+				f.logger.Error("cannot get value at %d : %s", i, err.Error())
+				return
+			}
+
+			if _file == nil {
+				f.logger.Warning("object at %d is not a file", i)
+				continue
+			}
+
+			file := (*edge.ICoreWebView2File)(unsafe.Pointer(_file))
+			defer file.Release()
+
+			filepath, err := file.GetPath()
+			if err != nil {
+				f.logger.Error("cannot get path for object at %d : %s", i, err.Error())
+				return
+			}
+
+			files[i] = filepath
+		}
+
+		var (
+			x = "0"
+			y = "0"
+		)
+		coords := strings.SplitN(message[10:], ":", 2)
+		if len(coords) == 2 {
+			x = coords[0]
+			y = coords[1]
+		}
+
+		go f.dispatchMessage(fmt.Sprintf("DD:%s:%s:%s", x, y, strings.Join(files, "\n")))
+		return
+	}
+}
+
+func (f *Frontend) validBindingOrigin(source string) bool {
+	origin, err := f.originValidator.GetOriginFromURL(source)
+	if err != nil {
+		f.logger.Error("Error parsing source URL %s: %v", source, err.Error())
+		return false
+	}
+	allowed := f.originValidator.IsOriginAllowed(origin)
+	if !allowed {
+		f.logger.Error("Blocked request from unauthorized origin: %s", origin)
+		return false
+	}
+	return true
+}
+
+func (f *Frontend) dispatchMessage(message string) {
+	result, err := f.dispatcher.ProcessMessage(message, f)
+	if err != nil {
+		f.logger.Error("%s", err.Error())
+		f.Callback(result)
+		return
+	}
+	if result == "" {
+		return
+	}
+
+	switch result[0] {
+	case 'c':
+		// Callback from a method call
+		f.Callback(result[1:])
+	default:
+		f.logger.Info("Unknown message returned from dispatcher: %+v", result)
+	}
+}
+
+func (f *Frontend) Callback(message string) {
+	escaped, err := json.Marshal(message)
+	if err != nil {
+		panic(err)
+	}
+	script := `window.wails.Callback(` + string(escaped) + `);`
+
+	f.callbackMu.Lock()
+	f.pendingCallbacks = append(f.pendingCallbacks, script)
+	shouldSchedule := !f.drainScheduled
+	if shouldSchedule {
+		f.drainScheduled = true
+	}
+	f.callbackMu.Unlock()
+
+	if shouldSchedule {
+		if !f.mainWindow.Invoke(f.drainCallbacks) {
+			// PostMessage failed (queue full or HWND invalid). Reset the flag so the
+			// next incoming callback can try to schedule a fresh drain.
+			f.callbackMu.Lock()
+			f.drainScheduled = false
+			f.callbackMu.Unlock()
+			f.logger.Warning("Invoke: PostMessage failed -- pending WebView2 callbacks may be delayed")
+		}
+	}
+}
+
+// drainCallbacks is called on the UI thread by the Invoke mechanism.
+// It flushes all accumulated callbacks in a single ExecuteScript call,
+// preventing WebView2 queue saturation under high concurrent load.
+func (f *Frontend) drainCallbacks() {
+	f.callbackMu.Lock()
+	scripts := f.pendingCallbacks
+	f.pendingCallbacks = nil
+	f.drainScheduled = false // allow re-scheduling before we release the lock
+	f.callbackMu.Unlock()
+
+	if len(scripts) == 0 {
+		return
+	}
+
+	totalLen := 0
+	for _, s := range scripts {
+		totalLen += len(s)
+	}
+	var sb strings.Builder
+	sb.Grow(totalLen)
+	for _, s := range scripts {
+		sb.WriteString(s)
+	}
+	f.chromium.Eval(sb.String())
+}
+
+func (f *Frontend) startDrag() error {
+	if !w32.ReleaseCapture() {
+		return fmt.Errorf("unable to release mouse capture")
+	}
+	// Use PostMessage because we don't want to block the caller until dragging has been finished.
+	w32.PostMessage(f.mainWindow.Handle(), w32.WM_NCLBUTTONDOWN, w32.HTCAPTION, 0)
+	return nil
+}
+
+func (f *Frontend) startResize(border uintptr) error {
+	if !w32.ReleaseCapture() {
+		return fmt.Errorf("unable to release mouse capture")
+	}
+	// Use PostMessage because we don't want to block the caller until resizing has been finished.
+	w32.PostMessage(f.mainWindow.Handle(), w32.WM_NCLBUTTONDOWN, border, 0)
+	return nil
+}
+
+func (f *Frontend) ExecJS(js string) {
+	f.mainWindow.Invoke(func() {
+		f.chromium.Eval(js)
+	})
+}
+
+func (f *Frontend) navigationCompleted(sender *edge.ICoreWebView2, args *edge.ICoreWebView2NavigationCompletedEventArgs) {
+	if f.frontendOptions.OnDomReady != nil {
+		go f.frontendOptions.OnDomReady(f.ctx)
+	}
+
+	if f.frontendOptions.Frameless && f.frontendOptions.DisableResize == false {
+		f.ExecJS("window.wails.flags.enableResize = true;")
+	}
+
+	if f.frontendOptions.DragAndDrop != nil && f.frontendOptions.DragAndDrop.EnableFileDrop {
+		f.ExecJS("window.wails.flags.enableWailsDragAndDrop = true;")
+	}
+
+	if f.hasStarted {
+		return
+	}
+	f.hasStarted = true
+
+	// Hack to make it visible: https://github.com/MicrosoftEdge/WebView2Feedback/issues/1077#issuecomment-825375026
+	err := f.chromium.Hide()
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = f.chromium.Show()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if f.frontendOptions.StartHidden {
+		return
+	}
+
+	switch f.frontendOptions.WindowStartState {
+	case options.Maximised:
+		if !f.frontendOptions.DisableResize {
+			win32.ShowWindowMaximised(f.mainWindow.Handle())
+		} else {
+			win32.ShowWindow(f.mainWindow.Handle())
+		}
+	case options.Minimised:
+		win32.ShowWindowMinimised(f.mainWindow.Handle())
+	case options.Fullscreen:
+		f.mainWindow.Fullscreen()
+		win32.ShowWindow(f.mainWindow.Handle())
+	default:
+		if f.frontendOptions.Fullscreen {
+			f.mainWindow.Fullscreen()
+		}
+		win32.ShowWindow(f.mainWindow.Handle())
+	}
+
+	f.mainWindow.hasBeenShown = true
+
+}
+
+func (f *Frontend) ShowWindow() {
+	f.mainWindow.Invoke(func() {
+		if !f.mainWindow.hasBeenShown {
+			f.mainWindow.hasBeenShown = true
+			switch f.frontendOptions.WindowStartState {
+			case options.Maximised:
+				if !f.frontendOptions.DisableResize {
+					win32.ShowWindowMaximised(f.mainWindow.Handle())
+				} else {
+					win32.ShowWindow(f.mainWindow.Handle())
+				}
+			case options.Minimised:
+				win32.RestoreWindow(f.mainWindow.Handle())
+			case options.Fullscreen:
+				f.mainWindow.Fullscreen()
+				win32.ShowWindow(f.mainWindow.Handle())
+			default:
+				if f.frontendOptions.Fullscreen {
+					f.mainWindow.Fullscreen()
+				}
+				win32.ShowWindow(f.mainWindow.Handle())
+			}
+		} else {
+			if win32.IsWindowMinimised(f.mainWindow.Handle()) {
+				win32.RestoreWindow(f.mainWindow.Handle())
+			} else {
+				win32.ShowWindow(f.mainWindow.Handle())
+			}
+		}
+		w32.SetForegroundWindow(f.mainWindow.Handle())
+		w32.SetFocus(f.mainWindow.Handle())
+	})
+
+}
+
+func (f *Frontend) onFocus(arg *winc.Event) {
+	f.chromium.Focus()
+}
+
+func (f *Frontend) startSecondInstanceProcessor() {
+	for secondInstanceData := range secondInstanceBuffer {
+		if f.frontendOptions.SingleInstanceLock != nil &&
+			f.frontendOptions.SingleInstanceLock.OnSecondInstanceLaunch != nil {
+			f.frontendOptions.SingleInstanceLock.OnSecondInstanceLaunch(secondInstanceData)
+		}
+	}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/keys.go","mode":420,"size":4797,"sha256":"d122781f62b0b8894780e4970b70bf9e418d8ae3938c08be087654632acaf914","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4797}
+//go:build windows
+// +build windows
+
+package windows
+
+import (
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc"
+	"github.com/wailsapp/wails/v2/pkg/menu/keys"
+	"strings"
+)
+
+var ModifierMap = map[keys.Modifier]winc.Modifiers{
+	keys.ShiftKey:       winc.ModShift,
+	keys.ControlKey:     winc.ModControl,
+	keys.OptionOrAltKey: winc.ModAlt,
+	keys.CmdOrCtrlKey:   winc.ModControl,
+}
+
+func acceleratorToWincShortcut(accelerator *keys.Accelerator) winc.Shortcut {
+
+	if accelerator == nil {
+		return winc.NoShortcut
+	}
+	inKey := strings.ToUpper(accelerator.Key)
+	key, exists := keyMap[inKey]
+	if !exists {
+		return winc.NoShortcut
+	}
+	var modifiers winc.Modifiers
+	if _, exists := shiftMap[inKey]; exists {
+		modifiers = winc.ModShift
+	}
+	for _, mod := range accelerator.Modifiers {
+		modifiers |= ModifierMap[mod]
+	}
+	return winc.Shortcut{
+		Modifiers: modifiers,
+		Key:       key,
+	}
+}
+
+var shiftMap = map[string]struct{}{
+	"~":    {},
+	")":    {},
+	"!":    {},
+	"@":    {},
+	"#":    {},
+	"$":    {},
+	"%":    {},
+	"^":    {},
+	"&":    {},
+	"*":    {},
+	"(":    {},
+	"_":    {},
+	"PLUS": {},
+	"<":    {},
+	">":    {},
+	"?":    {},
+	":":    {},
+	`"`:    {},
+	"{":    {},
+	"}":    {},
+	"|":    {},
+}
+
+var keyMap = map[string]winc.Key{
+	"0":   winc.Key0,
+	"1":   winc.Key1,
+	"2":   winc.Key2,
+	"3":   winc.Key3,
+	"4":   winc.Key4,
+	"5":   winc.Key5,
+	"6":   winc.Key6,
+	"7":   winc.Key7,
+	"8":   winc.Key8,
+	"9":   winc.Key9,
+	"A":   winc.KeyA,
+	"B":   winc.KeyB,
+	"C":   winc.KeyC,
+	"D":   winc.KeyD,
+	"E":   winc.KeyE,
+	"F":   winc.KeyF,
+	"G":   winc.KeyG,
+	"H":   winc.KeyH,
+	"I":   winc.KeyI,
+	"J":   winc.KeyJ,
+	"K":   winc.KeyK,
+	"L":   winc.KeyL,
+	"M":   winc.KeyM,
+	"N":   winc.KeyN,
+	"O":   winc.KeyO,
+	"P":   winc.KeyP,
+	"Q":   winc.KeyQ,
+	"R":   winc.KeyR,
+	"S":   winc.KeyS,
+	"T":   winc.KeyT,
+	"U":   winc.KeyU,
+	"V":   winc.KeyV,
+	"W":   winc.KeyW,
+	"X":   winc.KeyX,
+	"Y":   winc.KeyY,
+	"Z":   winc.KeyZ,
+	"F1":  winc.KeyF1,
+	"F2":  winc.KeyF2,
+	"F3":  winc.KeyF3,
+	"F4":  winc.KeyF4,
+	"F5":  winc.KeyF5,
+	"F6":  winc.KeyF6,
+	"F7":  winc.KeyF7,
+	"F8":  winc.KeyF8,
+	"F9":  winc.KeyF9,
+	"F10": winc.KeyF10,
+	"F11": winc.KeyF11,
+	"F12": winc.KeyF12,
+	"F13": winc.KeyF13,
+	"F14": winc.KeyF14,
+	"F15": winc.KeyF15,
+	"F16": winc.KeyF16,
+	"F17": winc.KeyF17,
+	"F18": winc.KeyF18,
+	"F19": winc.KeyF19,
+	"F20": winc.KeyF20,
+	"F21": winc.KeyF21,
+	"F22": winc.KeyF22,
+	"F23": winc.KeyF23,
+	"F24": winc.KeyF24,
+
+	"`": winc.KeyOEM3,
+	",": winc.KeyOEMComma,
+	".": winc.KeyOEMPeriod,
+	"/": winc.KeyOEM2,
+	";": winc.KeyOEM1,
+	"'": winc.KeyOEM7,
+	"[": winc.KeyOEM4,
+	"]": winc.KeyOEM6,
+	`\`: winc.KeyOEM5,
+
+	"~":    winc.KeyOEM3, //
+	")":    winc.Key0,
+	"!":    winc.Key1,
+	"@":    winc.Key2,
+	"#":    winc.Key3,
+	"$":    winc.Key4,
+	"%":    winc.Key5,
+	"^":    winc.Key6,
+	"&":    winc.Key7,
+	"*":    winc.Key8,
+	"(":    winc.Key9,
+	"_":    winc.KeyOEMMinus,
+	"PLUS": winc.KeyOEMPlus,
+	"<":    winc.KeyOEMComma,
+	">":    winc.KeyOEMPeriod,
+	"?":    winc.KeyOEM2,
+	":":    winc.KeyOEM1,
+	`"`:    winc.KeyOEM7,
+	"{":    winc.KeyOEM4,
+	"}":    winc.KeyOEM6,
+	"|":    winc.KeyOEM5,
+
+	"SPACE":              winc.KeySpace,
+	"TAB":                winc.KeyTab,
+	"CAPSLOCK":           winc.KeyCapital,
+	"NUMLOCK":            winc.KeyNumlock,
+	"SCROLLLOCK":         winc.KeyScroll,
+	"BACKSPACE":          winc.KeyBack,
+	"DELETE":             winc.KeyDelete,
+	"INSERT":             winc.KeyInsert,
+	"RETURN":             winc.KeyReturn,
+	"ENTER":              winc.KeyReturn,
+	"UP":                 winc.KeyUp,
+	"DOWN":               winc.KeyDown,
+	"LEFT":               winc.KeyLeft,
+	"RIGHT":              winc.KeyRight,
+	"HOME":               winc.KeyHome,
+	"END":                winc.KeyEnd,
+	"PAGEUP":             winc.KeyPrior,
+	"PAGEDOWN":           winc.KeyNext,
+	"ESCAPE":             winc.KeyEscape,
+	"ESC":                winc.KeyEscape,
+	"VOLUMEUP":           winc.KeyVolumeUp,
+	"VOLUMEDOWN":         winc.KeyVolumeDown,
+	"VOLUMEMUTE":         winc.KeyVolumeMute,
+	"MEDIANEXTTRACK":     winc.KeyMediaNextTrack,
+	"MEDIAPREVIOUSTRACK": winc.KeyMediaPrevTrack,
+	"MEDIASTOP":          winc.KeyMediaStop,
+	"MEDIAPLAYPAUSE":     winc.KeyMediaPlayPause,
+	"PRINTSCREEN":        winc.KeyPrint,
+	"NUM0":               winc.KeyNumpad0,
+	"NUM1":               winc.KeyNumpad1,
+	"NUM2":               winc.KeyNumpad2,
+	"NUM3":               winc.KeyNumpad3,
+	"NUM4":               winc.KeyNumpad4,
+	"NUM5":               winc.KeyNumpad5,
+	"NUM6":               winc.KeyNumpad6,
+	"NUM7":               winc.KeyNumpad7,
+	"NUM8":               winc.KeyNumpad8,
+	"NUM9":               winc.KeyNumpad9,
+	"nummult":            winc.KeyMultiply,
+	"numadd":             winc.KeyAdd,
+	"numsub":             winc.KeySubtract,
+	"numdec":             winc.KeyDecimal,
+	"numdiv":             winc.KeyDivide,
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/menu.go","mode":420,"size":3657,"sha256":"6d45b561b3dbfe5ab4c04a1a706f5166fea33b02144ff6e2bf04e3ee9c0cc1d2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3657}
+//go:build windows
+// +build windows
+
+package windows
+
+import (
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc"
+	"github.com/wailsapp/wails/v2/pkg/menu"
+)
+
+var checkboxMap = map[*menu.MenuItem][]*winc.MenuItem{}
+var radioGroupMap = map[*menu.MenuItem][]*winc.MenuItem{}
+
+func toggleCheckBox(menuItem *menu.MenuItem) {
+	menuItem.Checked = !menuItem.Checked
+	for _, wincMenu := range checkboxMap[menuItem] {
+		wincMenu.SetChecked(menuItem.Checked)
+	}
+}
+
+func addCheckBoxToMap(menuItem *menu.MenuItem, wincMenuItem *winc.MenuItem) {
+	if checkboxMap[menuItem] == nil {
+		checkboxMap[menuItem] = []*winc.MenuItem{}
+	}
+	checkboxMap[menuItem] = append(checkboxMap[menuItem], wincMenuItem)
+}
+
+func toggleRadioItem(menuItem *menu.MenuItem) {
+	menuItem.Checked = !menuItem.Checked
+	for _, wincMenu := range radioGroupMap[menuItem] {
+		wincMenu.SetChecked(menuItem.Checked)
+	}
+}
+
+func addRadioItemToMap(menuItem *menu.MenuItem, wincMenuItem *winc.MenuItem) {
+	if radioGroupMap[menuItem] == nil {
+		radioGroupMap[menuItem] = []*winc.MenuItem{}
+	}
+	radioGroupMap[menuItem] = append(radioGroupMap[menuItem], wincMenuItem)
+}
+
+func (w *Window) SetApplicationMenu(menu *menu.Menu) {
+	w.applicationMenu = menu
+	processMenu(w, menu)
+}
+
+func processMenu(window *Window, menu *menu.Menu) {
+	mainMenu := window.NewMenu()
+	for _, menuItem := range menu.Items {
+		submenu := mainMenu.AddSubMenu(menuItem.Label)
+		if menuItem.SubMenu != nil {
+			for _, menuItem := range menuItem.SubMenu.Items {
+				processMenuItem(submenu, menuItem)
+			}
+		}
+	}
+	mainMenu.Show()
+}
+
+func processMenuItem(parent *winc.MenuItem, menuItem *menu.MenuItem) {
+	if menuItem.Hidden {
+		return
+	}
+	switch menuItem.Type {
+	case menu.SeparatorType:
+		parent.AddSeparator()
+	case menu.TextType:
+		shortcut := acceleratorToWincShortcut(menuItem.Accelerator)
+		newItem := parent.AddItem(menuItem.Label, shortcut)
+		//if menuItem.Tooltip != "" {
+		//	newItem.SetToolTip(menuItem.Tooltip)
+		//}
+		if menuItem.Click != nil {
+			newItem.OnClick().Bind(func(e *winc.Event) {
+				menuItem.Click(&menu.CallbackData{
+					MenuItem: menuItem,
+				})
+			})
+		}
+		newItem.SetEnabled(!menuItem.Disabled)
+
+	case menu.CheckboxType:
+		shortcut := acceleratorToWincShortcut(menuItem.Accelerator)
+		newItem := parent.AddItem(menuItem.Label, shortcut)
+		newItem.SetCheckable(true)
+		newItem.SetChecked(menuItem.Checked)
+		//if menuItem.Tooltip != "" {
+		//	newItem.SetToolTip(menuItem.Tooltip)
+		//}
+		if menuItem.Click != nil {
+			newItem.OnClick().Bind(func(e *winc.Event) {
+				toggleCheckBox(menuItem)
+				menuItem.Click(&menu.CallbackData{
+					MenuItem: menuItem,
+				})
+			})
+		}
+		newItem.SetEnabled(!menuItem.Disabled)
+		addCheckBoxToMap(menuItem, newItem)
+	case menu.RadioType:
+		shortcut := acceleratorToWincShortcut(menuItem.Accelerator)
+		newItem := parent.AddItemRadio(menuItem.Label, shortcut)
+		newItem.SetCheckable(true)
+		newItem.SetChecked(menuItem.Checked)
+		//if menuItem.Tooltip != "" {
+		//	newItem.SetToolTip(menuItem.Tooltip)
+		//}
+		if menuItem.Click != nil {
+			newItem.OnClick().Bind(func(e *winc.Event) {
+				toggleRadioItem(menuItem)
+				menuItem.Click(&menu.CallbackData{
+					MenuItem: menuItem,
+				})
+			})
+		}
+		newItem.SetEnabled(!menuItem.Disabled)
+		addRadioItemToMap(menuItem, newItem)
+	case menu.SubmenuType:
+		submenu := parent.AddSubMenu(menuItem.Label)
+		for _, menuItem := range menuItem.SubMenu.Items {
+			processMenuItem(submenu, menuItem)
+		}
+	}
+}
+
+func (f *Frontend) MenuSetApplicationMenu(menu *menu.Menu) {
+	f.mainWindow.SetApplicationMenu(menu)
+}
+
+func (f *Frontend) MenuUpdateApplicationMenu() {
+	processMenu(f.mainWindow, f.mainWindow.applicationMenu)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/notifications.go","mode":420,"size":14307,"sha256":"0e6f0925030a6f709b8658207b9e3d7865155481ea6db2826685953ce3bedf68","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14307}
+//go:build windows
+// +build windows
+
+package windows
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"log"
+	"sync"
+
+	wintoast "git.sr.ht/~jackmordaunt/go-toast/v2/wintoast"
+	"github.com/google/uuid"
+	"github.com/wailsapp/wails/v2/internal/frontend"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc/w32"
+
+	"fmt"
+	"os"
+	"path/filepath"
+	_ "unsafe" // for go:linkname
+
+	"git.sr.ht/~jackmordaunt/go-toast/v2"
+	"golang.org/x/sys/windows/registry"
+)
+
+var (
+	categories     map[string]frontend.NotificationCategory
+	categoriesLock sync.RWMutex
+	appName        string
+	appGUID        string
+	iconPath       string = ""
+	exePath        string
+	iconOnce       sync.Once
+	iconErr        error
+
+	notificationResultCallback func(result frontend.NotificationResult)
+	callbackLock               sync.RWMutex
+)
+
+const DefaultActionIdentifier = "DEFAULT_ACTION"
+
+const (
+	ToastRegistryPath                  = `Software\Classes\AppUserModelId\`
+	ToastRegistryGuidKey               = "CustomActivator"
+	NotificationCategoriesRegistryPath = `SOFTWARE\%s\NotificationCategories`
+	NotificationCategoriesRegistryKey  = "Categories"
+)
+
+// NotificationPayload combines the action ID and user data into a single structure
+type NotificationPayload struct {
+	Action  string                       `json:"action"`
+	Options frontend.NotificationOptions `json:"payload,omitempty"`
+}
+
+func (f *Frontend) InitializeNotifications() error {
+	categoriesLock.Lock()
+	defer categoriesLock.Unlock()
+	categories = make(map[string]frontend.NotificationCategory)
+
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("failed to get executable: %w", err)
+	}
+	exePath = exe
+	appName = filepath.Base(exePath)
+
+	appGUID, err = getGUID()
+	if err != nil {
+		return err
+	}
+
+	iconPath = filepath.Join(os.TempDir(), appName+appGUID+".png")
+
+	// Create the registry key for the toast activator
+	key, _, err := registry.CreateKey(registry.CURRENT_USER,
+		`Software\Classes\CLSID\`+appGUID+`\LocalServer32`, registry.ALL_ACCESS)
+	if err != nil {
+		return fmt.Errorf("failed to create CLSID key: %w", err)
+	}
+	defer key.Close()
+
+	if err := key.SetStringValue("", fmt.Sprintf("\"%s\" %%1", exePath)); err != nil {
+		return fmt.Errorf("failed to set CLSID server path: %w", err)
+	}
+
+	toast.SetAppData(toast.AppData{
+		AppID:         appName,
+		GUID:          appGUID,
+		IconPath:      iconPath,
+		ActivationExe: exePath,
+	})
+
+	toast.SetActivationCallback(func(args string, data []toast.UserData) {
+		result := frontend.NotificationResult{}
+
+		actionIdentifier, options, err := parseNotificationResponse(args)
+
+		if err != nil {
+			result.Error = err
+		} else {
+			// Subtitle is retained but was not shown with the notification
+			response := frontend.NotificationResponse{
+				ID:               options.ID,
+				ActionIdentifier: actionIdentifier,
+				Title:            options.Title,
+				Subtitle:         options.Subtitle,
+				Body:             options.Body,
+				CategoryID:       options.CategoryID,
+				UserInfo:         options.Data,
+			}
+
+			if userText, found := getUserText(data); found {
+				response.UserText = userText
+			}
+
+			result.Response = response
+		}
+
+		handleNotificationResult(result)
+	})
+
+	// Register the COM class factory for toast activation.
+	// This is required for Windows to activate the app when users interact with notifications.
+	// The go-toast library's SetAppData and SetActivationCallback handle the callback setup,
+	// but the COM class factory registration is not exposed via public APIs, so we use
+	// go:linkname to access the internal registerClassFactory function.
+	if err := registerToastClassFactory(wintoast.ClassFactory); err != nil {
+		return fmt.Errorf("CoRegisterClassObject failed: %w", err)
+	}
+
+	return loadCategoriesFromRegistry()
+}
+
+// registerToastClassFactory registers the COM class factory required for Windows toast notification activation.
+// This function uses go:linkname to access the unexported registerClassFactory function from go-toast.
+// The class factory is necessary for Windows COM activation when users click notification actions.
+// Without this registration, notification actions will not activate the application.
+//
+// This is a workaround until go-toast exports this functionality via a public API.
+// See: https://git.sr.ht/~jackmordaunt/go-toast
+//
+//go:linkname registerToastClassFactory git.sr.ht/~jackmordaunt/go-toast/v2/wintoast.registerClassFactory
+func registerToastClassFactory(factory *wintoast.IClassFactory) error
+
+// CleanupNotifications is a Windows stub that does nothing.
+// (Linux-specific cleanup)
+func (f *Frontend) CleanupNotifications() {
+	// No cleanup needed on Windows
+}
+
+func (f *Frontend) IsNotificationAvailable() bool {
+	return true
+}
+
+func (f *Frontend) RequestNotificationAuthorization() (bool, error) {
+	return true, nil
+}
+
+func (f *Frontend) CheckNotificationAuthorization() (bool, error) {
+	return true, nil
+}
+
+// SendNotification sends a basic notification with a name, title, and body. All other options are ignored on Windows.
+// (subtitle is only available on macOS and Linux)
+func (f *Frontend) SendNotification(options frontend.NotificationOptions) error {
+	if err := f.saveIconToDir(); err != nil {
+		f.logger.Warning("Error saving icon: %v", err)
+	}
+
+	n := toast.Notification{
+		Title:               options.Title,
+		Body:                options.Body,
+		ActivationType:      toast.Foreground,
+		ActivationArguments: DefaultActionIdentifier,
+	}
+
+	encodedPayload, err := encodePayload(DefaultActionIdentifier, options)
+	if err != nil {
+		return fmt.Errorf("failed to encode notification payload: %w", err)
+	}
+	n.ActivationArguments = encodedPayload
+
+	return n.Push()
+}
+
+// SendNotificationWithActions sends a notification with additional actions and inputs.
+// A NotificationCategory must be registered with RegisterNotificationCategory first. The `CategoryID` must match the registered category.
+// If a NotificationCategory is not registered a basic notification will be sent.
+// (subtitle is only available on macOS and Linux)
+func (f *Frontend) SendNotificationWithActions(options frontend.NotificationOptions) error {
+	if err := f.saveIconToDir(); err != nil {
+		f.logger.Warning("Error saving icon: %v", err)
+	}
+
+	categoriesLock.RLock()
+	nCategory, categoryExists := categories[options.CategoryID]
+	categoriesLock.RUnlock()
+
+	if options.CategoryID == "" || !categoryExists {
+		f.logger.Warning("Category '%s' not found, sending basic notification without actions", options.CategoryID)
+		return f.SendNotification(options)
+	}
+
+	n := toast.Notification{
+		Title:               options.Title,
+		Body:                options.Body,
+		ActivationType:      toast.Foreground,
+		ActivationArguments: DefaultActionIdentifier,
+	}
+
+	for _, action := range nCategory.Actions {
+		n.Actions = append(n.Actions, toast.Action{
+			Content:   action.Title,
+			Arguments: action.ID,
+		})
+	}
+
+	if nCategory.HasReplyField {
+		n.Inputs = append(n.Inputs, toast.Input{
+			ID:          "userText",
+			Placeholder: nCategory.ReplyPlaceholder,
+		})
+
+		n.Actions = append(n.Actions, toast.Action{
+			Content:   nCategory.ReplyButtonTitle,
+			Arguments: "TEXT_REPLY",
+			InputID:   "userText",
+		})
+	}
+
+	encodedPayload, err := encodePayload(n.ActivationArguments, options)
+	if err != nil {
+		return fmt.Errorf("failed to encode notification payload: %w", err)
+	}
+	n.ActivationArguments = encodedPayload
+
+	for index := range n.Actions {
+		encodedPayload, err := encodePayload(n.Actions[index].Arguments, options)
+		if err != nil {
+			return fmt.Errorf("failed to encode notification payload: %w", err)
+		}
+		n.Actions[index].Arguments = encodedPayload
+	}
+
+	return n.Push()
+}
+
+// RegisterNotificationCategory registers a new NotificationCategory to be used with SendNotificationWithActions.
+// Registering a category with the same name as a previously registered NotificationCategory will override it.
+func (f *Frontend) RegisterNotificationCategory(category frontend.NotificationCategory) error {
+	categoriesLock.Lock()
+	defer categoriesLock.Unlock()
+
+	categories[category.ID] = frontend.NotificationCategory{
+		ID:               category.ID,
+		Actions:          category.Actions,
+		HasReplyField:    category.HasReplyField,
+		ReplyPlaceholder: category.ReplyPlaceholder,
+		ReplyButtonTitle: category.ReplyButtonTitle,
+	}
+
+	return saveCategoriesToRegistry()
+}
+
+// RemoveNotificationCategory removes a previously registered NotificationCategory.
+func (f *Frontend) RemoveNotificationCategory(categoryId string) error {
+	categoriesLock.Lock()
+	defer categoriesLock.Unlock()
+
+	delete(categories, categoryId)
+
+	return saveCategoriesToRegistry()
+}
+
+// RemoveAllPendingNotifications is a Windows stub that always returns nil.
+// (macOS and Linux only)
+func (f *Frontend) RemoveAllPendingNotifications() error {
+	return nil
+}
+
+// RemovePendingNotification is a Windows stub that always returns nil.
+// (macOS and Linux only)
+func (f *Frontend) RemovePendingNotification(_ string) error {
+	return nil
+}
+
+// RemoveAllDeliveredNotifications is a Windows stub that always returns nil.
+// (macOS and Linux only)
+func (f *Frontend) RemoveAllDeliveredNotifications() error {
+	return nil
+}
+
+// RemoveDeliveredNotification is a Windows stub that always returns nil.
+// (macOS and Linux only)
+func (f *Frontend) RemoveDeliveredNotification(_ string) error {
+	return nil
+}
+
+// RemoveNotification is a Windows stub that always returns nil.
+// (Linux-specific)
+func (f *Frontend) RemoveNotification(identifier string) error {
+	return nil
+}
+
+func (f *Frontend) OnNotificationResponse(callback func(result frontend.NotificationResult)) {
+	callbackLock.Lock()
+	defer callbackLock.Unlock()
+
+	notificationResultCallback = callback
+}
+
+func (f *Frontend) saveIconToDir() error {
+	iconOnce.Do(func() {
+		hIcon := w32.ExtractIcon(exePath, 0)
+		if hIcon == 0 {
+			iconErr = fmt.Errorf("ExtractIcon failed for %s", exePath)
+			return
+		}
+		defer w32.DestroyIcon(hIcon)
+		iconErr = winc.SaveHIconAsPNG(hIcon, iconPath)
+	})
+	return iconErr
+}
+
+func saveCategoriesToRegistry() error {
+	// We assume lock is held by caller
+
+	registryPath := fmt.Sprintf(NotificationCategoriesRegistryPath, appName)
+
+	key, _, err := registry.CreateKey(
+		registry.CURRENT_USER,
+		registryPath,
+		registry.ALL_ACCESS,
+	)
+	if err != nil {
+		return err
+	}
+	defer key.Close()
+
+	data, err := json.Marshal(categories)
+	if err != nil {
+		return err
+	}
+
+	return key.SetStringValue(NotificationCategoriesRegistryKey, string(data))
+}
+
+func loadCategoriesFromRegistry() error {
+	// We assume lock is held by caller
+
+	registryPath := fmt.Sprintf(NotificationCategoriesRegistryPath, appName)
+
+	key, err := registry.OpenKey(
+		registry.CURRENT_USER,
+		registryPath,
+		registry.QUERY_VALUE,
+	)
+	if err != nil {
+		if err == registry.ErrNotExist {
+			// Not an error, no saved categories
+			return nil
+		}
+		return fmt.Errorf("failed to open registry key: %w", err)
+	}
+	defer key.Close()
+
+	data, _, err := key.GetStringValue(NotificationCategoriesRegistryKey)
+	if err != nil {
+		if err == registry.ErrNotExist {
+			// No value yet, but key exists
+			return nil
+		}
+		return fmt.Errorf("failed to read categories from registry: %w", err)
+	}
+
+	_categories := make(map[string]frontend.NotificationCategory)
+	if err := json.Unmarshal([]byte(data), &_categories); err != nil {
+		return fmt.Errorf("failed to parse notification categories from registry: %w", err)
+	}
+
+	categories = _categories
+
+	return nil
+}
+
+func getUserText(data []toast.UserData) (string, bool) {
+	for _, d := range data {
+		if d.Key == "userText" {
+			return d.Value, true
+		}
+	}
+	return "", false
+}
+
+// encodePayload combines an action ID and user data into a single encoded string
+func encodePayload(actionID string, options frontend.NotificationOptions) (string, error) {
+	payload := NotificationPayload{
+		Action:  actionID,
+		Options: options,
+	}
+
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return actionID, err
+	}
+
+	encodedPayload := base64.StdEncoding.EncodeToString(jsonData)
+	return encodedPayload, nil
+}
+
+// decodePayload extracts the action ID and user data from an encoded payload
+func decodePayload(encodedString string) (string, frontend.NotificationOptions, error) {
+	jsonData, err := base64.StdEncoding.DecodeString(encodedString)
+	if err != nil {
+		return encodedString, frontend.NotificationOptions{}, fmt.Errorf("failed to decode base64 payload: %w", err)
+	}
+
+	var payload NotificationPayload
+	if err := json.Unmarshal(jsonData, &payload); err != nil {
+		return encodedString, frontend.NotificationOptions{}, fmt.Errorf("failed to unmarshal notification payload: %w", err)
+	}
+
+	return payload.Action, payload.Options, nil
+}
+
+// parseNotificationResponse updated to use structured payload decoding
+func parseNotificationResponse(response string) (action string, options frontend.NotificationOptions, err error) {
+	actionID, options, err := decodePayload(response)
+
+	if err != nil {
+		log.Printf("Warning: Failed to decode notification response: %v", err)
+		return response, frontend.NotificationOptions{}, err
+	}
+
+	return actionID, options, nil
+}
+
+func handleNotificationResult(result frontend.NotificationResult) {
+	callbackLock.RLock()
+	callback := notificationResultCallback
+	callbackLock.RUnlock()
+
+	if callback != nil {
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					// Log panic but don't crash the app
+					fmt.Fprintf(os.Stderr, "panic in notification callback: %v\n", r)
+				}
+			}()
+			callback(result)
+		}()
+	}
+}
+
+// Helper functions
+
+func getGUID() (string, error) {
+	keyPath := ToastRegistryPath + appName
+
+	k, err := registry.OpenKey(registry.CURRENT_USER, keyPath, registry.QUERY_VALUE)
+	if err == nil {
+		guid, _, err := k.GetStringValue(ToastRegistryGuidKey)
+		k.Close()
+		if err == nil && guid != "" {
+			return guid, nil
+		}
+	}
+
+	guid := generateGUID()
+
+	k, _, err = registry.CreateKey(registry.CURRENT_USER, keyPath, registry.WRITE)
+	if err != nil {
+		return "", fmt.Errorf("failed to create registry key: %w", err)
+	}
+	defer k.Close()
+
+	if err := k.SetStringValue(ToastRegistryGuidKey, guid); err != nil {
+		return "", fmt.Errorf("failed to write GUID to registry: %w", err)
+	}
+
+	return guid, nil
+}
+
+func generateGUID() string {
+	guid := uuid.New()
+	return fmt.Sprintf("{%s}", guid.String())
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/screen.go","mode":420,"size":5350,"sha256":"b9295a84170363714e2402a5f6bbaf9335ffb1b85a99880a2381a9934ea0a0dd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5350}
+//go:build windows
+// +build windows
+
+package windows
+
+import (
+	"fmt"
+	"syscall"
+	"unsafe"
+
+	"github.com/pkg/errors"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc/w32"
+)
+
+func MonitorsEqual(first w32.MONITORINFO, second w32.MONITORINFO) bool {
+	// Checks to make sure all the fields are the same.
+	// A cleaner way would be to check identity of devices. but I couldn't find a way of doing that using the win32 API
+	return first.DwFlags == second.DwFlags &&
+		first.RcMonitor.Top == second.RcMonitor.Top &&
+		first.RcMonitor.Bottom == second.RcMonitor.Bottom &&
+		first.RcMonitor.Right == second.RcMonitor.Right &&
+		first.RcMonitor.Left == second.RcMonitor.Left &&
+		first.RcWork.Top == second.RcWork.Top &&
+		first.RcWork.Bottom == second.RcWork.Bottom &&
+		first.RcWork.Right == second.RcWork.Right &&
+		first.RcWork.Left == second.RcWork.Left
+}
+
+func GetMonitorInfo(hMonitor w32.HMONITOR) (*w32.MONITORINFO, error) {
+	// Adapted from winc.utils.getMonitorInfo TODO: add this to win32
+	// See docs for
+	//https://docs.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getmonitorinfoa
+
+	var info w32.MONITORINFO
+	info.CbSize = uint32(unsafe.Sizeof(info))
+	succeeded := w32.GetMonitorInfo(hMonitor, &info)
+	if !succeeded {
+		return &info, errors.New("Windows call to getMonitorInfo failed")
+	}
+	return &info, nil
+}
+
+func EnumProc(hMonitor w32.HMONITOR, hdcMonitor w32.HDC, lprcMonitor *w32.RECT, screenContainer *ScreenContainer) uintptr {
+	// adapted from https://stackoverflow.com/a/23492886/4188138
+
+	// see docs for the following pages to better understand this function
+	// https://docs.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaymonitors
+	// https://docs.microsoft.com/en-us/windows/win32/api/winuser/nc-winuser-monitorenumproc
+	// https://docs.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-monitorinfo
+	// https://docs.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-monitorfromwindow
+
+	ourMonitorData := Screen{}
+	currentMonHndl := w32.MonitorFromWindow(screenContainer.mainWinHandle, w32.MONITOR_DEFAULTTONEAREST)
+	currentMonInfo, currErr := GetMonitorInfo(currentMonHndl)
+
+	if currErr != nil {
+		screenContainer.errors = append(screenContainer.errors, currErr)
+		screenContainer.monitors = append(screenContainer.monitors, Screen{})
+		// not sure what the consequences of returning false are, so let's just return true and handle it ourselves
+		return w32.TRUE
+	}
+
+	monInfo, err := GetMonitorInfo(hMonitor)
+	if err != nil {
+		screenContainer.errors = append(screenContainer.errors, err)
+		screenContainer.monitors = append(screenContainer.monitors, Screen{})
+		return w32.TRUE
+	}
+
+	width := lprcMonitor.Right - lprcMonitor.Left
+	height := lprcMonitor.Bottom - lprcMonitor.Top
+	ourMonitorData.IsPrimary = monInfo.DwFlags&w32.MONITORINFOF_PRIMARY == 1
+	ourMonitorData.Height = int(height)
+	ourMonitorData.Width = int(width)
+	ourMonitorData.IsCurrent = MonitorsEqual(*currentMonInfo, *monInfo)
+
+	ourMonitorData.PhysicalSize.Width = int(width)
+	ourMonitorData.PhysicalSize.Height = int(height)
+
+	var dpiX, dpiY uint
+	w32.GetDPIForMonitor(hMonitor, w32.MDT_EFFECTIVE_DPI, &dpiX, &dpiY)
+	if dpiX == 0 || dpiY == 0 {
+		screenContainer.errors = append(screenContainer.errors, fmt.Errorf("unable to get DPI for screen"))
+		screenContainer.monitors = append(screenContainer.monitors, Screen{})
+		return w32.TRUE
+	}
+	ourMonitorData.Size.Width = winc.ScaleToDefaultDPI(ourMonitorData.PhysicalSize.Width, dpiX)
+	ourMonitorData.Size.Height = winc.ScaleToDefaultDPI(ourMonitorData.PhysicalSize.Height, dpiY)
+
+	// the reason we need a container is that we have don't know how many times this function will be called
+	// this "append" call could potentially do an allocation and rewrite the pointer to monitors. So we save the pointer in screenContainer.monitors
+	// and retrieve the values after all EnumProc calls
+	// If EnumProc is multi-threaded, this could be problematic. Although, I don't think it is.
+	screenContainer.monitors = append(screenContainer.monitors, ourMonitorData)
+	// let's keep screenContainer.errors the same size as screenContainer.monitors in case we want to match them up later if necessary
+	screenContainer.errors = append(screenContainer.errors, nil)
+	return w32.TRUE
+}
+
+type ScreenContainer struct {
+	monitors      []Screen
+	errors        []error
+	mainWinHandle w32.HWND
+}
+
+func GetAllScreens(mainWinHandle w32.HWND) ([]Screen, error) {
+	// TODO fix hack of container sharing by having a proper data sharing mechanism between windows and the runtime
+	monitorContainer := ScreenContainer{mainWinHandle: mainWinHandle}
+	returnErr := error(nil)
+	errorStrings := []string{}
+
+	dc := w32.GetDC(0)
+	defer w32.ReleaseDC(0, dc)
+	succeeded := w32.EnumDisplayMonitors(dc, nil, syscall.NewCallback(EnumProc), unsafe.Pointer(&monitorContainer))
+	if !succeeded {
+		return monitorContainer.monitors, errors.New("Windows call to EnumDisplayMonitors failed")
+	}
+	for idx, err := range monitorContainer.errors {
+		if err != nil {
+			errorStrings = append(errorStrings, fmt.Sprintf("Error from monitor #%v, %v", idx+1, err))
+		}
+	}
+
+	if len(errorStrings) > 0 {
+		returnErr = fmt.Errorf("%v errors encountered: %v", len(errorStrings), errorStrings)
+	}
+	return monitorContainer.monitors, returnErr
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/single_instance.go","mode":420,"size":3368,"sha256":"8f39fbc6e443a982bf8773d8ef7dd4aafbb1bcd4bfad8dcc716cef095bfc0444","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3368}
+//go:build windows
+
+package windows
+
+import (
+	"encoding/json"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc/w32"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"golang.org/x/sys/windows"
+	"log"
+	"os"
+	"syscall"
+	"unsafe"
+)
+
+type COPYDATASTRUCT struct {
+	dwData uintptr
+	cbData uint32
+	lpData uintptr
+}
+
+// WMCOPYDATA_SINGLE_INSTANCE_DATA we define our own type for WM_COPYDATA message
+const WMCOPYDATA_SINGLE_INSTANCE_DATA = 1542
+
+func SendMessage(hwnd w32.HWND, data string) {
+	arrUtf16, _ := syscall.UTF16FromString(data)
+
+	pCopyData := new(COPYDATASTRUCT)
+	pCopyData.dwData = WMCOPYDATA_SINGLE_INSTANCE_DATA
+	pCopyData.cbData = uint32(len(arrUtf16)*2 + 1)
+	pCopyData.lpData = uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(data)))
+
+	w32.SendMessage(hwnd, w32.WM_COPYDATA, 0, uintptr(unsafe.Pointer(pCopyData)))
+}
+
+// SetupSingleInstance single instance Windows app
+func SetupSingleInstance(uniqueId string) {
+	id := "wails-app-" + uniqueId
+
+	className := id + "-sic"
+	windowName := id + "-siw"
+	mutexName := id + "sim"
+
+	_, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(mutexName))
+
+	if err != nil {
+		if err == windows.ERROR_ALREADY_EXISTS {
+			// app is already running
+			hwnd := w32.FindWindowW(windows.StringToUTF16Ptr(className), windows.StringToUTF16Ptr(windowName))
+
+			if hwnd != 0 {
+				data := options.SecondInstanceData{
+					Args: os.Args[1:],
+				}
+				data.WorkingDirectory, err = os.Getwd()
+				if err != nil {
+					log.Printf("Failed to get working directory: %v", err)
+					return
+				}
+				serialized, err := json.Marshal(data)
+				if err != nil {
+					log.Printf("Failed to marshal data: %v", err)
+					return
+				}
+
+				SendMessage(hwnd, string(serialized))
+				// exit second instance of app after sending message
+				os.Exit(0)
+			}
+			// if we got any other unknown error we will just start new application instance
+		}
+	} else {
+		createEventTargetWindow(className, windowName)
+	}
+}
+
+func createEventTargetWindow(className string, windowName string) w32.HWND {
+	// callback handler in the event target window
+	wndProc := func(
+		hwnd w32.HWND, msg uint32, wparam w32.WPARAM, lparam w32.LPARAM,
+	) w32.LRESULT {
+		if msg == w32.WM_COPYDATA {
+			ldata := (*COPYDATASTRUCT)(unsafe.Pointer(lparam))
+
+			if ldata.dwData == WMCOPYDATA_SINGLE_INSTANCE_DATA {
+				serialized := windows.UTF16PtrToString((*uint16)(unsafe.Pointer(ldata.lpData)))
+
+				var secondInstanceData options.SecondInstanceData
+
+				err := json.Unmarshal([]byte(serialized), &secondInstanceData)
+
+				if err == nil {
+					secondInstanceBuffer <- secondInstanceData
+				}
+			}
+
+			return w32.LRESULT(0)
+		}
+
+		return w32.DefWindowProc(hwnd, msg, wparam, lparam)
+	}
+
+	var class w32.WNDCLASSEX
+	class.Size = uint32(unsafe.Sizeof(class))
+	class.Style = 0
+	class.WndProc = syscall.NewCallback(wndProc)
+	class.ClsExtra = 0
+	class.WndExtra = 0
+	class.Instance = w32.GetModuleHandle("")
+	class.Icon = 0
+	class.Cursor = 0
+	class.Background = 0
+	class.MenuName = nil
+	class.ClassName = windows.StringToUTF16Ptr(className)
+	class.IconSm = 0
+
+	w32.RegisterClassEx(&class)
+
+	// create event window that will not be visible for user
+	hwnd := w32.CreateWindowEx(
+		0,
+		windows.StringToUTF16Ptr(className),
+		windows.StringToUTF16Ptr(windowName),
+		0,
+		0,
+		0,
+		0,
+		0,
+		w32.HWND_MESSAGE,
+		0,
+		w32.GetModuleHandle(""),
+		nil,
+	)
+
+	return hwnd
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/theme.go","mode":420,"size":1892,"sha256":"c971d9d97734b1573bda571f06c087a3910fb027694b3856eb05b1b7f54d2d17","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1892}
+//go:build windows
+
+package windows
+
+import (
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/win32"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+)
+
+func (w *Window) UpdateTheme() {
+
+	// Don't redraw theme if nothing has changed
+	if !w.themeChanged {
+		return
+	}
+	w.themeChanged = false
+
+	if win32.IsCurrentlyHighContrastMode() {
+		return
+	}
+
+	if !win32.SupportsThemes() {
+		return
+	}
+
+	var isDarkMode bool
+	switch w.theme {
+	case windows.SystemDefault:
+		isDarkMode = win32.IsCurrentlyDarkMode()
+	case windows.Dark:
+		isDarkMode = true
+	case windows.Light:
+		isDarkMode = false
+	}
+	win32.SetTheme(w.Handle(), isDarkMode)
+
+	// Custom theme processing
+	winOptions := w.frontendOptions.Windows
+	var customTheme *windows.ThemeSettings
+	if winOptions != nil {
+		customTheme = winOptions.CustomTheme
+	}
+	// Custom theme
+	if win32.SupportsCustomThemes() && customTheme != nil {
+		if w.isActive {
+			if isDarkMode {
+				win32.SetTitleBarColour(w.Handle(), customTheme.DarkModeTitleBar)
+				win32.SetTitleTextColour(w.Handle(), customTheme.DarkModeTitleText)
+				win32.SetBorderColour(w.Handle(), customTheme.DarkModeBorder)
+			} else {
+				win32.SetTitleBarColour(w.Handle(), customTheme.LightModeTitleBar)
+				win32.SetTitleTextColour(w.Handle(), customTheme.LightModeTitleText)
+				win32.SetBorderColour(w.Handle(), customTheme.LightModeBorder)
+			}
+		} else {
+			if isDarkMode {
+				win32.SetTitleBarColour(w.Handle(), customTheme.DarkModeTitleBarInactive)
+				win32.SetTitleTextColour(w.Handle(), customTheme.DarkModeTitleTextInactive)
+				win32.SetBorderColour(w.Handle(), customTheme.DarkModeBorderInactive)
+			} else {
+				win32.SetTitleBarColour(w.Handle(), customTheme.LightModeTitleBarInactive)
+				win32.SetTitleTextColour(w.Handle(), customTheme.LightModeTitleTextInactive)
+				win32.SetBorderColour(w.Handle(), customTheme.LightModeBorderInactive)
+			}
+		}
+	}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/win32/clipboard.go","mode":420,"size":3550,"sha256":"e6bf5f7d24b3ea81526cb4df42fe884b93645d475b114a93d7e7ac21359d460b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3550}
+//go:build windows
+
+/*
+ * Based on code originally from https://github.com/atotto/clipboard. Copyright (c) 2013 Ato Araki. All rights reserved.
+ */
+
+package win32
+
+import (
+	"runtime"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+const (
+	cfUnicodetext = 13
+	gmemMoveable  = 0x0002
+)
+
+// waitOpenClipboard opens the clipboard, waiting for up to a second to do so.
+func waitOpenClipboard() error {
+	started := time.Now()
+	limit := started.Add(time.Second)
+	var r uintptr
+	var err error
+	for time.Now().Before(limit) {
+		r, _, err = procOpenClipboard.Call(0)
+		if r != 0 {
+			return nil
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return err
+}
+
+func GetClipboardText() (string, error) {
+	// LockOSThread ensure that the whole method will keep executing on the same thread from begin to end (it actually locks the goroutine thread attribution).
+	// Otherwise if the goroutine switch thread during execution (which is a common practice), the OpenClipboard and CloseClipboard will happen on two different threads, and it will result in a clipboard deadlock.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if formatAvailable, _, err := procIsClipboardFormatAvailable.Call(cfUnicodetext); formatAvailable == 0 {
+		return "", err
+	}
+	err := waitOpenClipboard()
+	if err != nil {
+		return "", err
+	}
+
+	h, _, err := procGetClipboardData.Call(cfUnicodetext)
+	if h == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return "", err
+	}
+
+	l, _, err := kernelGlobalLock.Call(h)
+	if l == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return "", err
+	}
+
+	text := syscall.UTF16ToString((*[1 << 20]uint16)(unsafe.Pointer(l))[:])
+
+	r, _, err := kernelGlobalUnlock.Call(h)
+	if r == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return "", err
+	}
+
+	closed, _, err := procCloseClipboard.Call()
+	if closed == 0 {
+		return "", err
+	}
+	return text, nil
+}
+
+func SetClipboardText(text string) error {
+	// LockOSThread ensure that the whole method will keep executing on the same thread from begin to end (it actually locks the goroutine thread attribution).
+	// Otherwise if the goroutine switch thread during execution (which is a common practice), the OpenClipboard and CloseClipboard will happen on two different threads, and it will result in a clipboard deadlock.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	err := waitOpenClipboard()
+	if err != nil {
+		return err
+	}
+
+	r, _, err := procEmptyClipboard.Call(0)
+	if r == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return err
+	}
+
+	data, err := syscall.UTF16FromString(text)
+	if err != nil {
+		return err
+	}
+
+	// "If the hMem parameter identifies a memory object, the object must have
+	// been allocated using the function with the GMEM_MOVEABLE flag."
+	h, _, err := kernelGlobalAlloc.Call(gmemMoveable, uintptr(len(data)*int(unsafe.Sizeof(data[0]))))
+	if h == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return err
+	}
+	defer func() {
+		if h != 0 {
+			kernelGlobalFree.Call(h)
+		}
+	}()
+
+	l, _, err := kernelGlobalLock.Call(h)
+	if l == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return err
+	}
+
+	r, _, err = kernelLstrcpy.Call(l, uintptr(unsafe.Pointer(&data[0])))
+	if r == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return err
+	}
+
+	r, _, err = kernelGlobalUnlock.Call(h)
+	if r == 0 {
+		if err.(syscall.Errno) != 0 {
+			_, _, _ = procCloseClipboard.Call()
+			return err
+		}
+	}
+
+	r, _, err = procSetClipboardData.Call(cfUnicodetext, h)
+	if r == 0 {
+		_, _, _ = procCloseClipboard.Call()
+		return err
+	}
+	h = 0 // suppress deferred cleanup
+	closed, _, err := procCloseClipboard.Call()
+	if closed == 0 {
+		return err
+	}
+	return nil
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/win32/consts.go","mode":420,"size":2276,"sha256":"317429bbd035b3e68e732aeae1e1bea8170abc725ee32e0b1a5d16c3aaaab5b0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2276}
 //go:build windows
 
@@ -43465,10 +45841,4 @@ func newDesktopBuilder(options *Options) *DesktopBuilder {
 	<key>NSHighResolutionCapable</key><string>true</string>
 	<key>NSHumanReadableCopyright</key><string>Copyright.........</string>
 </dict></plist>
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/commands/build/internal/packager/icon1024.png","mode":420,"size":44860,"sha256":"a1040e63198d2295a90dd9d55f8e19eca261115bc34db43f06387c00a9331e65","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":59816}
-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
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/commands/build/internal/packager/icon128.png","mode":420,"size":15895,"sha256":"0aaadbf29afac8f88b1c930602cf37835590527071051763f8c65328988e13b5","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":21196}
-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OjIxIDA2OjE5OjUwFDZi6QAAABN0RVh0ZXhpZjpFeGlmT2Zmc2V0ADE0Mhcu7KMAAAAfdEVYdGV4aWY6RXhpZlZlcnNpb24ANDgsIDUwLCA1MCwgNDlj1An4AAAAI3RFWHRleGlmOkZsYXNoUGl4VmVyc2lvbgA0OCwgNDksIDQ4LCA0OO/ZB2sAAAAUdEVYdGV4aWY6SW1hZ2VMZW5ndGgAMTI4QXTDtQAAABN0RVh0ZXhpZjpJbWFnZVdpZHRoADEyOJII0zgAAAAYdEVYdGV4aWY6UGl4ZWxYRGltZW5zaW9uADEyOHrfqt0AAAAYdEVYdGV4aWY6UGl4ZWxZRGltZW5zaW9uADEyOOfQS6sAAAAcdEVYdGV4aWY6dGh1bWJuYWlsOkNvbXByZXNzaW9uADb5ZXBXAAAAKHRFWHRleGlmOnRodW1ibmFpbDpKUEVHSW50ZXJjaGFuZ2VGb3JtYXQAMjk4dfFSPQAAAC90RVh0ZXhpZjp0aHVtYm5haWw6SlBFR0ludGVyY2hhbmdlRm9ybWF0TGVuZ3RoADQyMzUnesaLAAAAH3RFWHRleGlmOnRodW1ibmFpbDpSZXNvbHV0aW9uVW5pdAAyJUBe0wAAAB10RVh0ZXhpZjp0aHVtYm5haWw6WFJlc29sdXRpb24ANzJ9Mj9OAAAAHXRFWHRleGlmOnRodW1ibmFpbDpZUmVzb2x1dGlvbgA3MuA93jgAAAAXdEVYdGV4aWY6WUNiQ3JQb3NpdGlvbmluZwAxrA+AYwAAAABJRU5ErkJggg==
 @@END
