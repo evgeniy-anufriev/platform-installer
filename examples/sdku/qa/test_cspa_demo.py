@@ -92,7 +92,7 @@ class CspaDemo(unittest.TestCase):
             f.write(';static;"Насос; №1";Other\n')
         with (self.source / "routeAttrs.csv").open("w") as f:
             f.write("object;parameter;active;descentRule;topic\n;;;;\n")
-            f.write("static;.;true;rcv;cspa-main-topic\nother;.;true;rcv;independent\n")
+            f.write("static;.;true;rcv;cspa-main-topic\nother;.;true;rcv;\n")
         extra = b"name;label\r\n;\r\n"
         (self.source / "objectTypes.csv").write_bytes(extra)
         before = {p.name: p.read_bytes() for p in self.source.iterdir()}
@@ -120,7 +120,7 @@ class CspaDemo(unittest.TestCase):
                 self.assertEqual([r["object"] for r in routes[2:]], names)
                 self.assertTrue(all(r["active"] == "true" and r["parameter"] == "." and
                                     r["descentRule"] == "rcv" for r in routes[2:]))
-                self.assertEqual([r["topic"] for r in routes], ["cspa-main-topic", "independent"] + ["site-main"] * 3)
+                self.assertEqual([r["topic"] for r in routes], ["site-main"] * 5)
                 self.assertEqual(rows("topics.csv"), [{"name": "site-main", "properties": '""'}])
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.source.iterdir()})
         self.assertEqual(self.server.events, [("OPTIONS", UPLOAD), ("POST", UPLOAD), ("GET", "/info/37"),
@@ -133,7 +133,7 @@ class CspaDemo(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("JOB_UNSUCCESSFUL", result.stderr)
 
-    def test_two_types_and_existing_rows_are_append_only(self):
+    def test_two_types_update_existing_route_and_append_missing_rows(self):
         (self.source / "types.json").write_text(json.dumps([
             {"type": "Algorithm", "prefix": "_alg_"},
             {"type": "Scheduler", "prefix": "_sch_", "slots": ["scheduler-main"]},
@@ -152,16 +152,42 @@ class CspaDemo(unittest.TestCase):
         with ZipFile(io.BytesIO(self.server.parts["file"][2])) as archive:
             for filename, raw in before.items():
                 self.assertEqual((self.source / filename).read_bytes(), raw)
-                self.assertTrue(archive.read(filename).startswith(raw))
+                if filename != "routeAttrs.csv":
+                    self.assertTrue(archive.read(filename).startswith(raw))
             self.assertEqual(archive.read("topics.csv"), topics)
             added = archive.read("objects.csv")[len(objects):].decode()
             self.assertEqual(added.splitlines(), ["",
                 ";_alg_alarm_service_cspa_app2;_alg_alarm_service_app2;Algorithm",
                 ";_alg_scheduler_main_cspa_app1;_alg_scheduler_main_app1;Algorithm",
                 ";_sch_scheduler_main_cspa_app1;_sch_scheduler_main_app1;Scheduler"])
-            appended_routes = archive.read("routeAttrs.csv")[len(routes):].decode()
+            updated_route = routes.replace(b"cspa-main-topic", b"site-main")
+            self.assertTrue(archive.read("routeAttrs.csv").startswith(updated_route + b"\n"))
+            appended_routes = archive.read("routeAttrs.csv")[len(updated_route):].decode()
             self.assertEqual(appended_routes.count("site-main"), 3)
             self.assertNotIn(name, appended_routes)
+
+    def test_update_only_topic_cells_and_reuse_generated_csv(self):
+        header = '\ufeffobject;topic;parameter;descentRule;custom\r\n'
+        preamble = 'object;topic;parameter;descentRule;custom\r\n;;;;\r\n'
+        source_rows = ('"насос; ""А""\r\nБ";"old";.;rcv;"свой; текст"\r\n'
+                       'fixed;site-main;.;rcv;"old"\r\n'
+                       'fixed;;"other";send;old')
+        route_file = self.source / "routeAttrs.csv"
+        route_file.write_bytes((header + preamble + source_rows).encode())
+        expected = source_rows.replace(';"old";.;', ';"site-main";.;').replace('fixed;;', 'fixed;site-main;')
+        first_output = None
+        for _ in range(2):
+            result = self.invoke(self.source, self.context())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with ZipFile(io.BytesIO(self.server.parts["file"][2])) as archive:
+                output = {p: archive.read(p) for p in archive.namelist()}
+            self.assertTrue(output["routeAttrs.csv"].startswith((header + preamble + expected + '\r\n').encode()))
+            if first_output is not None:
+                self.assertEqual(output, first_output)
+            first_output = output
+            for filename, data in output.items():
+                (self.source / filename).write_bytes(data)
+            self.server.states = ["COMPLETED"]
 
     def test_bad_input_and_unready_endpoint(self):
         context = self.context()

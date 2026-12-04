@@ -3,17 +3,19 @@ import csv
 import io
 import json
 from pathlib import Path
+import re
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
 class Dictionary:
-    def __init__(self, path, columns, key):
+    def __init__(self, path, columns, key, route_topic=None):
         self.original = path.read_bytes()
-        stream = io.StringIO(self.original.decode("utf-8-sig"), newline="")
+        source = self.original.decode("utf-8")
+        stream = io.StringIO(source, newline="")
         first_line = stream.readline()
         self.eol = next((eol for eol in ("\r\n", "\r", "\n") if first_line.endswith(eol)), "\n")
-        stream.seek(0)
+        stream.seek(1 if source.startswith("\ufeff") else 0)
         reader = csv.reader(stream, delimiter=";", strict=True)
         header = next(reader, [])
         if not set(columns).issubset(header) or len(header) != len(set(header)):
@@ -23,6 +25,15 @@ class Dictionary:
         self.keys = set()
         self.additions = io.StringIO(newline="")
         self.writer = csv.writer(self.additions, delimiter=";", lineterminator=self.eol)
+        if route_topic is not None:
+            topic_column = header.index("topic")
+            # Locate the raw cell in each validated record so quoting, newlines and
+            # other columns survive an update, including in multiline records.
+            field = r'(?:"(?:[^"]|"")*"|[^;\r\n]*)'
+            topic_cell = re.compile(rf'(?:{field};){{{topic_column}}}({field})(?=;|[\r\n]|$)')
+        edits = []
+        copied = 0
+        row_start = stream.tell()
         separator = False
         for row in reader:
             if not any(row):
@@ -31,8 +42,22 @@ class Dictionary:
                 raise ValueError(f"{path.name}: inconsistent column count")
             elif separator:
                 self.keys.add(tuple(row[header.index(col)] for col in key))
+                if route_topic is not None and row[topic_column] != route_topic:
+                    match = topic_cell.match(source, row_start, stream.tell())
+                    if match is None:
+                        raise ValueError(f"{path.name}: cannot locate topic column at line {reader.line_num}")
+                    start, end = match.span(1)
+                    value = route_topic
+                    if source.startswith('"', start) or any(c in value for c in ';"\r\n'):
+                        value = '"' + value.replace('"', '""') + '"'
+                    edits.extend((source[copied:start], value))
+                    copied = end
+            row_start = stream.tell()
         if not separator:
             raise ValueError(f"{path.name}: missing empty row after header")
+        if edits:
+            edits.append(source[copied:])
+            self.original = "".join(edits).encode("utf-8")
 
     def add(self, **fields):
         key = tuple(fields[col] for col in self.key)
@@ -84,12 +109,12 @@ def build(source, output, topic, slots):
             if key in files:
                 raise ValueError("duplicate dictionary filename")
             files[key] = path
-    objects = Dictionary(files["objects"], ("parent", "name", "label", "type"), ("name",))
-    routes = Dictionary(files["routeattrs"], ("object", "parameter", "descentRule", "topic"),
-                        ("object", "parameter"))
-    topics = Dictionary(files["topics"], ("name", "properties"), ("name",))
     if not isinstance(topic, str) or not topic or not slots:
         raise ValueError("missing main topic or application placements")
+    objects = Dictionary(files["objects"], ("parent", "name", "label", "type"), ("name",))
+    routes = Dictionary(files["routeattrs"], ("object", "parameter", "descentRule", "topic"),
+                        ("object", "parameter"), route_topic=topic)
+    topics = Dictionary(files["topics"], ("name", "properties"), ("name",))
     rules = json.loads((source / "types.json").read_text(encoding="utf-8-sig"))
     topics.add(name=topic, properties='""')
     for name, label, object_type in diagnostic_rows(slots, rules):
