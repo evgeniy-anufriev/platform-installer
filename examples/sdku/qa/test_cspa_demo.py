@@ -5,6 +5,7 @@ from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,9 +14,6 @@ import threading
 import unittest
 from zipfile import ZipFile
 
-import yaml
-from ansible.parsing.dataloader import DataLoader
-from ansible.template import Templar
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,8 +56,8 @@ class CspaDemo(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
-        self.source = self.root / "config/cspa-demo/csv"
-        shutil.copytree(APP / "assets/cspa-demo", self.source.parent)
+        self.source = self.root / "inputs"
+        shutil.copytree(LIB / "assets/cspa-demo", self.source)
         self.server = HTTPServer(("127.0.0.1", 0), Scheduler)
         self.server.allow = "OPTIONS, POST"
         self.server.events = []
@@ -71,32 +69,22 @@ class CspaDemo(unittest.TestCase):
         self.addCleanup(t.join)
         self.addCleanup(self.server.shutdown)
 
-    def context(self, enabled=True):
-        slots = {
-            "scheduler-main": {"instanceId": "scheduler-main-cspa", "placements": {"app1": {}}},
-            "alarm-service": {"instanceId": "alarm-service-cspa", "placements": {"app2": {}, "app1": {}}},
-        }
-        defaults = yaml.safe_load((LIB / "roles/library_cspa/defaults/main.yml").read_text())
-        overrides = defaults["platform_library_definition"]["slots"]["evo-scheduler"]["overrides"]["parameters"]
-        app_defaults = yaml.safe_load((APP / "roles/application_evo-scheduler/defaults/main.yml").read_text())
-        parameters = app_defaults["platform_application_definition"]["defaults"]["parameters"]
-        variables = dict(application_job={"application": {"scripts": [{"id": "import-metadata"}] if enabled else []}},
-                         application_parameters=overrides,
-                         application_topics={"kafka": {"main": {"name": "site-main"}}},
-                         application_topology={"cspa": slots, "another-library": {"unused": {}}},
-                         library_instance_id="cspa")
-        value = Templar(loader=DataLoader(), variables=variables).template(parameters["CSPA_DEMO_CONTEXT"])
-        return json.loads(value) if isinstance(value, str) else value
+    def context(self):
+        return {"topic": "site-main", "slots": [
+            {"slot": "alarm-service", "instance": "alarm-service-cspa", "hosts": ["app2", "app1"]},
+            {"slot": "scheduler-main", "instance": "scheduler-main-cspa", "hosts": ["app1"]}]}
 
     def invoke(self, source, context):
-        manifest = json.loads((APP / "application.yml").read_text())
-        action = json.loads((LIB / "library.yml").read_text())["user_scenarios"]["demo_project"]["action"]
-        script = next(s for s in manifest["scripts"] if s["id"] == action["script_ref"])
-        self.assertEqual((script["phase"], script["execution"]), ("after_ready", "once"))
-        params = dict(METADATA_SCHEDULER_URL="http://127.0.0.1:%d" % self.server.server_port,
-                      METADATA_IMPORT_FILE=str(source), CSPA_DEMO_CONTEXT=json.dumps(context))
-        argv = [params[a["name"]] for a in script["argv"]]
-        return subprocess.run(["sh", str(APP / script["source"]), *argv], cwd=self.root,
+        base = "http://127.0.0.1:%d" % self.server.server_port
+        if context:
+            action = json.loads((LIB / "library.yml").read_text())["user_scenarios"]["demo_project"]["actions"][0]
+            placements = self.root / "placements.json"
+            placements.write_text(json.dumps(context["slots"]))
+            command = [LIB / action["source"], base, context["topic"], placements]
+        else:
+            script = json.loads((APP / "application.yml").read_text())["scripts"][0]
+            command = [APP / script["source"], base, source]
+        return subprocess.run(["sh", *command], cwd=self.root, env=dict(os.environ, PLATFORM_SCRIPT_ASSETS=str(source)),
                               capture_output=True, text=True, timeout=18)
 
     def test_csv_and_http(self):
@@ -117,7 +105,7 @@ class CspaDemo(unittest.TestCase):
             self.assertEqual(name, "cspa-demo.zip")
             self.assertEqual(self.server.parts["request"][1:], ("application/json", b'{"project":"default_project"}'))
             with ZipFile(io.BytesIO(content)) as archive:
-                self.assertEqual(set(archive.namelist()), set(before))
+                self.assertEqual(set(archive.namelist()), {name for name in before if name.endswith(".csv")})
                 self.assertEqual(archive.read("objectTypes.csv"), extra)
                 def rows(filename):
                     data = io.StringIO(archive.read(filename).decode(), newline="")
@@ -132,7 +120,7 @@ class CspaDemo(unittest.TestCase):
                 self.assertEqual([r["object"] for r in routes[2:]], names)
                 self.assertTrue(all(r["active"] == "true" and r["parameter"] == "." and
                                     r["descentRule"] == "rcv" for r in routes[2:]))
-                self.assertEqual([r["topic"] for r in routes], ["site-main", "independent"] + ["site-main"] * 3)
+                self.assertEqual([r["topic"] for r in routes], ["cspa-main-topic", "independent"] + ["site-main"] * 3)
                 self.assertEqual(rows("topics.csv"), [{"name": "site-main", "properties": '""'}])
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.source.iterdir()})
         self.assertEqual(self.server.events, [("OPTIONS", UPLOAD), ("POST", UPLOAD), ("GET", "/info/37"),
@@ -145,6 +133,36 @@ class CspaDemo(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("JOB_UNSUCCESSFUL", result.stderr)
 
+    def test_two_types_and_existing_rows_are_append_only(self):
+        (self.source / "types.json").write_text(json.dumps([
+            {"type": "Algorithm", "prefix": "_alg_"},
+            {"type": "Scheduler", "prefix": "_sch_", "slots": ["scheduler-main"]},
+        ]))
+        name = "_alg_alarm_service_cspa_app1"
+        objects = ('\ufeffparent;name;label;type\r\n;;;\r\nroot;' + name +
+                   ';"Пользовательская; подпись";Existing').encode()
+        routes = ("object;parameter;active;descentRule;topic\n;;;;\n" +
+                  name + ";.;false;rcv;cspa-main-topic").encode()
+        topics = b'name;properties\r\n;\r\nsite-main;"custom settings"'
+        before = {"objects.csv": objects, "routeAttrs.csv": routes, "topics.csv": topics}
+        for filename, raw in before.items():
+            (self.source / filename).write_bytes(raw)
+        result = self.invoke(self.source, self.context())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with ZipFile(io.BytesIO(self.server.parts["file"][2])) as archive:
+            for filename, raw in before.items():
+                self.assertEqual((self.source / filename).read_bytes(), raw)
+                self.assertTrue(archive.read(filename).startswith(raw))
+            self.assertEqual(archive.read("topics.csv"), topics)
+            added = archive.read("objects.csv")[len(objects):].decode()
+            self.assertEqual(added.splitlines(), ["",
+                ";_alg_alarm_service_cspa_app2;_alg_alarm_service_app2;Algorithm",
+                ";_alg_scheduler_main_cspa_app1;_alg_scheduler_main_app1;Algorithm",
+                ";_sch_scheduler_main_cspa_app1;_sch_scheduler_main_app1;Scheduler"])
+            appended_routes = archive.read("routeAttrs.csv")[len(routes):].decode()
+            self.assertEqual(appended_routes.count("site-main"), 3)
+            self.assertNotIn(name, appended_routes)
+
     def test_bad_input_and_unready_endpoint(self):
         context = self.context()
         context["slots"].append(context["slots"][0])
@@ -155,7 +173,6 @@ class CspaDemo(unittest.TestCase):
         self.assertEqual(self.server.events, [("OPTIONS", UPLOAD)])
 
     def test_existing_sdku_file(self):
-        self.assertEqual(self.context(False), {})
         path = self.root / "demo_sdku.xlsx"
         path.write_bytes(b"xlsx-fixture")
         result = self.invoke(path, {})

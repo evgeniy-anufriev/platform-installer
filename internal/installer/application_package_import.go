@@ -210,7 +210,8 @@ func readPackageManifest(records []exportRecord, kind, name, version string, vie
 	}
 	const scenarioVersion = "platform.installer/application-package/v1alpha5"
 	const multiActionScenarioVersion = "platform.installer/application-package/v1alpha6"
-	hasScenarios := m.APIVersion == scenarioVersion || m.APIVersion == multiActionScenarioVersion
+	const libraryScriptScenarioVersion = "platform.installer/application-package/v1alpha7"
+	hasScenarios := m.APIVersion == scenarioVersion || m.APIVersion == multiActionScenarioVersion || m.APIVersion == libraryScriptScenarioVersion
 	if m.APIVersion != "platform.installer/application-package/v1alpha1" && m.APIVersion != "platform.installer/application-package/v1alpha2" && m.APIVersion != "platform.installer/application-package/v1alpha3" && m.APIVersion != "platform.installer/application-package/v1alpha4" && !hasScenarios {
 		return "", packageImportError(prefix+kind+".yml", "Неподдерживаемая apiVersion описания пакета.")
 	}

@@ -45,6 +45,8 @@ Save/reset/planning and independent FULL DIFF review. Actual Kafka resource muta
 requires separately authorized bounded QA; application installation is excluded.
 
 Application libraries follow the [chapter plan](work/application-libraries/implementation-plan.md).
+Library-owned demo imports use a slot's target-side readiness hook and the
+[v1alpha7 scenario contract](project-contract.md).
 A8 integrates A1–A7 into one Core plan/run with all-infrastructure Verify before
 library mutation. Its gate covers mixed success/repeat, failure/cancel, protected
 same-run Vault token handoff and infrastructure-only compatibility. A9 remains

@@ -1,11 +1,13 @@
 {
-  "apiVersion": "platform.installer/application-package/v1alpha5",
+  "apiVersion": "platform.installer/application-package/v1alpha7",
   "files": [
     "roles/library_cspa/defaults/main.yml",
     "roles/library_cspa/templates/.base_compose.yml.j2",
     "assets/scripts/prepare-groups.sh",
     "assets/group-roles/cspa-admin.json.j2",
-    "assets/group-roles/cspa-engineer.json.j2"
+    "assets/group-roles/cspa-engineer.json.j2",
+    "assets/scripts/import-cspa-demo.sh",
+    "assets/cspa-demo/"
   ],
   "kind": "LibraryPackage",
   "name": "cspa",
@@ -20,11 +22,30 @@
       "title": "Демонстрационный проект ЦСПА",
       "description": "Импортирует CSV с диагностикой размещённых контейнеров и маршрутами в main-топик.",
       "setting": "demo_project_enabled",
-      "action": {
-        "kind": "package_script",
-        "slot_ref": "evo-scheduler",
-        "script_ref": "import-metadata"
-      }
+      "actions": [
+        {
+          "kind": "library_script",
+          "id": "import-cspa-demo",
+          "script_ref": "import-metadata",
+          "slot_ref": "evo-scheduler",
+          "source": "assets/scripts/import-cspa-demo.sh",
+          "assets_directory": "assets/cspa-demo/",
+          "argv": [
+            {
+              "valueFrom": "parameter",
+              "name": "METADATA_SCHEDULER_URL"
+            },
+            {
+              "valueFrom": "kafka_topic",
+              "connection": "kafka",
+              "name": "main"
+            },
+            {
+              "valueFrom": "library_placements"
+            }
+          ]
+        }
+      ]
     }
   },
   "scripts": [

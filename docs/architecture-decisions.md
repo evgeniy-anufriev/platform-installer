@@ -1,5 +1,14 @@
 # Architecture decisions
 
+## Library-owned scenario scripts on an application host
+
+The library package owns the executable, assets and selection of its optional
+scenario. Core binds that action to an existing slot and executes it with the
+slot's runtime account after readiness. This keeps host-local APIs reachable
+on loopback and preserves the existing plan, approval and execution lifecycle.
+The Go importer recognizes the manifest version and the UI uses its existing
+scenario control. See the [project contract](project-contract.md).
+
 ## ADR-049: Recover damaged managed leaf material inside current PKI Apply
 
 Status: Owner authorized implementation, 2026-11-03.

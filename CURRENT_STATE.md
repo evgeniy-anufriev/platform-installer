@@ -1,6 +1,6 @@
 # Current state
 
-Updated 2026-11-18. This file is the sole current milestone/status source.
+Updated 2026-12-04. This file is the sole current milestone/status source.
 Detailed historical checkpoints are archived under [docs/history](docs/history/si11-state-20261008.md).
 Read the applicable plan and evidence for the task; an implementation or direct
 Ansible PASS does not imply complete UI acceptance. A next gated milestone or
@@ -18,6 +18,11 @@ RED OS 101 through real Wails. SZI dump in isolated fixture; Verify and
 application-only plan passed. Start blocked by missing session secrets,
 no run and no QA DB/containers. Installation acceptance remains open.
 [Evidence and blockers](docs/work/application-libraries/evidence/user-scenarios-implementation.md).
+
+The CSPA demo uses a library-owned import script on the scheduler host.
+Focused RED OS checks covered CSV preservation, selection and actual hook execution.
+Wails package review passed. End-to-end UI execution awaits an updated runtime.
+[CSPA checks and timings](docs/work/application-libraries/evidence/user-scenarios-implementation.md#cspa-2026-12-04).
 
 Owner-requested 700 MiB dump optimization (2026-11-18) on the same performance
 branch: local revision hashing streams package assets once without retaining

@@ -176,11 +176,29 @@ def package_user_scenarios(manifest, definition, checksums):
             raise ValueError("APPLICATION_SCENARIO_SETTING_CONFLICT")
         settings.add(setting)
         for action in scenario_actions(scenario):
-            if action["kind"] == "package_script":
+            if action["kind"] in ("package_script", "library_script"):
                 slot = action["slot_ref"]
-                target = (slot, action["script_ref"])
+                script_id = action.get("id") or action["script_ref"]
+                target = (slot, script_id)
                 if slot not in definition["slots"] or target in scripts:
                     raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+                if action["kind"] == "library_script":
+                    if "script_ref" in action:
+                        replaced = (slot, action["script_ref"])
+                        if replaced == target or replaced in scripts:
+                            raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+                        scripts.add(replaced)
+                    if action["source"] not in checksums or action["source"] == "library.yml":
+                        raise ValueError("APPLICATION_SCENARIO_SCRIPT_ASSET_INVALID")
+                    if any(s["id"] == script_id for s in manifest.get("scripts", [])):
+                        raise ValueError("APPLICATION_SCRIPT_ID_CONFLICT")
+                    if "assets_directory" in action:
+                        directory = action["assets_directory"]
+                        members = [p[len(directory):] for p in checksums if p.startswith(directory)]
+                        if (not directory.endswith("/") or directory not in manifest["files"] or not members
+                                or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", p) for p in members)
+                                or len({p.casefold() for p in members}) != len(members)):
+                            raise ValueError("APPLICATION_SCENARIO_SCRIPT_ASSET_INVALID")
                 scripts.add(target)
                 continue
             target = action["resource_ref"]
@@ -213,7 +231,8 @@ def load_package(root, reference, kind, loader, validator, inputs=None):
                        'platform.installer/application-package/v1alpha3': 'v1alpha3',
                        'platform.installer/application-package/v1alpha4': 'v1alpha4',
                        'platform.installer/application-package/v1alpha5': 'v1alpha5',
-                       'platform.installer/application-package/v1alpha6': 'v1alpha6'}.get(manifest.get('apiVersion'))
+                       'platform.installer/application-package/v1alpha6': 'v1alpha6',
+                       'platform.installer/application-package/v1alpha7': 'v1alpha7'}.get(manifest.get('apiVersion'))
     if package_version is None:
         raise PackageInputError("Неподдерживаемая версия apiVersion в файле: " + manifest_path)
     schema = os.path.join(validator.schema_root, "application-libraries", package_version, "package.schema.json")
@@ -391,6 +410,24 @@ def resolve_user_scenarios(library, deployment, applications, package, field):
                                     field + '.overrides.parameters.' + scenario['setting']))
             continue
         for action in scenario_actions(scenario):
+            if action['kind'] == 'library_script':
+                slot_id, script_id = action['slot_ref'], action['id']
+                app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
+                if 'script_ref' in action:
+                    original = next((s for s in app['scripts'] if s['id'] == action['script_ref']), {})
+                    if original.get('phase') != 'after_ready' or original.get('execution') != 'once':
+                        findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+                        continue
+                    scripts.setdefault(slot_id, {})[action['script_ref']] = None
+                if any(s['id'] == script_id for s in app['scripts']) or (enabled and slot_id not in applications):
+                    findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+                elif enabled:
+                    directory = action.get('assets_directory')
+                    assets = [p for p in library['files'] if p.startswith(directory)] if directory else []
+                    scripts.setdefault(slot_id, {})[script_id] = dict(
+                        id=script_id, source=action['source'], phase='after_ready', execution='once',
+                        scenarioId=scenario_id, sourcePackage='library', assets=assets, argv=action.get('argv', []))
+                continue
             if action['kind'] == 'package_script':
                 slot_id = action['slot_ref']
                 app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
@@ -495,11 +532,16 @@ def prepare(root, desired, memberships, contract, loader, contracts_root):
                 application = applications[slot_id]
                 script_selection = scenario_scripts.get(slot_id, {})
                 if script_selection:
-                    application = dict(application, scripts=[
-                        dict(script, scenarioId=script_selection[script['id']]) if script['id'] in script_selection else script
-                        for script in application['scripts']
-                        if script['id'] not in script_selection or script_selection[script['id']] is not None
-                        or script['phase'] in ('account_apply', 'connection_apply')])
+                    selected_scripts = []
+                    for script in application['scripts']:
+                        if script['id'] not in script_selection:
+                            selected_scripts.append(script)
+                            continue
+                        scenario_id = script_selection[script['id']]
+                        if scenario_id is not None or script['phase'] in ('account_apply', 'connection_apply'):
+                            selected_scripts.append(dict(script, scenarioId=scenario_id))
+                    selected_scripts.extend(s for s in script_selection.values() if isinstance(s, dict))
+                    application = dict(application, scripts=selected_scripts)
                 connection_pair = (deployment["libraryRef"], slot["applicationRef"])
                 if connection_pair not in connection_maps:
                     declarations = application["definition"].get("connections", {})
@@ -682,6 +724,16 @@ def account_policies(settings, layers):
         for key in (('databaseRef', 'grants') if policy == 'databaseAccess' else ('databaseAccess',)):
             result['accounts'][name].pop(key, None)
     return result
+
+
+def scenario_topic(library, instance, argument):
+    alias, role = argument['connection'], argument['name']
+    connection = instance['connections'].get(alias, {})
+    roles = instance.get('topics', {}).get(alias, {})
+    topic = roles.get(role) if isinstance(roles, dict) else None
+    topic = topic or library['topics'].get(role, {})
+    if connection.get('serviceType') == 'kafka' and topic.get('deploymentRef') == connection.get('deploymentRef'):
+        return topic.get('name')
 
 
 def resolve_topics(resources, bindings, desired):
@@ -1100,6 +1152,10 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                     if source == 'parameter':
                         valid = all(name in p.get('parameters', {}) and isinstance(p['parameters'][name], (str, int, float, bool, dict, list))
                                     for p in instance['placements'].values())
+                    elif source == 'kafka_topic':
+                        valid = bool(scenario_topic(library, instance, argument))
+                    elif source == 'library_placements':
+                        valid = script.get('sourcePackage') == 'library'
                     elif source in ('placement_https', 'endpoint'):
                         target = named.get(argument.get('application', name), {})
                         valid = bool(target) and all(

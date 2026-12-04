@@ -413,6 +413,32 @@ file allowlist and SHA-256 digests. The PostgreSQL provider receives only the
 selected descriptor for each resource. Existing `v1alpha5` manifests retain
 their single-action behavior.
 
+`platform.installer/application-package/v1alpha7` retains the v1alpha6 actions
+and adds `library_script`. It declares an `id`, a required `slot_ref` and
+an allowlisted library `source`. Core uses the scenario setting to select
+the script when resolving the library. The ordinary target-side `after_ready`
+phase invokes the selected script once on the first sorted host of the slot
+in its working directory. The slot must be selected. Disabled scenarios
+and skipped libraries produce zero such invocations. The action ID must be
+unique for its slot and distinct from the slot and library script IDs.
+If the library supplies a replacement for a slot package's existing
+`after_ready/once` hook, `script_ref` explicitly names that hook. The
+library action then owns this scenario's invocation on the selected slot.
+Enabling it schedules the library implementation once. Disabling it skips
+both implementations. Other slots using the same package keep their own hooks.
+An optional `assets_directory` names a flat directory ending in `/` in
+the library's `files` list. Its declared members are staged privately for
+that invocation under `PLATFORM_SCRIPT_ASSETS` and cleaned on success or failure.
+
+Optional `argv` items are literals, nonsecret `parameter` references,
+`kafka_topic` references with `connection` and role `name`, or
+`{valueFrom: library_placements}`. The latter passes the path of a private
+UTF-8 JSON array of `{slot, instance, hosts}`, ordered by resolved instance
+ID with host IDs sorted within each entry. Topic roles resolve against the
+slot's existing Kafka binding. Library asset bytes and scenario selection
+participate in the existing package digest and plan identity. Older runtimes
+reject the new package version.
+
 For example, to switch SDKU's `model` and `ef-store` resources together, list
 the four dump files in `files` and replace the demo scenario in `library.yml`
 with the following entry. Substitute the lowercase 64-character SHA-256 of

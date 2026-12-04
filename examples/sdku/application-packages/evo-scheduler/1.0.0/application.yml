@@ -6,8 +6,7 @@
     "roles/application_evo-scheduler/templates/agent.hcl.j2",
     "assets/keycloak-client.json.j2",
     "assets/import-metadata.sh",
-    "assets/demo/",
-    "assets/cspa-demo/"
+    "assets/demo/"
   ],
   "kind": "ApplicationPackage",
   "name": "evo-scheduler",
@@ -24,8 +23,7 @@
       "execution": "once",
       "argv": [
         { "valueFrom": "parameter", "name": "METADATA_SCHEDULER_URL" },
-        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" },
-        { "valueFrom": "parameter", "name": "CSPA_DEMO_CONTEXT" }
+        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" }
       ]
     }
   ]

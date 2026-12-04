@@ -13,6 +13,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 UTILS = os.path.join(REPO, "ansible-core/collections/ansible_collections/platform/core/plugins/module_utils")
 sys.path.insert(0, UTILS)
 import application_libraries as APP
+from application_scripts import prepare_script_jobs
 import project_snapshot as SNAPSHOT
 from schema_validation import SchemaValidator, jsonschema
 
@@ -26,6 +27,94 @@ def load(path):
 
 
 class ApplicationLibrariesTest(unittest.TestCase):
+    def test_library_owned_hook_is_bound_to_selected_slot_and_package(self):
+        root = os.path.join(REPO, "examples/sdku")
+        def package(ref, kind):
+            return APP.load_package(root, ref, kind, lambda p: yaml.safe_load(open_text(p)), SchemaValidator(CONTRACTS))
+        def open_text(path):
+            with open(path, encoding="utf-8") as stream:
+                return stream.read()
+        lib = package("cspa@1.0.0", "library")
+        app = package("evo-scheduler@1.0.0", "application")
+        scenario = lib["userScenarios"]["demo_project"]
+        action = scenario["actions"][0]
+        action["slot_ref"] = "scheduler-main"
+        slots = lib["definition"]["slots"]
+        slots["scheduler-main"] = slots.pop("evo-scheduler")
+        deployment = {"overrides": {"parameters": {scenario["setting"]: True}}}
+        def select(applications):
+            return APP.resolve_user_scenarios(lib, deployment, applications, package, "test")
+        self.assertEqual(select({})[2][0]["code"], "APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+        selected, _, findings = select({"scheduler-main": app})
+        self.assertEqual(findings, [])
+        script = selected["scheduler-main"][action["id"]]
+        instance_id = "scheduler-main-site"
+        instance = dict(slotId="scheduler-main", placements={"app2": {}, "app1": {}},
+                        connections={"kafka": {"serviceType": "kafka", "deploymentRef": "k1"}},
+                        topics={"kafka": {"main": {"name": "mapped-topic", "deploymentRef": "k1"}}})
+        library = dict(instances={instance_id: instance}, topics={"main": {"name": "default", "deploymentRef": "k1"}})
+        snapshot = dict(applicationLibraries={"libraries": {"site": library}}, hosts={})
+        def plan(context_only=False):
+            jobs = [dict(libraryId="site", instanceId=instance_id, hostId=host, projectId="test",
+                         scriptContextOnly=context_only, applicationPackagePath=app["logicalPath"],
+                         libraryPackagePath=lib["logicalPath"], packageApplicationScripts=[script],
+                         settings={"parameters": {"METADATA_SCHEDULER_URL": "http://127.0.0.1:12080"}})
+                    for host in sorted(instance["placements"])]
+            return prepare_script_jobs(root, snapshot, {}, [], jobs)
+        jobs = plan()
+        self.assertEqual([len(j["scripts"]) for j in jobs], [1, 0])
+        job = jobs[0]["scripts"][0]
+        self.assertEqual((job["runOn"], job["phase"], job["scope"]), ("target", "after_ready", "instance"))
+        self.assertEqual(job["path"], os.path.join(root, lib["logicalPath"], action["source"]))
+        self.assertEqual(set(os.path.basename(p) for p in job["assetFiles"]),
+                         {"build_zip.py", "types.json", "topics.csv", "objects.csv", "routeAttrs.csv"})
+        self.assertEqual(job["fileArgumentIndexes"], [2])
+        self.assertEqual(job["argv"][:2], ["http://127.0.0.1:12080", "mapped-topic"])
+        self.assertEqual(json.loads(job["argv"][2]), [dict(slot="scheduler-main", instance=instance_id,
+                                                           hosts=["app1", "app2"])])
+        self.assertTrue(all(not job["scripts"] for job in plan(context_only=True)))
+        deployment["overrides"]["parameters"].clear()
+        self.assertEqual(select({"scheduler-main": app}), ({"scheduler-main": {"import-metadata": None}}, {}, []))
+        for phase, execution in (("before_start", "once"), ("after_ready", "each_target")):
+            incompatible = {"scripts": [{"id": "import-metadata", "phase": phase, "execution": execution}]}
+            self.assertEqual(select({"scheduler-main": incompatible})[2][0]["code"],
+                             "APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+        collision = {"scripts": app["scripts"] + [{"id": action["id"]}]}
+        self.assertEqual(select({"scheduler-main": collision})[2][0]["code"], "APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+
+    def test_scenario_asset_directory_accepts_only_allowlisted_flat_files(self):
+        manifest = {"files": ["assets/demo/"], "scripts": [], "user_scenarios": {
+            "demo": {"setting": "demo_enabled", "actions": [
+                {"kind": "library_script", "id": "demo", "slot_ref": "slot", "source": "import.sh",
+                 "assets_directory": "assets/demo/"}]}}}
+        definition = {"slots": {"slot": {}}}
+        for members in ([], [".argument-1.json"], ["sub/nested.csv"], ["FILE.csv", "file.csv"]):
+            checksums = {"import.sh": "hash", **{"assets/demo/" + name: "hash" for name in members}}
+            with self.assertRaisesRegex(ValueError, "APPLICATION_SCENARIO_SCRIPT_ASSET_INVALID"):
+                APP.package_user_scenarios(manifest, definition, checksums)
+        with self.assertRaisesRegex(ValueError, "APPLICATION_SCENARIO_SCRIPT_ASSET_INVALID"):
+            APP.package_user_scenarios(manifest, definition, {"assets/demo/objects.csv": "hash"})
+
+    def test_cspa_demo_replaces_only_the_legacy_slot_hook(self):
+        root = os.path.join(REPO, "examples/sdku")
+        def load_yaml(path):
+            with open(path, encoding="utf-8") as stream:
+                return yaml.safe_load(stream)
+        desired = load_yaml(os.path.join(root, "configuration/group_vars.yml.example"))["platform_desired_state"]
+        deployment = desired["applicationLibraryDeployments"].pop("sdku-main")
+        desired["applicationLibraryDeployments"]["site"] = deployment
+        deployment.update(libraryRef="cspa@1.0.0", applications={"alarm-service": {}, "evo-scheduler": {}})
+        for enabled in (True, False):
+            deployment["overrides"]["parameters"] = {"demo_project_enabled": enabled}
+            result = APP.prepare(root, desired, {h: {"site": {}} for h in ("host1", "host2")}, APP.CONTRACT,
+                                 load_yaml, CONTRACTS)
+            self.assertEqual(result["findings"], [])
+            scheduler = [j for j in result["jobs"] if j["slotId"] == "evo-scheduler"]
+            self.assertEqual(len(scheduler), 2)
+            for job in scheduler:
+                hooks = [s["id"] for s in job["application"]["scripts"] if s["phase"] == "after_ready"]
+                self.assertEqual(hooks, ["import-cspa-demo"] if enabled else [])
+
     def test_scenario_selects_two_standard_or_demo_restores_and_script(self):
         manifest = load(os.path.join(FIXTURE, "library-packages/sdku/1.0.0/library.yml"))
         archives = {}

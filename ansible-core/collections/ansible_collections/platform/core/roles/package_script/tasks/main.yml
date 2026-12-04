@@ -47,13 +47,13 @@
   block:
     - name: Создание временного каталога секретов сценария пакета
       ansible.builtin.file:
-        path: "{{ platform_script_secret_directory }}"
+        path: "{{ platform_script_secret_directory ~ ('/assets' if platform_script_job.assetFiles | default([]) else '') }}"
         state: directory
         owner: "{{ platform_script_job.account }}"
         mode: '0700'
       when:
         - not (platform_script_on_controller | default(false) | bool)
-        - platform_script_job.secretInputs | length > 0 or platform_script_job.invocations | default([]) | length > 0 or platform_script_job.fileArgumentIndexes | default([]) | length > 0
+        - platform_script_job.secretInputs | length > 0 or platform_script_job.invocations | default([]) | length > 0 or platform_script_job.fileArgumentIndexes | default([]) | length > 0 or platform_script_job.assetFiles | default([]) | length > 0
       changed_when: false
       no_log: true
 
@@ -61,6 +61,7 @@
       ansible.builtin.copy:
         src: "{{ _platform_script_delivery_file.src | default(omit) }}"
         content: "{{ _platform_script_delivery_file.content | default(omit) }}"
+        decrypt: "{{ _platform_script_delivery_file.decrypt | default(omit) }}"
         remote_src: "{{ (platform_script_on_controller | default(false) | bool) and _platform_script_delivery_file.src is defined }}"
         dest: "{{ _platform_script_delivery_file.dest }}"
         owner: "{{ platform_script_job.account }}"

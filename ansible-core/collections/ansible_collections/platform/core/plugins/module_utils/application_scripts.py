@@ -3,12 +3,12 @@ import json
 import hashlib
 try:
     from .application_endpoints import placement_target, public_endpoint_url
-    from .application_libraries import checked_file
+    from .application_libraries import checked_file, scenario_topic
     from .application_connections import active_script, library_script_hosts, script_secret_source, script_secret_reference, connection_callback
     from .application_selection import integration_consumers
 except ImportError:
     from application_endpoints import placement_target, public_endpoint_url
-    from application_libraries import checked_file
+    from application_libraries import checked_file, scenario_topic
     from application_connections import active_script, library_script_hosts, script_secret_source, script_secret_reference, connection_callback
     from application_selection import integration_consumers
 
@@ -25,7 +25,7 @@ def _scalar(value):
 
 def _script_metadata(script, path):
     file_arguments = [index for index, argument in enumerate(script.get('argv', []))
-                      if isinstance(argument, dict) and argument.get('valueFrom') == 'integration_consumers']
+                      if isinstance(argument, dict) and argument.get('valueFrom') in ('integration_consumers', 'library_placements')]
     metadata = {'fileArgumentIndexes': file_arguments} if file_arguments else {}
     if not script.get('batch', False):
         return metadata
@@ -49,6 +49,11 @@ def _argument(argument, job, library, hosts, desired, provider_library=None, sna
     if isinstance(argument, str):
         return argument
     source = argument['valueFrom']
+    if source == 'library_placements':
+        return _scalar([dict(slot=member['slotId'], instance=name, hosts=sorted(member['placements']))
+                        for name, member in sorted(library['instances'].items())])
+    if source == 'kafka_topic':
+        return _scalar(scenario_topic(library, library['instances'][job['instanceId']], argument))
     if source == 'integration_consumers':
         return _scalar(integration_consumers(snapshot, job['libraryId'], desired))
     if source == 'applicationId':
@@ -144,7 +149,8 @@ def prepare_script_jobs(root, snapshot, desired, rows, jobs, phase=None):
         lib_scripts = job.pop('packageLibraryScripts', [])
         if {item['id'] for item in app_scripts} & {item['id'] for item in lib_scripts}:
             raise ValueError('APPLICATION_SCRIPT_ID_CONFLICT')
-        declarations = [(item, 'instance', job['applicationPackagePath']) for item in app_scripts]
+        declarations = [(item, 'instance', job['libraryPackagePath'] if item.get('sourcePackage') == 'library'
+                             else job['applicationPackagePath']) for item in app_scripts]
         for item in lib_scripts:
             if job['hostId'] in library_script_hosts(library, job['instanceId'], item):
                 declarations.append((item, 'library', job['libraryPackagePath']))
@@ -193,6 +199,8 @@ def prepare_script_jobs(root, snapshot, desired, rows, jobs, phase=None):
                                 targetConnection=script.get('target', {}).get('connection'),
                                 sharedInputs=[value['name'] for value in script.get('secretInputs', {}).values()
                                               if value.get('valueFrom') == 'library_secret'],
+                                **({'assetFiles': [checked_file(root, package_path + '/' + path) for path in script['assets']]}
+                                   if script.get('assets') else {}),
                                 **_script_metadata(script, checked_file(root, package_path + '/' + script['source']))))
         job['scripts'] = scripts
     if phase == 'post_install':
