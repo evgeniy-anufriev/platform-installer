@@ -35,7 +35,7 @@
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
+    "digest": "sha256:1bda998abc3c88ada74f2362c68c3d801cb0ecb4bf5a3ee62a58caad2a1b0f6b",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -186,7 +186,7 @@
     "name": "cspa",
     "version": "1.0.0",
     "sourceDirectory": ".",
-    "digest": "sha256:fef787a39ea10e77a099b8ef758428a12b600ed70405d09f4a5a828d4fff972d"
+    "digest": "sha256:8939091a5a1bf62e15c9662dff9a6285c96bee5c690e4e02893ab166afbeb88c"
   },
   {
     "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",

@@ -76,6 +76,15 @@ platform_application_definition:
         parameters:
             METADATA_SCHEDULER_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
             METADATA_IMPORT_FILE: ''
+            CSPA_DEMO_CONTEXT: >-
+                {% if application_parameters.CSPA_DEMO_CSV | default(false) and
+                      application_job.application.scripts | selectattr('id', 'equalto', 'import-metadata') | list %}
+                {"topic": {{ application_topics.kafka.main.name | to_json }}, "slots": [
+                {% for slot, app in application_topology[library_instance_id] | dictsort %}
+                {"slot": {{ slot | to_json }}, "instance": {{ app.instanceId | to_json }},
+                 "hosts": {{ app.placements | sort | to_json }}}{{ "," if not loop.last else "" }}
+                {% endfor %}]}
+                {% else %}{}{% endif %}
         ports:
             port-1:
                 container: 12080

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "platform.installer/application-package/v1alpha4",
+  "apiVersion": "platform.installer/application-package/v1alpha5",
   "files": [
     "roles/library_cspa/defaults/main.yml",
     "roles/library_cspa/templates/.base_compose.yml.j2",
@@ -15,6 +15,18 @@
     "base_service": "base"
   },
   "version": "1.0.0",
+  "user_scenarios": {
+    "demo_project": {
+      "title": "Демонстрационный проект ЦСПА",
+      "description": "Импортирует CSV с диагностикой размещённых контейнеров и маршрутами в main-топик.",
+      "setting": "demo_project_enabled",
+      "action": {
+        "kind": "package_script",
+        "slot_ref": "evo-scheduler",
+        "script_ref": "import-metadata"
+      }
+    }
+  },
   "scripts": [
     {
       "id": "prepare-identity-groups",
