@@ -1,4 +1,4 @@
-@@PORTABLE {"path":".gitattributes","mode":420,"size":556,"sha256":"def02a5f7219e970006dc6b457b8721e341daa56c9980d4a54ff4be534852646","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":556}
+@@PORTABLE {"path":".gitattributes","mode":420,"size":539,"sha256":"39d6fc90f87ffee9a40be1c5f51f5eb58ffd62a293ef32ef08e6b9249be1e097","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":539}
 * text=auto
 *.md text eol=lf
 *.yml text eol=lf
@@ -8,7 +8,7 @@
 *.sh text eol=lf
 examples/sdku/**/*.j2 text eol=lf
 examples/sdku/application-packages/evo-scheduler/*/assets/demo/README.txt text eol=lf
-examples/sdku/application-packages/evo-scheduler/*/assets/cspa-demo/csv/*.csv text eol=lf
+examples/sdku/library-packages/cspa/*/assets/cspa-demo/*.csv text eol=lf
 examples/szi/**/*.j2 text eol=lf
 examples/szi/library-packages/szi/*/assets/keycloak-clean.dump -text
 services/docker/** text eol=lf
@@ -23974,7 +23974,7 @@ def shared_vault_jobs(jobs, inputs, completed, delivered=()):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77608,"sha256":"406ae0cf51eb55263070033514a293f3ec82b8c34d4ad7d328c1f16b3ff8d0c1","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":81559,"sha256":"dbba5269bd4a0bda9654435b49ed6b76423a4922e8e085520aef74d91d632683","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
 """Read-only application contract checks. Ansible owns composition and templating."""
 import hashlib
 import copy
@@ -24153,11 +24153,29 @@ def package_user_scenarios(manifest, definition, checksums):
             raise ValueError("APPLICATION_SCENARIO_SETTING_CONFLICT")
         settings.add(setting)
         for action in scenario_actions(scenario):
-            if action["kind"] == "package_script":
+            if action["kind"] in ("package_script", "library_script"):
                 slot = action["slot_ref"]
-                target = (slot, action["script_ref"])
+                script_id = action.get("id") or action["script_ref"]
+                target = (slot, script_id)
                 if slot not in definition["slots"] or target in scripts:
                     raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+                if action["kind"] == "library_script":
+                    if "script_ref" in action:
+                        replaced = (slot, action["script_ref"])
+                        if replaced == target or replaced in scripts:
+                            raise ValueError("APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
+                        scripts.add(replaced)
+                    if action["source"] not in checksums or action["source"] == "library.yml":
+                        raise ValueError("APPLICATION_SCENARIO_SCRIPT_ASSET_INVALID")
+                    if any(s["id"] == script_id for s in manifest.get("scripts", [])):
+                        raise ValueError("APPLICATION_SCRIPT_ID_CONFLICT")
+                    if "assets_directory" in action:
+                        directory = action["assets_directory"]
+                        members = [p[len(directory):] for p in checksums if p.startswith(directory)]
+                        if (not directory.endswith("/") or directory not in manifest["files"] or not members
+                                or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", p) for p in members)
+                                or len({p.casefold() for p in members}) != len(members)):
+                            raise ValueError("APPLICATION_SCENARIO_SCRIPT_ASSET_INVALID")
                 scripts.add(target)
                 continue
             target = action["resource_ref"]
@@ -24190,7 +24208,8 @@ def load_package(root, reference, kind, loader, validator, inputs=None):
                        'platform.installer/application-package/v1alpha3': 'v1alpha3',
                        'platform.installer/application-package/v1alpha4': 'v1alpha4',
                        'platform.installer/application-package/v1alpha5': 'v1alpha5',
-                       'platform.installer/application-package/v1alpha6': 'v1alpha6'}.get(manifest.get('apiVersion'))
+                       'platform.installer/application-package/v1alpha6': 'v1alpha6',
+                       'platform.installer/application-package/v1alpha7': 'v1alpha7'}.get(manifest.get('apiVersion'))
     if package_version is None:
         raise PackageInputError("Неподдерживаемая версия apiVersion в файле: " + manifest_path)
     schema = os.path.join(validator.schema_root, "application-libraries", package_version, "package.schema.json")
@@ -24368,6 +24387,24 @@ def resolve_user_scenarios(library, deployment, applications, package, field):
                                     field + '.overrides.parameters.' + scenario['setting']))
             continue
         for action in scenario_actions(scenario):
+            if action['kind'] == 'library_script':
+                slot_id, script_id = action['slot_ref'], action['id']
+                app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
+                if 'script_ref' in action:
+                    original = next((s for s in app['scripts'] if s['id'] == action['script_ref']), {})
+                    if original.get('phase') != 'after_ready' or original.get('execution') != 'once':
+                        findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+                        continue
+                    scripts.setdefault(slot_id, {})[action['script_ref']] = None
+                if any(s['id'] == script_id for s in app['scripts']) or (enabled and slot_id not in applications):
+                    findings.append(finding('APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID', scenario_field))
+                elif enabled:
+                    directory = action.get('assets_directory')
+                    assets = [p for p in library['files'] if p.startswith(directory)] if directory else []
+                    scripts.setdefault(slot_id, {})[script_id] = dict(
+                        id=script_id, source=action['source'], phase='after_ready', execution='once',
+                        scenarioId=scenario_id, sourcePackage='library', assets=assets, argv=action.get('argv', []))
+                continue
             if action['kind'] == 'package_script':
                 slot_id = action['slot_ref']
                 app = applications.get(slot_id) or package(slots[slot_id]['applicationRef'], 'application')
@@ -24472,11 +24509,16 @@ def prepare(root, desired, memberships, contract, loader, contracts_root):
                 application = applications[slot_id]
                 script_selection = scenario_scripts.get(slot_id, {})
                 if script_selection:
-                    application = dict(application, scripts=[
-                        dict(script, scenarioId=script_selection[script['id']]) if script['id'] in script_selection else script
-                        for script in application['scripts']
-                        if script['id'] not in script_selection or script_selection[script['id']] is not None
-                        or script['phase'] in ('account_apply', 'connection_apply')])
+                    selected_scripts = []
+                    for script in application['scripts']:
+                        if script['id'] not in script_selection:
+                            selected_scripts.append(script)
+                            continue
+                        scenario_id = script_selection[script['id']]
+                        if scenario_id is not None or script['phase'] in ('account_apply', 'connection_apply'):
+                            selected_scripts.append(dict(script, scenarioId=scenario_id))
+                    selected_scripts.extend(s for s in script_selection.values() if isinstance(s, dict))
+                    application = dict(application, scripts=selected_scripts)
                 connection_pair = (deployment["libraryRef"], slot["applicationRef"])
                 if connection_pair not in connection_maps:
                     declarations = application["definition"].get("connections", {})
@@ -24661,6 +24703,16 @@ def account_policies(settings, layers):
     return result
 
 
+def scenario_topic(library, instance, argument):
+    alias, role = argument['connection'], argument['name']
+    connection = instance['connections'].get(alias, {})
+    roles = instance.get('topics', {}).get(alias, {})
+    topic = roles.get(role) if isinstance(roles, dict) else None
+    topic = topic or library['topics'].get(role, {})
+    if connection.get('serviceType') == 'kafka' and topic.get('deploymentRef') == connection.get('deploymentRef'):
+        return topic.get('name')
+
+
 def resolve_topics(resources, bindings, desired):
     """Pure projection; Ansible already resolved resource parameters and topology."""
     topics = {}
@@ -24726,7 +24778,10 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
         return {"apiVersion": "platform.installer/application-libraries/v1alpha1", "status": "BLOCKED", "libraries": {},
                 "findings": [finding("APPLICATION_PROJECT_ID_INVALID", "project.id")]}
     for row in rows:
-        library_id, app_id, host = row["libraryId"], row["instanceId"], row["hostId"]
+        library_id, app_id, host = row["libraryId"], row
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":81559,"sha256":"dbba5269bd4a0bda9654435b49ed6b76423a4922e8e085520aef74d91d632683","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":32295}
+["instanceId"], row["hostId"]
         compose_project = "%s-%s-%s-%s" % (project_id, library_id, app_id, host)
         if not COMPOSE_PROJECT.fullmatch(compose_project):
             findings.append(finding("APPLICATION_COMPOSE_PROJECT_INVALID", "applicationLibraryDeployments." + library_id + ".placements." + host + ".composeProject"))
@@ -24771,10 +24826,7 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                 source = descriptor["source"]
                 if credential == "password" and source["kind"] == "literal":
                     findings.append(finding("APPLICATION_PLAINTEXT_FORBIDDEN", field + ".accounts." + name))
-                if source["kind"
-@@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":77608,"sha256":"406ae0cf51eb55263070033514a293f3ec82b8c34d4ad7d328c1f16b3ff8d0c1","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":28344}
-] == "runtime_secret_ref" and not ID.fullmatch(source["ref"]):
+                if source["kind"] == "runtime_secret_ref" and not ID.fullmatch(source["ref"]):
                     findings.append(finding("APPLICATION_SECRET_REF_INVALID", field + ".accounts." + name))
                 if account["mode"] == "existing" and source["kind"] == "generated":
                     findings.append(finding("APPLICATION_EXISTING_CREDENTIAL_INVALID", field + ".accounts." + name))
@@ -25080,6 +25132,10 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
                     if source == 'parameter':
                         valid = all(name in p.get('parameters', {}) and isinstance(p['parameters'][name], (str, int, float, bool, dict, list))
                                     for p in instance['placements'].values())
+                    elif source == 'kafka_topic':
+                        valid = bool(scenario_topic(library, instance, argument))
+                    elif source == 'library_placements':
+                        valid = script.get('sourcePackage') == 'library'
                     elif source in ('placement_https', 'endpoint'):
                         target = named.get(argument.get('application', name), {})
                         valid = bool(target) and all(
@@ -26327,18 +26383,18 @@ def validate_agent(content, runtime):
     return True
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_scripts.py","mode":420,"size":14103,"sha256":"376c5baa3520fd04610f267db45a9f6521ea19ce84a5b416c5755f505cf23c58","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14103}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_scripts.py","mode":420,"size":14814,"sha256":"616ab83f593b56bf158876c267b3f44d45ff0589373d5143a02c1d8df3f2be5b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14814}
 """Resolve versioned package scripts from the existing application projection."""
 import json
 import hashlib
 try:
     from .application_endpoints import placement_target, public_endpoint_url
-    from .application_libraries import checked_file
+    from .application_libraries import checked_file, scenario_topic
     from .application_connections import active_script, library_script_hosts, script_secret_source, script_secret_reference, connection_callback
     from .application_selection import integration_consumers
 except ImportError:
     from application_endpoints import placement_target, public_endpoint_url
-    from application_libraries import checked_file
+    from application_libraries import checked_file, scenario_topic
     from application_connections import active_script, library_script_hosts, script_secret_source, script_secret_reference, connection_callback
     from application_selection import integration_consumers
 
@@ -26355,7 +26411,7 @@ def _scalar(value):
 
 def _script_metadata(script, path):
     file_arguments = [index for index, argument in enumerate(script.get('argv', []))
-                      if isinstance(argument, dict) and argument.get('valueFrom') == 'integration_consumers']
+                      if isinstance(argument, dict) and argument.get('valueFrom') in ('integration_consumers', 'library_placements')]
     metadata = {'fileArgumentIndexes': file_arguments} if file_arguments else {}
     if not script.get('batch', False):
         return metadata
@@ -26379,6 +26435,11 @@ def _argument(argument, job, library, hosts, desired, provider_library=None, sna
     if isinstance(argument, str):
         return argument
     source = argument['valueFrom']
+    if source == 'library_placements':
+        return _scalar([dict(slot=member['slotId'], instance=name, hosts=sorted(member['placements']))
+                        for name, member in sorted(library['instances'].items())])
+    if source == 'kafka_topic':
+        return _scalar(scenario_topic(library, library['instances'][job['instanceId']], argument))
     if source == 'integration_consumers':
         return _scalar(integration_consumers(snapshot, job['libraryId'], desired))
     if source == 'applicationId':
@@ -26474,7 +26535,8 @@ def prepare_script_jobs(root, snapshot, desired, rows, jobs, phase=None):
         lib_scripts = job.pop('packageLibraryScripts', [])
         if {item['id'] for item in app_scripts} & {item['id'] for item in lib_scripts}:
             raise ValueError('APPLICATION_SCRIPT_ID_CONFLICT')
-        declarations = [(item, 'instance', job['applicationPackagePath']) for item in app_scripts]
+        declarations = [(item, 'instance', job['libraryPackagePath'] if item.get('sourcePackage') == 'library'
+                             else job['applicationPackagePath']) for item in app_scripts]
         for item in lib_scripts:
             if job['hostId'] in library_script_hosts(library, job['instanceId'], item):
                 declarations.append((item, 'library', job['libraryPackagePath']))
@@ -26523,6 +26585,8 @@ def prepare_script_jobs(root, snapshot, desired, rows, jobs, phase=None):
                                 targetConnection=script.get('target', {}).get('connection'),
                                 sharedInputs=[value['name'] for value in script.get('secretInputs', {}).values()
                                               if value.get('valueFrom') == 'library_secret'],
+                                **({'assetFiles': [checked_file(root, package_path + '/' + path) for path in script['assets']]}
+                                   if script.get('assets') else {}),
                                 **_script_metadata(script, checked_file(root, package_path + '/' + script['source']))))
         job['scripts'] = scripts
     if phase == 'post_install':
@@ -36552,7 +36616,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/run_scripts.yml","mode":420,"size":1181,"sha256":"029f55f790042a8cc862b7c8fcd4edc4fe294f4eb40090a9bbd0518fe9684d2a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1181}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/run_scripts.yml","mode":420,"size":1251,"sha256":"0c9e0cedfcda2b5335d6cbfe27f0fbdb02af365b8b0c21a8ea20154417da7762","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1251}
 ---
 - name: Выполнение сценариев пакета для выбранного размещения и этапа приложения
   ansible.builtin.include_role:
@@ -36563,6 +36627,7 @@ application_runtime_verify_vault: true
       path: "{{ application_script.path }}"
       argv: "{{ application_script.argv }}"
       fileArgumentIndexes: "{{ application_script.fileArgumentIndexes | default([]) }}"
+      assetFiles: "{{ application_script.assetFiles | default([]) }}"
       secretInputs: "{{ application_script.secretInputs }}"
       workingDirectory: "{{ application_runtime_job.instancePath }}"
       account: "{{ application_runtime_job.account }}"
@@ -37235,7 +37300,7 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
     - not (platform_managed_data_root_verify_only | default(false))
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/main.yml","mode":420,"size":6342,"sha256":"56f04f16db7c2de7ca9968a3a37c1b7a3a3882b220fb1634cabf13b06483d33b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6342}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/main.yml","mode":420,"size":6553,"sha256":"1c3c4257dbf7a3aa55ec89731f4919dde32074c421a2fa7ca657adc1f9d53afa","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6553}
 ---
 - name: Проверка защиты входных данных сценария
   ansible.builtin.assert:
@@ -37285,13 +37350,13 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
   block:
     - name: Создание временного каталога секретов сценария пакета
       ansible.builtin.file:
-        path: "{{ platform_script_secret_directory }}"
+        path: "{{ platform_script_secret_directory ~ ('/assets' if platform_script_job.assetFiles | default([]) else '') }}"
         state: directory
         owner: "{{ platform_script_job.account }}"
         mode: '0700'
       when:
         - not (platform_script_on_controller | default(false) | bool)
-        - platform_script_job.secretInputs | length > 0 or platform_script_job.invocations | default([]) | length > 0 or platform_script_job.fileArgumentIndexes | default([]) | length > 0
+        - platform_script_job.secretInputs | length > 0 or platform_script_job.invocations | default([]) | length > 0 or platform_script_job.fileArgumentIndexes | default([]) | length > 0 or platform_script_job.assetFiles | default([]) | length > 0
       changed_when: false
       no_log: true
 
@@ -37299,6 +37364,7 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
       ansible.builtin.copy:
         src: "{{ _platform_script_delivery_file.src | default(omit) }}"
         content: "{{ _platform_script_delivery_file.content | default(omit) }}"
+        decrypt: "{{ _platform_script_delivery_file.decrypt | default(omit) }}"
         remote_src: "{{ (platform_script_on_controller | default(false) | bool) and _platform_script_delivery_file.src is defined }}"
         dest: "{{ _platform_script_delivery_file.dest }}"
         owner: "{{ platform_script_job.account }}"
@@ -37358,7 +37424,7 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
       no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/vars/main.yml","mode":420,"size":2021,"sha256":"f460606d9000ba38470a19da4c494300043a57a55c3f1d4495ef622c83a0c5c8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2021}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/vars/main.yml","mode":420,"size":2424,"sha256":"2bc39e197a574868fb12514b114a249c3261cf75407bca8e48ea23d020f7ddae","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2424}
 ---
 platform_script_directory: "{{ platform_script_job.workingDirectory }}/.scripts"
 platform_script_secret_directory: "{{ platform_script_directory }}/.secrets/{{ platform_script_job.id }}"
@@ -37371,9 +37437,13 @@ platform_script_argv: >-
   {{ arguments }}
 platform_script_environment: >-
   {{ dict(platform_script_job.secretInputs.keys() | map('upper') | map('regex_replace', '^', 'PLATFORM_SCRIPT_SECRET_') | map('regex_replace', '$', '_FILE') | zip(platform_script_job.secretInputs.keys() | map('regex_replace', '^', platform_script_secret_directory ~ '/'))) |
-     combine({'PLATFORM_SCRIPT_BATCH_FILE': platform_script_secret_directory ~ '/.batch.json'} if platform_script_job.invocations | default([]) | length > 0 else {}) }}
+     combine({'PLATFORM_SCRIPT_BATCH_FILE': platform_script_secret_directory ~ '/.batch.json'} if platform_script_job.invocations | default([]) | length > 0 else {}) |
+     combine({'PLATFORM_SCRIPT_ASSETS': platform_script_secret_directory ~ '/assets'} if platform_script_job.assetFiles | default([]) else {}) }}
 _platform_script_delivery_files: >-
   {%- set files = [{'src': platform_script_job.path, 'dest': platform_script_directory ~ '/' ~ platform_script_job.id, 'mode': '0700', 'temporary': false}] -%}
+  {%- for path in platform_script_job.assetFiles | default([]) -%}
+  {%- set _ = files.append({'src': path, 'dest': platform_script_secret_directory ~ '/assets/' ~ (path | basename), 'mode': '0600', 'temporary': true, 'decrypt': false}) -%}
+  {%- endfor -%}
   {%- for name, ref in platform_script_job.secretInputs.items() -%}
   {%- set _ = files.append({'src': platform_script_secret_files[ref], 'dest': platform_script_secret_directory ~ '/' ~ name, 'mode': '0600', 'temporary': true}) -%}
   {%- endfor -%}
@@ -54789,6 +54859,185 @@ libraryExecutionPriorities:
                 }
               ]
             }
+          }
+        }
+      }
+    }
+  }
+}
+
+@@END
+@@PORTABLE {"path":"contracts/application-libraries/v1alpha7/package.schema.json","mode":420,"size":5134,"sha256":"c5eb7bea04878e2b404e73433d335147cf25c985211bed168f12e69159fee3c8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5134}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platform-installer.local/contracts/application-libraries/v1alpha7/package.schema.json",
+  "title": "Library-owned scripts after slot readiness",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "version",
+    "files",
+    "user_scenarios"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "platform.installer/application-package/v1alpha7"
+    },
+    "kind": {
+      "$ref": "../v1alpha6/package.schema.json#/properties/kind"
+    },
+    "name": {
+      "$ref": "../v1alpha6/package.schema.json#/properties/name"
+    },
+    "version": {
+      "$ref": "../v1alpha6/package.schema.json#/properties/version"
+    },
+    "files": {
+      "$ref": "../v1alpha6/package.schema.json#/properties/files"
+    },
+    "scripts": {
+      "$ref": "../v1alpha6/package.schema.json#/properties/scripts"
+    },
+    "render": {
+      "$ref": "../v1alpha6/package.schema.json#/properties/render"
+    },
+    "user_scenarios": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "propertyNames": {
+        "$ref": "../v1alpha6/package.schema.json#/properties/user_scenarios/propertyNames"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "description",
+          "setting",
+          "actions"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "../v1alpha6/package.schema.json#/properties/user_scenarios/additionalProperties/properties/title"
+          },
+          "description": {
+            "$ref": "../v1alpha6/package.schema.json#/properties/user_scenarios/additionalProperties/properties/description"
+          },
+          "setting": {
+            "$ref": "../v1alpha6/package.schema.json#/properties/user_scenarios/additionalProperties/properties/setting"
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "../v1alpha6/package.schema.json#/properties/user_scenarios/additionalProperties/properties/actions/items"
+                },
+                {
+                  "$ref": "#/$defs/libraryScript"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "libraryScript": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "slot_ref",
+        "source"
+      ],
+      "properties": {
+        "kind": {
+          "const": "library_script"
+        },
+        "id": {
+          "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/id"
+        },
+        "slot_ref": {
+          "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/id"
+        },
+        "script_ref": {
+          "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/id"
+        },
+        "source": {
+          "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/source"
+        },
+        "assets_directory": {
+          "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/source"
+        },
+        "argv": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "valueFrom",
+                  "name"
+                ],
+                "properties": {
+                  "valueFrom": {
+                    "const": "parameter"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "valueFrom"
+                ],
+                "properties": {
+                  "valueFrom": {
+                    "const": "library_placements"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "valueFrom",
+                  "connection",
+                  "name"
+                ],
+                "properties": {
+                  "valueFrom": {
+                    "const": "kafka_topic"
+                  },
+                  "connection": {
+                    "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/id"
+                  },
+                  "name": {
+                    "$ref": "../v1alpha1/package.schema.json#/$defs/script/properties/id"
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -76504,7 +76753,7 @@ services:
               memory: 4G
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/application.yml","mode":420,"size":1046,"sha256":"0775d812d71a91f57de5cc7ac694903435741de637a9369efa2342ab1a21e824","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1046}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/application.yml","mode":420,"size":954,"sha256":"cbe84f566a62387228739c8a46caa7e144925052a1516e451944acd99ae4b6a4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":954}
 {
   "apiVersion": "platform.installer/application-package/v1alpha1",
   "files": [
@@ -76513,8 +76762,7 @@ services:
     "roles/application_evo-scheduler/templates/agent.hcl.j2",
     "assets/keycloak-client.json.j2",
     "assets/import-metadata.sh",
-    "assets/demo/",
-    "assets/cspa-demo/"
+    "assets/demo/"
   ],
   "kind": "ApplicationPackage",
   "name": "evo-scheduler",
@@ -76531,166 +76779,19 @@ services:
       "execution": "once",
       "argv": [
         { "valueFrom": "parameter", "name": "METADATA_SCHEDULER_URL" },
-        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" },
-        { "valueFrom": "parameter", "name": "CSPA_DEMO_CONTEXT" }
+        { "valueFrom": "parameter", "name": "METADATA_IMPORT_FILE" }
       ]
     }
   ]
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/build_zip.py","mode":420,"size":4762,"sha256":"57c30e0ff6a2aa0a07a9a8e66ba8aed84574e7e39926455f90d94c8284faee56","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4762}
-"""Build the flat evo-scheduler IMPORT_METADATA archive from library placements."""
-import csv
-import io
-import json
-from pathlib import Path
-import sys
-from zipfile import ZIP_DEFLATED, ZipFile
-
-
-TYPE = "_tnCSPA_AlgDiag"
-SOURCE_TOPIC = "cspa-main-topic"
-
-
-class Dictionary:
-    def __init__(self, path, columns, key):
-        with path.open(encoding="utf-8-sig", newline="") as stream:
-            self.rows = list(csv.reader(stream, delimiter=";", strict=True))
-        header = self.rows[0] if self.rows else []
-        if not set(columns).issubset(header) or len(header) != len(set(header)):
-            raise ValueError(f"{path.name}: invalid header")
-        self.header = header
-        self.key = key
-        self.index = {}
-        self.data = []
-        separator = False
-        for row in self.rows[1:]:
-            if not any(row):
-                row[:] = [""] * len(header)
-                separator = True
-            elif len(row) != len(header):
-                raise ValueError(f"{path.name}: inconsistent column count")
-            elif separator:
-                self.data.append(row)
-        if not separator:
-            raise ValueError(f"{path.name}: missing empty row after header")
-
-    def index_rows(self):
-        for row in self.data:
-            key = tuple(row[self.header.index(col)] for col in self.key)
-            if key in self.index:
-                raise ValueError("duplicate metadata key in source CSV")
-            self.index[key] = row
-
-    def add(self, **fields):
-        key = tuple(fields[col] for col in self.key)
-        if key in self.index:
-            if any(self.index[key][self.header.index(col)] != value for col, value in fields.items()):
-                raise ValueError("generated metadata conflicts with source CSV")
-            return
-        row = [fields.get(col, "") for col in self.header]
-        self.rows.append(row)
-        self.index[key] = row
-
-    def replace_topic(self, column, topic):
-        index = self.header.index(column)
-        for row in self.data:
-            if row[index] == SOURCE_TOPIC:
-                row[index] = topic
-
-    def encode(self):
-        stream = io.StringIO(newline="")
-        csv.writer(stream, delimiter=";").writerows(self.rows)
-        return stream.getvalue().encode("utf-8")
-
-
-def build(source, output, context):
-    files = {}
-    for path in sorted(source.iterdir()):
-        if path.is_dir():
-            raise ValueError("CSV files must be at the root of the source directory")
-        if path.suffix.lower() == ".csv":
-            key = path.stem.lower()
-            if key in files:
-                raise ValueError("duplicate dictionary filename")
-            files[key] = path
-    objects = Dictionary(files["objects"], ("parent", "name", "label", "type"), ("name",))
-    routes = Dictionary(files["routeattrs"], ("object", "parameter", "descentRule", "topic"),
-                        ("object", "parameter"))
-    topics = Dictionary(files["topics"], ("name", "properties"), ("name",))
-    topic = context["topic"]
-    if not isinstance(topic, str) or not topic or not context["slots"]:
-        raise ValueError("missing main topic or application placements")
-    routes.replace_topic("topic", topic)
-    topics.replace_topic("name", topic)
-    for table in (objects, routes, topics):
-        table.index_rows()
-    if (topic,) not in topics.index:
-        topics.add(name=topic, properties='""')
-    names = set()
-    for app in context["slots"]:
-        for host in sorted(app["hosts"]):
-            container = app["instance"] + "-" + host
-            name = TYPE + "_" + container.replace("-", "_")
-            if name in names:
-                raise ValueError("container names collide after CSV normalization")
-            names.add(name)
-            label = TYPE + "_" + (app["slot"] + "-" + host).replace("-", "_")
-            objects.add(parent="", name=name, label=label, type=TYPE)
-            route = dict(object=name, parameter=".", descentRule="rcv", topic=topic)
-            if "active" in routes.header:
-                route["active"] = "true"
-            routes.add(**route)
-    if not names:
-        raise ValueError("no placed containers")
-    generated = {"objects": objects, "routeattrs": routes, "topics": topics}
-    with ZipFile(output, "x", ZIP_DEFLATED) as archive:
-        for key, path in files.items():
-            if key in generated:
-                archive.writestr(path.name, generated[key].encode())
-            else:
-                archive.write(path, path.name)
-
-
-if __name__ == "__main__":
-    try:
-        build(Path(sys.argv[1]), Path(sys.argv[2]), json.loads(sys.argv[3]))
-    except (KeyError, TypeError, ValueError, OSError, csv.Error) as error:
-        sys.exit(f"CSPA_DEMO_CSV_INVALID: {error}")
-
-@@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/csv/objects.csv","mode":420,"size":27,"sha256":"f021395d0643c2fdf66a6c567f684118642533666068983bdad1e38182b0e6ec","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":27}
-parent;name;label;type
-;;;
-
-@@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/csv/routeAttrs.csv","mode":420,"size":39,"sha256":"a18cfede8ba484b2bdb5fb2ecc65af7659329f19d0180fadb0dbe21af3be7470","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":39}
-object;parameter;descentRule;topic
-;;;
-
-@@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/cspa-demo/csv/topics.csv","mode":420,"size":41,"sha256":"5be04d6284eba2631aef2b46726dd2f8eb65efdf852a168da93796722ea3887e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":41}
-name;properties
-;
-cspa-main-topic;""""""
-
-@@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/import-metadata.sh","mode":420,"size":3237,"sha256":"d37ef89fa97aaaa20b0c47e8eebacc3f618fece31b2ab9d51109a1d4fb5df03e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3237}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/import-metadata.sh","mode":420,"size":1834,"sha256":"d29c8a0c4d8d8eedc593a1b87d76193ea135fcd25ccae91c80d1e23aa7e9cbb2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1834}
 #!/bin/sh
 set -eu
 
 upload_url="${1%/}/task/with-upload/IMPORT_METADATA"
 metadata_file=$2
-cspa_context=${3:-}
-work=
-if [ -n "$cspa_context" ] && [ "$cspa_context" != '{}' ]; then
-  work=$(mktemp -d)
-  trap 'rm -rf -- "$work"' EXIT
-  trap 'exit 1' HUP INT TERM
-  python3 ./config/cspa-demo/build_zip.py "$metadata_file" "$work/cspa-demo.zip" "$cspa_context"
-  metadata_file=$work/cspa-demo.zip
-fi
 
 if [ -z "$metadata_file" ]; then
   printf '%s\n' '{"status":"ok","changed":false}'
@@ -76706,11 +76807,11 @@ scheduler_request() {
     --header 'referer: referer' --header 'x-user-fullname: x' \
     --header 'x-user-groups: y' --header 'x-user-id: z' \
     --header 'x-user-ip: 1' --header 'x-user-login: 2' \
-    "$@"
+    "$@" "$upload_url"
 }
 
 if ! headers=$(scheduler_request --max-time 3 --retry 23 --retry-delay 2 \
-  --retry-max-time 120 --retry-all-errors --request OPTIONS --dump-header - --output /dev/null "$upload_url")
+  --retry-max-time 120 --retry-all-errors --request OPTIONS --dump-header - --output /dev/null)
 then
   printf '%s\n' 'EVO_SCHEDULER_METADATA_ENDPOINT_NOT_READY' >&2
   exit 1
@@ -76746,49 +76847,12 @@ EOF
   exit 1
 fi
 
-response=/dev/null
-upload_timeout=120
-if [ -n "$work" ]; then
-  response=$work/job
-  upload_timeout=60
-fi
-http_status=$(scheduler_request --max-time "$upload_timeout" --output "$response" --write-out '%{http_code}' \
-  --form "file=@$metadata_file" --form 'request={"project":"default_project"};type=application/json' "$upload_url")
+http_status=$(scheduler_request --max-time 120 --output /dev/null --write-out '%{http_code}' \
+  --form "file=@$metadata_file" --form 'request={"project":"default_project"};type=application/json')
 case "$http_status" in
-  2[0-9][0-9]) ;;
+  2[0-9][0-9]) printf '%s\n' '{"status":"ok","changed":true}' ;;
   *) printf 'EVO_SCHEDULER_METADATA_IMPORT_HTTP_%s\n' "$http_status" >&2; exit 1 ;;
 esac
-
-if [ -n "$work" ]; then
-  job=$(cat "$response")
-  case "$job" in
-    ''|*[!0-9]*) printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_ID_INVALID' >&2; exit 1 ;;
-  esac
-  deadline=$(( $(date +%s) + 95 ))
-  while :; do
-    scheduler_request --max-time 5 --output "$work/status" "${1%/}/info/$job"
-    status=$(python3 -c '
-import json, sys
-info = json.load(sys.stdin)
-if str(info["id"]) != sys.argv[1]:
-    sys.exit("EVO_SCHEDULER_IMPORT_JOB_ID_MISMATCH")
-steps = (info.get("progress") or {}).get("steps") or []
-failed = any((step.get("value") or "").startswith("ERROR") for step in steps)
-print("FAILED" if failed else info["status"])
-' "$job" < "$work/status")
-    case "$status" in
-      COMPLETED) break ;;
-      STARTING|STARTED) ;;
-      *) printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_UNSUCCESSFUL' >&2; exit 1 ;;
-    esac
-    if [ "$(date +%s)" -ge "$deadline" ]; then
-      printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_TIMEOUT' >&2
-      exit 1
-    fi
-    sleep 2
-  done
-fi
-printf '%s\n' '{"status":"ok","changed":true}'
 
 @@END
 @@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/keycloak-client.json.j2","mode":420,"size":5705,"sha256":"5b3a6a748b8c69fb6d329f05d89685874215e04cad45357ea58e8f8a183d97bb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5705}
@@ -77005,7 +77069,7 @@ printf '%s\n' '{"status":"ok","changed":true}'
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/defaults/main.yml","mode":420,"size":6446,"sha256":"6aa58923bc2b805eaf9aa931dfe81534590b73e93b9a87224120f219e5c9356b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6446}
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/roles/application_evo-scheduler/defaults/main.yml","mode":420,"size":5773,"sha256":"ea734c8f84e2147d81274d6b616e14ffed2eefae159d1a4341e0c81e82aa0330","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5773}
 platform_application_definition:
     name: evo-scheduler
     version: 1.0.0
@@ -77084,15 +77148,6 @@ platform_application_definition:
         parameters:
             METADATA_SCHEDULER_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
             METADATA_IMPORT_FILE: ''
-            CSPA_DEMO_CONTEXT: >-
-                {% if application_parameters.CSPA_DEMO_CSV | default(false) and
-                      application_job.application.scripts | selectattr('id', 'equalto', 'import-metadata') | list %}
-                {"topic": {{ application_topics.kafka.main.name | to_json }}, "slots": [
-                {% for slot, app in application_topology[library_instance_id] | dictsort %}
-                {"slot": {{ slot | to_json }}, "instance": {{ app.instanceId | to_json }},
-                 "hosts": {{ app.placements | sort | to_json }}}{{ "," if not loop.last else "" }}
-                {% endfor %}]}
-                {% else %}{}{% endif %}
         ports:
             port-1:
                 container: 12080
@@ -83132,7 +83187,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"3627f3dcbc93d06c7b1a74bd829e8f598362ff22c7bca44b255c75f8402f7bf6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"b430e93e04684e8dbc6ea6ef15fdcc10da5f04f7b6e0113ae161651fd8e148c7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -83170,7 +83225,7 @@ platform_application_libraries:
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:1bda998abc3c88ada74f2362c68c3d801cb0ecb4bf5a3ee62a58caad2a1b0f6b",
+    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -83321,7 +83376,7 @@ platform_application_libraries:
     "name": "cspa",
     "version": "1.0.0",
     "sourceDirectory": ".",
-    "digest": "sha256:8939091a5a1bf62e15c9662dff9a6285c96bee5c690e4e02893ab166afbeb88c"
+    "digest": "sha256:1922a8f55aff8a61f58e5e243081c0828de7964e0f19962326a9193082afbc5e"
   },
   {
     "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",
@@ -83497,6 +83552,144 @@ platform_application_libraries:
 }
 
 @@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/cspa-demo/build_zip.py","mode":420,"size":5235,"sha256":"961d9253d13979031b061fce9497dcefa65ad72fe7a5b1a8bc6c7deaf64ad6b1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5235}
+"""Build the flat evo-scheduler IMPORT_METADATA archive from library placements."""
+import csv
+import io
+import json
+from pathlib import Path
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile
+
+
+class Dictionary:
+    def __init__(self, path, columns, key):
+        self.original = path.read_bytes()
+        stream = io.StringIO(self.original.decode("utf-8-sig"), newline="")
+        first_line = stream.readline()
+        self.eol = next((eol for eol in ("\r\n", "\r", "\n") if first_line.endswith(eol)), "\n")
+        stream.seek(0)
+        reader = csv.reader(stream, delimiter=";", strict=True)
+        header = next(reader, [])
+        if not set(columns).issubset(header) or len(header) != len(set(header)):
+            raise ValueError(f"{path.name}: invalid header")
+        self.header = header
+        self.key = key
+        self.keys = set()
+        self.additions = io.StringIO(newline="")
+        self.writer = csv.writer(self.additions, delimiter=";", lineterminator=self.eol)
+        separator = False
+        for row in reader:
+            if not any(row):
+                separator = True
+            elif len(row) != len(header):
+                raise ValueError(f"{path.name}: inconsistent column count")
+            elif separator:
+                self.keys.add(tuple(row[header.index(col)] for col in key))
+        if not separator:
+            raise ValueError(f"{path.name}: missing empty row after header")
+
+    def add(self, **fields):
+        key = tuple(fields[col] for col in self.key)
+        if key in self.keys:
+            return
+        self.writer.writerow([fields.get(col, "") for col in self.header])
+        self.keys.add(key)
+
+    def encode(self):
+        extra = self.additions.getvalue()
+        if extra and not self.original.endswith((b"\n", b"\r")):
+            extra = self.eol + extra
+        return self.original + extra.encode("utf-8")
+
+
+def diagnostic_rows(slots, rules):
+    if not isinstance(rules, list) or not rules:
+        raise ValueError("expected a nonempty list of diagnostic rules")
+    names = set()
+    for rule in rules:
+        if not isinstance(rule, dict) or not all(isinstance(rule.get(k), str) and rule[k].strip()
+                                                for k in ("type", "prefix")):
+            raise ValueError("each diagnostic rule requires a type and a prefix")
+        if rule.keys() - {"type", "prefix", "slots"}:
+            raise ValueError("unknown diagnostic rule field")
+        selected = rule.get("slots")
+        if selected is not None and (not isinstance(selected, list) or not selected or
+                                     not all(isinstance(slot, str) and slot for slot in selected)):
+            raise ValueError("slots must be a nonempty list of slot IDs")
+        for app in slots:
+            if selected is not None and app["slot"] not in selected:
+                continue
+            for host in sorted(app["hosts"]):
+                name = rule["prefix"] + (app["instance"] + "-" + host).replace("-", "_")
+                if name in names:
+                    raise ValueError("diagnostic rules generate the same object name")
+                names.add(name)
+                label = rule["prefix"] + (app["slot"] + "-" + host).replace("-", "_")
+                yield name, label, rule["type"]
+
+
+def build(source, output, topic, slots):
+    files = {}
+    for path in sorted(source.iterdir()):
+        if path.is_dir():
+            raise ValueError("CSV files must be at the root of the source directory")
+        if path.suffix.lower() == ".csv":
+            key = path.stem.lower()
+            if key in files:
+                raise ValueError("duplicate dictionary filename")
+            files[key] = path
+    objects = Dictionary(files["objects"], ("parent", "name", "label", "type"), ("name",))
+    routes = Dictionary(files["routeattrs"], ("object", "parameter", "descentRule", "topic"),
+                        ("object", "parameter"))
+    topics = Dictionary(files["topics"], ("name", "properties"), ("name",))
+    if not isinstance(topic, str) or not topic or not slots:
+        raise ValueError("missing main topic or application placements")
+    rules = json.loads((source / "types.json").read_text(encoding="utf-8-sig"))
+    topics.add(name=topic, properties='""')
+    for name, label, object_type in diagnostic_rows(slots, rules):
+        objects.add(parent="", name=name, label=label, type=object_type)
+        route = dict(object=name, parameter=".", descentRule="rcv", topic=topic)
+        if "active" in routes.header:
+            route["active"] = "true"
+        routes.add(**route)
+    generated = {"objects": objects, "routeattrs": routes, "topics": topics}
+    with ZipFile(output, "x", ZIP_DEFLATED) as archive:
+        for key, path in files.items():
+            if key in generated:
+                archive.writestr(path.name, generated[key].encode())
+            else:
+                archive.write(path, path.name)
+
+
+if __name__ == "__main__":
+    try:
+        build(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], json.loads(Path(sys.argv[4]).read_text(encoding="utf-8")))
+    except (KeyError, TypeError, ValueError, OSError, csv.Error) as error:
+        sys.exit(f"CSPA_DEMO_CSV_INVALID: {error}")
+
+@@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/cspa-demo/objects.csv","mode":420,"size":27,"sha256":"f021395d0643c2fdf66a6c567f684118642533666068983bdad1e38182b0e6ec","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":27}
+parent;name;label;type
+;;;
+
+@@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/cspa-demo/routeAttrs.csv","mode":420,"size":39,"sha256":"a18cfede8ba484b2bdb5fb2ecc65af7659329f19d0180fadb0dbe21af3be7470","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":39}
+object;parameter;descentRule;topic
+;;;
+
+@@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/cspa-demo/topics.csv","mode":420,"size":18,"sha256":"961dd2780146a0368fff007d9c922343a4df9d9889a7464c38e2ba84f083a302","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18}
+name;properties
+;
+
+@@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/cspa-demo/types.json","mode":420,"size":64,"sha256":"1a4f6b02c0ec60f50fb23dd5f529f9f4e656c29aded689263bbe169c2a731158","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":64}
+[
+  {"type": "_tnCSPA_AlgDiag", "prefix": "_tnCSPA_AlgDiag_"}
+]
+
+@@END
 @@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/group-roles/cspa-admin.json.j2","mode":420,"size":1843,"sha256":"73c057356f58ab3fe713ff6183aaeb26559694f784bb42cb98904677905631d9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1843}
 {% set client_roles = {"grant-access":["ЦСПА редактирование","ЦСПА просмотр","Администратор системы","uma_protection"],"master-realm":["CSPA_export_project_configuration","CSPA_resetting_checksums","CSPA_defenses_correction","CSPA_viewing_message_journal","CSPA_viewing_history_data","CSPA_blocking_mask","CSPA_viewing_realtime_data","CSPA_report_user_actions","CSPA_edit_system_information_reports","CSPA_user_management"],"grant-access-front":["uma_protection","front-access"],"grant-access-audit":["Расширение модели аудита","uma_protection","Получение данных для работы аудита"]} %}
 {% if 'data-manager' in platform_desired_state.applicationLibraryDeployments[library_instance_id].applications %}
@@ -83531,21 +83724,116 @@ platform_application_libraries:
 {{ {"realm_roles":[], "client_roles": client_roles} | to_json }}
 
 @@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/scripts/import-cspa-demo.sh","mode":420,"size":2672,"sha256":"233ea1eeee0bb11d41d898255e7712ba8aae5d05abaae953fd6e6d21d43ad19d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2672}
+#!/bin/sh
+set -eu
+
+upload_url="${1%/}/task/with-upload/IMPORT_METADATA"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+metadata_file=$work/cspa-demo.zip
+python3 "$PLATFORM_SCRIPT_ASSETS/build_zip.py" "$PLATFORM_SCRIPT_ASSETS" "$metadata_file" "$2" "$3"
+
+scheduler_request() {
+  curl --fail --silent --show-error --connect-timeout 2 \
+    --header 'referer: referer' --header 'x-user-fullname: x' \
+    --header 'x-user-groups: y' --header 'x-user-id: z' \
+    --header 'x-user-ip: 1' --header 'x-user-login: 2' \
+    "$@"
+}
+
+if ! headers=$(scheduler_request --max-time 3 --retry 23 --retry-delay 2 \
+  --retry-max-time 120 --retry-all-errors --request OPTIONS --dump-header - --output /dev/null "$upload_url")
+then
+  printf '%s\n' 'EVO_SCHEDULER_METADATA_ENDPOINT_NOT_READY' >&2
+  exit 1
+fi
+
+allows_post() {
+  cr=$(printf '\r')
+  tab=$(printf '\t')
+  allowed=false
+  while IFS= read -r line; do
+    line=${line%"$cr"}
+    case "$line" in
+      HTTP/*) allowed=false ;;
+      [Aa][Ll][Ll][Oo][Ww]:*)
+        methods=${line#*:}
+        IFS=", $tab"
+        set -f
+        for method in $methods; do
+          if [ "$method" = POST ]; then
+            allowed=true
+          fi
+        done
+        ;;
+    esac
+  done
+  [ "$allowed" = true ]
+}
+if ! (allows_post <<EOF
+$headers
+EOF
+); then
+  printf '%s\n' 'EVO_SCHEDULER_METADATA_POST_UNAVAILABLE' >&2
+  exit 1
+fi
+
+http_status=$(scheduler_request --max-time 60 --output "$work/job" --write-out '%{http_code}' \
+  --form "file=@$metadata_file" --form 'request={"project":"default_project"};type=application/json' "$upload_url")
+case "$http_status" in
+  2[0-9][0-9]) ;;
+  *) printf 'EVO_SCHEDULER_METADATA_IMPORT_HTTP_%s\n' "$http_status" >&2; exit 1 ;;
+esac
+
+job=$(cat "$work/job")
+case "$job" in
+  ''|*[!0-9]*) printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_ID_INVALID' >&2; exit 1 ;;
+esac
+deadline=$(( $(date +%s) + 95 ))
+while :; do
+  scheduler_request --max-time 5 --output "$work/status" "${1%/}/info/$job"
+  status=$(python3 -c '
+import json, sys
+info = json.load(sys.stdin)
+if str(info["id"]) != sys.argv[1]:
+  sys.exit("EVO_SCHEDULER_IMPORT_JOB_ID_MISMATCH")
+steps = (info.get("progress") or {}).get("steps") or []
+failed = any((step.get("value") or "").startswith("ERROR") for step in steps)
+print("FAILED" if failed else info["status"])
+' "$job" < "$work/status")
+  case "$status" in
+    COMPLETED) break ;;
+    STARTING|STARTED) ;;
+    *) printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_UNSUCCESSFUL' >&2; exit 1 ;;
+  esac
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    printf '%s\n' 'EVO_SCHEDULER_IMPORT_JOB_TIMEOUT' >&2
+    exit 1
+  fi
+  sleep 2
+done
+printf '%s\n' '{"status":"ok","changed":true}'
+
+@@END
 @@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/scripts/prepare-groups.sh","mode":420,"size":104,"sha256":"88e0e12ad205c23ac90d7c5ca10bbc90422e70c78264f55705d8544011db5104","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":104}
 #!/bin/sh
 set -eu
 exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh "$@"
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":3227,"sha256":"9c04bfdc2a10deb1070bd0ebd3c3e2d472a6d1d255db7a56c3dfb7a175bc8c12","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3227}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":3828,"sha256":"390f39b94c62b7207147b1b7a8b3cee7d5c7ffe669808783673243b3ac2f9b53","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3828}
 {
-  "apiVersion": "platform.installer/application-package/v1alpha5",
+  "apiVersion": "platform.installer/application-package/v1alpha7",
   "files": [
     "roles/library_cspa/defaults/main.yml",
     "roles/library_cspa/templates/.base_compose.yml.j2",
     "assets/scripts/prepare-groups.sh",
     "assets/group-roles/cspa-admin.json.j2",
-    "assets/group-roles/cspa-engineer.json.j2"
+    "assets/group-roles/cspa-engineer.json.j2",
+    "assets/scripts/import-cspa-demo.sh",
+    "assets/cspa-demo/"
   ],
   "kind": "LibraryPackage",
   "name": "cspa",
@@ -83560,11 +83848,30 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
       "title": "Демонстрационный проект ЦСПА",
       "description": "Импортирует CSV с диагностикой размещённых контейнеров и маршрутами в main-топик.",
       "setting": "demo_project_enabled",
-      "action": {
-        "kind": "package_script",
-        "slot_ref": "evo-scheduler",
-        "script_ref": "import-metadata"
-      }
+      "actions": [
+        {
+          "kind": "library_script",
+          "id": "import-cspa-demo",
+          "script_ref": "import-metadata",
+          "slot_ref": "evo-scheduler",
+          "source": "assets/scripts/import-cspa-demo.sh",
+          "assets_directory": "assets/cspa-demo/",
+          "argv": [
+            {
+              "valueFrom": "parameter",
+              "name": "METADATA_SCHEDULER_URL"
+            },
+            {
+              "valueFrom": "kafka_topic",
+              "connection": "kafka",
+              "name": "main"
+            },
+            {
+              "valueFrom": "library_placements"
+            }
+          ]
+        }
+      ]
     }
   },
   "scripts": [
@@ -83668,7 +83975,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/roles/library_cspa/defaults/main.yml","mode":420,"size":18539,"sha256":"1122b3bfb0876331bb127e417f4a8bf6f16d46d0a11ab7071a4970b4e19c0a3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18539}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/roles/library_cspa/defaults/main.yml","mode":420,"size":18169,"sha256":"91ad604c4939eb80ce76e381f8edba11a0c5741a68374ca373bfd20a5adc9c42","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18169}
 platform_library_definition:
     name: cspa
     version: 1.0.0
@@ -84019,15 +84326,6 @@ platform_library_definition:
         evo-scheduler:
             applicationRef: evo-scheduler@1.0.0
             required: false
-            overrides:
-                config_directories:
-                    - source: assets/cspa-demo/
-                      destination: cspa-demo
-                      file_mode: '0644'
-                      directory_mode: '0755'
-                parameters:
-                    METADATA_IMPORT_FILE: ./config/cspa-demo/csv
-                    CSPA_DEMO_CSV: true
         ham-backend:
             applicationRef: ham-backend@1.0.0
             required: false

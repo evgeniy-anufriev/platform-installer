@@ -46609,7 +46609,7 @@ func validApplicationConnectionSettings(v any) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/application_package_import.go","mode":420,"size":27313,"sha256":"6f4bca3426ae95d84602327880a15c32f7da88dd4430f367450d7a37c9b2db41","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":27313}
+@@PORTABLE {"path":"internal/installer/application_package_import.go","mode":420,"size":27449,"sha256":"286ca88a0fffd2fae1fbd5fc15bcabc6f87fdd9fd151bae34c678e7bdaa9a0ba","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":27449}
 package installer
 
 import (
@@ -46822,7 +46822,8 @@ func readPackageManifest(records []exportRecord, kind, name, version string, vie
 	}
 	const scenarioVersion = "platform.installer/application-package/v1alpha5"
 	const multiActionScenarioVersion = "platform.installer/application-package/v1alpha6"
-	hasScenarios := m.APIVersion == scenarioVersion || m.APIVersion == multiActionScenarioVersion
+	const libraryScriptScenarioVersion = "platform.installer/application-package/v1alpha7"
+	hasScenarios := m.APIVersion == scenarioVersion || m.APIVersion == multiActionScenarioVersion || m.APIVersion == libraryScriptScenarioVersion
 	if m.APIVersion != "platform.installer/application-package/v1alpha1" && m.APIVersion != "platform.installer/application-package/v1alpha2" && m.APIVersion != "platform.installer/application-package/v1alpha3" && m.APIVersion != "platform.installer/application-package/v1alpha4" && !hasScenarios {
 		return "", packageImportError(prefix+kind+".yml", "Неподдерживаемая apiVersion описания пакета.")
 	}
