@@ -1,0 +1,25 @@
+name: Sync to GitVerse
+
+on:
+  push:
+    branches: ['*']
+    tags: ['*']
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to GitVerse
+        env:
+          GV_USER: ${{ secrets.GITVERSE_USER }}
+          GV_TOKEN: ${{ secrets.GITVERSE_TOKEN }}
+          GV_REPO: ${{ secrets.GITVERSE_REPO }}
+        run: |
+          git remote add gitverse https://${GV_USER}:${GV_TOKEN}@gitverse.ru/${GV_USER}/${GV_REPO}.git
+          git push gitverse --all --force
+          git push gitverse --tags --force
