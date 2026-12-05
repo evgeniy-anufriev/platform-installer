@@ -31,7 +31,11 @@ services:
     volumes:
       - {{ (application_runtime.vault_path ~ ':/opt/vault:ro') | to_json }}
       - {{ (application_runtime.pki_path ~ ':/opt/application/pki:ro') | to_json }}
+{% if application_effective.parameters.sdku_managed_opc_view | default(false) %}
+      - {{ (application_runtime.config_path ~ '/view.csv:/usr/local/config/view.csv:ro') | to_json }}
+{% else %}
       - {{ ((application_effective.parameters.mount_sources['mount-1'] | default(undef(hint='Configure SDKU mount /usr/local/config/view.csv'), true)) ~ ':/usr/local/config/view.csv:ro') | to_json }}
+{% endif %}
       - {{ ((application_effective.parameters.mount_sources['mount-2'] | default(undef(hint='Configure SDKU mount /usr/local/config/opcua.yml'), true)) ~ ':/usr/local/config/opcua.yml:ro') | to_json }}
       - {{ ((application_effective.parameters.mount_sources['mount-7'] | default(undef(hint='Configure SDKU mount /usr/local/PKI'), true)) ~ ':/usr/local/PKI:ro') | to_json }}
     deploy:

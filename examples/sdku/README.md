@@ -252,6 +252,28 @@ user_scenarios:
 
 Уже созданные базы не перезаписываются при переключении галочки.
 
+## Дерево OPC UA для SDKU
+
+Если выбран слот `opc-ua-server`, Installer доставляет `config/view.csv`
+на каждый узел размещения и монтирует файл в `/usr/local/config/view.csv`.
+При выключенном сценарии используется пустой файл из пакета. При включённом
+сценарии используется включённый в пакет `assets/views/demo.csv`, подготовленный
+из прилагаемой тестовой книги `demo_sdku.xlsx`. Если меняете книгу, пересоздайте
+демофайл из того же XLSX, который импортируется в Scheduler. Из корня
+`examples/sdku` выполните:
+
+```powershell
+.\tools\ConvertTo-OpcView.ps1 `
+  -Workbook .\application-packages\evo-scheduler\1.0.0\assets\demo\demo_sdku.xlsx `
+  -Output .\application-packages\opc-ua-server\1.0.0\assets\views\demo.csv -Force
+```
+
+При необходимости добавьте `-Prefix 'ak.demo'`. После генерации обновите digest
+изменённых пакетов в используемом каталоге импорта и переимпортируйте
+пакеты `sdku` и `opc-ua-server` в проект. Для слота SDKU управляемый файл
+используется вместо источника `mount-1`. Настройте `mount-2` для `opcua.yml`
+и `mount-7` для PKI как обычно.
+
 ## Демоимпорт ЦСПА
 
 Включите «Демонстрационный проект ЦСПА» в общих параметрах экземпляра

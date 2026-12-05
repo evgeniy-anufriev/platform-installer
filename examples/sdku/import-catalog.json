@@ -35,7 +35,7 @@
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
+    "digest": "sha256:1bd5147b6f681cbfe12ae7e2042a5ad5cb28bde5a4333057e97810bfdd8d63bf",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -119,7 +119,7 @@
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:4a6c77722a549fb16166d0b633513cea5134b7ce7542912663870e83093e489d",
+    "digest": "sha256:13880606baa07aea20073e8d5ca2e54f9e01e02104789ac93f6a8470d9b7ec2d",
     "kind": "application",
     "name": "opc-ua-server",
     "sourceDirectory": ".",
@@ -189,7 +189,7 @@
     "digest": "sha256:5e0a40658c091dd33d38a709b8c5949b1edaea688d66bb6d3426fe9e5637ba6c"
   },
   {
-    "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",
+    "digest": "sha256:444c3e81e98b44c3ca8502887edce9c30a9bcf1096c45d0ac418dad87445c08a",
     "kind": "library",
     "name": "sdku",
     "sourceDirectory": ".",

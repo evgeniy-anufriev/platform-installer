@@ -3,6 +3,12 @@ platform_application_definition:
     version: 1.0.0
     defaults:
         image: evoscada-docker.artifacts.tn.tngrp.ru/opc-ua-server:1.1.2-67bad727-redos
+        config_files: >-
+            {{ [{'source': 'assets/views/demo.csv' if
+                           (application_job.deployment.overrides.parameters.demo_project_enabled | default(false))
+                           else 'assets/views/empty.csv',
+                 'destination': 'view.csv', 'mode': '0644'}]
+               if (application_parameters.sdku_managed_opc_view | default(false)) else [] }}
         user: 1000:1000
         restart: always
         accounts:

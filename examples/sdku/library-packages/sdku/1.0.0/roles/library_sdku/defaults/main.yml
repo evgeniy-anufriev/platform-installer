@@ -402,6 +402,9 @@ platform_library_definition:
         opc-ua-server:
             applicationRef: opc-ua-server@1.0.0
             required: false
+            overrides:
+                parameters:
+                    sdku_managed_opc_view: true
         sdku-knp:
             applicationRef: sdku-knp@1.0.0
             required: false
