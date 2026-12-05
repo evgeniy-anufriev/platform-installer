@@ -1,3 +1,1316 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/magic.go","mode":420,"size":5107,"sha256":"80821ca1780b5dbef45cbad460cac897f6699ccb2a3c63ae10f78f2abb036312","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5107}
+// Package magic holds the matching functions used to find MIME types.
+package magic
+
+import (
+	"bytes"
+	"fmt"
+)
+
+type (
+	// Detector receiveѕ the raw data of a file and returns whether the data
+	// meets any conditions. The limit parameter is an upper limit to the number
+	// of bytes received and is used to tell if the byte slice represents the
+	// whole file or is just the header of a file: len(raw) < limit or len(raw)>limit.
+	Detector func(raw []byte, limit uint32) bool
+	xmlSig   struct {
+		// the local name of the root tag
+		localName []byte
+		// the namespace of the XML document
+		xmlns []byte
+	}
+)
+
+// prefix creates a Detector which returns true if any of the provided signatures
+// is the prefix of the raw input.
+func prefix(sigs ...[]byte) Detector {
+	return func(raw []byte, limit uint32) bool {
+		for _, s := range sigs {
+			if bytes.HasPrefix(raw, s) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// offset creates a Detector which returns true if the provided signature can be
+// found at offset in the raw input.
+func offset(sig []byte, offset int) Detector {
+	return func(raw []byte, limit uint32) bool {
+		return len(raw) > offset && bytes.HasPrefix(raw[offset:], sig)
+	}
+}
+
+// ciPrefix is like prefix but the check is case insensitive.
+func ciPrefix(sigs ...[]byte) Detector {
+	return func(raw []byte, limit uint32) bool {
+		for _, s := range sigs {
+			if ciCheck(s, raw) {
+				return true
+			}
+		}
+		return false
+	}
+}
+func ciCheck(sig, raw []byte) bool {
+	if len(raw) < len(sig)+1 {
+		return false
+	}
+	// perform case insensitive check
+	for i, b := range sig {
+		db := raw[i]
+		if 'A' <= b && b <= 'Z' {
+			db &= 0xDF
+		}
+		if b != db {
+			return false
+		}
+	}
+
+	return true
+}
+
+// xml creates a Detector which returns true if any of the provided XML signatures
+// matches the raw input.
+func xml(sigs ...xmlSig) Detector {
+	return func(raw []byte, limit uint32) bool {
+		raw = trimLWS(raw)
+		if len(raw) == 0 {
+			return false
+		}
+		for _, s := range sigs {
+			if xmlCheck(s, raw) {
+				return true
+			}
+		}
+		return false
+	}
+}
+func xmlCheck(sig xmlSig, raw []byte) bool {
+	raw = raw[:min(len(raw), 512)]
+
+	if len(sig.localName) == 0 {
+		return bytes.Index(raw, sig.xmlns) > 0
+	}
+	if len(sig.xmlns) == 0 {
+		return bytes.Index(raw, sig.localName) > 0
+	}
+
+	localNameIndex := bytes.Index(raw, sig.localName)
+	return localNameIndex != -1 && localNameIndex < bytes.Index(raw, sig.xmlns)
+}
+
+// markup creates a Detector which returns true is any of the HTML signatures
+// matches the raw input.
+func markup(sigs ...[]byte) Detector {
+	return func(raw []byte, limit uint32) bool {
+		raw = trimLWS(raw)
+		if len(raw) == 0 {
+			return false
+		}
+		for _, s := range sigs {
+			if markupCheck(s, raw) {
+				return true
+			}
+		}
+		return false
+	}
+}
+func markupCheck(sig, raw []byte) bool {
+	if len(raw) < len(sig)+1 {
+		return false
+	}
+
+	// perform case insensitive check
+	for i, b := range sig {
+		db := raw[i]
+		if 'A' <= b && b <= 'Z' {
+			db &= 0xDF
+		}
+		if b != db {
+			return false
+		}
+	}
+	// Next byte must be space or right angle bracket.
+	if db := raw[len(sig)]; db != ' ' && db != '>' {
+		return false
+	}
+
+	return true
+}
+
+// ftyp creates a Detector which returns true if any of the FTYP signatures
+// matches the raw input.
+func ftyp(sigs ...[]byte) Detector {
+	return func(raw []byte, limit uint32) bool {
+		if len(raw) < 12 {
+			return false
+		}
+		for _, s := range sigs {
+			if bytes.Equal(raw[4:12], append([]byte("ftyp"), s...)) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+func newXMLSig(localName, xmlns string) xmlSig {
+	ret := xmlSig{xmlns: []byte(xmlns)}
+	if localName != "" {
+		ret.localName = []byte(fmt.Sprintf("<%s", localName))
+	}
+
+	return ret
+}
+
+// A valid shebang starts with the "#!" characters,
+// followed by any number of spaces,
+// followed by the path to the interpreter,
+// and, optionally, followed by the arguments for the interpreter.
+//
+// Ex:
+//  #! /usr/bin/env php
+// /usr/bin/env is the interpreter, php is the first and only argument.
+func shebang(sigs ...[]byte) Detector {
+	return func(raw []byte, limit uint32) bool {
+		for _, s := range sigs {
+			if shebangCheck(s, firstLine(raw)) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+func shebangCheck(sig, raw []byte) bool {
+	if len(raw) < len(sig)+2 {
+		return false
+	}
+	if raw[0] != '#' || raw[1] != '!' {
+		return false
+	}
+
+	return bytes.Equal(trimLWS(trimRWS(raw[2:])), sig)
+}
+
+// trimLWS trims whitespace from beginning of the input.
+func trimLWS(in []byte) []byte {
+	firstNonWS := 0
+	for ; firstNonWS < len(in) && isWS(in[firstNonWS]); firstNonWS++ {
+	}
+
+	return in[firstNonWS:]
+}
+
+// trimRWS trims whitespace from the end of the input.
+func trimRWS(in []byte) []byte {
+	lastNonWS := len(in) - 1
+	for ; lastNonWS > 0 && isWS(in[lastNonWS]); lastNonWS-- {
+	}
+
+	return in[:lastNonWS+1]
+}
+
+func firstLine(in []byte) []byte {
+	lineEnd := 0
+	for ; lineEnd < len(in) && in[lineEnd] != '\n'; lineEnd++ {
+	}
+
+	return in[:lineEnd]
+}
+
+func isWS(b byte) bool {
+	return b == '\t' || b == '\n' || b == '\x0c' || b == '\r' || b == ' '
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/ms_office.go","mode":420,"size":6289,"sha256":"d5d66895cd5b5078cc9c9d98489f8976e0c9f58bcbd880ea8802977be6a14699","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6289}
+package magic
+
+import (
+	"bytes"
+	"encoding/binary"
+)
+
+var (
+	xlsxSigFiles = []string{
+		"xl/worksheets/",
+		"xl/drawings/",
+		"xl/theme/",
+		"xl/_rels/",
+		"xl/styles.xml",
+		"xl/workbook.xml",
+		"xl/sharedStrings.xml",
+	}
+	docxSigFiles = []string{
+		"word/media/",
+		"word/_rels/document.xml.rels",
+		"word/document.xml",
+		"word/styles.xml",
+		"word/fontTable.xml",
+		"word/settings.xml",
+		"word/numbering.xml",
+		"word/header",
+		"word/footer",
+	}
+	pptxSigFiles = []string{
+		"ppt/slides/",
+		"ppt/media/",
+		"ppt/slideLayouts/",
+		"ppt/theme/",
+		"ppt/slideMasters/",
+		"ppt/tags/",
+		"ppt/notesMasters/",
+		"ppt/_rels/",
+		"ppt/handoutMasters/",
+		"ppt/notesSlides/",
+		"ppt/presentation.xml",
+		"ppt/tableStyles.xml",
+		"ppt/presProps.xml",
+		"ppt/viewProps.xml",
+	}
+)
+
+// Xlsx matches a Microsoft Excel 2007 file.
+func Xlsx(raw []byte, limit uint32) bool {
+	return zipContains(raw, xlsxSigFiles...)
+}
+
+// Docx matches a Microsoft Word 2007 file.
+func Docx(raw []byte, limit uint32) bool {
+	return zipContains(raw, docxSigFiles...)
+}
+
+// Pptx matches a Microsoft PowerPoint 2007 file.
+func Pptx(raw []byte, limit uint32) bool {
+	return zipContains(raw, pptxSigFiles...)
+}
+
+// Ole matches an Open Linking and Embedding file.
+//
+// https://en.wikipedia.org/wiki/Object_Linking_and_Embedding
+func Ole(raw []byte, limit uint32) bool {
+	return bytes.HasPrefix(raw, []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1})
+}
+
+// Aaf matches an Advanced Authoring Format file.
+// See: https://pyaaf.readthedocs.io/en/latest/about.html
+// See: https://en.wikipedia.org/wiki/Advanced_Authoring_Format
+func Aaf(raw []byte, limit uint32) bool {
+	if len(raw) < 31 {
+		return false
+	}
+	return bytes.HasPrefix(raw[8:], []byte{0x41, 0x41, 0x46, 0x42, 0x0D, 0x00, 0x4F, 0x4D}) &&
+		(raw[30] == 0x09 || raw[30] == 0x0C)
+}
+
+// Doc matches a Microsoft Word 97-2003 file.
+// See: https://github.com/decalage2/oletools/blob/412ee36ae45e70f42123e835871bac956d958461/oletools/common/clsid.py
+func Doc(raw []byte, _ uint32) bool {
+	clsids := [][]byte{
+		// Microsoft Word 97-2003 Document (Word.Document.8)
+		{0x06, 0x09, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46},
+		// Microsoft Word 6.0-7.0 Document (Word.Document.6)
+		{0x00, 0x09, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46},
+		// Microsoft Word Picture (Word.Picture.8)
+		{0x07, 0x09, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46},
+	}
+
+	for _, clsid := range clsids {
+		if matchOleClsid(raw, clsid) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Ppt matches a Microsoft PowerPoint 97-2003 file or a PowerPoint 95 presentation.
+func Ppt(raw []byte, limit uint32) bool {
+	// Root CLSID test is the safest way to detect identify OLE, however, the format
+	// often places the root CLSID at the end of the file.
+	if matchOleClsid(raw, []byte{
+		0x10, 0x8d, 0x81, 0x64, 0x9b, 0x4f, 0xcf, 0x11,
+		0x86, 0xea, 0x00, 0xaa, 0x00, 0xb9, 0x29, 0xe8,
+	}) || matchOleClsid(raw, []byte{
+		0x70, 0xae, 0x7b, 0xea, 0x3b, 0xfb, 0xcd, 0x11,
+		0xa9, 0x03, 0x00, 0xaa, 0x00, 0x51, 0x0e, 0xa3,
+	}) {
+		return true
+	}
+
+	lin := len(raw)
+	if lin < 520 {
+		return false
+	}
+	pptSubHeaders := [][]byte{
+		{0xA0, 0x46, 0x1D, 0xF0},
+		{0x00, 0x6E, 0x1E, 0xF0},
+		{0x0F, 0x00, 0xE8, 0x03},
+	}
+	for _, h := range pptSubHeaders {
+		if bytes.HasPrefix(raw[512:], h) {
+			return true
+		}
+	}
+
+	if bytes.HasPrefix(raw[512:], []byte{0xFD, 0xFF, 0xFF, 0xFF}) &&
+		raw[518] == 0x00 && raw[519] == 0x00 {
+		return true
+	}
+
+	return lin > 1152 && bytes.Contains(raw[1152:min(4096, lin)],
+		[]byte("P\x00o\x00w\x00e\x00r\x00P\x00o\x00i\x00n\x00t\x00 D\x00o\x00c\x00u\x00m\x00e\x00n\x00t"))
+}
+
+// Xls matches a Microsoft Excel 97-2003 file.
+func Xls(raw []byte, limit uint32) bool {
+	// Root CLSID test is the safest way to detect identify OLE, however, the format
+	// often places the root CLSID at the end of the file.
+	if matchOleClsid(raw, []byte{
+		0x10, 0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+	}) || matchOleClsid(raw, []byte{
+		0x20, 0x08, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+	}) {
+		return true
+	}
+
+	lin := len(raw)
+	if lin < 520 {
+		return false
+	}
+	xlsSubHeaders := [][]byte{
+		{0x09, 0x08, 0x10, 0x00, 0x00, 0x06, 0x05, 0x00},
+		{0xFD, 0xFF, 0xFF, 0xFF, 0x10},
+		{0xFD, 0xFF, 0xFF, 0xFF, 0x1F},
+		{0xFD, 0xFF, 0xFF, 0xFF, 0x22},
+		{0xFD, 0xFF, 0xFF, 0xFF, 0x23},
+		{0xFD, 0xFF, 0xFF, 0xFF, 0x28},
+		{0xFD, 0xFF, 0xFF, 0xFF, 0x29},
+	}
+	for _, h := range xlsSubHeaders {
+		if bytes.HasPrefix(raw[512:], h) {
+			return true
+		}
+	}
+
+	return lin > 1152 && bytes.Contains(raw[1152:min(4096, lin)],
+		[]byte("W\x00k\x00s\x00S\x00S\x00W\x00o\x00r\x00k\x00B\x00o\x00o\x00k"))
+}
+
+// Pub matches a Microsoft Publisher file.
+func Pub(raw []byte, limit uint32) bool {
+	return matchOleClsid(raw, []byte{
+		0x01, 0x12, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46,
+	})
+}
+
+// Msg matches a Microsoft Outlook email file.
+func Msg(raw []byte, limit uint32) bool {
+	return matchOleClsid(raw, []byte{
+		0x0B, 0x0D, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46,
+	})
+}
+
+// Msi matches a Microsoft Windows Installer file.
+// http://fileformats.archiveteam.org/wiki/Microsoft_Compound_File
+func Msi(raw []byte, limit uint32) bool {
+	return matchOleClsid(raw, []byte{
+		0x84, 0x10, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46,
+	})
+}
+
+// Helper to match by a specific CLSID of a compound file.
+//
+// http://fileformats.archiveteam.org/wiki/Microsoft_Compound_File
+func matchOleClsid(in []byte, clsid []byte) bool {
+	// Microsoft Compound files v3 have a sector length of 512, while v4 has 4096.
+	// Change sector offset depending on file version.
+	// https://www.loc.gov/preservation/digital/formats/fdd/fdd000392.shtml
+	sectorLength := 512
+	if len(in) < sectorLength {
+		return false
+	}
+	if in[26] == 0x04 && in[27] == 0x00 {
+		sectorLength = 4096
+	}
+
+	// SecID of first sector of the directory stream.
+	firstSecID := int(binary.LittleEndian.Uint32(in[48:52]))
+
+	// Expected offset of CLSID for root storage object.
+	clsidOffset := sectorLength*(1+firstSecID) + 80
+
+	if len(in) <= clsidOffset+16 {
+		return false
+	}
+
+	return bytes.HasPrefix(in[clsidOffset:], clsid)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/ogg.go","mode":420,"size":1458,"sha256":"773c5eac7416be75115c81babc3fde45e7f31bc268599f16a045502da54084d6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1458}
+package magic
+
+import (
+	"bytes"
+)
+
+/*
+ NOTE:
+
+ In May 2003, two Internet RFCs were published relating to the format.
+ The Ogg bitstream was defined in RFC 3533 (which is classified as
+ 'informative') and its Internet content type (application/ogg) in RFC
+ 3534 (which is, as of 2006, a proposed standard protocol). In
+ September 2008, RFC 3534 was obsoleted by RFC 5334, which added
+ content types video/ogg, audio/ogg and filename extensions .ogx, .ogv,
+ .oga, .spx.
+
+ See:
+ https://tools.ietf.org/html/rfc3533
+ https://developer.mozilla.org/en-US/docs/Web/HTTP/Configuring_servers_for_Ogg_media#Serve_media_with_the_correct_MIME_type
+ https://github.com/file/file/blob/master/magic/Magdir/vorbis
+*/
+
+// Ogg matches an Ogg file.
+func Ogg(raw []byte, limit uint32) bool {
+	return bytes.HasPrefix(raw, []byte("\x4F\x67\x67\x53\x00"))
+}
+
+// OggAudio matches an audio ogg file.
+func OggAudio(raw []byte, limit uint32) bool {
+	return len(raw) >= 37 && (bytes.HasPrefix(raw[28:], []byte("\x7fFLAC")) ||
+		bytes.HasPrefix(raw[28:], []byte("\x01vorbis")) ||
+		bytes.HasPrefix(raw[28:], []byte("OpusHead")) ||
+		bytes.HasPrefix(raw[28:], []byte("Speex\x20\x20\x20")))
+}
+
+// OggVideo matches a video ogg file.
+func OggVideo(raw []byte, limit uint32) bool {
+	return len(raw) >= 37 && (bytes.HasPrefix(raw[28:], []byte("\x80theora")) ||
+		bytes.HasPrefix(raw[28:], []byte("fishead\x00")) ||
+		bytes.HasPrefix(raw[28:], []byte("\x01video\x00\x00\x00"))) // OGM video
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/text.go","mode":420,"size":10891,"sha256":"37a989af97c2af5b6626b883bfaafe23c8142a9d758bad86f5d60cbe17e15dc2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10891}
+package magic
+
+import (
+	"bufio"
+	"bytes"
+	"strings"
+	"time"
+
+	"github.com/wailsapp/mimetype/internal/charset"
+	"github.com/wailsapp/mimetype/internal/json"
+)
+
+var (
+	// HTML matches a Hypertext Markup Language file.
+	HTML = markup(
+		append([]byte{0xEF, 0xBB, 0xBF}, []byte("<!DOCTYPE HTML")...),
+		[]byte("<!DOCTYPE HTML"),
+		[]byte("<HTML"),
+		[]byte("<HEAD"),
+		[]byte("<SCRIPT"),
+		[]byte("<IFRAME"),
+		[]byte("<H1"),
+		[]byte("<DIV"),
+		[]byte("<FONT"),
+		[]byte("<TABLE"),
+		[]byte("<A"),
+		[]byte("<STYLE"),
+		[]byte("<TITLE"),
+		[]byte("<B"),
+		[]byte("<BODY"),
+		[]byte("<BR"),
+		[]byte("<P"),
+	)
+	// XML matches an Extensible Markup Language file.
+	XML = markup([]byte("<?XML"))
+	// Owl2 matches an Owl ontology file.
+	Owl2 = xml(newXMLSig("Ontology", `xmlns="http://www.w3.org/2002/07/owl#"`))
+	// Rss matches a Rich Site Summary file.
+	Rss = xml(newXMLSig("rss", ""))
+	// Atom matches an Atom Syndication Format file.
+	Atom = xml(newXMLSig("feed", `xmlns="http://www.w3.org/2005/Atom"`))
+	// Kml matches a Keyhole Markup Language file.
+	Kml = xml(
+		newXMLSig("kml", `xmlns="http://www.opengis.net/kml/2.2"`),
+		newXMLSig("kml", `xmlns="http://earth.google.com/kml/2.0"`),
+		newXMLSig("kml", `xmlns="http://earth.google.com/kml/2.1"`),
+		newXMLSig("kml", `xmlns="http://earth.google.com/kml/2.2"`),
+	)
+	// Xliff matches a XML Localization Interchange File Format file.
+	Xliff = xml(newXMLSig("xliff", `xmlns="urn:oasis:names:tc:xliff:document:1.2"`))
+	// Collada matches a COLLAborative Design Activity file.
+	Collada = xml(newXMLSig("COLLADA", `xmlns="http://www.collada.org/2005/11/COLLADASchema"`))
+	// Gml matches a Geography Markup Language file.
+	Gml = xml(
+		newXMLSig("", `xmlns:gml="http://www.opengis.net/gml"`),
+		newXMLSig("", `xmlns:gml="http://www.opengis.net/gml/3.2"`),
+		newXMLSig("", `xmlns:gml="http://www.opengis.net/gml/3.3/exr"`),
+	)
+	// Gpx matches a GPS Exchange Format file.
+	Gpx = xml(newXMLSig("gpx", `xmlns="http://www.topografix.com/GPX/1/1"`))
+	// Tcx matches a Training Center XML file.
+	Tcx = xml(newXMLSig("TrainingCenterDatabase", `xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"`))
+	// X3d matches an Extensible 3D Graphics file.
+	X3d = xml(newXMLSig("X3D", `xmlns:xsd="http://www.w3.org/2001/XMLSchema-instance"`))
+	// Amf matches an Additive Manufacturing XML file.
+	Amf = xml(newXMLSig("amf", ""))
+	// Threemf matches a 3D Manufacturing Format file.
+	Threemf = xml(newXMLSig("model", `xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"`))
+	// Xfdf matches a XML Forms Data Format file.
+	Xfdf = xml(newXMLSig("xfdf", `xmlns="http://ns.adobe.com/xfdf/"`))
+	// VCard matches a Virtual Contact File.
+	VCard = ciPrefix([]byte("BEGIN:VCARD\n"), []byte("BEGIN:VCARD\r\n"))
+	// ICalendar matches a iCalendar file.
+	ICalendar = ciPrefix([]byte("BEGIN:VCALENDAR\n"), []byte("BEGIN:VCALENDAR\r\n"))
+	phpPageF  = ciPrefix(
+		[]byte("<?PHP"),
+		[]byte("<?\n"),
+		[]byte("<?\r"),
+		[]byte("<? "),
+	)
+	phpScriptF = shebang(
+		[]byte("/usr/local/bin/php"),
+		[]byte("/usr/bin/php"),
+		[]byte("/usr/bin/env php"),
+	)
+	// Js matches a Javascript file.
+	Js = shebang(
+		[]byte("/bin/node"),
+		[]byte("/usr/bin/node"),
+		[]byte("/bin/nodejs"),
+		[]byte("/usr/bin/nodejs"),
+		[]byte("/usr/bin/env node"),
+		[]byte("/usr/bin/env nodejs"),
+	)
+	// Lua matches a Lua programming language file.
+	Lua = shebang(
+		[]byte("/usr/bin/lua"),
+		[]byte("/usr/local/bin/lua"),
+		[]byte("/usr/bin/env lua"),
+	)
+	// Perl matches a Perl programming language file.
+	Perl = shebang(
+		[]byte("/usr/bin/perl"),
+		[]byte("/usr/bin/env perl"),
+	)
+	// Python matches a Python programming language file.
+	Python = shebang(
+		[]byte("/usr/bin/python"),
+		[]byte("/usr/local/bin/python"),
+		[]byte("/usr/bin/env python"),
+	)
+	// Tcl matches a Tcl programming language file.
+	Tcl = shebang(
+		[]byte("/usr/bin/tcl"),
+		[]byte("/usr/local/bin/tcl"),
+		[]byte("/usr/bin/env tcl"),
+		[]byte("/usr/bin/tclsh"),
+		[]byte("/usr/local/bin/tclsh"),
+		[]byte("/usr/bin/env tclsh"),
+		[]byte("/usr/bin/wish"),
+		[]byte("/usr/local/bin/wish"),
+		[]byte("/usr/bin/env wish"),
+	)
+	// Rtf matches a Rich Text Format file.
+	Rtf = prefix([]byte("{\\rtf1"))
+)
+
+// Text matches a plain text file.
+//
+// TODO: This function does not parse BOM-less UTF16 and UTF32 files. Not really
+// sure it should. Linux file utility also requires a BOM for UTF16 and UTF32.
+func Text(raw []byte, limit uint32) bool {
+	// First look for BOM.
+	if cset := charset.FromBOM(raw); cset != "" {
+		return true
+	}
+	// Binary data bytes as defined here: https://mimesniff.spec.whatwg.org/#binary-data-byte
+	for _, b := range raw {
+		if b <= 0x08 ||
+			b == 0x0B ||
+			0x0E <= b && b <= 0x1A ||
+			0x1C <= b && b <= 0x1F {
+			return false
+		}
+	}
+	return true
+}
+
+// Php matches a PHP: Hypertext Preprocessor file.
+func Php(raw []byte, limit uint32) bool {
+	if res := phpPageF(raw, limit); res {
+		return res
+	}
+	return phpScriptF(raw, limit)
+}
+
+// JSON matches a JavaScript Object Notation file.
+func JSON(raw []byte, limit uint32) bool {
+	raw = trimLWS(raw)
+	// #175 A single JSON string, number or bool is not considered JSON.
+	// JSON objects and arrays are reported as JSON.
+	if len(raw) < 2 || (raw[0] != '[' && raw[0] != '{') {
+		return false
+	}
+	parsed, err := json.Scan(raw)
+	// If the full file content was provided, check there is no error.
+	if limit == 0 || len(raw) < int(limit) {
+		return err == nil
+	}
+
+	// If a section of the file was provided, check if all of it was parsed.
+	return parsed == len(raw) && len(raw) > 0
+}
+
+// GeoJSON matches a RFC 7946 GeoJSON file.
+//
+// GeoJSON detection implies searching for key:value pairs like: `"type": "Feature"`
+// in the input.
+// BUG(gabriel-vasile): The "type" key should be searched for in the root object.
+func GeoJSON(raw []byte, limit uint32) bool {
+	raw = trimLWS(raw)
+	if len(raw) == 0 {
+		return false
+	}
+	// GeoJSON is always a JSON object, not a JSON array or any other JSON value.
+	if raw[0] != '{' {
+		return false
+	}
+
+	s := []byte(`"type"`)
+	si, sl := bytes.Index(raw, s), len(s)
+
+	if si == -1 {
+		return false
+	}
+
+	// If the "type" string is the suffix of the input,
+	// there is no need to search for the value of the key.
+	if si+sl == len(raw) {
+		return false
+	}
+	// Skip the "type" part.
+	raw = raw[si+sl:]
+	// Skip any whitespace before the colon.
+	raw = trimLWS(raw)
+	// Check for colon.
+	if len(raw) == 0 || raw[0] != ':' {
+		return false
+	}
+	// Skip any whitespace after the colon.
+	raw = trimLWS(raw[1:])
+
+	geoJSONTypes := [][]byte{
+		[]byte(`"Feature"`),
+		[]byte(`"FeatureCollection"`),
+		[]byte(`"Point"`),
+		[]byte(`"LineString"`),
+		[]byte(`"Polygon"`),
+		[]byte(`"MultiPoint"`),
+		[]byte(`"MultiLineString"`),
+		[]byte(`"MultiPolygon"`),
+		[]byte(`"GeometryCollection"`),
+	}
+	for _, t := range geoJSONTypes {
+		if bytes.HasPrefix(raw, t) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// NdJSON matches a Newline delimited JSON file. All complete lines from raw
+// must be valid JSON documents meaning they contain one of the valid JSON data
+// types.
+func NdJSON(raw []byte, limit uint32) bool {
+	lCount, hasObjOrArr := 0, false
+	sc := bufio.NewScanner(dropLastLine(raw, limit))
+	for sc.Scan() {
+		l := sc.Bytes()
+		// Empty lines are allowed in NDJSON.
+		if l = trimRWS(trimLWS(l)); len(l) == 0 {
+			continue
+		}
+		_, err := json.Scan(l)
+		if err != nil {
+			return false
+		}
+		if l[0] == '[' || l[0] == '{' {
+			hasObjOrArr = true
+		}
+		lCount++
+	}
+
+	return lCount > 1 && hasObjOrArr
+}
+
+// HAR matches a HAR Spec file.
+// Spec: http://www.softwareishard.com/blog/har-12-spec/
+func HAR(raw []byte, limit uint32) bool {
+	s := []byte(`"log"`)
+	si, sl := bytes.Index(raw, s), len(s)
+
+	if si == -1 {
+		return false
+	}
+
+	// If the "log" string is the suffix of the input,
+	// there is no need to search for the value of the key.
+	if si+sl == len(raw) {
+		return false
+	}
+	// Skip the "log" part.
+	raw = raw[si+sl:]
+	// Skip any whitespace before the colon.
+	raw = trimLWS(raw)
+	// Check for colon.
+	if len(raw) == 0 || raw[0] != ':' {
+		return false
+	}
+	// Skip any whitespace after the colon.
+	raw = trimLWS(raw[1:])
+
+	harJSONTypes := [][]byte{
+		[]byte(`"version"`),
+		[]byte(`"creator"`),
+		[]byte(`"entries"`),
+	}
+	for _, t := range harJSONTypes {
+		si := bytes.Index(raw, t)
+		if si > -1 {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Svg matches a SVG file.
+func Svg(raw []byte, limit uint32) bool {
+	return bytes.Contains(raw, []byte("<svg"))
+}
+
+// Srt matches a SubRip file.
+func Srt(in []byte, _ uint32) bool {
+	s := bufio.NewScanner(bytes.NewReader(in))
+	if !s.Scan() {
+		return false
+	}
+	// First line must be 1.
+	if s.Text() != "1" {
+		return false
+	}
+
+	if !s.Scan() {
+		return false
+	}
+	secondLine := s.Text()
+	// Timestamp format (e.g: 00:02:16,612 --> 00:02:19,376) limits secondLine
+	// length to exactly 29 characters.
+	if len(secondLine) != 29 {
+		return false
+	}
+	// Decimal separator of fractional seconds in the timestamps must be a
+	// comma, not a period.
+	if strings.Contains(secondLine, ".") {
+		return false
+	}
+	// For Go <1.17, comma is not recognised as a decimal separator by `time.Parse`.
+	secondLine = strings.ReplaceAll(secondLine, ",", ".")
+	// Second line must be a time range.
+	ts := strings.Split(secondLine, " --> ")
+	if len(ts) != 2 {
+		return false
+	}
+	const layout = "15:04:05.000"
+	t0, err := time.Parse(layout, ts[0])
+	if err != nil {
+		return false
+	}
+	t1, err := time.Parse(layout, ts[1])
+	if err != nil {
+		return false
+	}
+	if t0.After(t1) {
+		return false
+	}
+
+	// A third line must exist and not be empty. This is the actual subtitle text.
+	return s.Scan() && len(s.Bytes()) != 0
+}
+
+// Vtt matches a Web Video Text Tracks (WebVTT) file. See
+// https://www.iana.org/assignments/media-types/text/vtt.
+func Vtt(raw []byte, limit uint32) bool {
+	// Prefix match.
+	prefixes := [][]byte{
+		{0xEF, 0xBB, 0xBF, 0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x0A}, // UTF-8 BOM, "WEBVTT" and a line feed
+		{0xEF, 0xBB, 0xBF, 0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x0D}, // UTF-8 BOM, "WEBVTT" and a carriage return
+		{0xEF, 0xBB, 0xBF, 0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x20}, // UTF-8 BOM, "WEBVTT" and a space
+		{0xEF, 0xBB, 0xBF, 0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x09}, // UTF-8 BOM, "WEBVTT" and a horizontal tab
+		{0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x0A},                   // "WEBVTT" and a line feed
+		{0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x0D},                   // "WEBVTT" and a carriage return
+		{0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x20},                   // "WEBVTT" and a space
+		{0x57, 0x45, 0x42, 0x56, 0x54, 0x54, 0x09},                   // "WEBVTT" and a horizontal tab
+	}
+	for _, p := range prefixes {
+		if bytes.HasPrefix(raw, p) {
+			return true
+		}
+	}
+
+	// Exact match.
+	return bytes.Equal(raw, []byte{0xEF, 0xBB, 0xBF, 0x57, 0x45, 0x42, 0x56, 0x54, 0x54}) || // UTF-8 BOM and "WEBVTT"
+		bytes.Equal(raw, []byte{0x57, 0x45, 0x42, 0x56, 0x54, 0x54}) // "WEBVTT"
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/text_csv.go","mode":420,"size":1167,"sha256":"9cd5ba88f623a8b0e9ca344409a00d1cdc4fd1673ef687564ad67f3d534fb2ab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1167}
+package magic
+
+import (
+	"bytes"
+	"encoding/csv"
+	"io"
+)
+
+// Csv matches a comma-separated values file.
+func Csv(raw []byte, limit uint32) bool {
+	return sv(raw, ',', limit)
+}
+
+// Tsv matches a tab-separated values file.
+func Tsv(raw []byte, limit uint32) bool {
+	return sv(raw, '\t', limit)
+}
+
+func sv(in []byte, comma rune, limit uint32) bool {
+	r := csv.NewReader(dropLastLine(in, limit))
+	r.Comma = comma
+	r.TrimLeadingSpace = true
+	r.LazyQuotes = true
+	r.Comment = '#'
+
+	lines, err := r.ReadAll()
+	return err == nil && r.FieldsPerRecord > 1 && len(lines) > 1
+}
+
+// dropLastLine drops the last incomplete line from b.
+//
+// mimetype limits itself to ReadLimit bytes when performing a detection.
+// This means, for file formats like CSV for NDJSON, the last line of the input
+// can be an incomplete line.
+func dropLastLine(b []byte, cutAt uint32) io.Reader {
+	if cutAt == 0 {
+		return bytes.NewReader(b)
+	}
+	if uint32(len(b)) >= cutAt {
+		for i := cutAt - 1; i > 0; i-- {
+			if b[i] == '\n' {
+				return bytes.NewReader(b[:i])
+			}
+		}
+
+		// No newline was found between the 0 index and cutAt.
+		return bytes.NewReader(b[:cutAt])
+	}
+
+	return bytes.NewReader(b)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/video.go","mode":420,"size":2512,"sha256":"91386af231a8999b3a7535ec5d13f43e673ebbae044f4107ba5071ea37875a80","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2512}
+package magic
+
+import (
+	"bytes"
+)
+
+var (
+	// Flv matches a Flash video file.
+	Flv = prefix([]byte("\x46\x4C\x56\x01"))
+	// Asf matches an Advanced Systems Format file.
+	Asf = prefix([]byte{
+		0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11,
+		0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C,
+	})
+	// Rmvb matches a RealMedia Variable Bitrate file.
+	Rmvb = prefix([]byte{0x2E, 0x52, 0x4D, 0x46})
+)
+
+// WebM matches a WebM file.
+func WebM(raw []byte, limit uint32) bool {
+	return isMatroskaFileTypeMatched(raw, "webm")
+}
+
+// Mkv matches a mkv file.
+func Mkv(raw []byte, limit uint32) bool {
+	return isMatroskaFileTypeMatched(raw, "matroska")
+}
+
+// isMatroskaFileTypeMatched is used for webm and mkv file matching.
+// It checks for .Eß£ sequence. If the sequence is found,
+// then it means it is Matroska media container, including WebM.
+// Then it verifies which of the file type it is representing by matching the
+// file specific string.
+func isMatroskaFileTypeMatched(in []byte, flType string) bool {
+	if bytes.HasPrefix(in, []byte("\x1A\x45\xDF\xA3")) {
+		return isFileTypeNamePresent(in, flType)
+	}
+	return false
+}
+
+// isFileTypeNamePresent accepts the matroska input data stream and searches
+// for the given file type in the stream. Return whether a match is found.
+// The logic of search is: find first instance of \x42\x82 and then
+// search for given string after n bytes of above instance.
+func isFileTypeNamePresent(in []byte, flType string) bool {
+	ind, maxInd, lenIn := 0, 4096, len(in)
+	if lenIn < maxInd { // restricting length to 4096
+		maxInd = lenIn
+	}
+	ind = bytes.Index(in[:maxInd], []byte("\x42\x82"))
+	if ind > 0 && lenIn > ind+2 {
+		ind += 2
+
+		// filetype name will be present exactly
+		// n bytes after the match of the two bytes "\x42\x82"
+		n := vintWidth(int(in[ind]))
+		if lenIn > ind+n {
+			return bytes.HasPrefix(in[ind+n:], []byte(flType))
+		}
+	}
+	return false
+}
+
+// vintWidth parses the variable-integer width in matroska containers
+func vintWidth(v int) int {
+	mask, max, num := 128, 8, 1
+	for num < max && v&mask == 0 {
+		mask = mask >> 1
+		num++
+	}
+	return num
+}
+
+// Mpeg matches a Moving Picture Experts Group file.
+func Mpeg(raw []byte, limit uint32) bool {
+	return len(raw) > 3 && bytes.HasPrefix(raw, []byte{0x00, 0x00, 0x01}) &&
+		raw[3] >= 0xB0 && raw[3] <= 0xBF
+}
+
+// Avi matches an Audio Video Interleaved file.
+func Avi(raw []byte, limit uint32) bool {
+	return len(raw) > 16 &&
+		bytes.Equal(raw[:4], []byte("RIFF")) &&
+		bytes.Equal(raw[8:16], []byte("AVI LIST"))
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/internal/magic/zip.go","mode":420,"size":3302,"sha256":"81eb6b0bdae80b0dcb3a753d1ce2e2bca774188a39574c9269bfc3a686c7e8dc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3302}
+package magic
+
+import (
+	"bytes"
+	"encoding/binary"
+	"strings"
+)
+
+var (
+	// Odt matches an OpenDocument Text file.
+	Odt = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.text"), 30)
+	// Ott matches an OpenDocument Text Template file.
+	Ott = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.text-template"), 30)
+	// Ods matches an OpenDocument Spreadsheet file.
+	Ods = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.spreadsheet"), 30)
+	// Ots matches an OpenDocument Spreadsheet Template file.
+	Ots = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.spreadsheet-template"), 30)
+	// Odp matches an OpenDocument Presentation file.
+	Odp = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.presentation"), 30)
+	// Otp matches an OpenDocument Presentation Template file.
+	Otp = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.presentation-template"), 30)
+	// Odg matches an OpenDocument Drawing file.
+	Odg = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.graphics"), 30)
+	// Otg matches an OpenDocument Drawing Template file.
+	Otg = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.graphics-template"), 30)
+	// Odf matches an OpenDocument Formula file.
+	Odf = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.formula"), 30)
+	// Odc matches an OpenDocument Chart file.
+	Odc = offset([]byte("mimetypeapplication/vnd.oasis.opendocument.chart"), 30)
+	// Epub matches an EPUB file.
+	Epub = offset([]byte("mimetypeapplication/epub+zip"), 30)
+	// Sxc matches an OpenOffice Spreadsheet file.
+	Sxc = offset([]byte("mimetypeapplication/vnd.sun.xml.calc"), 30)
+)
+
+// Zip matches a zip archive.
+func Zip(raw []byte, limit uint32) bool {
+	return len(raw) > 3 &&
+		raw[0] == 0x50 && raw[1] == 0x4B &&
+		(raw[2] == 0x3 || raw[2] == 0x5 || raw[2] == 0x7) &&
+		(raw[3] == 0x4 || raw[3] == 0x6 || raw[3] == 0x8)
+}
+
+// Jar matches a Java archive file.
+func Jar(raw []byte, limit uint32) bool {
+	return zipContains(raw, "META-INF/MANIFEST.MF")
+}
+
+// zipTokenizer holds the source zip file and scanned index.
+type zipTokenizer struct {
+	in []byte
+	i  int // current index
+}
+
+// next returns the next file name from the zip headers.
+// https://web.archive.org/web/20191129114319/https://users.cs.jmu.edu/buchhofp/forensics/formats/pkzip.html
+func (t *zipTokenizer) next() (fileName string) {
+	if t.i > len(t.in) {
+		return
+	}
+	in := t.in[t.i:]
+	// pkSig is the signature of the zip local file header.
+	pkSig := []byte("PK\003\004")
+	pkIndex := bytes.Index(in, pkSig)
+	// 30 is the offset of the file name in the header.
+	fNameOffset := pkIndex + 30
+	// end if signature not found or file name offset outside of file.
+	if pkIndex == -1 || fNameOffset > len(in) {
+		return
+	}
+
+	fNameLen := int(binary.LittleEndian.Uint16(in[pkIndex+26 : pkIndex+28]))
+	if fNameLen <= 0 || fNameOffset+fNameLen > len(in) {
+		return
+	}
+	t.i += fNameOffset + fNameLen
+	return string(in[fNameOffset : fNameOffset+fNameLen])
+}
+
+// zipContains returns true if the zip file headers from in contain any of the paths.
+func zipContains(in []byte, paths ...string) bool {
+	t := zipTokenizer{in: in}
+	for i, tok := 0, t.next(); tok != ""; i, tok = i+1, t.next() {
+		for p := range paths {
+			if strings.HasPrefix(tok, paths[p]) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/mime.go","mode":420,"size":4881,"sha256":"fdf74bbf1d1054c4cddac113d7234b29cf6d8e60ea510909f28b19ae8f73e467","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4881}
+package mimetype
+
+import (
+	"mime"
+
+	"github.com/wailsapp/mimetype/internal/charset"
+	"github.com/wailsapp/mimetype/internal/magic"
+)
+
+// MIME struct holds information about a file format: the string representation
+// of the MIME type, the extension and the parent file format.
+type MIME struct {
+	mime      string
+	aliases   []string
+	extension string
+	// detector receives the raw input and a limit for the number of bytes it is
+	// allowed to check. It returns whether the input matches a signature or not.
+	detector magic.Detector
+	children []*MIME
+	parent   *MIME
+}
+
+// String returns the string representation of the MIME type, e.g., "application/zip".
+func (m *MIME) String() string {
+	return m.mime
+}
+
+// Extension returns the file extension associated with the MIME type.
+// It includes the leading dot, as in ".html". When the file format does not
+// have an extension, the empty string is returned.
+func (m *MIME) Extension() string {
+	return m.extension
+}
+
+// Parent returns the parent MIME type from the hierarchy.
+// Each MIME type has a non-nil parent, except for the root MIME type.
+//
+// For example, the application/json and text/html MIME types have text/plain as
+// their parent because they are text files who happen to contain JSON or HTML.
+// Another example is the ZIP format, which is used as container
+// for Microsoft Office files, EPUB files, JAR files, and others.
+func (m *MIME) Parent() *MIME {
+	return m.parent
+}
+
+// Is checks whether this MIME type, or any of its aliases, is equal to the
+// expected MIME type. MIME type equality test is done on the "type/subtype"
+// section, ignores any optional MIME parameters, ignores any leading and
+// trailing whitespace, and is case insensitive.
+func (m *MIME) Is(expectedMIME string) bool {
+	// Parsing is needed because some detected MIME types contain parameters
+	// that need to be stripped for the comparison.
+	expectedMIME, _, _ = mime.ParseMediaType(expectedMIME)
+	found, _, _ := mime.ParseMediaType(m.mime)
+
+	if expectedMIME == found {
+		return true
+	}
+
+	for _, alias := range m.aliases {
+		if alias == expectedMIME {
+			return true
+		}
+	}
+
+	return false
+}
+
+func newMIME(
+	mime, extension string,
+	detector magic.Detector,
+	children ...*MIME) *MIME {
+	m := &MIME{
+		mime:      mime,
+		extension: extension,
+		detector:  detector,
+		children:  children,
+	}
+
+	for _, c := range children {
+		c.parent = m
+	}
+
+	return m
+}
+
+func (m *MIME) alias(aliases ...string) *MIME {
+	m.aliases = aliases
+	return m
+}
+
+// match does a depth-first search on the signature tree. It returns the deepest
+// successful node for which all the children detection functions fail.
+func (m *MIME) match(in []byte, readLimit uint32) *MIME {
+	for _, c := range m.children {
+		if c.detector(in, readLimit) {
+			return c.match(in, readLimit)
+		}
+	}
+
+	needsCharset := map[string]func([]byte) string{
+		"text/plain": charset.FromPlain,
+		"text/html":  charset.FromHTML,
+		"text/xml":   charset.FromXML,
+	}
+	// ps holds optional MIME parameters.
+	ps := map[string]string{}
+	if f, ok := needsCharset[m.mime]; ok {
+		if cset := f(in); cset != "" {
+			ps["charset"] = cset
+		}
+	}
+
+	return m.cloneHierarchy(ps)
+}
+
+// flatten transforms an hierarchy of MIMEs into a slice of MIMEs.
+func (m *MIME) flatten() []*MIME {
+	out := []*MIME{m}
+	for _, c := range m.children {
+		out = append(out, c.flatten()...)
+	}
+
+	return out
+}
+
+// clone creates a new MIME with the provided optional MIME parameters.
+func (m *MIME) clone(ps map[string]string) *MIME {
+	clonedMIME := m.mime
+	if len(ps) > 0 {
+		clonedMIME = mime.FormatMediaType(m.mime, ps)
+	}
+
+	return &MIME{
+		mime:      clonedMIME,
+		aliases:   m.aliases,
+		extension: m.extension,
+	}
+}
+
+// cloneHierarchy creates a clone of m and all its ancestors. The optional MIME
+// parametes are set on the last child of the hierarchy.
+func (m *MIME) cloneHierarchy(ps map[string]string) *MIME {
+	ret := m.clone(ps)
+	lastChild := ret
+	for p := m.Parent(); p != nil; p = p.Parent() {
+		pClone := p.clone(nil)
+		lastChild.parent = pClone
+		lastChild = pClone
+	}
+
+	return ret
+}
+
+func (m *MIME) lookup(mime string) *MIME {
+	for _, n := range append(m.aliases, m.mime) {
+		if n == mime {
+			return m
+		}
+	}
+
+	for _, c := range m.children {
+		if m := c.lookup(mime); m != nil {
+			return m
+		}
+	}
+	return nil
+}
+
+// Extend adds detection for a sub-format. The detector is a function
+// returning true when the raw input file satisfies a signature.
+// The sub-format will be detected if all the detectors in the parent chain return true.
+// The extension should include the leading dot, as in ".html".
+func (m *MIME) Extend(detector func(raw []byte, limit uint32) bool, mime, extension string, aliases ...string) {
+	c := &MIME{
+		mime:      mime,
+		extension: extension,
+		detector:  detector,
+		parent:    m,
+		aliases:   aliases,
+	}
+
+	mu.Lock()
+	m.children = append([]*MIME{c}, m.children...)
+	mu.Unlock()
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/mimetype/mimetype.gif","mode":420,"size":1343793,"sha256":"ecd0322cdc54f247fbe18efa9d36194d0ad518109019a62c344275b9da5680d9","index":0,"count":28,"newline":"lf","encoding":"base64","payloadBytes":64000}
 R0lGODlhXwU5A/e8APb4+mB9i+fq7WF+jG2GkoeZo6+6wOTo6+zv8r3Gy5Oiq3WLl2SAjpKiq73Fy3mOmbrEyWaBjtje4svS12iDkLG8wvL09tDW2oWXop6stOTo7PT1+KCstPDz9aCutZqose/x9Ozv8Y6eqPT2+Ku2ve3w87zFytPY3JmosHeNmMfO03SLl3CIlHOKlnqQm8rR1XmPmnySnczT1/X3+ebq7NXa3uru8HuQm/P199PZ3bO9w8rR1o+fqfT2+ejs72J/jMnQ1aCtteXp7KWxuNXb32eCj8nQ1N/j55WlrZGhqrvEyuvv8ZalrbbAxePn6mR/jfL193yRnGmDkG+Hk4OWoJ6rs8XM0qm0u9rf4uDk6Kq1vK65v9jd4dbc3624v8/V2r7HzLfBxu/y9HKJlent74KWn8LKz8TL0bnDyNTZ3urt8M7V2cHJzq+5wHWMmM7U2W2Gk7jCx9Ta3oGVn77GzPL099fc4M/V2eLm6XiNmWyFkrbAxp2rs8XM0X+Tnqizu93i5aWxuYGUoIucpd3h5eHl6YOXodvg5MjP1Nbc4MPKz+3w8pCgqert73GJlaizuuvu8a23v8bN0+7x8+Ln6ba/xZChqs3U2PX3+vDy9d7j5n6SnWqEkYqbpqOwt7W/xefr7qy3vrrDyd/j5uns75Okq7S+xNLY3JamromapIaYopemroycp4aZo8fP1I2ep4CUnqy2vsvR1vHz9q64v7/IzZinr8bN0rK8woqbpZWkrKSwtwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAAeAAAAIf8LTkVUU0NBUEUyLjADAQAAACH/C0ltYWdlTWFnaWNrDWdhbW1hPTAuNDU0NTUALAAAAABfBTkDAAj+AAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDNq3Mixo8ePIEOKHEmypMmTKFOqXMmypcuXMGPKnEmzps2bOHPq3Mmzp8+fQIMKHUq0qNGjSJMqXcq0qdOnUKNKnUq1qtWrWLNq3cq1q9evYMOKHUu2rNmzaNOqXcu2rdu3cOPKnUu3rt27ePPq3cu3r9+/gAMLHky4sOHDiBMrXsy4sePHkCNLnky5suXLmDNr3sy5s+fPoEOLHk26tOnTqFOrXs26tevXsGPLnk27tu3buHPr3s27t+/fwIMLH068uPHjyJMrX868ufPn0KNLn069uvXr2LNr3869u/fv4MP+ix9Pvrz58+jTq1/Pvr379/Djy59Pv779+/jz69/Pv7///wAGKOCABBZo4IEIJqjgggw26OCDEEYo4YQUVmjhhRhmqOGGHHbo4YcghijiiCSWaOKJKKao4oostujiizDGKOOMNNZo44045qjjjjz26OOPQAYp5JBEFmnkkUgmqeSSTDbp5JNQRinllFRWaeWVWGap5ZZcdunll2CGKeaYZJZp5plopqnmmmy26eabcMYp55x01mnnnXjmqeeefPbp55+ABirooIQWauihiCaq6KKMNuroo5BGKumklFZq6aWYZqrpppx26umnoIYq6qiklmrqqaimquqqrLbq6qv+sMYq66y01mrrrbjmquuuvPbq66/ABivssMQWa+yxyCar7LLMNuvss9BGK+201FZr7bXYZqvtttx26+234IYr7rjklmvuueimq+667Lbr7rvwxivvvPTWa++9+Oar77789uvvvwAHLPDABBds8MEIJ6zwwgw37PDDEEcs8cQUV2zxxRhnrPHGHHfs8ccghyzyyCSXbPLJKKes8sost+zyyzDHLPPMNNfMWgA456zzzjz37PPPQAct9NBEF2300UgnrfTSTBttM8dNRy311FRXbfXVWE/99MY4I5jz1hp3feDXYGMstoFkl23x2QWmrTbFbBPo9tsSxz3g3HRDbLf+gHjn7fDeAfbtN8OAAyj44AoX/t/hiCOsuH+MN27w4/1FLjnBlPNn+eUCZ77f5pwD7Ll+oIfu7+hWCbDzAAQUYMABByGQgAILMLBAAw4ggJDstNuOu+4DPSA0BGWVbjq/qFelus8RSFDQBBT0TMEEBkEvPfUCCR808WQZf7y+yVO1fAAVAGDBBQPgjAFBE+ScgQYbaMBBztgL1D7O78c/P871D9RBzh5Qi/e+h6/wTWV85RPIB3IGAoGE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t3art34ruIaruI4ruZaruZ4ruqaruq4ru7aru74rvMarvM4rvdarvd4rvuarvu4rv/arv/4rwAaswA4swRaswR4swiaswi4swzaswz4sxEasxE4sxVasxV4sxmasxm4sx3asx34syIasyI4syZasyZ4syqasyq4sy7asy74szMaszM4szdaszd4szuaszu4sz/asz/4s0Aat0A4t0Rat0R4t0iat0i4t0zat0z4t1Eat1E4t1Vat1V4t1mat1m4t13at134t2Iat2I4t2Zat2Z4t2qat2q4t27at274t3Mat3M4tLd3Wrd3eLd7mrd7uLd/2rd/+LeAGruAOLuEWruEeLuImruIuLuM2ruMSSEAAACH5BAAeAAAAIf8LSW1hZ2VNYWdpY2sNZ2FtbWE9MC40NTQ1NQAsAAAAAF8FOQMACP4AAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rcyLGjx48gQ4ocSbKkyZMoU6pcybKly5cwY8qcSbOmzZs4c+rcybOnz59AgwodSrSo0aNIkypdyrSp06dQo0qdSrWq1atYs2rdyrWr169gw4odS7as2bNo06pdy7at27dw48qdS7eu3bt48+rdy7ev37+AAwseTLiw4cOIEytezLix48eQI0ueTLmy5cuYM2vezLmz58+gQ4seTbq06dOoU6tezbq169ewY8ueTbu27du4c+vezbu379/AgwsfTry48ePIkytfzry58+fQo0ufTr269evYs2vfzr279+/gw/6LH0++vPnz6NOrX8++vfv38OPLn0+/vv37+PPr38+/v///AAYo4IAEFmjggQgmqOCCDDbo4IMQRijhhBRWaOGFGGao4YYcdujhhyCGKOKIJJZo4okopqjiiiy26OKLMMYo44w01mjjjTjmqOOOPPbo449ABinkkEQWaeSRSCap5JJMNunkk1BGKeWUVFZp5ZVYZqnlllx26eWXYIYp5phklmnmmWimqeaabLbp5ptwxinnnHTWaeedeOap55589unnn4AGKuighBZq6E4BJKrooow26iijh0YqqWmPVmppo5Nmqmlnl3Zq6aaghkqZohxBKuqpqB5G6kampurqq/59rapRq7DWautcsmaU6EC53urrr2b1etGuAgkL7LHIbmVsRcQStGyy0Ebb1LMTNcurtdJmqy1S1EqELQDdbivuuDiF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
 @@END

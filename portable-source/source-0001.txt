@@ -1,4 +1,4 @@
-@@PORTABLE {"path":".gitattributes","mode":420,"size":539,"sha256":"39d6fc90f87ffee9a40be1c5f51f5eb58ffd62a293ef32ef08e6b9249be1e097","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":539}
+@@PORTABLE {"path":".gitattributes","mode":420,"size":650,"sha256":"76e904de961d059480a6a6433daf56a5de4941bc00deb183e086e05d52a84700","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":650}
 * text=auto
 *.md text eol=lf
 *.yml text eol=lf
@@ -8,6 +8,7 @@
 *.sh text eol=lf
 examples/sdku/**/*.j2 text eol=lf
 examples/sdku/application-packages/evo-scheduler/*/assets/demo/README.txt text eol=lf
+examples/sdku/application-packages/opc-ua-server/*/assets/views/*.csv -text whitespace=-blank-at-eol,cr-at-eol
 examples/sdku/library-packages/cspa/*/assets/cspa-demo/*.csv text eol=lf
 examples/szi/**/*.j2 text eol=lf
 examples/szi/library-packages/szi/*/assets/keycloak-clean.dump -text
@@ -76786,6 +76787,9 @@ services:
 }
 
 @@END
+@@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/demo/demo_sdku.xlsx","mode":420,"size":6782,"sha256":"0a4fb123676ab57d1931fe6ed9019eb8629ce8e5caf53c4f75fa78c733139543","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":9044}
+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
+@@END
 @@PORTABLE {"path":"examples/sdku/application-packages/evo-scheduler/1.0.0/assets/import-metadata.sh","mode":420,"size":1834,"sha256":"d29c8a0c4d8d8eedc593a1b87d76193ea135fcd25ccae91c80d1e23aa7e9cbb2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1834}
 #!/bin/sh
 set -eu
@@ -80089,13 +80093,14 @@ services:
               memory: 2G
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/application.yml","mode":420,"size":533,"sha256":"05484418e042f5142f64ab07e11ef37f3a0e704a655e4252274b4a5db255e4c4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":533}
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/application.yml","mode":420,"size":554,"sha256":"848cb582b3f872bd66a4d380011fdd4efca89fac474cce8d91aa770a0d3ec910","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":554}
 {
   "apiVersion": "platform.installer/application-package/v1alpha1",
   "files": [
     "roles/application_opc-ua-server/defaults/main.yml",
     "roles/application_opc-ua-server/templates/compose.yml.j2",
-    "roles/application_opc-ua-server/templates/agent.hcl.j2"
+    "roles/application_opc-ua-server/templates/agent.hcl.j2",
+    "assets/views/"
   ],
   "kind": "ApplicationPackage",
   "name": "opc-ua-server",
@@ -80107,12 +80112,30 @@ services:
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/roles/application_opc-ua-server/defaults/main.yml","mode":420,"size":7440,"sha256":"0fe12c39fe0b4c370e9133445442a78cd891fcbeb482da9ce3c6b34b0b85e022","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7440}
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/assets/views/demo.csv","mode":420,"size":329,"sha256":"cdeec72b3d2958f701a70db86906b78833f9af69ab373f86b113d8bd1c9f8239","index":0,"count":1,"newline":"crlf","encoding":"utf-8","payloadBytes":323}
+	ak	ak	Node	F		None	
+ak	demo	demo	Node	F		None	
+ak.demo	OPC_TEST_PUMP	SDKU test pump	Node	F		None	
+ak.demo.OPC_TEST_PUMP	TI	Measurements	Node	F		None	
+ak.demo.OPC_TEST_PUMP.TI	Pressure	Pressure	Node	T	OPC_TEST_PUMP.TI.Pressure	Output	Double
+ak.demo.OPC_TEST_PUMP	Running	Running	Node	T	OPC_TEST_PUMP.Running	Output	Boolean
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/assets/views/empty.csv","mode":420,"size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":0}
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/roles/application_opc-ua-server/defaults/main.yml","mode":420,"size":7846,"sha256":"d72a632be97a767b85dc9477d1dd1c0d9f0a1baa39ba7e97cf05b2e4340bc779","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7846}
 platform_application_definition:
     name: opc-ua-server
     version: 1.0.0
     defaults:
         image: evoscada-docker.artifacts.tn.tngrp.ru/opc-ua-server:1.1.2-67bad727-redos
+        config_files: >-
+            {{ [{'source': 'assets/views/demo.csv' if
+                           (application_job.deployment.overrides.parameters.demo_project_enabled | default(false))
+                           else 'assets/views/empty.csv',
+                 'destination': 'view.csv', 'mode': '0644'}]
+               if (application_parameters.sdku_managed_opc_view | default(false)) else [] }}
         user: 1000:1000
         restart: always
         accounts:
@@ -80293,7 +80316,7 @@ platform_application_definition:
 {{ application_runtime | platform.core.application_agent_config }}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/roles/application_opc-ua-server/templates/compose.yml.j2","mode":420,"size":2219,"sha256":"5e207ac10d303e7e1d3ac34f1ff6934aad69bd4c0c3a4db16eb1e6226fdf3eeb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2219}
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/roles/application_opc-ua-server/templates/compose.yml.j2","mode":420,"size":2425,"sha256":"c243781fa0e7a82db0527cd427811cbd28b0fde65e8f9e04f5389eb5e48397a9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2425}
 services:
   {{ application_instance_id }}:
     extends:
@@ -80327,7 +80350,11 @@ services:
     volumes:
       - {{ (application_runtime.vault_path ~ ':/opt/vault:ro') | to_json }}
       - {{ (application_runtime.pki_path ~ ':/opt/application/pki:ro') | to_json }}
+{% if application_effective.parameters.sdku_managed_opc_view | default(false) %}
+      - {{ (application_runtime.config_path ~ '/view.csv:/usr/local/config/view.csv:ro') | to_json }}
+{% else %}
       - {{ ((application_effective.parameters.mount_sources['mount-1'] | default(undef(hint='Configure SDKU mount /usr/local/config/view.csv'), true)) ~ ':/usr/local/config/view.csv:ro') | to_json }}
+{% endif %}
       - {{ ((application_effective.parameters.mount_sources['mount-2'] | default(undef(hint='Configure SDKU mount /usr/local/config/opcua.yml'), true)) ~ ':/usr/local/config/opcua.yml:ro') | to_json }}
       - {{ ((application_effective.parameters.mount_sources['mount-7'] | default(undef(hint='Configure SDKU mount /usr/local/PKI'), true)) ~ ':/usr/local/PKI:ro') | to_json }}
     deploy:
@@ -83187,7 +83214,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"5aba941c5f2bafcc30ce57639b8d2a425f8797d4b245f7ee88d8c34d50f270d1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"afe144de5891708fce7015954b302d3e01fc5802aad6ebbe64820174f15e367d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -83225,7 +83252,7 @@ platform_application_libraries:
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:146fb818de90093662f14555df05c9aad963d98ba4d6cb7e47c91733fa17a9cd",
+    "digest": "sha256:1bd5147b6f681cbfe12ae7e2042a5ad5cb28bde5a4333057e97810bfdd8d63bf",
     "kind": "application",
     "name": "evo-scheduler",
     "sourceDirectory": ".",
@@ -83309,7 +83336,7 @@ platform_application_libraries:
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:4a6c77722a549fb16166d0b633513cea5134b7ce7542912663870e83093e489d",
+    "digest": "sha256:13880606baa07aea20073e8d5ca2e54f9e01e02104789ac93f6a8470d9b7ec2d",
     "kind": "application",
     "name": "opc-ua-server",
     "sourceDirectory": ".",
@@ -83379,7 +83406,7 @@ platform_application_libraries:
     "digest": "sha256:5e0a40658c091dd33d38a709b8c5949b1edaea688d66bb6d3426fe9e5637ba6c"
   },
   {
-    "digest": "sha256:26dbe701f1b81e8782e5cda5c7da457c4553cdb94c0c33aa0466ccb70be3d5d4",
+    "digest": "sha256:444c3e81e98b44c3ca8502887edce9c30a9bcf1096c45d0ac418dad87445c08a",
     "kind": "library",
     "name": "sdku",
     "sourceDirectory": ".",
@@ -84668,7 +84695,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml","mode":420,"size":19025,"sha256":"2d4f907f9b8b59f36d2c36e7a93220d9ec0a7ef7bf1fbb0f47460fb7ca053ee1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19025}
+@@PORTABLE {"path":"examples/sdku/library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml","mode":420,"size":19124,"sha256":"dc0ddbc454bf41537191f8da6cc84bf845941228cd1a09ef94d45e22c0a1a7d3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19124}
 platform_library_definition:
     name: sdku
     version: 1.0.0
@@ -85073,6 +85100,9 @@ platform_library_definition:
         opc-ua-server:
             applicationRef: opc-ua-server@1.0.0
             required: false
+            overrides:
+                parameters:
+                    sdku_managed_opc_view: true
         sdku-knp:
             applicationRef: sdku-knp@1.0.0
             required: false
@@ -85432,6 +85462,227 @@ public final class StartupMock {
   "sourceDirectory": "/data/manifests/scada/",
   "sourceHost": "192.168.56.107"
 }
+
+@@END
+@@PORTABLE {"path":"examples/sdku/tools/ConvertTo-OpcView.ps1","mode":420,"size":11762,"sha256":"77215a4e3960754021d0460638fe145c37699b26e632816d111e7541bf4724bb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11762}
+﻿#requires -Version 5.1
+<#
+.SYNOPSIS
+  Создаёт OPC UA view.csv из листов objects и objectTypes книги XLSX.
+.EXAMPLE
+  .\ConvertTo-OpcView.ps1 -Workbook .\model.xlsx -Output .\view.csv
+.EXAMPLE
+  .\ConvertTo-OpcView.ps1 .\model.xlsx .\view.csv -TypeMap @{FLOAT='Float'} -Force
+.EXAMPLE
+  .\ConvertTo-OpcView.ps1 .\model.xlsx .\view.csv -Prefix 'ak.demo'
+.DESCRIPTION
+  Адрес сигнала: имя экземпляра + относительный путь атрибута через точку.
+  -Prefix создаёт общие папки над объектами (ak.demo → ak → demo).
+  Иерархия представления: префикс + цепочка parent из objects + путь атрибута.
+  Пустая операция и UPSERT разрешены. Другие операции требуют предварительной
+  подготовки актуального снимка. category не задаёт направление сигнала.
+  -Direction задаёт направление всех листьев (по умолчанию Output).
+  -TypeMap переопределяет отображение valueAttrType в тип восьмого поля.
+  Неизвестные типы и нарушенные ссылки останавливают конвертацию.
+  Выход: UTF-8 без BOM, TAB, восемь полей, без заголовка.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory,Position=0)][string]$Workbook,
+    [Parameter(Position=1)][string]$Output = 'view.csv',
+    [ValidateSet('Output','Input','Both')][string]$Direction = 'Output',
+    [hashtable]$TypeMap = @{},
+    [switch]$Force,
+    [string]$Prefix = ''
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$src = (Resolve-Path -LiteralPath $Workbook).ProviderPath
+$dst = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+if ($src -eq $dst) { throw 'Входной и выходной файлы совпадают.' }
+if ([IO.File]::Exists($dst) -and !$Force) { throw "Файл уже существует: $dst. Для замены укажите -Force." }
+
+function Read-XmlPart($path) {
+    $entry = $zip.GetEntry($path)
+    if (!$entry) { throw "В XLSX отсутствует $path" }
+    $stream = $entry.Open()
+    try {
+        $xml = [xml]::new()
+        $xml.XmlResolver = $null
+        $reader = [Xml.XmlReader]::Create($stream, [Xml.XmlReaderSettings]::new())
+        try { $xml.Load($reader) } finally { $reader.Dispose() }
+        return ,$xml
+    } finally { $stream.Dispose() }
+}
+function Part-Path($target) {
+    ([uri]::new([uri]'http://xlsx/xl/workbook.xml', [string]$target)).AbsolutePath.TrimStart('/')
+}
+function Text-Runs($node) {
+    ($node.SelectNodes("./*[local-name()='t'] | ./*[local-name()='r']/*[local-name()='t']") |
+        ForEach-Object { $_.InnerText }) -join ''
+}
+function Sheet-Rows($name) {
+    $sheet = $book.SelectSingleNode("//*[local-name()='sheet' and @name='$name']")
+    if (!$sheet) { throw "В книге отсутствует лист $name" }
+    $id = $sheet.GetAttribute('id','http://schemas.openxmlformats.org/officeDocument/2006/relationships')
+    $part = Read-XmlPart (Part-Path $targets[$id])
+    foreach ($row in $part.SelectNodes("//*[local-name()='sheetData']/*[local-name()='row']")) {
+        $cells = @{}
+        foreach ($c in $row.SelectNodes("./*[local-name()='c']")) {
+            $col = 0
+            foreach ($ch in ([regex]::Match($c.r,'^[A-Z]+').Value).ToCharArray()) {
+                $col = 26 * $col + ([int]$ch - 64)
+            }
+            $v = $c.SelectSingleNode("./*[local-name()='v']")
+            $s = if ($c.t -eq 'inlineStr') { Text-Runs $c.is }
+                 elseif ($c.t -eq 's') { $strings[[int]$v.InnerText] }
+                 elseif ($c.t -eq 'e') { throw "Ошибка Excel: $name!$($c.r)" }
+                 elseif ($v) { $v.InnerText }
+                 elseif ($c.f) { throw "Нет вычисленного значения формулы: $name!$($c.r)" }
+            if ($null -ne $s -and $s -ne '') { $cells[$col] = [string]$s }
+        }
+        if ($cells.Count) { [pscustomobject]@{ Number=[int]$row.r; Cells=$cells } }
+    }
+}
+function Check-Name([string]$value,$where) {
+    if ([string]::IsNullOrWhiteSpace($value) -or $value -match '[.\t\r\n]') {
+        throw "Пустое имя или разделитель пути в имени '$value' ($where)"
+    }
+}
+function Check-Operation($value,$where) {
+    if ($value -and $value -ne 'UPSERT') { throw "Операция '$value' не поддерживается ($where)" }
+}
+$zip = [IO.Compression.ZipFile]::OpenRead($src)
+try {
+    $book = Read-XmlPart 'xl/workbook.xml'
+    $rels = Read-XmlPart 'xl/_rels/workbook.xml.rels'
+    $targets = @{}
+    $strings = @()
+    foreach ($rel in $rels.DocumentElement.ChildNodes) {
+        $targets[$rel.Id] = $rel.Target
+        if ($rel.Type -like '*/sharedStrings') {
+            $table = Read-XmlPart (Part-Path $rel.Target)
+            $strings = @(foreach ($si in $table.DocumentElement.ChildNodes) { Text-Runs $si })
+        }
+    }
+    $objects = @(Sheet-Rows 'objects')
+    $definitions = @(Sheet-Rows 'objectTypes')
+} finally { $zip.Dispose() }
+if (!$objects.Count -or !$definitions.Count) { throw 'Пустой лист objects или objectTypes.' }
+$headers = @{}
+foreach ($key in $objects[0].Cells.Keys) { $headers[$objects[0].Cells[$key]] = $key }
+foreach ($field in 'parent','name','label','type') {
+    if (!$headers.ContainsKey($field)) { throw "В objects нет столбца $field" }
+}
+
+$levels = @()
+$opColumn = 0
+$headerEnd = 0
+foreach ($row in $definitions) {
+    $c = $row.Cells
+    $triples = @($c.Keys | Where-Object { $c[$_] -eq 'name' -and $c[($_+1)] -eq 'label' -and $c[($_+2)] -eq 'valueAttrType' })
+    if (!$triples.Count) { break }
+    if ($triples.Count -ne 1) { throw "Неоднозначные заголовки objectTypes, строка $($row.Number)" }
+    $levels += $triples[0]
+    foreach ($key in $c.Keys) { if ($c[$key] -eq 'OPERATION') { $opColumn = $key } }
+    $headerEnd = $row.Number
+}
+if ($levels.Count -lt 2) { throw 'Нужны заголовки типа и children на отдельных строках objectTypes.' }
+$map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT32='Int32'; TIME='Time' }
+foreach ($key in $TypeMap.Keys) { $map[$key] = $TypeMap[$key] }
+$types = [Collections.Generic.Dictionary[string,object]]::new()
+$stack = @{}
+foreach ($row in $definitions) {
+    if ($row.Number -le $headerEnd) { continue }
+    $c = $row.Cells
+    Check-Operation $c[$opColumn] "objectTypes:$($row.Number)"
+    for ($d=0; $d -lt $levels.Count; $d++) {
+        $col = $levels[$d]
+        $name = $c[$col]; $label = $c[($col+1)]; $kind = $c[($col+2)]
+        if (!$name -and !$kind -and !$label) { continue }
+        Check-Name $name "objectTypes:$($row.Number)"
+        if (!$kind) { throw "Нет valueAttrType у $name в objectTypes:$($row.Number)" }
+        if ($d -eq 0) {
+            if ($kind -ne 'FOLDER') { throw "Корень типа $name должен быть FOLDER" }
+            $current = [Collections.Generic.List[object]]::new()
+            $types.Add($name,$current)
+            $stack.Clear()
+            $stack[0] = @{Path=''; Folder=$true}
+            continue
+        }
+        $parent = $stack[($d-1)]
+        if (!$parent -or !$parent.Folder) { throw "Отсутствует родитель FOLDER в objectTypes:$($row.Number)" }
+        $path = if ($parent.Path) { "$($parent.Path).$name" } else { $name }
+        $folder = $kind -eq 'FOLDER'
+        if (!$folder -and !$map[$kind]) { throw "Неизвестный тип '$kind' в objectTypes:$($row.Number). Укажите -TypeMap." }
+        foreach ($deep in @($stack.Keys)) { if ($deep -ge $d) { $stack.Remove($deep) } }
+        $stack[$d] = @{Path=$path; Folder=$folder}
+        $current.Add(@{Name=$name; Label=$label; Path=$path; Parent=$parent.Path; Folder=$folder; DataType=$map[$kind]})
+    }
+}
+
+$index = [Collections.Generic.Dictionary[string,object]]::new()
+$order = [Collections.Generic.List[string]]::new()
+foreach ($row in $objects | Select-Object -Skip 1) {
+    $c = $row.Cells
+    if ($headers.ContainsKey('OPERATION')) { Check-Operation $c[$headers['OPERATION']] "objects:$($row.Number)" }
+    $name=$c[$headers['name']]; $type=$c[$headers['type']]
+    Check-Name $name "objects:$($row.Number)"
+    if (!$type -or !$types.ContainsKey($type)) { throw "Для '$name' отсутствует тип '$type' (objects:$($row.Number))" }
+    $index.Add($name,@{Name=$name; Parent=$c[$headers['parent']]; Label=$c[$headers['label']]; Type=$type})
+    $order.Add($name)
+}
+if (!$order.Count) { throw 'В objects нет объектов.' }
+
+function Write-Node($parent,$name,$label,$flag,$signal,$directionField,$dataType) {
+    $path = if ($parent) { "$parent.$name" } else { $name }
+    if (!$paths.Add($path)) { throw "Повторяющийся путь представления: $path" }
+    $fields = @($parent,$name,$label,'Node',$flag,$signal,$directionField,$dataType)
+    foreach ($field in $fields) { if ($field -match '[\r\n\t]') { throw "Недопустимый разделитель в поле для $path" } }
+    $writer.WriteLine(($fields -join "`t"))
+}
+$paths = [Collections.Generic.HashSet[string]]::new()
+$emitted = [Collections.Generic.Dictionary[string,string]]::new()
+$temp = Join-Path ([IO.Path]::GetDirectoryName($dst)) ([IO.Path]::GetRandomFileName())
+try {
+    $writer = [IO.StreamWriter]::new($temp,$false,[Text.UTF8Encoding]::new($false))
+    try {
+        $rootPath = ''
+        if ($Prefix.Length) {
+            foreach ($segment in $Prefix.Split([char]'.')) {
+                Check-Name $segment 'Prefix'
+                Write-Node $rootPath $segment $segment 'F' '' 'None' ''
+                $rootPath = if ($rootPath) { "$rootPath.$segment" } else { $segment }
+            }
+        }
+        foreach ($start in $order) {
+            $chain = [Collections.Generic.Stack[string]]::new()
+            $visited = [Collections.Generic.HashSet[string]]::new()
+            $id = $start
+            while ($id -and !$emitted.ContainsKey($id)) {
+                if (!$visited.Add($id)) { throw "Цикл parent у '$id'" }
+                if (!$index.ContainsKey($id)) { throw "Не найден родитель '$id' объекта '$($chain.Peek())'" }
+                $chain.Push($id)
+                $id = $index[$id].Parent
+            }
+            while ($chain.Count) {
+                $obj = $index[$chain.Pop()]
+                $parent = if ($obj.Parent) { $emitted[$obj.Parent] } else { $rootPath }
+                Write-Node $parent $obj.Name $obj.Label 'F' '' 'None' ''
+                $base = if ($parent) { "$parent.$($obj.Name)" } else { $obj.Name }
+                $emitted.Add($obj.Name,$base)
+                foreach ($attr in $types[$obj.Type]) {
+                    $branch = if ($attr.Parent) { "$base.$($attr.Parent)" } else { $base }
+                    if ($attr.Folder) { Write-Node $branch $attr.Name $attr.Label 'F' '' 'None' '' }
+                    else { Write-Node $branch $attr.Name $attr.Label 'T' "$($obj.Name).$($attr.Path)" $Direction $attr.DataType }
+                }
+            }
+        }
+    } finally { $writer.Dispose() }
+    if ($Force -and [IO.File]::Exists($dst)) { [IO.File]::Replace($temp,$dst,[NullString]::Value) }
+    else { [IO.File]::Move($temp,$dst) }
+} finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+Write-Output "Записан $dst. Объектов: $($emitted.Count), строк: $($paths.Count)."
 
 @@END
 @@PORTABLE {"path":"examples/sdku/validate_packages.py","mode":420,"size":8806,"sha256":"64ff18b31275c632fe7361972e48c996a0a1788d213c429050dd130f170e2b12","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8806}
