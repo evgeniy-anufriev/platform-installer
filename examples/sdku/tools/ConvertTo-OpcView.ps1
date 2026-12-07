@@ -1,7 +1,7 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 .SYNOPSIS
-  Создаёт OPC UA view.csv из листов objects и objectTypes книги XLSX.
+  Builds OPC UA view.csv from the objects and objectTypes XLSX sheets.
 .EXAMPLE
   .\ConvertTo-OpcView.ps1 -Workbook .\model.xlsx -Output .\view.csv
 .EXAMPLE
@@ -9,15 +9,15 @@
 .EXAMPLE
   .\ConvertTo-OpcView.ps1 .\model.xlsx .\view.csv -Prefix 'ak.demo'
 .DESCRIPTION
-  Адрес сигнала: имя экземпляра + относительный путь атрибута через точку.
-  -Prefix создаёт общие папки над объектами (ak.demo → ak → demo).
-  Иерархия представления: префикс + цепочка parent из objects + путь атрибута.
-  Пустая операция и UPSERT разрешены. Другие операции требуют предварительной
-  подготовки актуального снимка. category не задаёт направление сигнала.
-  -Direction задаёт направление всех листьев (по умолчанию Output).
-  -TypeMap переопределяет отображение valueAttrType в тип восьмого поля.
-  Неизвестные типы и нарушенные ссылки останавливают конвертацию.
-  Выход: UTF-8 без BOM, TAB, восемь полей, без заголовка.
+  The signal address joins the instance name and relative attribute path with dots.
+  -Prefix creates folders above all objects (ak.demo creates ak and then demo).
+  The browse path combines the prefix, the parent chain and the attribute path.
+  Blank operations and UPSERT are accepted. Prepare a current snapshot for other
+  operations. The category column does not control signal direction.
+  -Direction sets the direction for all tags (default: Output).
+  -TypeMap overrides the mapping from valueAttrType to the eighth field.
+  Unknown types and invalid references stop conversion.
+  Output: UTF-8 without BOM, eight TAB-separated fields and no header.
 #>
 [CmdletBinding()]
 param(
@@ -32,12 +32,12 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $src = (Resolve-Path -LiteralPath $Workbook).ProviderPath
 $dst = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
-if ($src -eq $dst) { throw 'Входной и выходной файлы совпадают.' }
-if ([IO.File]::Exists($dst) -and !$Force) { throw "Файл уже существует: $dst. Для замены укажите -Force." }
+if ($src -eq $dst) { throw 'Input and output must be different files.' }
+if ([IO.File]::Exists($dst) -and !$Force) { throw "File already exists: $dst. Use -Force to replace it." }
 
 function Read-XmlPart($path) {
     $entry = $zip.GetEntry($path)
-    if (!$entry) { throw "В XLSX отсутствует $path" }
+    if (!$entry) { throw "Missing XLSX part: $path" }
     $stream = $entry.Open()
     try {
         $xml = [xml]::new()
@@ -56,7 +56,7 @@ function Text-Runs($node) {
 }
 function Sheet-Rows($name) {
     $sheet = $book.SelectSingleNode("//*[local-name()='sheet' and @name='$name']")
-    if (!$sheet) { throw "В книге отсутствует лист $name" }
+    if (!$sheet) { throw "Missing workbook sheet: $name" }
     $id = $sheet.GetAttribute('id','http://schemas.openxmlformats.org/officeDocument/2006/relationships')
     $part = Read-XmlPart (Part-Path $targets[$id])
     foreach ($row in $part.SelectNodes("//*[local-name()='sheetData']/*[local-name()='row']")) {
@@ -69,9 +69,9 @@ function Sheet-Rows($name) {
             $v = $c.SelectSingleNode("./*[local-name()='v']")
             $s = if ($c.t -eq 'inlineStr') { Text-Runs $c.is }
                  elseif ($c.t -eq 's') { $strings[[int]$v.InnerText] }
-                 elseif ($c.t -eq 'e') { throw "Ошибка Excel: $name!$($c.r)" }
+                 elseif ($c.t -eq 'e') { throw "Excel cell error: $name!$($c.r)" }
                  elseif ($v) { $v.InnerText }
-                 elseif ($c.f) { throw "Нет вычисленного значения формулы: $name!$($c.r)" }
+                 elseif ($c.f) { throw "The formula has no cached value: $name!$($c.r)" }
             if ($null -ne $s -and $s -ne '') { $cells[$col] = [string]$s }
         }
         if ($cells.Count) { [pscustomobject]@{ Number=[int]$row.r; Cells=$cells } }
@@ -79,11 +79,11 @@ function Sheet-Rows($name) {
 }
 function Check-Name([string]$value,$where) {
     if ([string]::IsNullOrWhiteSpace($value) -or $value -match '[.\t\r\n]') {
-        throw "Пустое имя или разделитель пути в имени '$value' ($where)"
+        throw "Empty name or path separator in '$value' ($where)"
     }
 }
 function Check-Operation($value,$where) {
-    if ($value -and $value -ne 'UPSERT') { throw "Операция '$value' не поддерживается ($where)" }
+    if ($value -and $value -ne 'UPSERT') { throw "Unsupported operation '$value' ($where)" }
 }
 $zip = [IO.Compression.ZipFile]::OpenRead($src)
 try {
@@ -101,11 +101,11 @@ try {
     $objects = @(Sheet-Rows 'objects')
     $definitions = @(Sheet-Rows 'objectTypes')
 } finally { $zip.Dispose() }
-if (!$objects.Count -or !$definitions.Count) { throw 'Пустой лист objects или objectTypes.' }
+if (!$objects.Count -or !$definitions.Count) { throw 'The objects or objectTypes sheet is empty.' }
 $headers = @{}
 foreach ($key in $objects[0].Cells.Keys) { $headers[$objects[0].Cells[$key]] = $key }
 foreach ($field in 'parent','name','label','type') {
-    if (!$headers.ContainsKey($field)) { throw "В objects нет столбца $field" }
+    if (!$headers.ContainsKey($field)) { throw "Missing objects column: $field" }
 }
 
 $levels = @()
@@ -115,12 +115,12 @@ foreach ($row in $definitions) {
     $c = $row.Cells
     $triples = @($c.Keys | Where-Object { $c[$_] -eq 'name' -and $c[($_+1)] -eq 'label' -and $c[($_+2)] -eq 'valueAttrType' })
     if (!$triples.Count) { break }
-    if ($triples.Count -ne 1) { throw "Неоднозначные заголовки objectTypes, строка $($row.Number)" }
+    if ($triples.Count -ne 1) { throw "Ambiguous objectTypes headers at row $($row.Number)" }
     $levels += $triples[0]
     foreach ($key in $c.Keys) { if ($c[$key] -eq 'OPERATION') { $opColumn = $key } }
     $headerEnd = $row.Number
 }
-if ($levels.Count -lt 2) { throw 'Нужны заголовки типа и children на отдельных строках objectTypes.' }
+if ($levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
 $map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT32='Int32'; TIME='Time' }
 foreach ($key in $TypeMap.Keys) { $map[$key] = $TypeMap[$key] }
 $types = [Collections.Generic.Dictionary[string,object]]::new()
@@ -134,9 +134,9 @@ foreach ($row in $definitions) {
         $name = $c[$col]; $label = $c[($col+1)]; $kind = $c[($col+2)]
         if (!$name -and !$kind -and !$label) { continue }
         Check-Name $name "objectTypes:$($row.Number)"
-        if (!$kind) { throw "Нет valueAttrType у $name в objectTypes:$($row.Number)" }
+        if (!$kind) { throw "Missing valueAttrType for $name at objectTypes:$($row.Number)" }
         if ($d -eq 0) {
-            if ($kind -ne 'FOLDER') { throw "Корень типа $name должен быть FOLDER" }
+            if ($kind -ne 'FOLDER') { throw "The root of type $name must be FOLDER" }
             $current = [Collections.Generic.List[object]]::new()
             $types.Add($name,$current)
             $stack.Clear()
@@ -144,10 +144,10 @@ foreach ($row in $definitions) {
             continue
         }
         $parent = $stack[($d-1)]
-        if (!$parent -or !$parent.Folder) { throw "Отсутствует родитель FOLDER в objectTypes:$($row.Number)" }
+        if (!$parent -or !$parent.Folder) { throw "Missing FOLDER parent at objectTypes:$($row.Number)" }
         $path = if ($parent.Path) { "$($parent.Path).$name" } else { $name }
         $folder = $kind -eq 'FOLDER'
-        if (!$folder -and !$map[$kind]) { throw "Неизвестный тип '$kind' в objectTypes:$($row.Number). Укажите -TypeMap." }
+        if (!$folder -and !$map[$kind]) { throw "Unknown type '$kind' at objectTypes:$($row.Number). Use -TypeMap." }
         foreach ($deep in @($stack.Keys)) { if ($deep -ge $d) { $stack.Remove($deep) } }
         $stack[$d] = @{Path=$path; Folder=$folder}
         $current.Add(@{Name=$name; Label=$label; Path=$path; Parent=$parent.Path; Folder=$folder; DataType=$map[$kind]})
@@ -161,17 +161,17 @@ foreach ($row in $objects | Select-Object -Skip 1) {
     if ($headers.ContainsKey('OPERATION')) { Check-Operation $c[$headers['OPERATION']] "objects:$($row.Number)" }
     $name=$c[$headers['name']]; $type=$c[$headers['type']]
     Check-Name $name "objects:$($row.Number)"
-    if (!$type -or !$types.ContainsKey($type)) { throw "Для '$name' отсутствует тип '$type' (objects:$($row.Number))" }
+    if (!$type -or !$types.ContainsKey($type)) { throw "Missing type '$type' for '$name' (objects:$($row.Number))" }
     $index.Add($name,@{Name=$name; Parent=$c[$headers['parent']]; Label=$c[$headers['label']]; Type=$type})
     $order.Add($name)
 }
-if (!$order.Count) { throw 'В objects нет объектов.' }
+if (!$order.Count) { throw 'The objects sheet has no objects.' }
 
 function Write-Node($parent,$name,$label,$flag,$signal,$directionField,$dataType) {
     $path = if ($parent) { "$parent.$name" } else { $name }
-    if (!$paths.Add($path)) { throw "Повторяющийся путь представления: $path" }
+    if (!$paths.Add($path)) { throw "Duplicate browse path: $path" }
     $fields = @($parent,$name,$label,'Node',$flag,$signal,$directionField,$dataType)
-    foreach ($field in $fields) { if ($field -match '[\r\n\t]') { throw "Недопустимый разделитель в поле для $path" } }
+    foreach ($field in $fields) { if ($field -match '[\r\n\t]') { throw "Invalid field separator for $path" } }
     $writer.WriteLine(($fields -join "`t"))
 }
 $paths = [Collections.Generic.HashSet[string]]::new()
@@ -193,8 +193,8 @@ try {
             $visited = [Collections.Generic.HashSet[string]]::new()
             $id = $start
             while ($id -and !$emitted.ContainsKey($id)) {
-                if (!$visited.Add($id)) { throw "Цикл parent у '$id'" }
-                if (!$index.ContainsKey($id)) { throw "Не найден родитель '$id' объекта '$($chain.Peek())'" }
+                if (!$visited.Add($id)) { throw "Parent cycle at '$id'" }
+                if (!$index.ContainsKey($id)) { throw "Missing parent '$id' for '$($chain.Peek())'" }
                 $chain.Push($id)
                 $id = $index[$id].Parent
             }
@@ -215,4 +215,4 @@ try {
     if ($Force -and [IO.File]::Exists($dst)) { [IO.File]::Replace($temp,$dst,[NullString]::Value) }
     else { [IO.File]::Move($temp,$dst) }
 } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
-Write-Output "Записан $dst. Объектов: $($emitted.Count), строк: $($paths.Count)."
+Write-Output "Wrote $dst. Objects: $($emitted.Count), rows: $($paths.Count)."
