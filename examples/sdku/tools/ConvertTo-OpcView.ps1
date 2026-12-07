@@ -121,7 +121,16 @@ foreach ($row in $definitions) {
     $headerEnd = $row.Number
 }
 if ($levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
-$map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; DYN_STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT='Int32'; INT32='Int32'; TIME='Time' }
+$map = @{
+    BOOL = 'Boolean'; BOOLEAN = 'Boolean'
+    INT = 'Int32'; INT32 = 'Int32'; LONG = 'Int64'
+    FLOAT = 'Double'; DOUBLE = 'Double'
+    STRING = 'String'; TIME = 'Time'; BYTES = 'ByteString'
+}
+# DYN_* uses the element type in the CSV. This does not encode array rank.
+foreach ($kind in 'BOOL','INT','LONG','FLOAT','DOUBLE','STRING','TIME','BYTES') {
+    $map["DYN_$kind"] = $map[$kind]
+}
 foreach ($key in $TypeMap.Keys) { $map[$key] = $TypeMap[$key] }
 $types = [Collections.Generic.Dictionary[string,object]]::new()
 $stack = @{}
