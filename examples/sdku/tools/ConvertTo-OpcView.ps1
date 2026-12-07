@@ -121,7 +121,7 @@ foreach ($row in $definitions) {
     $headerEnd = $row.Number
 }
 if ($levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
-$map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT32='Int32'; TIME='Time' }
+$map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT='Int32'; INT32='Int32'; TIME='Time' }
 foreach ($key in $TypeMap.Keys) { $map[$key] = $TypeMap[$key] }
 $types = [Collections.Generic.Dictionary[string,object]]::new()
 $stack = @{}
