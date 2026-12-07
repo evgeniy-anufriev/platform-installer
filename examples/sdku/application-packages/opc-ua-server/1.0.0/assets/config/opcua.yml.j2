@@ -1,0 +1,18 @@
+opc-ua:
+  type: server
+  server:
+    endpoints:
+      - bind-address: 0.0.0.0
+        transport-profile: TCP_UASC_UABINARY
+        port: {{ application_runtime_job.settings.ports['port-2'].container }}
+        path:
+        hostnames:
+          - {{ (hostvars[inventory_hostname].ansible_host | default(inventory_hostname, true)) | to_json }}
+        discovery: true
+        token-policies:
+          - ANONYMOUS
+          - USERNAME
+          - CERTIFICATE
+        security:
+          security-policy: None
+          security-mode: None

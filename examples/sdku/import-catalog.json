@@ -126,7 +126,7 @@
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:9bd7c03db1154942d4ab78815507d30572a476baf9a13d89ee2a648a203659dc",
+    "digest": "sha256:de9f184b34ee3621ba887255257e05bc1fc997861ba880c997729059a972a0a1",
     "kind": "application",
     "name": "opc-ua-server",
     "sourceDirectory": ".",

@@ -273,7 +273,11 @@ user_scenarios:
 пакеты `sdku` и `opc-ua-server` в проект. Для слота SDKU управляемый файл
 используется вместо источника `mount-1`. Файл из `config_files` с
 `destination: config/opcua.yml` монтируется в `/usr/local/config/opcua.yml`.
-Если такого элемента нет, укажите источник `mount-2`. Для PKI укажите `mount-7`.
+Если `mount-2` пуст, пакет формирует этот файл из `assets/config/opcua.yml.j2`.
+OPC UA слушает `port-2.container` и объявляет `ansible_host` текущего размещения
+(или имя узла из inventory при отсутствии адреса). `port-2.published` задаёт
+внешний порт Docker. Если задан `mount-2`, используется указанный файл.
+Для PKI укажите `mount-7`.
 
 ## Демоимпорт ЦСПА
 

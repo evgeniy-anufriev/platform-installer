@@ -4,7 +4,8 @@
     "roles/application_opc-ua-server/defaults/main.yml",
     "roles/application_opc-ua-server/templates/compose.yml.j2",
     "roles/application_opc-ua-server/templates/agent.hcl.j2",
-    "assets/views/"
+    "assets/views/",
+    "assets/config/opcua.yml.j2"
   ],
   "kind": "ApplicationPackage",
   "name": "opc-ua-server",
