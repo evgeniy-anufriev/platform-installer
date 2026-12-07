@@ -83214,7 +83214,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"afe144de5891708fce7015954b302d3e01fc5802aad6ebbe64820174f15e367d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"6c7143f778fcaf558bb25f71eb5f98bc964922439336ce7a6c99dc5e92265b47","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -83403,7 +83403,7 @@ platform_application_libraries:
     "name": "cspa",
     "version": "1.0.0",
     "sourceDirectory": ".",
-    "digest": "sha256:5e0a40658c091dd33d38a709b8c5949b1edaea688d66bb6d3426fe9e5637ba6c"
+    "digest": "sha256:7ac7dc0ec59fb39b48c398eca38eba2d6a6206bbf2ad5cb006ffea2f1ed850fc"
   },
   {
     "digest": "sha256:444c3e81e98b44c3ca8502887edce9c30a9bcf1096c45d0ac418dad87445c08a",
@@ -83869,13 +83869,57 @@ done
 printf '%s\n' '{"status":"ok","changed":true}'
 
 @@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/scripts/import-cspa-impexp.sh","mode":420,"size":1201,"sha256":"a774cb2c13ba2e2ab1a68a25e56de63ec05b51a6c2ee244156d82cdc2cc43f15","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1201}
+#!/bin/sh
+set -eu
+
+url=${1:?expected resolved impexp URL}
+case "$url" in
+  http://127.0.0.1:*|https://127.0.0.1:*) port=${url#*://127.0.0.1:} ;;
+  *) echo 'Expected impexp URL on 127.0.0.1' >&2; exit 1 ;;
+esac
+case "$port" in
+  ''|*[!0-9]*|??????*) echo 'Invalid impexp port' >&2; exit 1 ;;
+esac
+if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+  echo 'Invalid impexp port' >&2
+  exit 1
+fi
+
+cd -- "${PLATFORM_SCRIPT_ASSETS:?expected staged library assets}"
+workbook=demo_cspa_meta.xlsx
+if [ ! -f "$workbook" ] || [ ! -r "$workbook" ] || [ ! -s "$workbook" ]; then
+  echo "Missing, unreadable or empty asset: $workbook" >&2
+  exit 1
+fi
+
+upload() {
+  method=$1
+  route=$2
+  status=$(curl --disable --silent --show-error --noproxy '*' \
+    --connect-timeout 5 --max-time 180 --output /dev/null --write-out '%{http_code}' \
+    --request "$method" --form "file=@$workbook" "$url$route") || {
+      echo "impexp: $method $route failed during transfer" >&2
+      return 1
+    }
+  case "$status" in
+    2[0-9][0-9]) ;;
+    *) echo "impexp: $method $route returned HTTP $status" >&2; return 1 ;;
+  esac
+}
+
+upload POST /cspa-config
+upload PUT /tag-value/file
+printf '%s\n' '{"status":"ok","changed":true}'
+
+@@END
 @@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/scripts/prepare-groups.sh","mode":420,"size":104,"sha256":"88e0e12ad205c23ac90d7c5ca10bbc90422e70c78264f55705d8544011db5104","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":104}
 #!/bin/sh
 set -eu
 exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh "$@"
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":3828,"sha256":"390f39b94c62b7207147b1b7a8b3cee7d5c7ffe669808783673243b3ac2f9b53","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3828}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":3872,"sha256":"5d9ce60575718bbacc1f84a9cfe5a82d8037a83d8e3e1e93d4534791da655cac","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3872}
 {
   "apiVersion": "platform.installer/application-package/v1alpha7",
   "files": [
@@ -83885,6 +83929,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
     "assets/group-roles/cspa-admin.json.j2",
     "assets/group-roles/cspa-engineer.json.j2",
     "assets/scripts/import-cspa-demo.sh",
+    "assets/scripts/import-cspa-impexp.sh",
     "assets/cspa-demo/"
   ],
   "kind": "LibraryPackage",
