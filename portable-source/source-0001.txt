@@ -80160,14 +80160,15 @@ services:
               memory: 2G
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/application.yml","mode":420,"size":554,"sha256":"848cb582b3f872bd66a4d380011fdd4efca89fac474cce8d91aa770a0d3ec910","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":554}
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/application.yml","mode":420,"size":588,"sha256":"21771494c30b44512a6063f47324e52fdc9553d4f9dd003e9d5cca6f4f99245e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":588}
 {
   "apiVersion": "platform.installer/application-package/v1alpha1",
   "files": [
     "roles/application_opc-ua-server/defaults/main.yml",
     "roles/application_opc-ua-server/templates/compose.yml.j2",
     "roles/application_opc-ua-server/templates/agent.hcl.j2",
-    "assets/views/"
+    "assets/views/",
+    "assets/config/opcua.yml.j2"
   ],
   "kind": "ApplicationPackage",
   "name": "opc-ua-server",
@@ -80177,6 +80178,27 @@ services:
   },
   "version": "1.0.0"
 }
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/assets/config/opcua.yml.j2","mode":420,"size":538,"sha256":"ac0e5e844dcbd4e5514906269b614581cfe4eb7c6519fae57e50ac1b1d748872","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":538}
+opc-ua:
+  type: server
+  server:
+    endpoints:
+      - bind-address: 0.0.0.0
+        transport-profile: TCP_UASC_UABINARY
+        port: {{ application_runtime_job.settings.ports['port-2'].container }}
+        path:
+        hostnames:
+          - {{ (hostvars[inventory_hostname].ansible_host | default(inventory_hostname, true)) | to_json }}
+        discovery: true
+        token-policies:
+          - ANONYMOUS
+          - USERNAME
+          - CERTIFICATE
+        security:
+          security-policy: None
+          security-mode: None
 
 @@END
 @@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/assets/views/demo.csv","mode":420,"size":329,"sha256":"cdeec72b3d2958f701a70db86906b78833f9af69ab373f86b113d8bd1c9f8239","index":0,"count":1,"newline":"crlf","encoding":"utf-8","payloadBytes":323}
@@ -80191,18 +80213,21 @@ ak.demo.OPC_TEST_PUMP	Running	Running	Node	T	OPC_TEST_PUMP.Running	Output	Boolea
 @@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/assets/views/empty.csv","mode":420,"size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":0}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/roles/application_opc-ua-server/defaults/main.yml","mode":420,"size":7846,"sha256":"d72a632be97a767b85dc9477d1dd1c0d9f0a1baa39ba7e97cf05b2e4340bc779","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7846}
+@@PORTABLE {"path":"examples/sdku/application-packages/opc-ua-server/1.0.0/roles/application_opc-ua-server/defaults/main.yml","mode":420,"size":7996,"sha256":"7c700c23dd779f1f21fc43ed903ec5307d08b4e9678409dbb1c7aee1010e2e6b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7996}
 platform_application_definition:
     name: opc-ua-server
     version: 1.0.0
     defaults:
         image: evoscada-docker.artifacts.tn.tngrp.ru/opc-ua-server:1.1.2-67bad727-redos
         config_files: >-
-            {{ [{'source': 'assets/views/demo.csv' if
+            {{ ([{'source': 'assets/views/demo.csv' if
                            (application_job.deployment.overrides.parameters.demo_project_enabled | default(false))
                            else 'assets/views/empty.csv',
                  'destination': 'view.csv', 'mode': '0644'}]
-               if (application_parameters.sdku_managed_opc_view | default(false)) else [] }}
+               if (application_parameters.sdku_managed_opc_view | default(false)) else [])
+               + ([{'template': 'assets/config/opcua.yml.j2',
+                    'destination': 'config/opcua.yml', 'mode': '0644'}]
+                  if not (application_parameters.mount_sources['mount-2'] | default('')) else []) }}
         user: 1000:1000
         restart: always
         accounts:
@@ -80246,7 +80271,6 @@ platform_application_definition:
                 mode: managed
         command:
             - java
-            - -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:15005
             - -Xmx5500M
             - -jar
             - opc-ua-server.war
@@ -83288,7 +83312,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5974,"sha256":"3c2d5fb495ebe75a6754337c8bc803330b9b8325ddefd18e22902ba1b9ed5bc5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5974}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5974,"sha256":"3ef4e28a4d9c091bd46ed591cb5189dc9d0f49d5c06e575e21b4b206ced0ce57","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5974}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -83417,7 +83441,7 @@ platform_application_libraries:
     "version": "1.0.0"
   },
   {
-    "digest": "sha256:9bd7c03db1154942d4ab78815507d30572a476baf9a13d89ee2a648a203659dc",
+    "digest": "sha256:de9f184b34ee3621ba887255257e05bc1fc997861ba880c997729059a972a0a1",
     "kind": "application",
     "name": "opc-ua-server",
     "sourceDirectory": ".",
