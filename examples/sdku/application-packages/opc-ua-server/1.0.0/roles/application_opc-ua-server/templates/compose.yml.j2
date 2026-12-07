@@ -31,12 +31,19 @@ services:
     volumes:
       - {{ (application_runtime.vault_path ~ ':/opt/vault:ro') | to_json }}
       - {{ (application_runtime.pki_path ~ ':/opt/application/pki:ro') | to_json }}
-{% if application_effective.parameters.sdku_managed_opc_view | default(false) %}
-      - {{ (application_runtime.config_path ~ '/view.csv:/usr/local/config/view.csv:ro') | to_json }}
-{% else %}
+{% set configs = application_effective.config_files | default([]) %}
+{% set destinations = configs | map(attribute='destination') | list %}
+{% set opc_targets = {'config/opcua.yml': '/usr/local/config/opcua.yml', 'view.csv': '/usr/local/config/view.csv'} %}
+{% for config in configs %}
+{% set target = opc_targets.get(config.destination, '/usr/local/app/' ~ config.destination) %}
+      - {{ (application_runtime.config_path ~ '/' ~ config.destination ~ ':' ~ target ~ ':ro') | to_json }}
+{% endfor %}
+{% if 'view.csv' not in destinations %}
       - {{ ((application_effective.parameters.mount_sources['mount-1'] | default(undef(hint='Configure SDKU mount /usr/local/config/view.csv'), true)) ~ ':/usr/local/config/view.csv:ro') | to_json }}
 {% endif %}
+{% if 'config/opcua.yml' not in destinations %}
       - {{ ((application_effective.parameters.mount_sources['mount-2'] | default(undef(hint='Configure SDKU mount /usr/local/config/opcua.yml'), true)) ~ ':/usr/local/config/opcua.yml:ro') | to_json }}
+{% endif %}
       - {{ ((application_effective.parameters.mount_sources['mount-7'] | default(undef(hint='Configure SDKU mount /usr/local/PKI'), true)) ~ ':/usr/local/PKI:ro') | to_json }}
     deploy:
       "resources":
