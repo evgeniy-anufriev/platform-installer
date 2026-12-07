@@ -1,3 +1,394 @@
+@@PORTABLE {"path":"third_party/wails/internal/app/app_dev.go","mode":420,"size":8354,"sha256":"9b93afc7cceed9811cc146182a4a643e5034ab0eac01033dc321a3da5b24a764","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8354}
+//go:build dev
+
+package app
+
+import (
+	"context"
+	"embed"
+	"flag"
+	"fmt"
+	iofs "io/fs"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/assetserver"
+
+	"github.com/wailsapp/wails/v2/internal/binding"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop"
+	"github.com/wailsapp/wails/v2/internal/frontend/devserver"
+	"github.com/wailsapp/wails/v2/internal/frontend/dispatcher"
+	"github.com/wailsapp/wails/v2/internal/frontend/runtime"
+	"github.com/wailsapp/wails/v2/internal/fs"
+	"github.com/wailsapp/wails/v2/internal/logger"
+	"github.com/wailsapp/wails/v2/internal/menumanager"
+	pkglogger "github.com/wailsapp/wails/v2/pkg/logger"
+	"github.com/wailsapp/wails/v2/pkg/options"
+)
+
+func (a *App) Run() error {
+	err := a.frontend.Run(a.ctx)
+	a.frontend.RunMainLoop()
+	a.frontend.WindowClose()
+	if a.shutdownCallback != nil {
+		a.shutdownCallback(a.ctx)
+	}
+	return err
+}
+
+// CreateApp creates the app!
+func CreateApp(appoptions *options.App) (*App, error) {
+	var err error
+
+	ctx := context.Background()
+	ctx = context.WithValue(ctx, "debug", true)
+	ctx = context.WithValue(ctx, "devtoolsEnabled", true)
+
+	// Set up logger if the appoptions.LogLevel is an invalid value, set it to the default log level
+	appoptions.LogLevel, err = pkglogger.StringToLogLevel(appoptions.LogLevel.String())
+	if err != nil {
+		return nil, err
+	}
+
+	myLogger := logger.New(appoptions.Logger)
+	myLogger.SetLogLevel(appoptions.LogLevel)
+
+	// Check for CLI Flags
+	devFlags := flag.NewFlagSet("dev", flag.ContinueOnError)
+
+	var assetdirFlag *string
+	var devServerFlag *string
+	var frontendDevServerURLFlag *string
+	var loglevelFlag *string
+
+	assetdir := os.Getenv("assetdir")
+	if assetdir == "" {
+		assetdirFlag = devFlags.String("assetdir", "", "Directory to serve assets")
+	}
+
+	devServer := os.Getenv("devserver")
+	if devServer == "" {
+		devServerFlag = devFlags.String("devserver", "", "Address to bind the wails dev server to")
+	}
+
+	frontendDevServerURL := os.Getenv("frontenddevserverurl")
+	if frontendDevServerURL == "" {
+		frontendDevServerURLFlag = devFlags.String("frontenddevserverurl", "", "URL of the external frontend dev server")
+	}
+
+	loglevel := os.Getenv("loglevel")
+	appLogLevel := appoptions.LogLevel.String()
+	if loglevel != "" {
+		appLogLevel = loglevel
+	}
+	loglevelFlag = devFlags.String("loglevel", appLogLevel, "Loglevel to use - Trace, Debug, Info, Warning, Error")
+
+	// If we weren't given the assetdir in the environment variables
+	if assetdir == "" {
+		// Parse args but ignore errors in case -appargs was used to pass in args for the app.
+		_ = devFlags.Parse(os.Args[1:])
+		if assetdirFlag != nil {
+			assetdir = *assetdirFlag
+		}
+		if devServerFlag != nil {
+			devServer = *devServerFlag
+		}
+		if frontendDevServerURLFlag != nil {
+			frontendDevServerURL = *frontendDevServerURLFlag
+		}
+		if loglevelFlag != nil {
+			loglevel = *loglevelFlag
+		}
+	}
+
+	assetConfig, err := assetserver.BuildAssetServerConfig(appoptions)
+	if err != nil {
+		return nil, err
+	}
+
+	if assetConfig.Assets == nil && frontendDevServerURL != "" {
+		myLogger.Warning("No AssetServer.Assets has been defined but a frontend DevServer, the frontend DevServer will not be used.")
+		frontendDevServerURL = ""
+		assetdir = ""
+	}
+
+	if frontendDevServerURL != "" {
+		_, port, err := net.SplitHostPort(devServer)
+		if err != nil {
+			return nil, fmt.Errorf("unable to determine port of DevServer: %s", err)
+		}
+
+		ctx = context.WithValue(ctx, "assetserverport", port)
+
+		ctx = context.WithValue(ctx, "frontenddevserverurl", frontendDevServerURL)
+
+		externalURL, err := url.Parse(frontendDevServerURL)
+		if err != nil {
+			return nil, err
+		}
+
+		if externalURL.Host == "" {
+			return nil, fmt.Errorf("Invalid frontend:dev:serverUrl missing protocol scheme?")
+		}
+
+		waitCb := func() { myLogger.Debug("Waiting for frontend DevServer '%s' to be ready", externalURL) }
+		if !checkPortIsOpen(externalURL.Host, time.Minute, waitCb) {
+			myLogger.Error("Timeout waiting for frontend DevServer")
+		}
+
+		handler := assetserver.NewExternalAssetsHandler(myLogger, assetConfig, externalURL)
+		assetConfig.Assets = nil
+		assetConfig.Handler = handler
+		assetConfig.Middleware = nil
+
+		myLogger.Info("Serving assets from frontend DevServer URL: %s", frontendDevServerURL)
+	} else {
+		if assetdir == "" {
+			// If no assetdir has been defined, let's try to infer it from the project root and the asset FS.
+			assetdir, err = tryInferAssetDirFromFS(assetConfig.Assets)
+			if err != nil {
+				return nil, fmt.Errorf("unable to infer the AssetDir from your Assets fs.FS: %w", err)
+			}
+		}
+
+		if assetdir != "" {
+			// Let's override the assets to serve from on disk, if needed
+			absdir, err := filepath.Abs(assetdir)
+			if err != nil {
+				return nil, err
+			}
+
+			myLogger.Info("Serving assets from disk: %s", absdir)
+			assetConfig.Assets = os.DirFS(absdir)
+
+			ctx = context.WithValue(ctx, "assetdir", assetdir)
+		}
+	}
+
+	// Migrate deprecated options to the new AssetServer option
+	appoptions.Assets = nil
+	appoptions.AssetsHandler = nil
+	appoptions.AssetServer = &assetConfig
+
+	if devServer != "" {
+		ctx = context.WithValue(ctx, "devserver", devServer)
+	}
+
+	if loglevel != "" {
+		level, err := pkglogger.StringToLogLevel(loglevel)
+		if err != nil {
+			return nil, err
+		}
+		// Only set the log level if it's different from the appoptions.LogLevel
+		if level != appoptions.LogLevel {
+			myLogger.SetLogLevel(level)
+		}
+	}
+
+	// Attach logger to context
+	ctx = context.WithValue(ctx, "logger", myLogger)
+	ctx = context.WithValue(ctx, "buildtype", "dev")
+
+	// Preflight checks
+	err = PreflightChecks(appoptions, myLogger)
+	if err != nil {
+		return nil, err
+	}
+
+	// Merge default options
+	options.MergeDefaults(appoptions)
+
+	var menuManager *menumanager.Manager
+
+	// Process the application menu
+	if appoptions.Menu != nil {
+		// Create the menu manager
+		menuManager = menumanager.NewManager()
+		err = menuManager.SetApplicationMenu(appoptions.Menu)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Create binding exemptions - Ugly hack. There must be a better way
+	bindingExemptions := []interface{}{
+		appoptions.OnStartup,
+		appoptions.OnShutdown,
+		appoptions.OnDomReady,
+		appoptions.OnBeforeClose,
+	}
+	appBindings := binding.NewBindings(myLogger, appoptions.Bind, bindingExemptions, false, appoptions.EnumBind)
+
+	eventHandler := runtime.NewEvents(myLogger)
+	ctx = context.WithValue(ctx, "events", eventHandler)
+	messageDispatcher := dispatcher.NewDispatcher(ctx, myLogger, appBindings, eventHandler, appoptions.ErrorFormatter, appoptions.DisablePanicRecovery)
+
+	// Create the frontends and register to event handler
+	desktopFrontend := desktop.NewFrontend(ctx, appoptions, myLogger, appBindings, messageDispatcher)
+	appFrontend := devserver.NewFrontend(ctx, appoptions, myLogger, appBindings, messageDispatcher, menuManager, desktopFrontend)
+	eventHandler.AddFrontend(appFrontend)
+	eventHandler.AddFrontend(desktopFrontend)
+
+	ctx = context.WithValue(ctx, "frontend", appFrontend)
+	result := &App{
+		ctx:              ctx,
+		frontend:         appFrontend,
+		logger:           myLogger,
+		menuManager:      menuManager,
+		startupCallback:  appoptions.OnStartup,
+		shutdownCallback: appoptions.OnShutdown,
+		debug:            true,
+		devtoolsEnabled:  true,
+	}
+
+	result.options = appoptions
+
+	return result, nil
+
+}
+
+func tryInferAssetDirFromFS(assets iofs.FS) (string, error) {
+	if _, isEmbedFs := assets.(embed.FS); !isEmbedFs {
+		// We only infer the assetdir for embed.FS assets
+		return "", nil
+	}
+
+	path, err := fs.FindPathToFile(assets, "index.html")
+	if err != nil {
+		return "", err
+	}
+
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+
+	if _, err := os.Stat(filepath.Join(path, "index.html")); err != nil {
+		if os.IsNotExist(err) {
+			err = fmt.Errorf(
+				"inferred assetdir '%s' does not exist or does not contain an 'index.html' file, "+
+					"please specify it with -assetdir or set it in wails.json",
+				path)
+		}
+		return "", err
+	}
+
+	return path, nil
+}
+
+func checkPortIsOpen(host string, timeout time.Duration, waitCB func()) (ret bool) {
+	if timeout == 0 {
+		timeout = time.Minute
+	}
+
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		conn, _ := net.DialTimeout("tcp", host, 2*time.Second)
+		if conn != nil {
+			conn.Close()
+			return true
+		}
+
+		waitCB()
+		time.Sleep(1 * time.Second)
+	}
+	return false
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/app/app_devtools.go","mode":420,"size":134,"sha256":"9ae5e837c233bdd0f9dde724d8e0672a9c0a0c644399d95b4e47692f4a30aac1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":134}
+//go:build devtools
+
+package app
+
+// Note: devtools flag is also added in debug builds
+func IsDevtoolsEnabled() bool {
+	return true
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/app/app_devtools_not.go","mode":420,"size":200,"sha256":"2ed3f9a4958e25238244e59d4f2bd7bb2006e86758ec6a8954318ec692f6fff4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":200}
+//go:build !devtools
+
+package app
+
+// IsDevtoolsEnabled returns true if devtools should be enabled
+// Note: devtools flag is also added in debug builds
+func IsDevtoolsEnabled() bool {
+	return false
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/app/app_obfuscated.go","mode":420,"size":142,"sha256":"daff90f0de4cb2f2e16d14d8b54eba98a826d552fbca81b992d15d47a1b1bfdc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":142}
+//go:build obfuscated
+
+package app
+
+// IsObfuscated returns true if the obfuscated build tag is set
+func IsObfuscated() bool {
+	return true
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/app/app_obfuscated_not.go","mode":420,"size":149,"sha256":"c9d7a1bdb54cb870288750a7e067d7ce0631a0e9e41f8bd1d7f98f37f63b1926","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":149}
+//go:build !obfuscated
+
+package app
+
+// IsObfuscated returns false if the obfuscated build tag is not set
+func IsObfuscated() bool {
+	return false
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/app/app_preflight_unix.go","mode":420,"size":237,"sha256":"8ec4db011768a42aa8dcdbdb969ed86b5676f9b5cfeb916f235fdf28283f3bf9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":237}
+//go:build (linux || darwin) && !bindings
+
+package app
+
+import (
+	"github.com/wailsapp/wails/v2/internal/logger"
+	"github.com/wailsapp/wails/v2/pkg/options"
+)
+
+func PreflightChecks(_ *options.App, _ *logger.Logger) error {
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/app/app_preflight_windows.go","mode":420,"size":772,"sha256":"f6224e20814d26d66274d243483464bd0068317d805d526028fb63da31701bd8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":772}
+//go:build windows && !bindings
+
+package app
+
+import (
+	"github.com/wailsapp/wails/v2/internal/logger"
+	"github.com/wailsapp/wails/v2/internal/wv2installer"
+	"github.com/wailsapp/wails/v2/pkg/options"
+)
+
+func PreflightChecks(options *options.App, logger *logger.Logger) error {
+
+	_ = options
+
+	// Process the webview2 runtime situation. We can pass a strategy in via the `webview2` flag for `wails build`.
+	// This will determine how wv2runtime.Process will handle a lack of valid runtime.
+	installedVersion, err := wv2installer.Process(options)
+	if installedVersion != "" {
+		logger.Debug("WebView2 Runtime Version '%s' installed. Minimum version required: %s.",
+			installedVersion, wv2installer.MinimumRuntimeVersion)
+	}
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/internal/app/app_production.go","mode":420,"size":2904,"sha256":"d6c357b3f93447f2e154482c71be84d369684e5b5ed0d1eb4967e111ac2fb390","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2904}
 //go:build production
 
@@ -53329,557 +53720,6 @@ func (r *request) Close() error {
 	r.Response().Finish()
 	C.g_object_unref(C.gpointer(r.req))
 	return err
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/request_windows.go","mode":420,"size":4784,"sha256":"b2e1b485cab9bf525dd20033d7af45e9a5dbcac086b3359401f116f786f22f28","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4784}
-//go:build windows
-// +build windows
-
-package webview
-
-import (
-	"errors"
-	"fmt"
-	"io"
-	"net/http"
-	"strings"
-
-	"github.com/wailsapp/go-webview2/pkg/edge"
-)
-
-// NewRequest creates as new WebViewRequest for chromium. This Method must be called from the Main-Thread!
-func NewRequest(env *edge.ICoreWebView2Environment, args *edge.ICoreWebView2WebResourceRequestedEventArgs, invokeSync func(fn func())) (Request, error) {
-	req, err := args.GetRequest()
-	if err != nil {
-		return nil, fmt.Errorf("GetRequest failed: %s", err)
-	}
-	defer req.Release()
-
-	r := &request{
-		invokeSync: invokeSync,
-	}
-
-	code := http.StatusInternalServerError
-	r.response, err = env.CreateWebResourceResponse(nil, code, http.StatusText(code), "")
-	if err != nil {
-		return nil, fmt.Errorf("CreateWebResourceResponse failed: %s", err)
-	}
-
-	if err := args.PutResponse(r.response); err != nil {
-		r.finishResponse()
-		return nil, fmt.Errorf("PutResponse failed: %s", err)
-	}
-
-	r.deferral, err = args.GetDeferral()
-	if err != nil {
-		r.finishResponse()
-		return nil, fmt.Errorf("GetDeferral failed: %s", err)
-	}
-
-	r.url, r.urlErr = req.GetUri()
-	r.method, r.methodErr = req.GetMethod()
-	r.header, r.headerErr = getHeaders(req)
-
-	if content, err := req.GetContent(); err != nil {
-		r.bodyErr = err
-	} else if content != nil {
-		// It is safe to access Content from another Thread: https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/threading-model#thread-safety
-		r.body = &iStreamReleaseCloser{stream: content}
-	}
-
-	return r, nil
-}
-
-var _ Request = &request{}
-
-type request struct {
-	response *edge.ICoreWebView2WebResourceResponse
-	deferral *edge.ICoreWebView2Deferral
-
-	url    string
-	urlErr error
-
-	method    string
-	methodErr error
-
-	header    http.Header
-	headerErr error
-
-	body    io.ReadCloser
-	bodyErr error
-	rw      *responseWriter
-
-	invokeSync func(fn func())
-}
-
-func (r *request) URL() (string, error) {
-	return r.url, r.urlErr
-}
-
-func (r *request) Method() (string, error) {
-	return r.method, r.methodErr
-}
-
-func (r *request) Header() (http.Header, error) {
-	return r.header, r.headerErr
-}
-
-func (r *request) Body() (io.ReadCloser, error) {
-	return r.body, r.bodyErr
-}
-
-func (r *request) Response() ResponseWriter {
-	if r.rw != nil {
-		return r.rw
-	}
-
-	r.rw = &responseWriter{req: r}
-	return r.rw
-}
-
-func (r *request) Close() error {
-	var errs []error
-	if r.body != nil {
-		if err := r.body.Close(); err != nil {
-			errs = append(errs, err)
-		}
-		r.body = nil
-	}
-
-	if err := r.Response().Finish(); err != nil {
-		errs = append(errs, err)
-	}
-
-	return combineErrs(errs)
-}
-
-// finishResponse must be called on the main-thread
-func (r *request) finishResponse() error {
-	var errs []error
-	if r.response != nil {
-		if err := r.response.Release(); err != nil {
-			errs = append(errs, err)
-		}
-		r.response = nil
-	}
-	if r.deferral != nil {
-		if err := r.deferral.Complete(); err != nil {
-			errs = append(errs, err)
-		}
-
-		if err := r.deferral.Release(); err != nil {
-			errs = append(errs, err)
-		}
-		r.deferral = nil
-	}
-	return combineErrs(errs)
-}
-
-type iStreamReleaseCloser struct {
-	stream *edge.IStream
-	closed bool
-}
-
-func (i *iStreamReleaseCloser) Read(p []byte) (int, error) {
-	if i.closed {
-		return 0, io.ErrClosedPipe
-	}
-	return i.stream.Read(p)
-}
-
-func (i *iStreamReleaseCloser) Close() error {
-	if i.closed {
-		return nil
-	}
-	i.closed = true
-	return i.stream.Release()
-}
-
-func getHeaders(req *edge.ICoreWebView2WebResourceRequest) (http.Header, error) {
-	header := http.Header{}
-	headers, err := req.GetHeaders()
-	if err != nil {
-		return nil, fmt.Errorf("GetHeaders Error: %s", err)
-	}
-	defer headers.Release()
-
-	headersIt, err := headers.GetIterator()
-	if err != nil {
-		return nil, fmt.Errorf("GetIterator Error: %s", err)
-	}
-	defer headersIt.Release()
-
-	for {
-		has, err := headersIt.HasCurrentHeader()
-		if err != nil {
-			return nil, fmt.Errorf("HasCurrentHeader Error: %s", err)
-		}
-		if !has {
-			break
-		}
-
-		name, value, err := headersIt.GetCurrentHeader()
-		if err != nil {
-			return nil, fmt.Errorf("GetCurrentHeader Error: %s", err)
-		}
-
-		header.Set(name, value)
-		if _, err := headersIt.MoveNext(); err != nil {
-			return nil, fmt.Errorf("MoveNext Error: %s", err)
-		}
-	}
-
-	// WebView2 has problems when a request returns a 304 status code and the WebView2 is going to hang for other
-	// requests including IPC calls.
-	// So prevent 304 status codes by removing the headers that are used in combinationwith caching.
-	header.Del("If-Modified-Since")
-	header.Del("If-None-Match")
-	return header, nil
-}
-
-func combineErrs(errs []error) error {
-	// TODO use Go1.20 errors.Join
-	if len(errs) == 0 {
-		return nil
-	}
-
-	errStrings := make([]string, len(errs))
-	for i, err := range errs {
-		errStrings[i] = err.Error()
-	}
-
-	return errors.New(strings.Join(errStrings, "\n"))
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/responsewriter.go","mode":420,"size":566,"sha256":"2c95157b5fcf835ac1c75d3a08dedab82639c67627b827950e016f32228dc335","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":566}
-package webview
-
-import (
-	"errors"
-	"net/http"
-)
-
-const (
-	HeaderContentLength = "Content-Length"
-	HeaderContentType   = "Content-Type"
-)
-
-var (
-	errRequestStopped   = errors.New("request has been stopped")
-	errResponseFinished = errors.New("response has been finished")
-)
-
-// A ResponseWriter interface is used by an HTTP handler to
-// construct an HTTP response for the WebView.
-type ResponseWriter interface {
-	http.ResponseWriter
-
-	// Finish the response and flush all data. A Finish after the request has already been finished has no effect.
-	Finish() error
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/responsewriter_darwin.go","mode":420,"size":4103,"sha256":"cd294add18fc36236151c4d59265c2f74e9dfdf8eaec17a5a4c61cdf6dd41516","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4103}
-//go:build darwin
-
-package webview
-
-/*
-#cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework Foundation -framework WebKit
-
-#import <Foundation/Foundation.h>
-#import <WebKit/WebKit.h>
-
-typedef void (^schemeTaskCaller)(id<WKURLSchemeTask>);
-
-static bool urlSchemeTaskCall(void *wkUrlSchemeTask, schemeTaskCaller fn) {
-	id<WKURLSchemeTask> urlSchemeTask = (id<WKURLSchemeTask>) wkUrlSchemeTask;
-    if (urlSchemeTask == nil) {
-        return false;
-    }
-
-	@autoreleasepool {
-		@try {
-			fn(urlSchemeTask);
-		} @catch (NSException *exception) {
-			// This is very bad to detect a stopped schemeTask this should be implemented in a better way
-			// But it seems to be very tricky to not deadlock when keeping a lock curing executing fn()
-			// It seems like those call switch the thread back to the main thread and then deadlocks when they reentrant want
-			// to get the lock again to start another request or stop it.
-			if ([exception.reason isEqualToString: @"This task has already been stopped"]) {
-				return false;
-			}
-
-			@throw exception;
-		}
-
-		return true;
-	}
-}
-
-static bool URLSchemeTaskDidReceiveData(void *wkUrlSchemeTask, void* data, int datalength) {
-	return urlSchemeTaskCall(
-		wkUrlSchemeTask,
-		^(id<WKURLSchemeTask> urlSchemeTask) {
-			NSData *nsdata = [NSData dataWithBytes:data length:datalength];
-			[urlSchemeTask didReceiveData:nsdata];
-    	});
-}
-
-static bool URLSchemeTaskDidFinish(void *wkUrlSchemeTask) {
-	return urlSchemeTaskCall(
-		wkUrlSchemeTask,
-		^(id<WKURLSchemeTask> urlSchemeTask) {
-			[urlSchemeTask didFinish];
-    	});
-}
-
-static bool URLSchemeTaskDidReceiveResponse(void *wkUrlSchemeTask, int statusCode, void *headersString, int headersStringLength) {
-	return urlSchemeTaskCall(
-		wkUrlSchemeTask,
-		^(id<WKURLSchemeTask> urlSchemeTask) {
-			NSData *nsHeadersJSON = [NSData dataWithBytes:headersString length:headersStringLength];
-			NSDictionary *headerFields = [NSJSONSerialization JSONObjectWithData:nsHeadersJSON options: NSJSONReadingMutableContainers error: nil];
-        	NSHTTPURLResponse *response = [[[NSHTTPURLResponse alloc] initWithURL:urlSchemeTask.request.URL statusCode:statusCode HTTPVersion:@"HTTP/1.1" headerFields:headerFields] autorelease];
-
-			[urlSchemeTask didReceiveResponse:response];
-    	});
-}
-*/
-import "C"
-
-import (
-	"encoding/json"
-	"fmt"
-	"net/http"
-	"unsafe"
-)
-
-var _ ResponseWriter = &responseWriter{}
-
-type responseWriter struct {
-	r *request
-
-	header      http.Header
-	wroteHeader bool
-
-	finished bool
-}
-
-func (rw *responseWriter) Header() http.Header {
-	if rw.header == nil {
-		rw.header = http.Header{}
-	}
-	return rw.header
-}
-
-func (rw *responseWriter) Write(buf []byte) (int, error) {
-	if rw.finished {
-		return 0, errResponseFinished
-	}
-
-	rw.WriteHeader(http.StatusOK)
-
-	var contentLen int
-	if buf != nil {
-		contentLen = len(buf)
-	}
-
-	if contentLen > 0 {
-		// Create a C array to hold the data
-		cBuf := C.malloc(C.size_t(contentLen))
-		if cBuf == nil {
-			return 0, fmt.Errorf("memory allocation failed for %d bytes", contentLen)
-		}
-		defer C.free(cBuf)
-
-		// Copy the Go slice to the C array
-		C.memcpy(cBuf, unsafe.Pointer(&buf[0]), C.size_t(contentLen))
-
-		if !C.URLSchemeTaskDidReceiveData(rw.r.task, cBuf, C.int(contentLen)) {
-			return 0, errRequestStopped
-		}
-	} else {
-		if !C.URLSchemeTaskDidReceiveData(rw.r.task, nil, 0) {
-			return 0, errRequestStopped
-		}
-	}
-
-	return contentLen, nil
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	if rw.wroteHeader || rw.finished {
-		return
-	}
-	rw.wroteHeader = true
-
-	header := map[string]string{}
-	for k := range rw.Header() {
-		header[k] = rw.Header().Get(k)
-	}
-	headerData, _ := json.Marshal(header)
-
-	var headers unsafe.Pointer
-	var headersLen int
-	if len(headerData) != 0 {
-		headers = unsafe.Pointer(&headerData[0])
-		headersLen = len(headerData)
-	}
-
-	C.URLSchemeTaskDidReceiveResponse(rw.r.task, C.int(code), headers, C.int(headersLen))
-}
-
-func (rw *responseWriter) Finish() error {
-	if !rw.wroteHeader {
-		rw.WriteHeader(http.StatusNotImplemented)
-	}
-
-	if rw.finished {
-		return nil
-	}
-	rw.finished = true
-
-	C.URLSchemeTaskDidFinish(rw.r.task)
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/responsewriter_linux.go","mode":420,"size":2782,"sha256":"709ef8fb37c97552e2309480802972c9667c4589792271bf92763f74f18017bf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2782}
-//go:build linux
-// +build linux
-
-package webview
-
-/*
-#cgo linux pkg-config: gtk+-3.0 gio-unix-2.0
-#cgo !webkit2_41 pkg-config: webkit2gtk-4.0
-#cgo webkit2_41 pkg-config: webkit2gtk-4.1
-
-#include "gtk/gtk.h"
-#include "webkit2/webkit2.h"
-#include "gio/gunixinputstream.h"
-
-*/
-import "C"
-import (
-	"fmt"
-	"io"
-	"net/http"
-	"os"
-	"strconv"
-	"syscall"
-	"unsafe"
-)
-
-type responseWriter struct {
-	req *C.WebKitURISchemeRequest
-
-	header      http.Header
-	wroteHeader bool
-	finished    bool
-
-	w    io.WriteCloser
-	wErr error
-}
-
-func (rw *responseWriter) Header() http.Header {
-	if rw.header == nil {
-		rw.header = http.Header{}
-	}
-	return rw.header
-}
-
-func (rw *responseWriter) Write(buf []byte) (int, error) {
-	if rw.finished {
-		return 0, errResponseFinished
-	}
-
-	rw.WriteHeader(http.StatusOK)
-	if rw.wErr != nil {
-		return 0, rw.wErr
-	}
-	return rw.w.Write(buf)
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	if rw.wroteHeader || rw.finished {
-		return
-	}
-	rw.wroteHeader = true
-
-	contentLength := int64(-1)
-	if sLen := rw.Header().Get(HeaderContentLength); sLen != "" {
-		if pLen, _ := strconv.ParseInt(sLen, 10, 64); pLen > 0 {
-			contentLength = pLen
-		}
-	}
-
-	// We can't use os.Pipe here, because that returns files with a finalizer for closing the FD. But the control over the
-	// read FD is given to the InputStream and will be closed there.
-	// Furthermore we especially don't want to have the FD_CLOEXEC
-	rFD, w, err := pipe()
-	if err != nil {
-		rw.finishWithError(http.StatusInternalServerError, fmt.Errorf("unable to open pipe: %s", err))
-		return
-	}
-	rw.w = w
-
-	stream := C.g_unix_input_stream_new(C.int(rFD), C.gboolean(1))
-	defer C.g_object_unref(C.gpointer(stream))
-
-	if err := webkit_uri_scheme_request_finish(rw.req, code, rw.Header(), stream, contentLength); err != nil {
-		rw.finishWithError(http.StatusInternalServerError, fmt.Errorf("unable to finish request: %s", err))
-		return
-	}
-}
-
-func (rw *responseWriter) Finish() error {
-	if !rw.wroteHeader {
-		rw.WriteHeader(http.StatusNotImplemented)
-	}
-
-	if rw.finished {
-		return nil
-	}
-	rw.finished = true
-	if rw.w != nil {
-		rw.w.Close()
-	}
-	return nil
-}
-
-func (rw *responseWriter) finishWithError(code int, err error) {
-	if rw.w != nil {
-		rw.w.Close()
-		rw.w = &nopCloser{io.Discard}
-	}
-	rw.wErr = err
-
-	msg := C.CString(err.Error())
-	gerr := C.g_error_new_literal(C.g_quark_from_string(msg), C.int(code), msg)
-	C.webkit_uri_scheme_request_finish_error(rw.req, gerr)
-	C.g_error_free(gerr)
-	C.free(unsafe.Pointer(msg))
-}
-
-type nopCloser struct {
-	io.Writer
-}
-
-func (nopCloser) Close() error { return nil }
-
-func pipe() (r int, w *os.File, err error) {
-	var p [2]int
-	e := syscall.Pipe2(p[0:], 0)
-	if e != nil {
-		return 0, nil, fmt.Errorf("pipe2: %s", e)
-	}
-
-	return p[0], os.NewFile(uintptr(p[1]), "|1"), nil
 }
 
 @@END
