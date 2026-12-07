@@ -1,3 +1,1601 @@
+@@PORTABLE {"path":"third_party/wails/internal/app/app_production.go","mode":420,"size":2904,"sha256":"d6c357b3f93447f2e154482c71be84d369684e5b5ed0d1eb4967e111ac2fb390","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2904}
+//go:build production
+
+package app
+
+import (
+	"context"
+
+	"github.com/wailsapp/wails/v2/internal/binding"
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop"
+	"github.com/wailsapp/wails/v2/internal/frontend/dispatcher"
+	"github.com/wailsapp/wails/v2/internal/frontend/runtime"
+	"github.com/wailsapp/wails/v2/internal/logger"
+	"github.com/wailsapp/wails/v2/internal/menumanager"
+	"github.com/wailsapp/wails/v2/pkg/options"
+)
+
+func (a *App) Run() error {
+	err := a.frontend.Run(a.ctx)
+	a.frontend.RunMainLoop()
+	a.frontend.WindowClose()
+	if a.shutdownCallback != nil {
+		a.shutdownCallback(a.ctx)
+	}
+	return err
+}
+
+// CreateApp creates the app!
+func CreateApp(appoptions *options.App) (*App, error) {
+	var err error
+
+	ctx := context.Background()
+
+	// Merge default options
+	options.MergeDefaults(appoptions)
+
+	debug := IsDebug()
+	devtoolsEnabled := IsDevtoolsEnabled()
+	ctx = context.WithValue(ctx, "debug", debug)
+	ctx = context.WithValue(ctx, "devtoolsEnabled", devtoolsEnabled)
+
+	// Set up logger
+	myLogger := logger.New(appoptions.Logger)
+	if IsDebug() {
+		myLogger.SetLogLevel(appoptions.LogLevel)
+	} else {
+		myLogger.SetLogLevel(appoptions.LogLevelProduction)
+	}
+	ctx = context.WithValue(ctx, "logger", myLogger)
+	ctx = context.WithValue(ctx, "obfuscated", IsObfuscated())
+
+	// Preflight Checks
+	err = PreflightChecks(appoptions, myLogger)
+	if err != nil {
+		return nil, err
+	}
+
+	// Create the menu manager
+	menuManager := menumanager.NewManager()
+
+	// Process the application menu
+	if appoptions.Menu != nil {
+		err = menuManager.SetApplicationMenu(appoptions.Menu)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Create binding exemptions - Ugly hack. There must be a better way
+	bindingExemptions := []interface{}{
+		appoptions.OnStartup,
+		appoptions.OnShutdown,
+		appoptions.OnDomReady,
+		appoptions.OnBeforeClose,
+	}
+	appBindings := binding.NewBindings(myLogger, appoptions.Bind, bindingExemptions, IsObfuscated(), appoptions.EnumBind)
+	eventHandler := runtime.NewEvents(myLogger)
+	ctx = context.WithValue(ctx, "events", eventHandler)
+	// Attach logger to context
+	if debug {
+		ctx = context.WithValue(ctx, "buildtype", "debug")
+	} else {
+		ctx = context.WithValue(ctx, "buildtype", "production")
+	}
+
+	messageDispatcher := dispatcher.NewDispatcher(ctx, myLogger, appBindings, eventHandler, appoptions.ErrorFormatter, appoptions.DisablePanicRecovery)
+	appFrontend := desktop.NewFrontend(ctx, appoptions, myLogger, appBindings, messageDispatcher)
+	eventHandler.AddFrontend(appFrontend)
+
+	ctx = context.WithValue(ctx, "frontend", appFrontend)
+	result := &App{
+		ctx:              ctx,
+		frontend:         appFrontend,
+		logger:           myLogger,
+		menuManager:      menuManager,
+		startupCallback:  appoptions.OnStartup,
+		shutdownCallback: appoptions.OnShutdown,
+		debug:            debug,
+		devtoolsEnabled:  devtoolsEnabled,
+		options:          appoptions,
+	}
+
+	return result, nil
+
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding.go","mode":420,"size":10015,"sha256":"2c05c6249e3af1d73e6b90537b6157b11fd42fdb313dfa430411c9e190b14ef4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10015}
+package binding
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"sort"
+	"strings"
+
+	"github.com/wailsapp/wails/v2/internal/typescriptify"
+
+	"github.com/leaanthony/slicer"
+
+	"github.com/wailsapp/wails/v2/internal/logger"
+)
+
+type Bindings struct {
+	db         *DB
+	logger     logger.CustomLogger
+	exemptions slicer.StringSlicer
+
+	structsToGenerateTS map[string]map[string]interface{}
+	enumsToGenerateTS   map[string]map[string]interface{}
+	tsPrefix            string
+	tsSuffix            string
+	tsInterface         bool
+	obfuscate           bool
+}
+
+// NewBindings returns a new Bindings object
+func NewBindings(logger *logger.Logger, structPointersToBind []interface{}, exemptions []interface{}, obfuscate bool, enumsToBind []interface{}) *Bindings {
+	result := &Bindings{
+		db:                  newDB(),
+		logger:              logger.CustomLogger("Bindings"),
+		structsToGenerateTS: make(map[string]map[string]interface{}),
+		enumsToGenerateTS:   make(map[string]map[string]interface{}),
+		obfuscate:           obfuscate,
+	}
+
+	for _, exemption := range exemptions {
+		if exemption == nil {
+			continue
+		}
+		name := runtime.FuncForPC(reflect.ValueOf(exemption).Pointer()).Name()
+		// Yuk yuk yuk! Is there a better way?
+		name = strings.TrimSuffix(name, "-fm")
+		result.exemptions.Add(name)
+	}
+
+	for _, enum := range enumsToBind {
+		result.AddEnumToGenerateTS(enum)
+	}
+
+	// Add the structs to bind
+	for _, ptr := range structPointersToBind {
+		err := result.Add(ptr)
+		if err != nil {
+			logger.Fatal("%s", "Error during binding: " + err.Error())
+		}
+	}
+
+	return result
+}
+
+// Add the given struct methods to the Bindings
+func (b *Bindings) Add(structPtr interface{}) error {
+	methods, err := b.getMethods(structPtr)
+	if err != nil {
+		return fmt.Errorf("cannot bind value to app: %s", err.Error())
+	}
+
+	for _, method := range methods {
+		b.db.AddMethod(method.Path.Package, method.Path.Struct, method.Path.Name, method)
+	}
+	return nil
+}
+
+func (b *Bindings) DB() *DB {
+	return b.db
+}
+
+func (b *Bindings) ToJSON() (string, error) {
+	return b.db.ToJSON()
+}
+
+func (b *Bindings) GenerateModels() ([]byte, error) {
+	models := map[string]string{}
+	var seen slicer.StringSlicer
+	var seenEnumsPackages slicer.StringSlicer
+	allStructNames := b.getAllStructNames()
+	allStructNames.Sort()
+	allEnumNames := b.getAllEnumNames()
+	allEnumNames.Sort()
+	for packageName, structsToGenerate := range b.structsToGenerateTS {
+		thisPackageCode := ""
+		w := typescriptify.New()
+		w.WithPrefix(b.tsPrefix)
+		w.WithSuffix(b.tsSuffix)
+		w.WithInterface(b.tsInterface)
+		w.Namespace = packageName
+		w.WithBackupDir("")
+		w.KnownStructs = allStructNames
+		w.KnownEnums = allEnumNames
+		// sort the structs
+		var structNames []string
+		for structName := range structsToGenerate {
+			structNames = append(structNames, structName)
+		}
+		sort.Strings(structNames)
+		for _, structName := range structNames {
+			fqstructname := packageName + "." + structName
+			if seen.Contains(fqstructname) {
+				continue
+			}
+			structInterface := structsToGenerate[structName]
+			w.Add(structInterface)
+		}
+
+		// if we have enums for this package, add them as well
+		var enums, enumsExist = b.enumsToGenerateTS[packageName]
+		if enumsExist {
+			// Sort the enum names first to make the output deterministic
+			sortedEnumNames := make([]string, 0, len(enums))
+			for enumName := range enums {
+				sortedEnumNames = append(sortedEnumNames, enumName)
+			}
+			sort.Strings(sortedEnumNames)
+
+			for _, enumName := range sortedEnumNames {
+				enum := enums[enumName]
+				fqemumname := packageName + "." + enumName
+				if seen.Contains(fqemumname) {
+					continue
+				}
+				w.AddEnum(enum)
+			}
+			seenEnumsPackages.Add(packageName)
+		}
+
+		str, err := w.Convert(nil)
+		if err != nil {
+			return nil, err
+		}
+		thisPackageCode += str
+		seen.AddSlice(w.GetGeneratedStructs())
+		models[packageName] = thisPackageCode
+	}
+
+	// Add outstanding enums to the models that were not in packages with structs
+	for packageName, enumsToGenerate := range b.enumsToGenerateTS {
+		if seenEnumsPackages.Contains(packageName) {
+			continue
+		}
+
+		thisPackageCode := ""
+		w := typescriptify.New()
+		w.WithPrefix(b.tsPrefix)
+		w.WithSuffix(b.tsSuffix)
+		w.WithInterface(b.tsInterface)
+		w.Namespace = packageName
+		w.WithBackupDir("")
+
+		for enumName, enum := range enumsToGenerate {
+			fqemumname := packageName + "." + enumName
+			if seen.Contains(fqemumname) {
+				continue
+			}
+			w.AddEnum(enum)
+		}
+		str, err := w.Convert(nil)
+		if err != nil {
+			return nil, err
+		}
+		thisPackageCode += str
+		models[packageName] = thisPackageCode
+	}
+
+	// Sort the package names first to make the output deterministic
+	sortedPackageNames := make([]string, 0, len(models))
+	for packageName := range models {
+		sortedPackageNames = append(sortedPackageNames, packageName)
+	}
+	sort.Strings(sortedPackageNames)
+
+	var modelsData bytes.Buffer
+	for _, packageName := range sortedPackageNames {
+		modelData := models[packageName]
+		if strings.TrimSpace(modelData) == "" {
+			continue
+		}
+		modelsData.WriteString("export namespace " + packageName + " {\n")
+		sc := bufio.NewScanner(strings.NewReader(modelData))
+		for sc.Scan() {
+			modelsData.WriteString("\t" + sc.Text() + "\n")
+		}
+		modelsData.WriteString("\n}\n\n")
+	}
+	return modelsData.Bytes(), nil
+}
+
+func (b *Bindings) WriteModels(modelsDir string) error {
+	modelsData, err := b.GenerateModels()
+	if err != nil {
+		return err
+	}
+	// Don't write if we don't have anything
+	if len(modelsData) == 0 {
+		return nil
+	}
+
+	filename := filepath.Join(modelsDir, "models.ts")
+	err = os.WriteFile(filename, modelsData, 0o755)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (b *Bindings) AddEnumToGenerateTS(e interface{}) {
+	enumType := reflect.TypeOf(e)
+
+	var packageName string
+	var enumName string
+	// enums should be represented as array of all possible values
+	if hasElements(enumType) {
+		enum := enumType.Elem()
+		// simple enum represented by struct with Value/TSName fields
+		if enum.Kind() == reflect.Struct {
+			_, tsNamePresented := enum.FieldByName("TSName")
+			enumT, valuePresented := enum.FieldByName("Value")
+			if tsNamePresented && valuePresented {
+				packageName = getPackageName(enumT.Type.String())
+				enumName = enumT.Type.Name()
+			} else {
+				return
+			}
+			// otherwise expecting implementation with TSName() https://github.com/tkrajina/typescriptify-golang-structs#enums-with-tsname
+		} else {
+			packageName = getPackageName(enumType.Elem().String())
+			enumName = enumType.Elem().Name()
+		}
+		if b.enumsToGenerateTS[packageName] == nil {
+			b.enumsToGenerateTS[packageName] = make(map[string]interface{})
+		}
+		if b.enumsToGenerateTS[packageName][enumName] != nil {
+			return
+		}
+		b.enumsToGenerateTS[packageName][enumName] = e
+	}
+}
+
+func (b *Bindings) AddStructToGenerateTS(packageName string, structName string, s interface{}) {
+	if b.structsToGenerateTS[packageName] == nil {
+		b.structsToGenerateTS[packageName] = make(map[string]interface{})
+	}
+	if b.structsToGenerateTS[packageName][structName] != nil {
+		return
+	}
+	b.structsToGenerateTS[packageName][structName] = s
+
+	// Iterate this struct and add any struct field references
+	structType := reflect.TypeOf(s)
+	for hasElements(structType) {
+		structType = structType.Elem()
+	}
+
+	for i := 0; i < structType.NumField(); i++ {
+		field := structType.Field(i)
+		if field.Anonymous || !field.IsExported() {
+			continue
+		}
+		kind := field.Type.Kind()
+		if kind == reflect.Struct {
+			fqname := field.Type.String()
+			sNameSplit := strings.SplitN(fqname, ".", 2)
+			if len(sNameSplit) < 2 {
+				continue
+			}
+			sName := sNameSplit[1]
+			pName := getPackageName(fqname)
+			a := reflect.New(field.Type)
+			if b.hasExportedJSONFields(field.Type) {
+				s := reflect.Indirect(a).Interface()
+				b.AddStructToGenerateTS(pName, sName, s)
+			}
+		} else {
+			fType := field.Type
+			for hasElements(fType) {
+				fType = fType.Elem()
+			}
+			if fType.Kind() == reflect.Struct {
+				fqname := fType.String()
+				sNameSplit := strings.SplitN(fqname, ".", 2)
+				if len(sNameSplit) < 2 {
+					continue
+				}
+				sName := sNameSplit[1]
+				pName := getPackageName(fqname)
+				a := reflect.New(fType)
+				if b.hasExportedJSONFields(fType) {
+					s := reflect.Indirect(a).Interface()
+					b.AddStructToGenerateTS(pName, sName, s)
+				}
+			}
+		}
+	}
+}
+
+func (b *Bindings) SetTsPrefix(prefix string) *Bindings {
+	b.tsPrefix = prefix
+	return b
+}
+
+func (b *Bindings) SetTsSuffix(postfix string) *Bindings {
+	b.tsSuffix = postfix
+	return b
+}
+
+func (b *Bindings) SetOutputType(outputType string) *Bindings {
+	if outputType == "interfaces" {
+		b.tsInterface = true
+	}
+	return b
+}
+
+func (b *Bindings) getAllStructNames() *slicer.StringSlicer {
+	var result slicer.StringSlicer
+	for packageName, structsToGenerate := range b.structsToGenerateTS {
+		for structName := range structsToGenerate {
+			result.Add(packageName + "." + structName)
+		}
+	}
+	return &result
+}
+
+func (b *Bindings) getAllEnumNames() *slicer.StringSlicer {
+	var result slicer.StringSlicer
+	for packageName, enumsToGenerate := range b.enumsToGenerateTS {
+		for enumName := range enumsToGenerate {
+			result.Add(packageName + "." + enumName)
+		}
+	}
+	return &result
+}
+
+func (b *Bindings) hasExportedJSONFields(typeOf reflect.Type) bool {
+	for i := 0; i < typeOf.NumField(); i++ {
+		jsonFieldName := ""
+		f := typeOf.Field(i)
+		// function, complex, and channel types cannot be json-encoded
+		if f.Type.Kind() == reflect.Chan ||
+			f.Type.Kind() == reflect.Func ||
+			f.Type.Kind() == reflect.UnsafePointer ||
+			f.Type.Kind() == reflect.Complex128 ||
+			f.Type.Kind() == reflect.Complex64 {
+			continue
+		}
+		jsonTag, hasTag := f.Tag.Lookup("json")
+		if !hasTag && f.IsExported() {
+			return true
+		}
+		if len(jsonTag) == 0 {
+			continue
+		}
+		jsonTagParts := strings.Split(jsonTag, ",")
+		if len(jsonTagParts) > 0 {
+			jsonFieldName = jsonTagParts[0]
+		}
+		for _, t := range jsonTagParts {
+			if t == "-" {
+				continue
+			}
+		}
+		if jsonFieldName != "" {
+			return true
+		}
+	}
+	return false
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding_test/binding_test_import/binding_test_import.go","mode":420,"size":747,"sha256":"421c33a0c1056804605f70d8305e44243ac47a35cce00c4fe8565bfebd0b4036","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":747}
+package binding_test_import
+
+import "github.com/wailsapp/wails/v2/internal/binding/binding_test/binding_test_import/binding_test_nestedimport"
+
+type AWrapper struct {
+	AWrapper binding_test_nestedimport.A `json:"AWrapper"`
+}
+
+type ASliceWrapper struct {
+	ASlice []binding_test_nestedimport.A `json:"ASlice"`
+}
+
+type AMapWrapper struct {
+	AMap map[string]binding_test_nestedimport.A `json:"AMap"`
+}
+
+type ImportedEnum string
+
+const (
+	ImportedEnumValue1 ImportedEnum = "value1"
+	ImportedEnumValue2 ImportedEnum = "value2"
+	ImportedEnumValue3 ImportedEnum = "value3"
+)
+
+var AllImportedEnumValues = []struct {
+	Value  ImportedEnum
+	TSName string
+}{
+	{ImportedEnumValue1, "Value1"},
+	{ImportedEnumValue2, "Value2"},
+	{ImportedEnumValue3, "Value3"},
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding_test/binding_test_import/binding_test_nestedimport/binding_nestedimport.go","mode":420,"size":74,"sha256":"9293c9ea215f0c29a4b397e064ea23afd1152b77f561f051958f5667d338cd94","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":74}
+package binding_test_nestedimport
+
+type A struct {
+	A string `json:"A"`
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding_test/binding_test_import/float_package/type.go","mode":420,"size":79,"sha256":"a222eef2e6673009d5dc5356d2c310f65d2bba78da3c0a015915fbd0ad8148b6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":79}
+package float_package
+
+type SomeStruct struct {
+	Name string `json:"string"`
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding_test/binding_test_import/int_package/type.go","mode":420,"size":77,"sha256":"2f761da75789b78d261b7a72fb20944ebc714213e9973603fdad5c3b7dd3f2e6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":77}
+package int_package
+
+type SomeStruct struct {
+	Name string `json:"string"`
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding_test/binding_test_import/map_package/type.go","mode":420,"size":77,"sha256":"d1563c099e6dfdd41fb63fa9d5c0a0e2b553844c460dcf5a21088db77b3d6c4e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":77}
+package map_package
+
+type SomeStruct struct {
+	Name string `json:"string"`
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/binding_test/binding_test_import/uint_package/type.go","mode":420,"size":78,"sha256":"252b250f7ad5d677bd8172291818ffb46ff74ab53891419e2a3b6d31b13cf4f7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":78}
+package uint_package
+
+type SomeStruct struct {
+	Name string `json:"string"`
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/boundMethod.go","mode":420,"size":2926,"sha256":"3749a14214daafbd5db388d5e6f3ad8cf56909d24afafa1bda95a946f9d88aa2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2926}
+package binding
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+)
+
+type BoundedMethodPath struct {
+	Package string
+	Struct  string
+	Name    string
+}
+
+func (p *BoundedMethodPath) FullName() string {
+	return fmt.Sprintf("%s.%s.%s", p.Package, p.Struct, p.Name)
+}
+
+// BoundMethod defines all the data related to a Go method that is
+// bound to the Wails application
+type BoundMethod struct {
+	Path     *BoundedMethodPath `json:"path"`
+	Inputs   []*Parameter       `json:"inputs,omitempty"`
+	Outputs  []*Parameter       `json:"outputs,omitempty"`
+	Comments string             `json:"comments,omitempty"`
+	Method   reflect.Value      `json:"-"`
+}
+
+// InputCount returns the number of inputs this bound method has
+func (b *BoundMethod) InputCount() int {
+	return len(b.Inputs)
+}
+
+// OutputCount returns the number of outputs this bound method has
+func (b *BoundMethod) OutputCount() int {
+	return len(b.Outputs)
+}
+
+// ParseArgs method converts the input json into the types expected by the method
+func (b *BoundMethod) ParseArgs(args []json.RawMessage) ([]interface{}, error) {
+	result := make([]interface{}, b.InputCount())
+	if len(args) != b.InputCount() {
+		return nil, fmt.Errorf("received %d arguments to method '%s', expected %d", len(args), b.Path.FullName(), b.InputCount())
+	}
+	for index, arg := range args {
+		typ := b.Inputs[index].reflectType
+		inputValue := reflect.New(typ).Interface()
+		err := json.Unmarshal(arg, inputValue)
+		if err != nil {
+			return nil, err
+		}
+		if inputValue == nil {
+			result[index] = reflect.Zero(typ).Interface()
+		} else {
+			result[index] = reflect.ValueOf(inputValue).Elem().Interface()
+		}
+	}
+	return result, nil
+}
+
+// Call will attempt to call this bound method with the given args
+func (b *BoundMethod) Call(args []interface{}) (interface{}, error) {
+	// Check inputs
+	expectedInputLength := len(b.Inputs)
+	actualInputLength := len(args)
+	if expectedInputLength != actualInputLength {
+		return nil, fmt.Errorf("%s takes %d inputs. Received %d", b.Path.FullName(), expectedInputLength, actualInputLength)
+	}
+
+	/** Convert inputs to reflect values **/
+
+	// Create slice for the input arguments to the method call
+	callArgs := make([]reflect.Value, expectedInputLength)
+
+	// Iterate over given arguments
+	for index, arg := range args {
+		// Save the converted argument
+		callArgs[index] = reflect.ValueOf(arg)
+	}
+
+	// Do the call
+	callResults := b.Method.Call(callArgs)
+
+	//** Check results **//
+	var returnValue interface{}
+	var err error
+
+	switch b.OutputCount() {
+	case 1:
+		// Loop over results and determine if the result
+		// is an error or not
+		for _, result := range callResults {
+			interfac := result.Interface()
+			temp, ok := interfac.(error)
+			if ok {
+				err = temp
+			} else {
+				returnValue = interfac
+			}
+		}
+	case 2:
+		returnValue = callResults[0].Interface()
+		if temp, ok := callResults[1].Interface().(error); ok {
+			err = temp
+		}
+	}
+
+	return returnValue, err
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/db.go","mode":420,"size":3811,"sha256":"3a1abb0cf448769f8312a0962464090a0e762e7bdcfbae148b80209f745711ab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3811}
+package binding
+
+import (
+	"encoding/json"
+	"sync"
+	"unsafe"
+)
+
+// DB is our database of method bindings
+type DB struct {
+	//  map[packagename] -> map[structname] -> map[methodname]*method
+	store map[string]map[string]map[string]*BoundMethod
+
+	// This uses fully qualified method names as a shortcut for store traversal.
+	// It used for performance gains at runtime
+	methodMap map[string]*BoundMethod
+
+	// This uses ids to reference bound methods at runtime
+	obfuscatedMethodArray []*ObfuscatedMethod
+
+	// Lock to ensure sync access to the data
+	lock sync.RWMutex
+}
+
+type ObfuscatedMethod struct {
+	method     *BoundMethod
+	methodName string
+}
+
+func newDB() *DB {
+	return &DB{
+		store:                 make(map[string]map[string]map[string]*BoundMethod),
+		methodMap:             make(map[string]*BoundMethod),
+		obfuscatedMethodArray: []*ObfuscatedMethod{},
+	}
+}
+
+// GetMethodFromStore returns the method for the given package/struct/method names
+// nil is returned if any one of those does not exist
+func (d *DB) GetMethodFromStore(packageName string, structName string, methodName string) *BoundMethod {
+	// Lock the db whilst processing and unlock on return
+	d.lock.RLock()
+	defer d.lock.RUnlock()
+
+	structMap, exists := d.store[packageName]
+	if !exists {
+		return nil
+	}
+	methodMap, exists := structMap[structName]
+	if !exists {
+		return nil
+	}
+	return methodMap[methodName]
+}
+
+// GetMethod returns the method for the given qualified method name
+// qualifiedMethodName is "packagename.structname.methodname"
+func (d *DB) GetMethod(qualifiedMethodName string) *BoundMethod {
+	// Lock the db whilst processing and unlock on return
+	d.lock.RLock()
+	defer d.lock.RUnlock()
+
+	return d.methodMap[qualifiedMethodName]
+}
+
+// GetObfuscatedMethod returns the method for the given ID
+func (d *DB) GetObfuscatedMethod(id int) *BoundMethod {
+	// Lock the db whilst processing and unlock on return
+	d.lock.RLock()
+	defer d.lock.RUnlock()
+
+	if len(d.obfuscatedMethodArray) <= id {
+		return nil
+	}
+
+	return d.obfuscatedMethodArray[id].method
+}
+
+// AddMethod adds the given method definition to the db using the given qualified path: packageName.structName.methodName
+func (d *DB) AddMethod(packageName string, structName string, methodName string, methodDefinition *BoundMethod) {
+	// Lock the db whilst processing and unlock on return
+	d.lock.Lock()
+	defer d.lock.Unlock()
+
+	// Get the map associated with the package name
+	structMap, exists := d.store[packageName]
+	if !exists {
+		// Create a new map for this packagename
+		d.store[packageName] = make(map[string]map[string]*BoundMethod)
+		structMap = d.store[packageName]
+	}
+
+	// Get the map associated with the struct name
+	methodMap, exists := structMap[structName]
+	if !exists {
+		// Create a new map for this packagename
+		structMap[structName] = make(map[string]*BoundMethod)
+		methodMap = structMap[structName]
+	}
+
+	// Store the method definition
+	methodMap[methodName] = methodDefinition
+
+	// Store in the methodMap
+	key := packageName + "." + structName + "." + methodName
+	d.methodMap[key] = methodDefinition
+	d.obfuscatedMethodArray = append(d.obfuscatedMethodArray, &ObfuscatedMethod{method: methodDefinition, methodName: key})
+}
+
+// ToJSON converts the method map to JSON
+func (d *DB) ToJSON() (string, error) {
+	// Lock the db whilst processing and unlock on return
+	d.lock.RLock()
+	defer d.lock.RUnlock()
+
+	d.UpdateObfuscatedCallMap()
+
+	bytes, err := json.Marshal(&d.store)
+
+	// Return zero copy string as this string will be read only
+	result := *(*string)(unsafe.Pointer(&bytes))
+	return result, err
+}
+
+// UpdateObfuscatedCallMap sets up the secure call mappings
+func (d *DB) UpdateObfuscatedCallMap() map[string]int {
+	mappings := make(map[string]int)
+
+	for id, k := range d.obfuscatedMethodArray {
+		mappings[k.methodName] = id
+	}
+
+	return mappings
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/generate.go","mode":420,"size":7666,"sha256":"d584d0a0f93e83ac3b2c4863a15450a3d56de7fb688ed50cee62158ca351a1ab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7666}
+package binding
+
+import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/wailsapp/wails/v2/internal/fs"
+
+	"github.com/leaanthony/slicer"
+)
+
+var (
+	mapRegex          *regexp.Regexp
+	keyPackageIndex   int
+	keyTypeIndex      int
+	valueArrayIndex   int
+	valuePackageIndex int
+	valueTypeIndex    int
+)
+
+func init() {
+	mapRegex = regexp.MustCompile(`(?:map\[(?:(?P<keyPackage>\w+)\.)?(?P<keyType>\w+)])?(?P<valueArray>\[])?(?:\*?(?P<valuePackage>\w+)\.)?(?P<valueType>.+)`)
+	keyPackageIndex = mapRegex.SubexpIndex("keyPackage")
+	keyTypeIndex = mapRegex.SubexpIndex("keyType")
+	valueArrayIndex = mapRegex.SubexpIndex("valueArray")
+	valuePackageIndex = mapRegex.SubexpIndex("valuePackage")
+	valueTypeIndex = mapRegex.SubexpIndex("valueType")
+}
+
+func (b *Bindings) GenerateGoBindings(baseDir string) error {
+	store := b.db.store
+	var obfuscatedBindings map[string]int
+	if b.obfuscate {
+		obfuscatedBindings = b.db.UpdateObfuscatedCallMap()
+	}
+	for packageName, structs := range store {
+		packageDir := filepath.Join(baseDir, packageName)
+		err := fs.Mkdir(packageDir)
+		if err != nil {
+			return err
+		}
+		for structName, methods := range structs {
+			var jsoutput bytes.Buffer
+			jsoutput.WriteString(`// @ts-check
+// Cynhyrchwyd y ffeil hon yn awtomatig. PEIDIWCH Â MODIWL
+// This file is automatically generated. DO NOT EDIT
+`)
+			var tsBody bytes.Buffer
+			var tsContent bytes.Buffer
+			tsContent.WriteString(`// Cynhyrchwyd y ffeil hon yn awtomatig. PEIDIWCH Â MODIWL
+// This file is automatically generated. DO NOT EDIT
+`)
+			// Sort the method names alphabetically
+			methodNames := make([]string, 0, len(methods))
+			for methodName := range methods {
+				methodNames = append(methodNames, methodName)
+			}
+			sort.Strings(methodNames)
+
+			var importNamespaces slicer.StringSlicer
+			for _, methodName := range methodNames {
+				// Get the method details
+				methodDetails := methods[methodName]
+
+				// Generate JS
+				var args slicer.StringSlicer
+				for count := range methodDetails.Inputs {
+					arg := fmt.Sprintf("arg%d", count+1)
+					args.Add(arg)
+				}
+				argsString := args.Join(", ")
+				jsoutput.WriteString(fmt.Sprintf("\nexport function %s(%s) {", methodName, argsString))
+				jsoutput.WriteString("\n")
+				if b.obfuscate {
+					id := obfuscatedBindings[strings.Join([]string{packageName, structName, methodName}, ".")]
+					jsoutput.WriteString(fmt.Sprintf("  return ObfuscatedCall(%d, [%s]);", id, argsString))
+				} else {
+					jsoutput.WriteString(fmt.Sprintf("  return window['go']['%s']['%s']['%s'](%s);", packageName, structName, methodName, argsString))
+				}
+				jsoutput.WriteString("\n}\n")
+
+				// Generate TS
+				tsBody.WriteString(fmt.Sprintf("\nexport function %s(", methodName))
+
+				args.Clear()
+				for count, input := range methodDetails.Inputs {
+					arg := fmt.Sprintf("arg%d", count+1)
+					entityName := entityFullReturnType(input.TypeName, b.tsPrefix, b.tsSuffix, &importNamespaces)
+					args.Add(arg + ":" + goTypeToTypescriptType(entityName, &importNamespaces))
+				}
+				tsBody.WriteString(args.Join(",") + "):")
+				// now build Typescript return types
+				// If there is no return value or only returning error, TS returns Promise<void>
+				// If returning single value, TS returns Promise<type>
+				// If returning single value or error, TS returns Promise<type>
+				// If returning two values, TS returns Promise<type1|type2>
+				// Otherwise, TS returns Promise<type1> (instead of throwing Go error?)
+				var returnType string
+				if methodDetails.OutputCount() == 0 {
+					returnType = "Promise<void>"
+				} else if methodDetails.OutputCount() == 1 && methodDetails.Outputs[0].TypeName == "error" {
+					returnType = "Promise<void>"
+				} else {
+					outputTypeName := entityFullReturnType(methodDetails.Outputs[0].TypeName, b.tsPrefix, b.tsSuffix, &importNamespaces)
+					firstType := goTypeToTypescriptType(outputTypeName, &importNamespaces)
+					returnType = "Promise<" + firstType
+					if methodDetails.OutputCount() == 2 && methodDetails.Outputs[1].TypeName != "error" {
+						outputTypeName = entityFullReturnType(methodDetails.Outputs[1].TypeName, b.tsPrefix, b.tsSuffix, &importNamespaces)
+						secondType := goTypeToTypescriptType(outputTypeName, &importNamespaces)
+						returnType += "|" + secondType
+					}
+					returnType += ">"
+				}
+				tsBody.WriteString(returnType + ";\n")
+			}
+
+			importNamespaces.Deduplicate()
+			importNamespaces.Each(func(namespace string) {
+				tsContent.WriteString("import {" + namespace + "} from '../models';\n")
+			})
+			tsContent.WriteString(tsBody.String())
+
+			jsfilename := filepath.Join(packageDir, structName+".js")
+			err = os.WriteFile(jsfilename, jsoutput.Bytes(), 0o755)
+			if err != nil {
+				return err
+			}
+			tsfilename := filepath.Join(packageDir, structName+".d.ts")
+			err = os.WriteFile(tsfilename, tsContent.Bytes(), 0o755)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	err := b.WriteModels(baseDir)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func fullyQualifiedName(packageName string, typeName string) string {
+	if len(packageName) > 0 {
+		return packageName + "." + typeName
+	}
+
+	switch true {
+	case len(typeName) == 0:
+		return ""
+	case typeName == "interface{}" || typeName == "interface {}":
+		return "any"
+	case typeName == "string":
+		return "string"
+	case typeName == "error":
+		return "Error"
+	case
+		strings.HasPrefix(typeName, "int"),
+		strings.HasPrefix(typeName, "uint"),
+		strings.HasPrefix(typeName, "float"):
+		return "number"
+	case typeName == "bool":
+		return "boolean"
+	default:
+		return "any"
+	}
+}
+
+var (
+	jsVariableUnsafeChars = regexp.MustCompile(`[^A-Za-z0-9_]`)
+)
+
+func arrayifyValue(valueArray string, valueType string) string {
+	valueType = strings.ReplaceAll(valueType, "*", "")
+	gidx := strings.IndexRune(valueType, '[')
+	if gidx > 0 { // its a generic type
+		rem := strings.SplitN(valueType, "[", 2)
+		valueType = rem[0] + "_" + jsVariableUnsafeChars.ReplaceAllLiteralString(rem[1], "_")
+	}
+
+	if len(valueArray) == 0 {
+		return valueType
+	}
+
+	return "Array<" + valueType + ">"
+}
+
+func goTypeToJSDocType(input string, importNamespaces *slicer.StringSlicer) string {
+	matches := mapRegex.FindStringSubmatch(input)
+	keyPackage := matches[keyPackageIndex]
+	keyType := matches[keyTypeIndex]
+	valueArray := matches[valueArrayIndex]
+	valuePackage := matches[valuePackageIndex]
+	valueType := matches[valueTypeIndex]
+	// fmt.Printf("input=%s, keyPackage=%s, keyType=%s, valueArray=%s, valuePackage=%s, valueType=%s\n",
+	//	input,
+	//	keyPackage,
+	//	keyType,
+	//	valueArray,
+	//	valuePackage,
+	//	valueType)
+
+	// byte array is special case
+	if valueArray == "[]" && valueType == "byte" {
+		return "string"
+	}
+
+	// if any packages, make sure they're saved
+	if len(keyPackage) > 0 {
+		importNamespaces.Add(keyPackage)
+	}
+
+	if len(valuePackage) > 0 {
+		importNamespaces.Add(valuePackage)
+	}
+
+	key := fullyQualifiedName(keyPackage, keyType)
+	var value string
+	if strings.HasPrefix(valueType, "map") {
+		value = goTypeToJSDocType(valueType, importNamespaces)
+	} else {
+		value = fullyQualifiedName(valuePackage, valueType)
+	}
+
+	if len(key) > 0 {
+		return fmt.Sprintf("Record<%s, %s>", key, arrayifyValue(valueArray, value))
+	}
+
+	return arrayifyValue(valueArray, value)
+}
+
+func goTypeToTypescriptType(input string, importNamespaces *slicer.StringSlicer) string {
+	return goTypeToJSDocType(input, importNamespaces)
+}
+
+func entityFullReturnType(input, prefix, suffix string, importNamespaces *slicer.StringSlicer) string {
+	if strings.ContainsRune(input, '.') {
+		nameSpace, returnType := getSplitReturn(input)
+		return nameSpace + "." + prefix + returnType + suffix
+	}
+
+	return input
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/parameter.go","mode":420,"size":614,"sha256":"1fa98ae5e27099b5f75992aacc9360fbc1b6bf2496f503d9b0cca96d9eeeeaab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":614}
+package binding
+
+import "reflect"
+
+// Parameter defines a Go method parameter
+type Parameter struct {
+	Name        string `json:"name,omitempty"`
+	TypeName    string `json:"type"`
+	reflectType reflect.Type
+}
+
+func newParameter(Name string, Type reflect.Type) *Parameter {
+	return &Parameter{
+		Name:        Name,
+		TypeName:    Type.String(),
+		reflectType: Type,
+	}
+}
+
+// IsType returns true if the given
+func (p *Parameter) IsType(typename string) bool {
+	return p.TypeName == typename
+}
+
+// IsError returns true if the parameter type is an error
+func (p *Parameter) IsError() bool {
+	return p.IsType("error")
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/binding/reflect.go","mode":420,"size":5259,"sha256":"dee227df11c36d5a42a4e3eddd6b6d26e04beef02ee359931465a6aa1b52fc8f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5259}
+package binding
+
+import (
+	"fmt"
+	"reflect"
+	"runtime"
+	"strings"
+)
+
+// isStructPtr returns true if the value given is a
+// pointer to a struct
+func isStructPtr(value interface{}) bool {
+	return reflect.ValueOf(value).Kind() == reflect.Ptr &&
+		reflect.ValueOf(value).Elem().Kind() == reflect.Struct
+}
+
+// isFunction returns true if the given value is a function
+func isFunction(value interface{}) bool {
+	return reflect.ValueOf(value).Kind() == reflect.Func
+}
+
+// isStruct returns true if the value given is a struct
+func isStruct(value interface{}) bool {
+	return reflect.ValueOf(value).Kind() == reflect.Struct
+}
+
+func normalizeStructName(name string) string {
+	return strings.ReplaceAll(
+		strings.ReplaceAll(
+			strings.ReplaceAll(
+				strings.ReplaceAll(
+					name,
+					",",
+					"-",
+				),
+				"*",
+				"",
+			),
+			"]",
+			"__",
+		),
+		"[",
+		"__",
+	)
+}
+
+func (b *Bindings) getMethods(value interface{}) ([]*BoundMethod, error) {
+	// Create result placeholder
+	var result []*BoundMethod
+
+	// Check type
+	if !isStructPtr(value) {
+
+		if isStruct(value) {
+			name := reflect.ValueOf(value).Type().Name()
+			return nil, fmt.Errorf("%s is a struct, not a pointer to a struct", name)
+		}
+
+		if isFunction(value) {
+			name := runtime.FuncForPC(reflect.ValueOf(value).Pointer()).Name()
+			return nil, fmt.Errorf("%s is a function, not a pointer to a struct. Wails v2 has deprecated the binding of functions. Please wrap your functions up in a struct and bind a pointer to that struct.", name)
+		}
+
+		return nil, fmt.Errorf("not a pointer to a struct.")
+	}
+
+	// Process Struct
+	structType := reflect.TypeOf(value)
+	structValue := reflect.ValueOf(value)
+	structName := structType.Elem().Name()
+	structNameNormalized := normalizeStructName(structName)
+	pkgPath := strings.TrimSuffix(structType.Elem().String(), fmt.Sprintf(".%s", structName))
+
+	// Process Methods
+	for i := 0; i < structType.NumMethod(); i++ {
+		methodDef := structType.Method(i)
+		methodName := methodDef.Name
+		method := structValue.MethodByName(methodName)
+
+		methodReflectName := runtime.FuncForPC(methodDef.Func.Pointer()).Name()
+		if b.exemptions.Contains(methodReflectName) {
+			continue
+		}
+
+		// Create new method
+		boundMethod := &BoundMethod{
+			Path: &BoundedMethodPath{
+				Package: pkgPath,
+				Struct:  structNameNormalized,
+				Name:    methodName,
+			},
+			Inputs:   nil,
+			Outputs:  nil,
+			Comments: "",
+			Method:   method,
+		}
+
+		// Iterate inputs
+		methodType := method.Type()
+		inputParamCount := methodType.NumIn()
+		var inputs []*Parameter
+		for inputIndex := 0; inputIndex < inputParamCount; inputIndex++ {
+			input := methodType.In(inputIndex)
+			thisParam := newParameter("", input)
+
+			thisInput := input
+
+			if thisInput.Kind() == reflect.Slice {
+				thisInput = thisInput.Elem()
+			}
+
+			// Process struct pointer params
+			if thisInput.Kind() == reflect.Ptr {
+				if thisInput.Elem().Kind() == reflect.Struct {
+					typ := thisInput.Elem()
+					a := reflect.New(typ)
+					s := reflect.Indirect(a).Interface()
+					name := typ.Name()
+					packageName := getPackageName(thisInput.String())
+					b.AddStructToGenerateTS(packageName, name, s)
+				}
+			}
+
+			// Process struct params
+			if thisInput.Kind() == reflect.Struct {
+				a := reflect.New(thisInput)
+				s := reflect.Indirect(a).Interface()
+				name := thisInput.Name()
+				packageName := getPackageName(thisInput.String())
+				b.AddStructToGenerateTS(packageName, name, s)
+			}
+
+			inputs = append(inputs, thisParam)
+		}
+
+		boundMethod.Inputs = inputs
+
+		// Iterate outputs
+		// TODO: Determine what to do about limiting return types
+		//       especially around errors.
+		outputParamCount := methodType.NumOut()
+		var outputs []*Parameter
+		for outputIndex := 0; outputIndex < outputParamCount; outputIndex++ {
+			output := methodType.Out(outputIndex)
+			thisParam := newParameter("", output)
+
+			thisOutput := output
+
+			if thisOutput.Kind() == reflect.Slice {
+				thisOutput = thisOutput.Elem()
+			}
+
+			// Process struct pointer params
+			if thisOutput.Kind() == reflect.Ptr {
+				if thisOutput.Elem().Kind() == reflect.Struct {
+					typ := thisOutput.Elem()
+					a := reflect.New(typ)
+					s := reflect.Indirect(a).Interface()
+					name := typ.Name()
+					packageName := getPackageName(thisOutput.String())
+					b.AddStructToGenerateTS(packageName, name, s)
+				}
+			}
+
+			// Process struct params
+			if thisOutput.Kind() == reflect.Struct {
+				a := reflect.New(thisOutput)
+				s := reflect.Indirect(a).Interface()
+				name := thisOutput.Name()
+				packageName := getPackageName(thisOutput.String())
+				b.AddStructToGenerateTS(packageName, name, s)
+			}
+
+			outputs = append(outputs, thisParam)
+		}
+		boundMethod.Outputs = outputs
+
+		// Save method in result
+		result = append(result, boundMethod)
+
+	}
+	return result, nil
+}
+
+func getPackageName(in string) string {
+	result := strings.Split(in, ".")[0]
+	result = strings.ReplaceAll(result, "[]", "")
+	result = strings.ReplaceAll(result, "*", "")
+	return result
+}
+
+func getSplitReturn(in string) (string, string) {
+	result := strings.SplitN(in, ".", 2)
+	return result[0], result[1]
+}
+
+func hasElements(typ reflect.Type) bool {
+	kind := typ.Kind()
+	return kind == reflect.Ptr || kind == reflect.Array || kind == reflect.Slice || kind == reflect.Map
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/colour/colour.go","mode":420,"size":2455,"sha256":"28841204830788ff45483e034d874413e752650d7225caf7b4e92755279e0cba","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2455}
+package colour
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/wzshiming/ctc"
+)
+
+var ColourEnabled = true
+
+func Col(col ctc.Color, text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return fmt.Sprintf("%s%s%s", col, text, ctc.Reset)
+}
+
+func Yellow(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightYellow, text)
+}
+
+func Red(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightRed, text)
+}
+
+func Blue(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightBlue, text)
+}
+
+func Green(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightGreen, text)
+}
+
+func Cyan(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightCyan, text)
+}
+
+func Magenta(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightMagenta, text)
+}
+
+func White(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightWhite, text)
+}
+
+func Black(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBrightBlack, text)
+}
+
+func DarkYellow(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundYellow, text)
+}
+
+func DarkRed(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundRed, text)
+}
+
+func DarkBlue(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBlue, text)
+}
+
+func DarkGreen(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundGreen, text)
+}
+
+func DarkCyan(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundCyan, text)
+}
+
+func DarkMagenta(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundMagenta, text)
+}
+
+func DarkWhite(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundWhite, text)
+}
+
+func DarkBlack(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	return Col(ctc.ForegroundBlack, text)
+}
+
+var rainbowCols = []func(string) string{Red, Yellow, Green, Cyan, Blue, Magenta}
+
+func Rainbow(text string) string {
+	if !ColourEnabled {
+		return text
+	}
+	var builder strings.Builder
+
+	for i := 0; i < len(text); i++ {
+		fn := rainbowCols[i%len(rainbowCols)]
+		builder.WriteString(fn(text[i : i+1]))
+	}
+
+	return builder.String()
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/calls.go","mode":420,"size":69,"sha256":"ec5e07c512c991f77e0a24edb4555cf7635007f504d36fc68cef27d2ba03e2e6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":69}
+package frontend
+
+type Calls interface {
+	Callback(message string)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/darwin/AppDelegate.h","mode":420,"size":714,"sha256":"593c97c5e40e95650a888185274604cc66d65cd64368aeb8897f14fe95ef9e10","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":714}
+//
+//  AppDelegate.h
+//  test
+//
+//  Created by Lea Anthony on 10/10/21.
+//
+
+#ifndef AppDelegate_h
+#define AppDelegate_h
+
+#import <Cocoa/Cocoa.h>
+#import "WailsContext.h"
+
+@interface AppDelegate : NSResponder <NSApplicationDelegate, NSTouchBarProvider>
+
+@property bool alwaysOnTop;
+@property bool startHidden;
+@property (retain) NSString* singleInstanceUniqueId;
+@property bool singleInstanceLockEnabled;
+@property bool startFullscreen;
+@property (retain) WailsWindow* mainWindow;
+
+@end
+
+extern void HandleOpenFile(char *);
+
+extern void HandleSecondInstanceData(char * message);
+
+void SendDataToFirstInstance(char * singleInstanceUniqueId, char * text);
+
+char* GetMacOsNativeTempDir();
+
+#endif /* AppDelegate_h */
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/darwin/AppDelegate.m","mode":420,"size":3143,"sha256":"ee630f4d3be178d6b015b1f9ce53e90402c7128fd4ced6e2bb0811c52d58afe7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3143}
+//
+//  AppDelegate.m
+//  test
+//
+//  Created by Lea Anthony on 10/10/21.
+//
+
+#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
+
+#import "AppDelegate.h"
+#import "CustomProtocol.h"
+#import "message.h"
+
+@implementation AppDelegate
+-(BOOL)application:(NSApplication *)sender openFile:(NSString *)filename
+{
+   const char* utf8FileName = filename.UTF8String;
+   HandleOpenFile((char*)utf8FileName);
+   return YES;
+}
+
+- (BOOL)application:(NSApplication *)application continueUserActivity:(NSUserActivity *)userActivity restorationHandler:(void (^)(NSArray<id<NSUserActivityRestoring>> * _Nullable))restorationHandler {
+    if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+        NSURL *url = userActivity.webpageURL;
+        if (url) {
+            HandleOpenURL((char*)[[url absoluteString] UTF8String]);
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
+    return NO;
+}
+
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    processMessage("Q");
+    return NSTerminateCancel;
+}
+
+- (void)applicationWillFinishLaunching:(NSNotification *)aNotification {
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    if (self.alwaysOnTop) {
+        [self.mainWindow setLevel:NSFloatingWindowLevel];
+    }
+    if ( !self.startHidden ) {
+        [self.mainWindow makeKeyAndOrderFront:self];
+    }
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
+    [NSApp activateIgnoringOtherApps:YES];
+    if ( self.startFullscreen ) {
+        NSWindowCollectionBehavior behaviour = [self.mainWindow collectionBehavior];
+        behaviour |= NSWindowCollectionBehaviorFullScreenPrimary;
+        [self.mainWindow setCollectionBehavior:behaviour];
+        [self.mainWindow toggleFullScreen:nil];
+    }
+
+    if ( self.singleInstanceLockEnabled ) {
+      [[NSDistributedNotificationCenter defaultCenter] addObserver:self
+          selector:@selector(handleSecondInstanceNotification:) name:self.singleInstanceUniqueId object:nil];
+    }
+}
+
+void SendDataToFirstInstance(char * singleInstanceUniqueId, char * message) {
+    // we pass message in object because otherwise sandboxing will prevent us from sending it https://developer.apple.com/forums/thread/129437
+    NSString * myString = [NSString stringWithUTF8String:message];
+    [[NSDistributedNotificationCenter defaultCenter]
+        postNotificationName:[NSString stringWithUTF8String:singleInstanceUniqueId]
+        object:(__bridge const void *)(myString)
+        userInfo:nil
+        deliverImmediately:YES];
+}
+
+char* GetMacOsNativeTempDir() {
+    NSString *tempDir = NSTemporaryDirectory();
+    char *copy = strdup([tempDir UTF8String]);
+
+    return copy;
+}
+
+- (void)handleSecondInstanceNotification:(NSNotification *)note;
+{
+    if (note.object != nil) {
+        NSString * message = (__bridge NSString *)note.object;
+        const char* utf8Message = message.UTF8String;
+        HandleSecondInstanceData((char*)utf8Message);
+    }
+}
+
+- (void)dealloc {
+    [super dealloc];
+}
+
+@synthesize touchBar;
+
+@end
+
+@@END
 @@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/darwin/Application.h","mode":420,"size":4741,"sha256":"bfab5dca645af6749dbb539386af1c1e757251cb5f733424396e9e631687621a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4741}
 //
 //  Application.h
@@ -52284,402 +53882,4 @@ func pipe() (r int, w *os.File, err error) {
 	return p[0], os.NewFile(uintptr(p[1]), "|1"), nil
 }
 
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/responsewriter_windows.go","mode":420,"size":2223,"sha256":"595331a04a9fca68295b98c922c326e175703c11d4e64b136a44ff3e01fcb4a0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2223}
-//go:build windows
-// +build windows
-
-package webview
-
-import (
-	"bytes"
-	"fmt"
-	"net/http"
-	"strings"
-)
-
-var _ http.ResponseWriter = &responseWriter{}
-
-type responseWriter struct {
-	req *request
-
-	header      http.Header
-	wroteHeader bool
-	code        int
-	body        *bytes.Buffer
-
-	finished bool
-}
-
-func (rw *responseWriter) Header() http.Header {
-	if rw.header == nil {
-		rw.header = http.Header{}
-	}
-	return rw.header
-}
-
-func (rw *responseWriter) Write(buf []byte) (int, error) {
-	if rw.finished {
-		return 0, errResponseFinished
-	}
-
-	rw.WriteHeader(http.StatusOK)
-
-	return rw.body.Write(buf)
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	if rw.wroteHeader || rw.finished {
-		return
-	}
-	rw.wroteHeader = true
-
-	if rw.body == nil {
-		rw.body = &bytes.Buffer{}
-	}
-
-	rw.code = code
-}
-
-func (rw *responseWriter) Finish() error {
-	if !rw.wroteHeader {
-		rw.WriteHeader(http.StatusNotImplemented)
-	}
-
-	if rw.finished {
-		return nil
-	}
-	rw.finished = true
-
-	var errs []error
-
-	code := rw.code
-	if code == http.StatusNotModified {
-		// WebView2 has problems when a request returns a 304 status code and the WebView2 is going to hang for other
-		// requests including IPC calls.
-		errs = append(errs, fmt.Errorf("AssetServer returned 304 - StatusNotModified which are going to hang WebView2, changed code to 505 - StatusInternalServerError"))
-		code = http.StatusInternalServerError
-	}
-
-	rw.req.invokeSync(func() {
-		resp := rw.req.response
-
-		hdrs, err := resp.GetHeaders()
-		if err != nil {
-			errs = append(errs, fmt.Errorf("Resp.GetHeaders failed: %s", err))
-		} else {
-			for k, v := range rw.header {
-				if err := hdrs.AppendHeader(k, strings.Join(v, ",")); err != nil {
-					errs = append(errs, fmt.Errorf("Resp.AppendHeader failed: %s", err))
-				}
-			}
-			hdrs.Release()
-		}
-
-		if err := resp.PutStatusCode(code); err != nil {
-			errs = append(errs, fmt.Errorf("Resp.PutStatusCode failed: %s", err))
-		}
-
-		if err := resp.PutByteContent(rw.body.Bytes()); err != nil {
-			errs = append(errs, fmt.Errorf("Resp.PutByteContent failed: %s", err))
-		}
-
-		if err := rw.req.finishResponse(); err != nil {
-			errs = append(errs, fmt.Errorf("Resp.finishResponse failed: %s", err))
-		}
-	})
-
-	return combineErrs(errs)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/webkit2_36+.go","mode":420,"size":2012,"sha256":"20e2887957117f15aadcb66b75b3329a2859d857799f46f12e0c30f86baa034e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2012}
-//go:build linux && (webkit2_36 || webkit2_40 || webkit2_41 )
-
-package webview
-
-/*
-#cgo linux pkg-config: gtk+-3.0 
-#cgo !webkit2_41 pkg-config: webkit2gtk-4.0 libsoup-2.4
-#cgo webkit2_41 pkg-config: webkit2gtk-4.1 libsoup-3.0
-
-#include "gtk/gtk.h"
-#include "webkit2/webkit2.h"
-#include "libsoup/soup.h"
-*/
-import "C"
-
-import (
-	"net/http"
-	"strings"
-	"unsafe"
-)
-
-func webkit_uri_scheme_request_get_http_method(req *C.WebKitURISchemeRequest) string {
-	method := C.GoString(C.webkit_uri_scheme_request_get_http_method(req))
-	return strings.ToUpper(method)
-}
-
-func webkit_uri_scheme_request_get_http_headers(req *C.WebKitURISchemeRequest) http.Header {
-	hdrs := C.webkit_uri_scheme_request_get_http_headers(req)
-
-	var iter C.SoupMessageHeadersIter
-	C.soup_message_headers_iter_init(&iter, hdrs)
-
-	var name *C.char
-	var value *C.char
-
-	h := http.Header{}
-	for C.soup_message_headers_iter_next(&iter, &name, &value) != 0 {
-		h.Add(C.GoString(name), C.GoString(value))
-	}
-
-	return h
-}
-
-func webkit_uri_scheme_request_finish(req *C.WebKitURISchemeRequest, code int, header http.Header, stream *C.GInputStream, streamLength int64) error {
-	resp := C.webkit_uri_scheme_response_new(stream, C.gint64(streamLength))
-	defer C.g_object_unref(C.gpointer(resp))
-
-	cReason := C.CString(http.StatusText(code))
-	C.webkit_uri_scheme_response_set_status(resp, C.guint(code), cReason)
-	C.free(unsafe.Pointer(cReason))
-
-	cMimeType := C.CString(header.Get(HeaderContentType))
-	C.webkit_uri_scheme_response_set_content_type(resp, cMimeType)
-	C.free(unsafe.Pointer(cMimeType))
-
-	hdrs := C.soup_message_headers_new(C.SOUP_MESSAGE_HEADERS_RESPONSE)
-	for name, values := range header {
-		cName := C.CString(name)
-		for _, value := range values {
-			cValue := C.CString(value)
-			C.soup_message_headers_append(hdrs, cName, cValue)
-			C.free(unsafe.Pointer(cValue))
-		}
-		C.free(unsafe.Pointer(cName))
-	}
-
-	C.webkit_uri_scheme_response_set_http_headers(resp, hdrs)
-
-	C.webkit_uri_scheme_request_finish_with_response(req, resp)
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/webkit2_36.go","mode":420,"size":312,"sha256":"a7c972d8d8628e09c3802042ccfaa3b84d8098667385ecd973b1ed24096f076a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":312}
-//go:build linux && webkit2_36
-
-package webview
-
-/*
-#cgo linux pkg-config: webkit2gtk-4.0
-
-#include "webkit2/webkit2.h"
-*/
-import "C"
-
-import (
-	"io"
-	"net/http"
-)
-
-const Webkit2MinMinorVersion = 36
-
-func webkit_uri_scheme_request_get_http_body(_ *C.WebKitURISchemeRequest) io.ReadCloser {
-	return http.NoBody
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/webkit2_40+.go","mode":420,"size":1932,"sha256":"1b1e27e9dbc0adf9ed581a7839c60f01ffadcb2109b332e5ca2491abfdf1aae0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1932}
-//go:build linux && (webkit2_40 || webkit2_41)
-
-package webview
-
-/*
-#cgo linux pkg-config: gtk+-3.0 gio-unix-2.0
-#cgo !webkit2_41 pkg-config: webkit2gtk-4.0
-#cgo webkit2_41 pkg-config: webkit2gtk-4.1
-
-#include "gtk/gtk.h"
-#include "webkit2/webkit2.h"
-#include "gio/gunixinputstream.h"
-*/
-import "C"
-
-import (
-	"fmt"
-	"io"
-	"net/http"
-	"unsafe"
-)
-
-func webkit_uri_scheme_request_get_http_body(req *C.WebKitURISchemeRequest) io.ReadCloser {
-	stream := C.webkit_uri_scheme_request_get_http_body(req)
-	if stream == nil {
-		return http.NoBody
-	}
-	return &webkitRequestBody{stream: stream}
-}
-
-type webkitRequestBody struct {
-	stream *C.GInputStream
-	closed bool
-}
-
-// Read implements io.Reader
-func (r *webkitRequestBody) Read(p []byte) (int, error) {
-	if r.closed {
-		return 0, io.ErrClosedPipe
-	}
-
-	var content unsafe.Pointer
-	var contentLen int
-	if p != nil {
-		content = unsafe.Pointer(&p[0])
-		contentLen = len(p)
-	}
-
-	var n C.gsize
-	var gErr *C.GError
-	res := C.g_input_stream_read_all(r.stream, content, C.gsize(contentLen), &n, nil, &gErr)
-	if res == 0 {
-		return 0, formatGError("stream read failed", gErr)
-	} else if n == 0 {
-		return 0, io.EOF
-	}
-	return int(n), nil
-}
-
-func (r *webkitRequestBody) Close() error {
-	if r.closed {
-		return nil
-	}
-	r.closed = true
-
-	// https://docs.gtk.org/gio/method.InputStream.close.html
-	// Streams will be automatically closed when the last reference is dropped, but you might want to call this function
-	// to make sure resources are released as early as possible.
-	var err error
-	var gErr *C.GError
-	if C.g_input_stream_close(r.stream, nil, &gErr) == 0 {
-		err = formatGError("stream close failed", gErr)
-	}
-	C.g_object_unref(C.gpointer(r.stream))
-	r.stream = nil
-	return err
-}
-
-func formatGError(msg string, gErr *C.GError, args ...any) error {
-	if gErr != nil && gErr.message != nil {
-		msg += ": " + C.GoString(gErr.message)
-		C.g_error_free(gErr)
-	}
-	return fmt.Errorf(msg, args...)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/webkit2_40.go","mode":420,"size":83,"sha256":"4200a7b10af745506d952d2235d9eab3915ea37cea4517e2adfcec3eb4eec07a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":83}
-//go:build linux && webkit2_40
-
-package webview
-
-const Webkit2MinMinorVersion = 40
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/webkit2_41.go","mode":420,"size":83,"sha256":"c67f36dd736b1306a788e786ff20777f39da1594d686d5e50d823b4e43a63223","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":83}
-//go:build linux && webkit2_41
-
-package webview
-
-const Webkit2MinMinorVersion = 41
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/webkit2_legacy.go","mode":420,"size":1294,"sha256":"daf56b2e711d44df7be250f4bb8889e932d02667c428e7f339f2797bf4d7b8a2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1294}
-//go:build linux && !(webkit2_36 || webkit2_40 || webkit2_41)
-
-package webview
-
-/*
-#cgo linux pkg-config: gtk+-3.0 webkit2gtk-4.0
-
-#include "gtk/gtk.h"
-#include "webkit2/webkit2.h"
-*/
-import "C"
-
-import (
-	"fmt"
-	"io"
-	"net/http"
-	"unsafe"
-)
-
-const Webkit2MinMinorVersion = 0
-
-func webkit_uri_scheme_request_get_http_method(_ *C.WebKitURISchemeRequest) string {
-	return http.MethodGet
-}
-
-func webkit_uri_scheme_request_get_http_headers(_ *C.WebKitURISchemeRequest) http.Header {
-	// Fake some basic default headers that are needed if e.g. request are being proxied to the an external sever, like
-	// we do in the devserver.
-	h := http.Header{}
-	h.Add("Accept", "*/*")
-	h.Add("User-Agent", "wails.io/605.1.15")
-	return h
-}
-
-func webkit_uri_scheme_request_get_http_body(_ *C.WebKitURISchemeRequest) io.ReadCloser {
-	return http.NoBody
-}
-
-func webkit_uri_scheme_request_finish(req *C.WebKitURISchemeRequest, code int, header http.Header, stream *C.GInputStream, streamLength int64) error {
-	if code != http.StatusOK {
-		return fmt.Errorf("StatusCodes not supported: %d - %s", code, http.StatusText(code))
-	}
-
-	cMimeType := C.CString(header.Get(HeaderContentType))
-	C.webkit_uri_scheme_request_finish(req, stream, C.gint64(streamLength), cMimeType)
-	C.free(unsafe.Pointer(cMimeType))
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/pkg/buildassets/build/README.md","mode":420,"size":1591,"sha256":"00bb6384465d643d3e348656f66b95f6f48509bbeedd999ab355ca53695fb48f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1591}
-# Build Directory
-
-The build directory is used to house all the build files and assets for your application. 
-
-The structure is:
-
-* bin - Output directory
-* darwin - macOS specific files
-* windows - Windows specific files
-
-## Mac
-
-The `darwin` directory holds files specific to Mac builds.
-These may be customised and used as part of the build. To return these files to the default state, simply delete them
-and
-build with `wails build`.
-
-The directory contains the following files:
-
-- `Info.plist` - the main plist file used for Mac builds. It is used when building using `wails build`.
-- `Info.dev.plist` - same as the main plist file but used when building using `wails dev`.
-
-## Windows
-
-The `windows` directory contains the manifest and rc files used when building with `wails build`.
-These may be customised for your application. To return these files to the default state, simply delete them and
-build with `wails build`.
-
-- `icon.ico` - The icon used for the application. This is used when building using `wails build`. If you wish to
-  use a different icon, simply replace this file with your own. If it is missing, a new `icon.ico` file
-  will be created using the `appicon.png` file in the build directory.
-- `installer/*` - The files used to create the Windows installer. These are used when building using `wails build`.
-- `info.json` - Application details used for Windows builds. The data here will be used by the Windows installer,
-  as well as the application itself (right click the exe -> properties -> details)
-- `wails.exe.manifest` - The main application manifest file.
 @@END

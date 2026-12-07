@@ -74997,6 +74997,73 @@ services:
               memory: 4G
 
 @@END
+@@PORTABLE {"path":"examples/sdku/application-packages/cspa-impexp/1.0.0/application.yml","mode":420,"size":383,"sha256":"0c934858db6ac44e3e53723733c1b5d83cc0c328486d82b55c79fdba23c84593","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":383}
+{
+  "apiVersion": "platform.installer/application-package/v1alpha1",
+  "kind": "ApplicationPackage",
+  "name": "cspa-impexp",
+  "version": "1.0.0",
+  "files": [
+    "roles/application_cspa-impexp/defaults/main.yml",
+    "roles/application_cspa-impexp/templates/compose.yml.j2"
+  ],
+  "render": {
+    "compose_template": "roles/application_cspa-impexp/templates/compose.yml.j2"
+  }
+}
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/cspa-impexp/1.0.0/roles/application_cspa-impexp/defaults/main.yml","mode":420,"size":652,"sha256":"d2ffa951caf403c456fe66be0ce591ffaaa2cc53e56c25c203074364b09f1048","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":652}
+platform_application_definition:
+    name: cspa-impexp
+    version: 1.0.0
+    defaults:
+        # Replace the example image, argv, ports and readiness path before installation.
+        image: example.invalid/cspa-impexp:placeholder
+        command: [/app/impexp]
+        restart: unless-stopped
+        ports:
+            port-1: {container: 8080, published: 18080}
+        parameters:
+            IMPEXP_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
+            IMPEXP_READY_PATH: /ready
+        readiness: {mode: healthcheck, retries: 30, delay: 2}
+
+@@END
+@@PORTABLE {"path":"examples/sdku/application-packages/cspa-impexp/1.0.0/roles/application_cspa-impexp/templates/compose.yml.j2","mode":420,"size":1371,"sha256":"f17f121c2f11ad7afa3b9de88d49691b6f94ed87d49d7de353d032100a2f7a6d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1371}
+services:
+  {{ application_instance_id }}:
+    extends:
+      file: {{ application_runtime.base_compose_path | to_json }}
+      service: {{ application_runtime.base_service | to_json }}
+    image: {{ application_runtime.image | to_json }}
+    container_name: {{ application_runtime.container_name | to_json }}
+    entrypoint: {{ application_effective.command | to_json }}
+    command: []
+    restart: {{ application_effective.restart | to_json }}
+    environment: {{ application_environment | to_json }}
+    labels:
+      platform.installer.project: {{ application_project_id | to_json }}
+      platform.installer.library: {{ library_runtime.library_id | to_json }}
+      platform.installer.instance: {{ application_instance_id | to_json }}
+      platform.installer.host: {{ library_runtime.host_id | to_json }}
+      platform.installer.config-digest: {{ application_config_digest | to_json }}
+    ports:
+      - "127.0.0.1:{{ application_effective.ports['port-1'].published }}:{{ application_effective.ports['port-1'].container }}"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - --output
+        - /dev/null
+        - {{ ('http://127.0.0.1:' ~ application_effective.ports['port-1'].container ~ application_effective.parameters.IMPEXP_READY_PATH) | to_json }}
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+@@END
 @@PORTABLE {"path":"examples/sdku/application-packages/data-manager/1.0.0/application.yml","mode":420,"size":923,"sha256":"cde4736c89edee4926f27308664cd24e88d30a3b6ef14cac5008eb420d4321ff","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":923}
 {
   "apiVersion": "platform.installer/application-package/v1alpha3",
@@ -83214,7 +83281,7 @@ platform_application_libraries:
   sdku-main: {}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5771,"sha256":"6c7143f778fcaf558bb25f71eb5f98bc964922439336ce7a6c99dc5e92265b47","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5771}
+@@PORTABLE {"path":"examples/sdku/import-catalog.json","mode":420,"size":5974,"sha256":"e88799bec8c664b40867bbc90e2984a24d94ad864afa046c71c892dcfdb96402","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5974}
 [
   {
     "digest": "sha256:63a4a72c9efb74e36be186f6c55c74e791f6ae9b45f5a77a273dc7ba5a2892a3",
@@ -83229,6 +83296,13 @@ platform_application_libraries:
     "name": "alarm-view-service",
     "sourceDirectory": ".",
     "version": "1.0.0"
+  },
+  {
+    "kind": "application",
+    "name": "cspa-impexp",
+    "version": "1.0.0",
+    "sourceDirectory": ".",
+    "digest": "sha256:8d6b6373aac3789eb286724214216b6476af728a75cd78bc2aaf627906820d27"
   },
   {
     "digest": "sha256:0c882f7348ffd07d27061ba8afca66b6f6c49f45202740e3df151aec8f5188bd",
@@ -83403,7 +83477,7 @@ platform_application_libraries:
     "name": "cspa",
     "version": "1.0.0",
     "sourceDirectory": ".",
-    "digest": "sha256:7ac7dc0ec59fb39b48c398eca38eba2d6a6206bbf2ad5cb006ffea2f1ed850fc"
+    "digest": "sha256:27d7e54fdc3fd9ec129613651e2bf4b614b07b9591826b96b81848bd40badd1a"
   },
   {
     "digest": "sha256:444c3e81e98b44c3ca8502887edce9c30a9bcf1096c45d0ac418dad87445c08a",
@@ -83776,6 +83850,9 @@ name;properties
 {{ {"realm_roles":[], "client_roles": client_roles} | to_json }}
 
 @@END
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/impexp/demo_cspa_meta.xlsx","mode":420,"size":3891,"sha256":"c63ca5cc9df1ea3a7221b2dbd28d13e52f937d34042e529f9651d92f432c630b","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":5188}
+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
+@@END
 @@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/assets/scripts/import-cspa-demo.sh","mode":420,"size":2672,"sha256":"233ea1eeee0bb11d41d898255e7712ba8aae5d05abaae953fd6e6d21d43ad19d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2672}
 #!/bin/sh
 set -eu
@@ -83919,7 +83996,7 @@ set -eu
 exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh "$@"
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":3872,"sha256":"5d9ce60575718bbacc1f84a9cfe5a82d8037a83d8e3e1e93d4534791da655cac","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3872}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/library.yml","mode":420,"size":4221,"sha256":"ab73c5483006d61b5b4245ef5f0dde0891dd492dcda5dda1c31b5161453a210f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4221}
 {
   "apiVersion": "platform.installer/application-package/v1alpha7",
   "files": [
@@ -83930,7 +84007,8 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
     "assets/group-roles/cspa-engineer.json.j2",
     "assets/scripts/import-cspa-demo.sh",
     "assets/scripts/import-cspa-impexp.sh",
-    "assets/cspa-demo/"
+    "assets/cspa-demo/",
+    "assets/impexp/"
   ],
   "kind": "LibraryPackage",
   "name": "cspa",
@@ -83943,7 +84021,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
   "user_scenarios": {
     "demo_project": {
       "title": "Демонстрационный проект ЦСПА",
-      "description": "Импортирует CSV с диагностикой размещённых контейнеров и маршрутами в main-топик.",
+      "description": "Загружает диагностику контейнеров через evo-scheduler и книгу ЦСПА через cspa-impexp.",
       "setting": "demo_project_enabled",
       "actions": [
         {
@@ -83966,6 +84044,16 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
             {
               "valueFrom": "library_placements"
             }
+          ]
+        },
+        {
+          "kind": "library_script",
+          "id": "import-cspa-impexp",
+          "slot_ref": "cspa-impexp",
+          "source": "assets/scripts/import-cspa-impexp.sh",
+          "assets_directory": "assets/impexp/",
+          "argv": [
+            { "valueFrom": "parameter", "name": "IMPEXP_URL" }
           ]
         }
       ]
@@ -84072,7 +84160,7 @@ exec /bin/sh ./application-packages/keycloak/1.0.0/assets/scripts/integration.sh
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/roles/library_cspa/defaults/main.yml","mode":420,"size":18169,"sha256":"91ad604c4939eb80ce76e381f8edba11a0c5741a68374ca373bfd20a5adc9c42","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18169}
+@@PORTABLE {"path":"examples/sdku/library-packages/cspa/1.0.0/roles/library_cspa/defaults/main.yml","mode":420,"size":18300,"sha256":"ced906b699e92225a2602c07d80dc2ddf8b89000778f20e2875f21f03e70ef01","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18300}
 platform_library_definition:
     name: cspa
     version: 1.0.0
@@ -84405,6 +84493,10 @@ platform_library_definition:
                 credential: java_keystore_password
                 kind: pki_credential
     slots:
+        cspa-impexp:
+            applicationRef: cspa-impexp@1.0.0
+            required: false
+            inherit_defaults: false
         alarm-service:
             applicationRef: alarm-service@1.0.0
             required: false
@@ -85730,7 +85822,7 @@ try {
 Write-Output "Записан $dst. Объектов: $($emitted.Count), строк: $($paths.Count)."
 
 @@END
-@@PORTABLE {"path":"examples/sdku/validate_packages.py","mode":420,"size":8806,"sha256":"64ff18b31275c632fe7361972e48c996a0a1788d213c429050dd130f170e2b12","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8806}
+@@PORTABLE {"path":"examples/sdku/validate_packages.py","mode":420,"size":8839,"sha256":"cc160f1a75b998026c561226e39f9e9158c03b74c555d4acdc31e6c762dac01b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8839}
 import sys, json, pathlib, yaml
 from ansible.parsing.dataloader import DataLoader
 from ansible.template import Templar
@@ -85772,8 +85864,7 @@ base = str(package_root/'library-packages/sdku/1.0.0'/library['render']['base_co
 # Compose-only fixture uses the resolved common ENV; provider group preparation
 # is exercised by standalone integration tests rather than recursive raw defaults.
 compose_common = dict(common, parameters={})
-fixture_applications = {name: {}
-                        for kind, name in packages if kind == 'application'}
+fixture_applications = {name: {} for name in library['definition']['slots']}
 fixture_desired = {'applicationLibraryDeployments': {'sdku-main': {'applications': fixture_applications}},
                    'endpointGroups': {'apps': {'address': {'domain': 'example.invalid'}}}}
 rendered = []
@@ -85782,9 +85873,9 @@ jobs = [dict(application={'definition': {'defaults': {'ports': p['definition']['
              libraryId='sdku-main', slotId=n, hostId='example-host',
              slot={'overrides': {}}, instance={'overrides': {}}, hostOverride={},
              deployment={'bindings': {'sso': {'providedConnectionRef': {'libraryId': 'szi', 'name': 'sso'}}}})
-        for (kind, n), p in packages.items() if kind == 'application']
+        for (kind, n), p in packages.items() if kind == 'application' and n in fixture_applications]
 for (kind,name), package in packages.items():
-    if kind != 'application': continue
+    if kind != 'application' or name not in fixture_applications: continue
     settings = dict(package['definition']['defaults'])
     settings['endpoint'] = dict(settings.get('endpoint', {}), endpoint_group='apps')
     params = settings.get('parameters', {})
@@ -105403,503 +105494,6 @@ export function ApplicationTopicBindings({
       })}
     </section>
   );
-}
-
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationValueFields.tsx","mode":420,"size":15286,"sha256":"313c103e135e7313d3fccf98d1326c692c853ceccb68fad958ce6afb4df16f4c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15286}
-import { useRef, useState } from "react";
-import { objectValue } from "./application-draft";
-
-type Obj = Record<string, unknown>;
-// Small authored key/value control for concrete parameter/environment sections.
-// It edits JSON-shaped data; it never evaluates schema rules or Ansible values.
-export function ApplicationValueFields({
-  label,
-  value,
-  defaults,
-  disabled,
-  onSave,
-  onDirtyChange,
-  excludeKeys = [],
-  hiddenKeys = [],
-  defaultLabel = "Из пакета · без вычисления Ansible",
-  compact = false,
-  addControl,
-  resolvedValues = {},
-}: {
-  label: string;
-  value: Obj;
-  defaults: Obj;
-  disabled: boolean;
-  onSave: (value: Obj) => Promise<boolean>;
-  onDirtyChange: (dirty: boolean) => void;
-  excludeKeys?: string[];
-  hiddenKeys?: string[];
-  defaultLabel?: string;
-  compact?: boolean;
-  addControl?: { adding: boolean; setAdding: (adding: boolean) => void };
-  resolvedValues?: Obj;
-}) {
-  const dirtyFields = useRef(new Set<string>());
-  const mark = (key: string, dirty: boolean) => {
-    if (dirty) dirtyFields.current.add(key);
-    else dirtyFields.current.delete(key);
-    onDirtyChange(dirtyFields.current.size > 0);
-  };
-  const [name, setName] = useState("");
-  const [localAdding, setLocalAdding] = useState(false);
-  const adding = addControl?.adding ?? localAdding;
-  const setAdding = addControl?.setAdding ?? setLocalAdding;
-  const keys = Object.keys({ ...defaults, ...value, ...resolvedValues }).filter(
-    (key) => !hiddenKeys.includes(key),
-  );
-  return (
-    <section className={compact ? "application-compact-values" : undefined}>
-      <h3>{label}</h3>
-      {compact && keys.length > 0 && (
-        <div className="application-value-heading" aria-hidden="true">
-          <div>
-            <span>Имя</span>
-            <span>Значение</span>
-          </div>
-          <span>Действия</span>
-        </div>
-      )}
-      {keys.map((key) => {
-        const inherited = defaults[key],
-          authored = value[key];
-        const current = authored ?? inherited;
-        const reset = () => {
-          const next = { ...value };
-          delete next[key];
-          return onSave(next);
-        };
-        if (current && typeof current === "object" && !Array.isArray(current))
-          return (
-            <fieldset key={key}>
-              <legend>{key}</legend>
-              <ApplicationValueFields
-                label={key}
-                compact={compact}
-                value={objectValue(authored)}
-                defaults={objectValue(inherited)}
-                defaultLabel={defaultLabel}
-                disabled={disabled}
-                onSave={(next) => onSave({ ...value, [key]: next })}
-                onDirtyChange={(dirty) => mark(key, dirty)}
-              />
-              <button
-                className="outline"
-                disabled={disabled || !Object.hasOwn(value, key)}
-                onClick={() => void reset()}
-              >
-                Сбросить {key}
-              </button>
-            </fieldset>
-          );
-        if (Array.isArray(current))
-          return (
-            <div key={key}>
-              <strong>{key}</strong>
-              <ApplicationArrayFields
-                label={key}
-                compact={compact}
-                value={current}
-                disabled={disabled}
-                onDirtyChange={(dirty) => mark(key, dirty)}
-                onSave={(rows) => onSave({ ...value, [key]: rows })}
-              />
-              <button
-                className="outline"
-                disabled={disabled || !Object.hasOwn(value, key)}
-                onClick={() => void reset()}
-              >
-                Сбросить {key}
-              </button>
-            </div>
-          );
-        return (
-          <ScalarValue
-            compact={compact}
-            key={key + JSON.stringify(current)}
-            label={key}
-            value={current}
-            resolvedValue={resolvedValues[key]}
-            defaultValue={inherited}
-            inferType={inherited === undefined && current === ""}
-            explicit={Object.hasOwn(value, key)}
-            defaultLabel={defaultLabel}
-            disabled={disabled}
-            onDirtyChange={(dirty) => mark(key, dirty)}
-            onSave={(next) => onSave({ ...value, [key]: next })}
-            onReset={reset}
-          />
-        );
-      })}
-      {!adding ? (
-        !addControl && (
-          <button
-            className="outline"
-            disabled={disabled}
-            onClick={() => setAdding(true)}
-          >
-            Добавить параметр · {label}
-          </button>
-        )
-      ) : (
-        <form
-          className="application-add-parameter"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (
-              !name ||
-              keys.includes(name) ||
-              excludeKeys.includes(name) ||
-              hiddenKeys.includes(name)
-            )
-              return;
-            void onSave({ ...value, [name]: "" }).then((ok) => {
-              if (ok) {
-                setName("");
-                setAdding(false);
-                mark("__add", false);
-              }
-            });
-          }}
-        >
-          <label>
-            Имя параметра
-            <input
-              value={name}
-              disabled={disabled}
-              autoFocus
-              onChange={(e) => {
-                setName(e.target.value);
-                mark("__add", true);
-              }}
-            />
-          </label>
-          <button
-            disabled={
-              disabled ||
-              !name ||
-              keys.includes(name) ||
-              excludeKeys.includes(name) ||
-              hiddenKeys.includes(name)
-            }
-          >
-            Добавить
-          </button>
-          <button
-            type="button"
-            className="outline"
-            disabled={disabled}
-            onClick={() => {
-              setName("");
-              setAdding(false);
-              mark("__add", false);
-            }}
-          >
-            Отмена
-          </button>
-          <small>Значение задаётся в строке параметра после добавления.</small>
-        </form>
-      )}
-    </section>
-  );
-}
-
-export function ApplicationArrayFields({
-  label,
-  value,
-  disabled,
-  onSave,
-  onDirtyChange,
-  compact = false,
-}: {
-  label: string;
-  value: unknown[];
-  disabled: boolean;
-  onSave: (value: unknown[]) => Promise<boolean>;
-  onDirtyChange: (dirty: boolean) => void;
-  compact?: boolean;
-}) {
-  const dirtyRows = useRef(new Set<number>());
-  const mark = (index: number, dirty: boolean) => {
-    if (dirty) dirtyRows.current.add(index);
-    else dirtyRows.current.delete(index);
-    onDirtyChange(dirtyRows.current.size > 0);
-  };
-  return (
-    <section>
-      <p>Изменение заменяет список {label} целиком.</p>
-      {value.map((row, index) => (
-        <fieldset key={index}>
-          <legend>
-            {label} · {index + 1}
-          </legend>
-          {row && typeof row === "object" && !Array.isArray(row) ? (
-            <ApplicationValueFields
-              label={label}
-              compact={compact}
-              value={objectValue(row)}
-              defaults={{}}
-              disabled={disabled}
-              onDirtyChange={(dirty) => mark(index, dirty)}
-              onSave={(next) =>
-                onSave(value.map((v, i) => (i === index ? next : v)))
-              }
-            />
-          ) : Array.isArray(row) ? (
-            <ApplicationArrayFields
-              label={label}
-              compact={compact}
-              value={row}
-              disabled={disabled}
-              onDirtyChange={(dirty) => mark(index, dirty)}
-              onSave={(next) =>
-                onSave(value.map((v, i) => (i === index ? next : v)))
-              }
-            />
-          ) : (
-            <ScalarValue
-              label={label}
-              compact={compact}
-              value={row}
-              explicit={true}
-              disabled={disabled}
-              onDirtyChange={(dirty) => mark(index, dirty)}
-              onSave={(next) =>
-                onSave(value.map((v, i) => (i === index ? next : v)))
-              }
-              onReset={() => onSave(value.filter((_, i) => i !== index))}
-            />
-          )}
-          <button
-            className="outline"
-            disabled={disabled}
-            onClick={() => void onSave(value.filter((_, i) => i !== index))}
-          >
-            Убрать элемент
-          </button>
-        </fieldset>
-      ))}
-      <button
-        className="outline"
-        disabled={disabled}
-        onClick={() => void onSave([...value, ""])}
-      >
-        Добавить строку
-      </button>
-      <button
-        className="outline"
-        disabled={disabled}
-        onClick={() => void onSave([...value, {}])}
-      >
-        Добавить объект
-      </button>
-    </section>
-  );
-}
-function ScalarValue({
-  label,
-  value,
-  explicit,
-  disabled,
-  onSave,
-  onReset,
-  onDirtyChange,
-  inferType = false,
-  defaultLabel = "Из пакета · без вычисления Ansible",
-  compact = false,
-  resolvedValue,
-  defaultValue,
-}: {
-  label: string;
-  value: unknown;
-  explicit: boolean;
-  disabled: boolean;
-  onSave: (value: unknown) => Promise<boolean>;
-  onReset: () => Promise<boolean>;
-  onDirtyChange: (dirty: boolean) => void;
-  inferType?: boolean;
-  defaultLabel?: string;
-  compact?: boolean;
-  resolvedValue?: unknown;
-  defaultValue?: unknown;
-}) {
-  const [text, setText] = useState(String(value ?? ""));
-  const [dirty, setDirty] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const showResolved =
-    compact &&
-    !focused &&
-    !dirty &&
-    ["string", "number", "boolean"].includes(typeof resolvedValue);
-  const [manualType, setManualType] = useState("auto");
-  const inferred = inferParameterValue(text);
-  const originalType = typeof value;
-  const type = compact
-    ? typeof inferred
-    : manualType !== "auto"
-      ? manualType
-      : inferType
-        ? typeof inferred
-        : originalType;
-  const parsed =
-    type === "number"
-      ? Number(text)
-      : type === "boolean"
-        ? text === "true"
-        : text;
-  const valid =
-    type === "number"
-      ? text.trim() !== "" && Number.isFinite(Number(text))
-      : type === "boolean"
-        ? ["true", "false"].includes(text)
-        : true;
-  const typeLabel =
-    type === "number" ? "Число" : type === "boolean" ? "Логическое" : "Строка";
-  const saveValue = () =>
-    void onSave(parsed).then((ok) => {
-      if (ok) {
-        setDirty(false);
-        onDirtyChange(false);
-      }
-    });
-  const resetValue = () =>
-    void onReset().then((ok) => {
-      if (ok) {
-        setDirty(false);
-        onDirtyChange(false);
-      }
-    });
-  if (compact)
-    return (
-      <div className="application-value-row">
-        <label
-          className="application-value-key"
-          title={`${label}${defaultValue === undefined ? "" : ` · Default: ${String(defaultValue)}`}`}
-        >
-          <span>{label}</span>
-          <input
-            aria-label={label}
-            value={showResolved ? String(resolvedValue) : text}
-            disabled={disabled}
-            title={`${showResolved ? "Текущий расчёт Core · " : ""}Тип ввода: ${typeLabel} · автоматически · ${explicit ? "Явное значение" : defaultLabel}${defaultValue === undefined ? "" : ` · Default: ${String(defaultValue)}`}`}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onChange={(event) => {
-              setText(event.target.value);
-              setDirty(true);
-              onDirtyChange(true);
-            }}
-          />
-        </label>
-        <button disabled={disabled || !dirty || !valid} onClick={saveValue}>
-          В черновик
-        </button>
-        <button
-          className="outline"
-          disabled={disabled || !explicit}
-          onClick={resetValue}
-        >
-          Сбросить к default
-        </button>
-      </div>
-    );
-  return (
-    <div className="application-field">
-      <label>
-        {label}
-        <input
-          value={text}
-          disabled={disabled}
-          onChange={(e) => {
-            setText(e.target.value);
-            setDirty(true);
-            onDirtyChange(true);
-          }}
-        />
-      </label>
-      <small>
-        Тип: {typeLabel}
-        {manualType === "auto" ? " · автоматически" : " · задан вручную"}
-      </small>
-      <details className="application-parameter-type">
-        <summary>Дополнительно</summary>
-        <label>
-          Тип · {label}
-          <select
-            value={manualType}
-            disabled={disabled}
-            onChange={(e) => {
-              setManualType(e.target.value);
-              setDirty(true);
-              onDirtyChange(true);
-            }}
-          >
-            <option value="auto">Автоматически</option>
-            <option value="string">Строка</option>
-            <option value="number">Число</option>
-            <option value="boolean">Логическое</option>
-          </select>
-        </label>
-        <div className="row">
-          {[
-            { title: "Создать объект", value: {} },
-            { title: "Создать список", value: [] },
-          ].map((choice) => (
-            <button
-              key={choice.title}
-              className="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (
-                  text &&
-                  !window.confirm("Заменить текущее значение структурой?")
-                )
-                  return;
-                void onSave(choice.value).then((ok) => {
-                  if (ok) onDirtyChange(false);
-                });
-              }}
-            >
-              {choice.title}
-            </button>
-          ))}
-        </div>
-      </details>
-      {!valid && (
-        <small role="alert">Значение не соответствует типу {typeLabel}.</small>
-      )}
-      <small>{explicit ? "Явное значение" : defaultLabel}</small>
-      <div className="row">
-        <button disabled={disabled || !dirty || !valid} onClick={saveValue}>
-          В черновик
-        </button>
-        <button
-          className="outline"
-          disabled={disabled || !explicit}
-          onClick={resetValue}
-        >
-          Сбросить к default
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// UI input conversion only; package validation and Ansible resolution stay in Core.
-export function inferParameterValue(text: string): string | number | boolean {
-  if (text === "true" || text === "false") return text === "true";
-  if (
-    /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text) &&
-    Number.isFinite(Number(text)) &&
-    Math.abs(Number(text)) <= Number.MAX_SAFE_INTEGER
-  )
-    return Number(text);
-  return text;
 }
 
 @@END

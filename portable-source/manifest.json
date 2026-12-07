@@ -1,36 +1,36 @@
 {
   "format": "platform-installer-portable-source-v3",
   "maxPartBytes": 5000000,
-  "sourceRevision": "1867ec7ebf356e384dff0728ec95e08d0d6a7256",
-  "files": 6677,
-  "sourceBytes": 75056998,
-  "textFiles": 6587,
-  "binaryFiles": 90,
+  "sourceRevision": "3490df32963861299c1f6142b9fb6b8eff104cd8",
+  "files": 6681,
+  "sourceBytes": 75086276,
+  "textFiles": 6590,
+  "binaryFiles": 91,
   "parts": [
     {
       "name": "source-0001.txt",
-      "bytes": 4888807,
-      "sha256": "a32ebb7aaaea902f4cd8ec7ed9214ccbf92dda5ef1b7f5b12d50660836c79638"
+      "bytes": 4882746,
+      "sha256": "304b2000e176f9b61187a4924fea14420179322c8c6280ee586f01e5892b99fc"
     },
     {
       "name": "source-0002.txt",
-      "bytes": 4930119,
-      "sha256": "b3fb605f3878bf8a065fcf5271ff76280e15cc564edbda323ecd97a481d7a80a"
+      "bytes": 4919662,
+      "sha256": "47debe5ca7ddae85c94c24ebad8de9e2e38b0f51a51e23df452f9164d24aba13"
     },
     {
       "name": "source-0003.txt",
-      "bytes": 4961034,
-      "sha256": "c58436d89ff8b9dbf40b65d9db931cbad1ba302097b7634f7a252cc94ac69757"
+      "bytes": 4964062,
+      "sha256": "27bb59e70215c454c4024c2ec5e0729ff01969b83abb0d1dd122f9750b149082"
     },
     {
       "name": "source-0004.txt",
-      "bytes": 4912183,
-      "sha256": "e0ca2c87d1e30e701d30fcd59a264fecd54607962f154c993b74550c20986212"
+      "bytes": 4945811,
+      "sha256": "2e3dbc6a7026d0d6e31413f9585a3a77e4d0134fdabbc724deae59ee4933c229"
     },
     {
       "name": "source-0005.txt",
-      "bytes": 4952828,
-      "sha256": "c754abbcd583cb8e1c2fc9106103db91703d8ce15b9f0891e44d334d531624bd"
+      "bytes": 4964424,
+      "sha256": "a3434b8510b50ea238be0f4258b3a03807e33ab02b11a36c212760d30a639e81"
     },
     {
       "name": "source-0006.txt",
