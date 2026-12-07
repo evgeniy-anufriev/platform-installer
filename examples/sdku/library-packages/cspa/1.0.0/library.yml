@@ -8,7 +8,8 @@
     "assets/group-roles/cspa-engineer.json.j2",
     "assets/scripts/import-cspa-demo.sh",
     "assets/scripts/import-cspa-impexp.sh",
-    "assets/cspa-demo/"
+    "assets/cspa-demo/",
+    "assets/impexp/"
   ],
   "kind": "LibraryPackage",
   "name": "cspa",
@@ -21,7 +22,7 @@
   "user_scenarios": {
     "demo_project": {
       "title": "Демонстрационный проект ЦСПА",
-      "description": "Импортирует CSV с диагностикой размещённых контейнеров и маршрутами в main-топик.",
+      "description": "Загружает диагностику контейнеров через evo-scheduler и книгу ЦСПА через cspa-impexp.",
       "setting": "demo_project_enabled",
       "actions": [
         {
@@ -44,6 +45,16 @@
             {
               "valueFrom": "library_placements"
             }
+          ]
+        },
+        {
+          "kind": "library_script",
+          "id": "import-cspa-impexp",
+          "slot_ref": "cspa-impexp",
+          "source": "assets/scripts/import-cspa-impexp.sh",
+          "assets_directory": "assets/impexp/",
+          "argv": [
+            { "valueFrom": "parameter", "name": "IMPEXP_URL" }
           ]
         }
       ]

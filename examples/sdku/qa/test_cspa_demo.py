@@ -157,7 +157,7 @@ class CspaDemo(unittest.TestCase):
                               cwd=self.root, capture_output=True, text=True, timeout=10)
 
     def test_impexp_sends_same_workbook_twice_in_order(self):
-        workbook = (APP / "assets/demo/demo_sdku.xlsx").read_bytes()
+        workbook = (LIB / "assets/impexp/demo_cspa_meta.xlsx").read_bytes()
         (self.source / "demo_cspa_meta.xlsx").write_bytes(workbook)
         result = self.invoke_impexp([201, 204])
         self.assertEqual(result.returncode, 0, result.stderr)

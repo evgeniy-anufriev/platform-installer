@@ -45,8 +45,13 @@ class ApplicationLibrariesTest(unittest.TestCase):
         def select(applications):
             return APP.resolve_user_scenarios(lib, deployment, applications, package, "test")
         self.assertEqual(select({})[2][0]["code"], "APPLICATION_SCENARIO_SCRIPT_TARGET_INVALID")
-        selected, _, findings = select({"scheduler-main": app})
+        impexp = package("cspa-impexp@1.0.0", "application")
+        selected, _, findings = select({"scheduler-main": app, "cspa-impexp": impexp})
         self.assertEqual(findings, [])
+        impexp_script = selected["cspa-impexp"]["import-cspa-impexp"]
+        self.assertEqual((impexp_script["phase"], impexp_script["execution"]), ("after_ready", "once"))
+        self.assertEqual(impexp_script["assets"], ["assets/impexp/demo_cspa_meta.xlsx"])
+        self.assertEqual(impexp_script["argv"], [{"valueFrom": "parameter", "name": "IMPEXP_URL"}])
         script = selected["scheduler-main"][action["id"]]
         instance_id = "scheduler-main-site"
         instance = dict(slotId="scheduler-main", placements={"app2": {}, "app1": {}},
@@ -103,12 +108,18 @@ class ApplicationLibrariesTest(unittest.TestCase):
         desired = load_yaml(os.path.join(root, "configuration/group_vars.yml.example"))["platform_desired_state"]
         deployment = desired["applicationLibraryDeployments"].pop("sdku-main")
         desired["applicationLibraryDeployments"]["site"] = deployment
-        deployment.update(libraryRef="cspa@1.0.0", applications={"alarm-service": {}, "evo-scheduler": {}})
+        deployment.update(libraryRef="cspa@1.0.0", applications={"cspa-impexp": {}, "evo-scheduler": {}})
         for enabled in (True, False):
             deployment["overrides"]["parameters"] = {"demo_project_enabled": enabled}
             result = APP.prepare(root, desired, {h: {"site": {}} for h in ("host1", "host2")}, APP.CONTRACT,
                                  load_yaml, CONTRACTS)
             self.assertEqual(result["findings"], [])
+            impexp = [j for j in result["jobs"] if j["slotId"] == "cspa-impexp"]
+            self.assertEqual(len(impexp), 2)
+            for job in impexp:
+                self.assertEqual(job["application"]["definition"]["defaults"]["readiness"]["mode"], "healthcheck")
+                self.assertEqual([s["id"] for s in job["application"]["scripts"] if s["phase"] == "after_ready"],
+                                 ["import-cspa-impexp"] if enabled else [])
             scheduler = [j for j in result["jobs"] if j["slotId"] == "evo-scheduler"]
             self.assertEqual(len(scheduler), 2)
             for job in scheduler:

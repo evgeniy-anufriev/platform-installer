@@ -39,8 +39,7 @@ base = str(package_root/'library-packages/sdku/1.0.0'/library['render']['base_co
 # Compose-only fixture uses the resolved common ENV; provider group preparation
 # is exercised by standalone integration tests rather than recursive raw defaults.
 compose_common = dict(common, parameters={})
-fixture_applications = {name: {}
-                        for kind, name in packages if kind == 'application'}
+fixture_applications = {name: {} for name in library['definition']['slots']}
 fixture_desired = {'applicationLibraryDeployments': {'sdku-main': {'applications': fixture_applications}},
                    'endpointGroups': {'apps': {'address': {'domain': 'example.invalid'}}}}
 rendered = []
@@ -49,9 +48,9 @@ jobs = [dict(application={'definition': {'defaults': {'ports': p['definition']['
              libraryId='sdku-main', slotId=n, hostId='example-host',
              slot={'overrides': {}}, instance={'overrides': {}}, hostOverride={},
              deployment={'bindings': {'sso': {'providedConnectionRef': {'libraryId': 'szi', 'name': 'sso'}}}})
-        for (kind, n), p in packages.items() if kind == 'application']
+        for (kind, n), p in packages.items() if kind == 'application' and n in fixture_applications]
 for (kind,name), package in packages.items():
-    if kind != 'application': continue
+    if kind != 'application' or name not in fixture_applications: continue
     settings = dict(package['definition']['defaults'])
     settings['endpoint'] = dict(settings.get('endpoint', {}), endpoint_group='apps')
     params = settings.get('parameters', {})

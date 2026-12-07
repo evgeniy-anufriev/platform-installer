@@ -1,0 +1,13 @@
+{
+  "apiVersion": "platform.installer/application-package/v1alpha1",
+  "kind": "ApplicationPackage",
+  "name": "cspa-impexp",
+  "version": "1.0.0",
+  "files": [
+    "roles/application_cspa-impexp/defaults/main.yml",
+    "roles/application_cspa-impexp/templates/compose.yml.j2"
+  ],
+  "render": {
+    "compose_template": "roles/application_cspa-impexp/templates/compose.yml.j2"
+  }
+}

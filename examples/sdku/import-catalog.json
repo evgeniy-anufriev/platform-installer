@@ -14,6 +14,13 @@
     "version": "1.0.0"
   },
   {
+    "kind": "application",
+    "name": "cspa-impexp",
+    "version": "1.0.0",
+    "sourceDirectory": ".",
+    "digest": "sha256:8d6b6373aac3789eb286724214216b6476af728a75cd78bc2aaf627906820d27"
+  },
+  {
     "digest": "sha256:0c882f7348ffd07d27061ba8afca66b6f6c49f45202740e3df151aec8f5188bd",
     "kind": "application",
     "name": "data-manager",
@@ -186,7 +193,7 @@
     "name": "cspa",
     "version": "1.0.0",
     "sourceDirectory": ".",
-    "digest": "sha256:7ac7dc0ec59fb39b48c398eca38eba2d6a6206bbf2ad5cb006ffea2f1ed850fc"
+    "digest": "sha256:27d7e54fdc3fd9ec129613651e2bf4b614b07b9591826b96b81848bd40badd1a"
   },
   {
     "digest": "sha256:444c3e81e98b44c3ca8502887edce9c30a9bcf1096c45d0ac418dad87445c08a",

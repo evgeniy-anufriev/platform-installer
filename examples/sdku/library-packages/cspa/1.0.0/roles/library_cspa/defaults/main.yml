@@ -330,6 +330,10 @@ platform_library_definition:
                 credential: java_keystore_password
                 kind: pki_credential
     slots:
+        cspa-impexp:
+            applicationRef: cspa-impexp@1.0.0
+            required: false
+            inherit_defaults: false
         alarm-service:
             applicationRef: alarm-service@1.0.0
             required: false

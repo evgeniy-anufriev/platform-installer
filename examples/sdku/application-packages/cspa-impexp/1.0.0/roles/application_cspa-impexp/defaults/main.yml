@@ -1,0 +1,14 @@
+platform_application_definition:
+    name: cspa-impexp
+    version: 1.0.0
+    defaults:
+        # Replace the example image, argv, ports and readiness path before installation.
+        image: example.invalid/cspa-impexp:placeholder
+        command: [/app/impexp]
+        restart: unless-stopped
+        ports:
+            port-1: {container: 8080, published: 18080}
+        parameters:
+            IMPEXP_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
+            IMPEXP_READY_PATH: /ready
+        readiness: {mode: healthcheck, retries: 30, delay: 2}

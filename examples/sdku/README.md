@@ -10,14 +10,14 @@
 
 ## Состав
 
-- `application-packages/<name>/1.0.0/` — 26 независимых пакетов приложений.
+- `application-packages/<name>/1.0.0/` — пакеты приложений, включая пример cspa-impexp для ЦСПА.
 - `library-packages/{sdku,cspa}/1.0.0/` — два рецепта с общими пакетами приложений и необязательными слотами.
 - `import-catalog.json` — kind/name/version и SHA-256 каждого пакета для импорта.
 - `source-inventory.json` — соответствие исходным манифестам, образам и известные
   незаполненные параметры. Image ID — наблюдение источника, не offline image lock.
 - `configuration/` — примеры обычных Ansible group_vars и host_vars.
 
-Исключены cadvisor, gitlab-runner, iperf, pgadmin, portainer, cspa-impexp,
+Исключены cadvisor, gitlab-runner, iperf, pgadmin, portainer,
 hydro-calculation, hydro-history-and-model, hmi-frontend-hydrocyclone.
 Общие HMI-компоненты сохранены, в том числе их прикладные имена ENV с префиксом CSPA.
 `ham-backend` и `hmi-frontend-viewer-noszi` сохранены как отдельные альтернативные
@@ -277,11 +277,10 @@ user_scenarios:
 ## Демоимпорт ЦСПА
 
 Включите «Демонстрационный проект ЦСПА» в общих параметрах экземпляра
-библиотеки и выберите слот scheduler. По этой галочке Core включает
-библиотечный скрипт импорта в список скриптов слота. В фазе `after_ready`
-Installer вызывает его один раз на первом по ID хосте размещения слота.
-Сам скрипт получает URL scheduler, топик и размещения. При переименовании слота укажите новое имя в
-`slot_ref` действия `user_scenarios.demo_project.actions`.
+библиотеки и разместите слоты `evo-scheduler` и `cspa-impexp`. Для каждого
+слота Core выбирает свой скрипт импорта. В фазе `after_ready` Installer
+вызывает его один раз на первом по ID хосте размещения соответствующего слота.
+При переименовании слота обновите `slot_ref` его действия в `user_scenarios.demo_project.actions`.
 
 Исходные CSV положите в [assets/cspa-demo](library-packages/cspa/1.0.0/assets/cspa-demo)
 библиотеки ЦСПА. В комплекте три минимальных словаря. Для рабочего
@@ -330,42 +329,18 @@ CSV пересчитайте digest библиотеки и импортируй
 
 ### Загрузка XLSX в impexp
 
-В проекте с установленным impexp положите рабочую книгу в
-`assets/impexp/demo_cspa_meta.xlsx` пакета библиотеки ЦСПА и добавьте
-`assets/impexp/` в `files` её `library.yml`. Скрипт
-`assets/scripts/import-cspa-impexp.sh` уже включён в пакет.
-В этом примере слот impexp отсутствует. В своей библиотеке добавьте в
-`user_scenarios.demo_project.actions` следующее действие, указав ID своего слота:
+Сценарий уже привязан к слоту `cspa-impexp`. При включённом демо
+и размещении обоих слотов Core назначает отдельный однократный импорт
+для каждого приложения. После статуса `healthy` контейнера impexp
+скрипт отправляет одну книгу в поле `file`: сначала `POST /cspa-config`,
+затем после ответа 2xx — `PUT /tag-value/file`. При выключенном демо запросов нет.
 
-```yaml
-- kind: library_script
-  id: import-cspa-impexp
-  slot_ref: cspa-impexp
-  source: assets/scripts/import-cspa-impexp.sh
-  assets_directory: assets/impexp/
-  argv:
-    - {valueFrom: parameter, name: IMPEXP_URL}
-```
+Перед установкой замените заглушки:
 
-В defaults **пакета приложения impexp** добавьте параметр по образцу
-`METADATA_SCHEDULER_URL` у evo-scheduler. В выражении укажите ключ HTTP-порта
-из `defaults.ports` этого приложения (в примере это `port-1`):
+- В `application-packages/cspa-impexp/1.0.0/roles/application_cspa-impexp/defaults/main.yml` укажите рабочий образ и команду запуска. Проверьте порты (в примере `127.0.0.1:18080 → 8080`) и путь готовности `IMPEXP_READY_PATH` (в примере `/ready`). Проверка внутри контейнера использует `curl` и его внутренний HTTP-порт. Скрипт на хосте использует опубликованный порт своего размещения через `IMPEXP_URL`.
+- Замените тестовую книгу `library-packages/cspa/1.0.0/assets/impexp/demo_cspa_meta.xlsx` книгой, которую принимает ваш impexp. В поставляемом XLSX только лист с пояснением.
 
-```yaml
-platform_application_definition:
-  defaults:
-    parameters:
-      IMPEXP_URL: 'http://127.0.0.1:{{ (application_placements | selectattr("hostId", "equalto", application_job.hostId) | first).ports["port-1"].published }}'
-```
-
-Укажите `https`, если сам опубликованный порт обслуживает TLS. Для HTTPS
-сертификат должен быть доверенным на хосте и действительным для `127.0.0.1`.
-Настройте проверку готовности слота impexp по его healthcheck. При выбранном
-демо Core назначит скрипт на фазу `after_ready` этого слота и доставит
-каталог XLSX на один хост. Скрипт передаёт файл в multipart-поле `file`
-сначала в `POST /cspa-config`, затем при ответе 2xx в `PUT /tag-value/file`.
-Если PUT завершился ошибкой, POST уже принят. Повторный запуск начнётся с POST.
-После добавления рабочей книги и действия пересчитайте digest изменённых пакетов.
+Пересчитайте digest изменённых пакетов, импортируйте их и выберите оба слота в проекте. Повторный запуск импорта начинается с POST, в том числе после ошибки PUT.
 
 ## Перед будущим запуском
 
