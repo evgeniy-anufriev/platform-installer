@@ -32,13 +32,16 @@ class Scheduler(BaseHTTPRequestHandler):
         self.send_header("Allow", self.server.allow)
         self.end_headers()
 
-    def do_POST(self):
-        self.server.events.append(("POST", self.path))
+    def receive_parts(self):
         payload = self.rfile.read(int(self.headers["Content-Length"]))
         envelope = ("Content-Type: " + self.headers["Content-Type"] + "\r\n\r\n").encode()
         for part in BytesParser(policy=policy.default).parsebytes(envelope + payload).iter_parts():
             self.server.parts[part.get_param("name", header="content-disposition")] = (
                 part.get_filename(), part.get_content_type(), part.get_payload(decode=True))
+
+    def do_POST(self):
+        self.server.events.append(("POST", self.path))
+        self.receive_parts()
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"37")
@@ -49,6 +52,17 @@ class Scheduler(BaseHTTPRequestHandler):
         self.end_headers()
         state = self.server.states.pop(0)
         self.wfile.write(json.dumps({"id": 37, "status": state}).encode())
+
+
+class Impexp(Scheduler):
+    def upload(self):
+        self.server.parts.clear()
+        self.receive_parts()
+        self.server.events.append((self.command, self.path, self.server.parts.copy()))
+        self.send_response(self.server.codes.pop(0))
+        self.end_headers()
+
+    do_POST = do_PUT = upload
 
 
 class CspaDemo(unittest.TestCase):
@@ -132,6 +146,38 @@ class CspaDemo(unittest.TestCase):
         result = self.invoke(self.source, self.context())
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("JOB_UNSUCCESSFUL", result.stderr)
+
+    def invoke_impexp(self, codes):
+        self.server.RequestHandlerClass = Impexp
+        self.server.codes = list(codes)
+        self.server.events.clear()
+        url = "http://127.0.0.1:%d" % self.server.server_port
+        return subprocess.run(["sh", LIB / "assets/scripts/import-cspa-impexp.sh", url],
+                              env=dict(os.environ, PLATFORM_SCRIPT_ASSETS=str(self.source)),
+                              cwd=self.root, capture_output=True, text=True, timeout=10)
+
+    def test_impexp_sends_same_workbook_twice_in_order(self):
+        workbook = (APP / "assets/demo/demo_sdku.xlsx").read_bytes()
+        (self.source / "demo_cspa_meta.xlsx").write_bytes(workbook)
+        result = self.invoke_impexp([201, 204])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"changed": True, "status": "ok"})
+        self.assertEqual([(m, p) for m, p, _ in self.server.events],
+                         [("POST", "/cspa-config"), ("PUT", "/tag-value/file")])
+        for _, _, parts in self.server.events:
+            self.assertEqual(set(parts), {"file"})
+            self.assertEqual(parts["file"][0], "demo_cspa_meta.xlsx")
+            self.assertEqual(parts["file"][2], workbook)
+
+    def test_impexp_missing_asset_and_http_errors(self):
+        self.assertNotEqual(self.invoke_impexp([]).returncode, 0)
+        self.assertEqual(self.server.events, [])
+        (self.source / "demo_cspa_meta.xlsx").write_bytes(b"fixture")
+        for codes, paths in [([503], ["/cspa-config"]), ([200, 422], ["/cspa-config", "/tag-value/file"])]:
+            result = self.invoke_impexp(codes)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("HTTP %d" % codes[-1], result.stderr)
+            self.assertEqual([p for _, p, _ in self.server.events], paths)
 
     def test_two_types_update_existing_route_and_append_missing_rows(self):
         (self.source / "types.json").write_text(json.dumps([

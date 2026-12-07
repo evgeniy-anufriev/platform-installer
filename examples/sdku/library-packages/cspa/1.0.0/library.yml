@@ -7,6 +7,7 @@
     "assets/group-roles/cspa-admin.json.j2",
     "assets/group-roles/cspa-engineer.json.j2",
     "assets/scripts/import-cspa-demo.sh",
+    "assets/scripts/import-cspa-impexp.sh",
     "assets/cspa-demo/"
   ],
   "kind": "LibraryPackage",
