@@ -85601,7 +85601,7 @@ public final class StartupMock {
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/tools/ConvertTo-OpcView.ps1","mode":420,"size":10854,"sha256":"57afab51fc704a4fba5624db62ac6fdc9f42bf68cdcc5123043c7cb229323222","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10854}
+@@PORTABLE {"path":"examples/sdku/tools/ConvertTo-OpcView.ps1","mode":420,"size":10875,"sha256":"be5395db0856315ec4d0a5b3cdd85547b443230fdf74e447d7df8c1abd61b0be","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10875}
 #requires -Version 5.1
 <#
 .SYNOPSIS
@@ -85725,7 +85725,7 @@ foreach ($row in $definitions) {
     $headerEnd = $row.Number
 }
 if ($levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
-$map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT='Int32'; INT32='Int32'; TIME='Time' }
+$map = @{ BOOL='Boolean'; BOOLEAN='Boolean'; STRING='String'; DYN_STRING='String'; FLOAT='Double'; DOUBLE='Double'; INT='Int32'; INT32='Int32'; TIME='Time' }
 foreach ($key in $TypeMap.Keys) { $map[$key] = $TypeMap[$key] }
 $types = [Collections.Generic.Dictionary[string,object]]::new()
 $stack = @{}
