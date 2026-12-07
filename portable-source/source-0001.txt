@@ -85342,21 +85342,26 @@ services:
 {% endfor %}
 
 @@END
-@@PORTABLE {"path":"examples/sdku/package-fragments/opc-ua-client/assets/config/connection.yml.j2","mode":420,"size":554,"sha256":"c38204279a488298e5173aa5c62c0681370c0ac140b402579092287a023cdc2d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":554}
+@@PORTABLE {"path":"examples/sdku/package-fragments/opc-ua-client/assets/config/connection.yml.j2","mode":420,"size":644,"sha256":"b6995fe6145a2b4f44ec93cb91fa4247ba77c9a1f8b2a2a134a32296cab18cb6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":644}
 opcua:
   client:
     keep-alive-failures-allowed: 1
     security-policy: None
     token-policy: ANONYMOUS
     config:
+{% set servers = application_runtime_job.settings.parameters.OPCUA_SERVER_PLACEMENTS | mandatory %}
+{% if servers %}
       connections:
         - name: OPCUA_CSPA_IMIT
           hosts:
-{% for server in application_runtime_job.settings.parameters.OPCUA_SERVER_PLACEMENTS | mandatory | sort(attribute='hostId') %}
+{% for server in servers | sort(attribute='hostId') %}
 {% set address = server.address %}
 {% set host = '[' ~ address ~ ']' if ':' in address and not address.startswith('[') else address %}
             - {{ ('opc.tcp://' ~ host ~ ':' ~ server.ports['port-2'].published) | to_json }}
 {% endfor %}
+{% else %}
+      connections: []
+{% endif %}
 
 @@END
 @@PORTABLE {"path":"examples/sdku/qa/evo-manager/src/qa/sdku/StartupMock.java","mode":420,"size":258,"sha256":"a00566a8f5fccbc514cc788e4baf40af1f9f5960ec4a1c5f360b28163138e2cb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":258}
