@@ -1,110 +1,3 @@
-@@PORTABLE {"path":"third_party/wails/internal/app/app_production.go","mode":420,"size":2904,"sha256":"d6c357b3f93447f2e154482c71be84d369684e5b5ed0d1eb4967e111ac2fb390","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2904}
-//go:build production
-
-package app
-
-import (
-	"context"
-
-	"github.com/wailsapp/wails/v2/internal/binding"
-	"github.com/wailsapp/wails/v2/internal/frontend/desktop"
-	"github.com/wailsapp/wails/v2/internal/frontend/dispatcher"
-	"github.com/wailsapp/wails/v2/internal/frontend/runtime"
-	"github.com/wailsapp/wails/v2/internal/logger"
-	"github.com/wailsapp/wails/v2/internal/menumanager"
-	"github.com/wailsapp/wails/v2/pkg/options"
-)
-
-func (a *App) Run() error {
-	err := a.frontend.Run(a.ctx)
-	a.frontend.RunMainLoop()
-	a.frontend.WindowClose()
-	if a.shutdownCallback != nil {
-		a.shutdownCallback(a.ctx)
-	}
-	return err
-}
-
-// CreateApp creates the app!
-func CreateApp(appoptions *options.App) (*App, error) {
-	var err error
-
-	ctx := context.Background()
-
-	// Merge default options
-	options.MergeDefaults(appoptions)
-
-	debug := IsDebug()
-	devtoolsEnabled := IsDevtoolsEnabled()
-	ctx = context.WithValue(ctx, "debug", debug)
-	ctx = context.WithValue(ctx, "devtoolsEnabled", devtoolsEnabled)
-
-	// Set up logger
-	myLogger := logger.New(appoptions.Logger)
-	if IsDebug() {
-		myLogger.SetLogLevel(appoptions.LogLevel)
-	} else {
-		myLogger.SetLogLevel(appoptions.LogLevelProduction)
-	}
-	ctx = context.WithValue(ctx, "logger", myLogger)
-	ctx = context.WithValue(ctx, "obfuscated", IsObfuscated())
-
-	// Preflight Checks
-	err = PreflightChecks(appoptions, myLogger)
-	if err != nil {
-		return nil, err
-	}
-
-	// Create the menu manager
-	menuManager := menumanager.NewManager()
-
-	// Process the application menu
-	if appoptions.Menu != nil {
-		err = menuManager.SetApplicationMenu(appoptions.Menu)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	// Create binding exemptions - Ugly hack. There must be a better way
-	bindingExemptions := []interface{}{
-		appoptions.OnStartup,
-		appoptions.OnShutdown,
-		appoptions.OnDomReady,
-		appoptions.OnBeforeClose,
-	}
-	appBindings := binding.NewBindings(myLogger, appoptions.Bind, bindingExemptions, IsObfuscated(), appoptions.EnumBind)
-	eventHandler := runtime.NewEvents(myLogger)
-	ctx = context.WithValue(ctx, "events", eventHandler)
-	// Attach logger to context
-	if debug {
-		ctx = context.WithValue(ctx, "buildtype", "debug")
-	} else {
-		ctx = context.WithValue(ctx, "buildtype", "production")
-	}
-
-	messageDispatcher := dispatcher.NewDispatcher(ctx, myLogger, appBindings, eventHandler, appoptions.ErrorFormatter, appoptions.DisablePanicRecovery)
-	appFrontend := desktop.NewFrontend(ctx, appoptions, myLogger, appBindings, messageDispatcher)
-	eventHandler.AddFrontend(appFrontend)
-
-	ctx = context.WithValue(ctx, "frontend", appFrontend)
-	result := &App{
-		ctx:              ctx,
-		frontend:         appFrontend,
-		logger:           myLogger,
-		menuManager:      menuManager,
-		startupCallback:  appoptions.OnStartup,
-		shutdownCallback: appoptions.OnShutdown,
-		debug:            debug,
-		devtoolsEnabled:  devtoolsEnabled,
-		options:          appoptions,
-	}
-
-	return result, nil
-
-}
-
-@@END
 @@PORTABLE {"path":"third_party/wails/internal/binding/binding.go","mode":420,"size":10015,"sha256":"2c05c6249e3af1d73e6b90537b6157b11fd42fdb313dfa430411c9e190b14ef4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10015}
 package binding
 
@@ -53880,6 +53773,114 @@ func pipe() (r int, w *os.File, err error) {
 	}
 
 	return p[0], os.NewFile(uintptr(p[1]), "|1"), nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/pkg/assetserver/webview/responsewriter_windows.go","mode":420,"size":2223,"sha256":"595331a04a9fca68295b98c922c326e175703c11d4e64b136a44ff3e01fcb4a0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2223}
+//go:build windows
+// +build windows
+
+package webview
+
+import (
+	"bytes"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+var _ http.ResponseWriter = &responseWriter{}
+
+type responseWriter struct {
+	req *request
+
+	header      http.Header
+	wroteHeader bool
+	code        int
+	body        *bytes.Buffer
+
+	finished bool
+}
+
+func (rw *responseWriter) Header() http.Header {
+	if rw.header == nil {
+		rw.header = http.Header{}
+	}
+	return rw.header
+}
+
+func (rw *responseWriter) Write(buf []byte) (int, error) {
+	if rw.finished {
+		return 0, errResponseFinished
+	}
+
+	rw.WriteHeader(http.StatusOK)
+
+	return rw.body.Write(buf)
+}
+
+func (rw *responseWriter) WriteHeader(code int) {
+	if rw.wroteHeader || rw.finished {
+		return
+	}
+	rw.wroteHeader = true
+
+	if rw.body == nil {
+		rw.body = &bytes.Buffer{}
+	}
+
+	rw.code = code
+}
+
+func (rw *responseWriter) Finish() error {
+	if !rw.wroteHeader {
+		rw.WriteHeader(http.StatusNotImplemented)
+	}
+
+	if rw.finished {
+		return nil
+	}
+	rw.finished = true
+
+	var errs []error
+
+	code := rw.code
+	if code == http.StatusNotModified {
+		// WebView2 has problems when a request returns a 304 status code and the WebView2 is going to hang for other
+		// requests including IPC calls.
+		errs = append(errs, fmt.Errorf("AssetServer returned 304 - StatusNotModified which are going to hang WebView2, changed code to 505 - StatusInternalServerError"))
+		code = http.StatusInternalServerError
+	}
+
+	rw.req.invokeSync(func() {
+		resp := rw.req.response
+
+		hdrs, err := resp.GetHeaders()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("Resp.GetHeaders failed: %s", err))
+		} else {
+			for k, v := range rw.header {
+				if err := hdrs.AppendHeader(k, strings.Join(v, ",")); err != nil {
+					errs = append(errs, fmt.Errorf("Resp.AppendHeader failed: %s", err))
+				}
+			}
+			hdrs.Release()
+		}
+
+		if err := resp.PutStatusCode(code); err != nil {
+			errs = append(errs, fmt.Errorf("Resp.PutStatusCode failed: %s", err))
+		}
+
+		if err := resp.PutByteContent(rw.body.Bytes()); err != nil {
+			errs = append(errs, fmt.Errorf("Resp.PutByteContent failed: %s", err))
+		}
+
+		if err := rw.req.finishResponse(); err != nil {
+			errs = append(errs, fmt.Errorf("Resp.finishResponse failed: %s", err))
+		}
+	})
+
+	return combineErrs(errs)
 }
 
 @@END
