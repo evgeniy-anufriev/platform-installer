@@ -19,6 +19,9 @@ RESOLVER = 'platform.core.resolve_application_libraries'
 FIRST = 'Проверка комплектности пакетов библиотек перед загрузкой значений по умолчанию'
 LAST = 'Сбор рассчитанных записей приложений в порядке размещений'
 LIBRARY_ACTION_PREFIX = 'applications:library:'
+INSTANCE_LOOP = 'Обработка экземпляров приложения с проверкой завершения каждого этапа'
+FINAL_VERIFY = 'Проверка размещений библиотеки приложений перед обработкой следующей библиотеки'
+VERIFY_CONTAINER = 'Проверка владельца и готовности образа приложения'
 LIBRARIES_CLEANUP = 'Удаление временных файлов учётных данных после установки библиотек'
 
 
@@ -43,7 +46,7 @@ def library_events(events, library):
         if kind == 'ACTION_STARTED' and (event_action or '').startswith(LIBRARY_ACTION_PREFIX):
             boundary = event
             break
-        if event_action != 'applications:apply':
+        if event_action not in ('applications:apply', action):
             continue
         if kind == 'ACTION_COMPLETED' or (
                 kind == 'TASK_STARTED' and event.get('task', {}).get('name') == LIBRARIES_CLEANUP):
@@ -79,7 +82,8 @@ def profile(events):
                     call['end'] = call.pop('observedEnd')
                 row = dict(phase=context[0], action=context[1], role=task.get('role', ''),
                            name=task.get('name', ''), start=at, end=None, elapsed=None,
-                           results=0, failed=0, skipped=0)
+                           results=0, failed=0, skipped=0,
+                           deployment=event.get('serviceDeployment') or '', hosts=[])
                 tasks.append(row)
                 active[key] = row
                 if row['role'] == RESOLVER and row['name'] == FIRST:
@@ -93,6 +97,8 @@ def profile(events):
                 row['elapsed'] = max(row['elapsed'] or 0, duration)
                 row['end'] = max(row['end'] or at, at)
                 row['results'] += 1
+                row['hosts'].append((event.get('serviceDeployment') or '', event.get('host') or '—',
+                                     event.get('status') or '—', at, duration))
                 row['failed'] += event.get('status') == 'FAILED'
                 row['skipped'] += event.get('status') == 'SKIPPED'
                 if row['role'] == RESOLVER and row['name'] == LAST and context in resolving:
@@ -108,23 +114,30 @@ def profile(events):
     return actions, resolves, tasks, groups
 
 
-def report_library_gaps(tasks, start, end):
+def task_gaps(tasks, start, end):
     gaps = []
-    edge, previous = start, ('', 'Начало этапа')
+    edge, previous = start, None
     completed = sorted((row for row in tasks if row['end'] is not None), key=lambda row: row['start'])
-    incomplete = sorted(row['start'] for row in tasks if row['end'] is None)
     for row in completed:
         begin, stop = max(start, row['start']), min(end, row['end'])
         if stop < begin:
             continue
-        task = (row['role'], row['name'])
         if begin > edge:
-            gaps.append((edge, begin, previous, task))
+            gaps.append((edge, begin, previous, row))
         if stop >= edge:
-            edge, previous = stop, task
+            edge, previous = stop, row
     if end > edge:
-        gaps.append((edge, end, previous, ('', 'Граница этапа')))
+        gaps.append((edge, end, previous, None))
+    return gaps
 
+
+def report_library_gaps(tasks, start, end):
+    def label(row, boundary):
+        return (row['role'], row['name']) if row else ('', boundary)
+
+    gaps = [(begin, stop, label(before, 'Начало этапа'), label(after, 'Граница этапа'))
+            for begin, stop, before, after in task_gaps(tasks, start, end)]
+    incomplete = sorted(row['start'] for row in tasks if row['end'] is None)
     durations = [stop - begin for begin, stop, _, _ in gaps]
     outside = sum(durations)
     print(f'Интервалы задач с результатом без перекрытий: {max(0, end - start - outside):.2f} сек.')
@@ -251,7 +264,146 @@ def benchmark_journal(directory, size, event_count, status_size, stage_event_cou
     print('Замер на временных данных. Ожидание блокировки, нагрузка Ansible и исходного запуска не измерены.')
 
 
-def report(events, status, cutoff, timing_events, top=None, library=None):
+def application_groups(tasks, library):
+    applications = defaultdict(list)
+    for row in tasks:
+        names = {deployment for deployment, *_ in row['hosts'] if deployment and deployment != library}
+        if row['deployment'] and row['deployment'] != library:
+            names.add(row['deployment'])
+        for name in sorted(names):
+            results = [result for result in row['hosts'] if result[0] == name or
+                       (len(names) == 1 and row['deployment'] == name and not result[0])]
+            # Exact host tags take precedence. An untagged start still gives the
+            # task boundary, but is never used to assign an untagged host result.
+            selected = dict(row, origin=id(row), hosts=results,
+                            end=max((result[3] for result in results), default=None),
+                            elapsed=max((result[4] for result in results), default=None))
+            applications[name].append(selected)
+    return applications
+
+
+def section_rows(tasks):
+    sections = ('Общая подготовка библиотеки', 'Подготовка и запуск размещений',
+                'Итоговый Verify', 'Фаза по журналу не определена')
+    for section in sections:
+        rows = [row for row in tasks if row['section'] == section]
+        if rows:
+            yield section, rows
+
+
+def mark_application_sections(tasks):
+    instances = next((i for i, row in enumerate(tasks) if row['name'] == INSTANCE_LOOP), None)
+    verify = next((i for i, row in enumerate(tasks) if row['name'] == FINAL_VERIFY), None)
+    for i, row in enumerate(tasks):
+        section = 'Фаза по журналу не определена'
+        if verify is not None and i >= verify:
+            if row['name'] in (FINAL_VERIFY, VERIFY_CONTAINER):
+                section = 'Итоговый Verify'
+        elif instances is not None:
+            section = 'Общая подготовка библиотеки' if i < instances else 'Подготовка и запуск размещений'
+        row['section'] = section
+    return instances, verify
+
+
+def application_task_totals(rows):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[(row['section'], row['role'], row['name'])].append(row)
+    ranked = sorted(groups.items(), key=lambda item: -sum(row['elapsed'] or 0 for row in item[1]))
+    for (section, role, name), matches in ranked:
+        durations = [row['elapsed'] for row in matches if row['elapsed'] is not None]
+        seconds = sum(durations)
+        average = f'{seconds / len(durations):.3f}' if durations else '—'
+        hosts = sorted({result[1] for row in matches for result in row['hosts'] if result[1] != '—'})
+        failed = sum(result[2] == 'FAILED' for row in matches for result in row['hosts'])
+        print(f'{seconds:8.2f} | {len(matches):5d} | {len(durations):5d} | {average:>8} | '
+              f'{failed:6d} | {", ".join(hosts) or "—"} | {section} / {role or "—"} / {name}')
+
+
+def application_timeline(rows, start):
+    for row in rows:
+        at = row['start'] - start
+        elapsed = row['elapsed']
+        detail = f'{elapsed:.2f} с' if elapsed is not None else 'результат отсутствует'
+        print(f"+{at:.2f} с | {detail} | {row['role'] or '—'} / {row['name']}")
+        for _, host, status, result_at, duration in row['hosts']:
+            print(f'  {host} | {status} | +{result_at - start:.2f} с | {duration:.2f} с')
+
+
+def report_applications(tasks, library, requested, start, end):
+    instances, verify = mark_application_sections(tasks)
+    applications = application_groups(tasks, library)
+    if not applications:
+        print('В журнале нет меток приложений в событиях задач этой библиотеки.')
+    if requested:
+        # Accept the slot or the full instance ID printed by Installer.
+        name = requested if requested in applications else f'{requested}-{library}'
+        if name not in applications:
+            print(f'Приложение «{requested}» не найдено по меткам. '
+                  f'Найдены: {", ".join(sorted(applications)) or "—"}.', file=sys.stderr)
+            return False
+    if instances is None:
+        print('Граница общей подготовки не найдена. Неразмеченные фазы не определены.')
+    if verify is None:
+        print('Маркер итогового Verify не найден. Проверки в цикле запуска не считаются итоговым Verify.')
+
+    if requested:
+        attributed = {row['origin'] for rows in applications.values() for row in rows}
+        shared = [row for row in tasks if row['section'] == 'Общая подготовка библиотеки'
+                  and id(row) not in attributed]
+        if instances is not None:
+            duration = tasks[instances]['start'] - start
+            print(f'\nОбщая подготовка библиотеки: {duration:.2f} с от начала этапа до цикла экземпляров.')
+            print('Общие задачи выполняются для нескольких приложений. Их время не включено в итог приложения.')
+            application_timeline(shared, start)
+        untagged = sum(id(row) not in attributed for row in tasks
+                       if row['section'] != 'Общая подготовка библиотеки')
+        if untagged:
+            print(f'Задач вне общей подготовки без метки приложения: {untagged}. '
+                  'Их время не приписано выбранному приложению.')
+
+    print('Для каждой задачи берётся наибольшая длительность среди результатов её узлов.')
+    names = [name] if requested else sorted(applications)
+    gaps = task_gaps(tasks, start, end) if requested else []
+    for name in names:
+        rows = applications[name]
+        seconds = sum(row['elapsed'] or 0 for row in rows)
+        first = min(row['start'] for row in rows)
+        last = max(row['end'] if row['end'] is not None else row['start'] for row in rows)
+        print(f'\nБиблиотека: {library} | Приложение: {name}')
+        print(f'Общее время по задачам: {seconds:.2f} с. '
+              f'От первой до последней записи приложения: {max(0, last-first):.2f} с '
+              '(может включать работу других приложений).')
+        print('По задачам:')
+        print('Сумма, с | Вызовы | С результатом | Среднее, с | Ошибки | Узлы | Фаза / роль / задача')
+        application_task_totals(rows)
+        if not requested:
+            continue
+        for section, phase_rows in section_rows(rows):
+            print(f'\n{section} (время от начала этапа библиотеки):')
+            application_timeline(phase_rows, start)
+
+        relevant = {row['origin'] for row in rows} | {id(row) for row in shared}
+        incomplete = sorted(row['start'] for row in tasks if row['end'] is None)
+        print('\nРазрывы рядом с задачами приложения или общей подготовки:')
+        print('Учитываются интервалы всех задач библиотеки, включая соседние приложения.')
+        count, total = 0, 0.0
+        for begin, stop, before, after in gaps:
+            if id(before) not in relevant and id(after) not in relevant:
+                continue
+            count += 1
+            total += stop - begin
+            opened = bisect_left(incomplete, stop) - bisect_left(incomplete, begin)
+            suffix = f' | Начато без результата: {opened}' if opened else ''
+            left = before['name'] if before else 'Начало этапа'
+            right = after['name'] if after else 'Граница этапа'
+            print(f'+{begin-start:.2f} с | {stop-begin:.2f} с | {left} → {right}{suffix}')
+        print(f'Всего разрывов: {count}, {total:.2f} с. '
+              'В них возможна работа Ansible вне зарегистрированных интервалов задач.')
+    return True
+
+
+def report(events, status, cutoff, timing_events, top=None, library=None, application=None):
     actions, resolves, tasks, groups = profile(events)
     print(f"Событий прочитано: {len(events)}. Начатых задач: {len(tasks)}. Задач с результатом: {sum(t['elapsed'] is not None for t in tasks)}")
     print(f"Состояние запуска: {status.get('state', 'неизвестно')}")
@@ -268,11 +420,13 @@ def report(events, status, cutoff, timing_events, top=None, library=None):
             count, context_ns, lock_ns, write_ns = map(int, timing.groups())
             print(f"{event.get('actionId', '')}: записано событий {count}, контекст {context_ns / 1e9:.6f} с, "
                   f"ожидание flock {lock_ns / 1e9:.6f} с, запись события и статуса {write_ns / 1e9:.6f} с.")
-    if library:
-        report_library_gaps(tasks, stage['start'], end)
     unmatched = sum(e.get('eventType') == 'TASK_COMPLETED' for e in events) - sum(t['results'] for t in tasks)
     if unmatched:
         print(f'Предупреждение: результатов задач без события начала: {unmatched}')
+    if library and application:
+        return report_applications(tasks, library, application, stage['start'], end)
+    if library:
+        report_library_gaps(tasks, stage['start'], end)
     print('\nЭтапы/операции (вложенные интервалы не складывать):')
     for row in actions:
         end = row['end'] if row['end'] is not None else cutoff
@@ -292,8 +446,10 @@ def report(events, status, cutoff, timing_events, top=None, library=None):
         print(f'{seconds:10.2f} | {calls:6} | {seconds/calls:12.3f} | {results:16} | {failed:6} | {action} / {role} / {name}')
     if top is not None and top < len(ranked):
         print(f'Показано {top} из {len(ranked)} строк. Итог включает все задачи с результатом.')
+    if library:
+        return report_applications(tasks, library, None, stage['start'], end)
     if top is not None:
-        return
+        return True
     print('\nПоследние начатые задачи без результата (включают include-задачи, это не обязательно зависание):')
     for row in [t for t in tasks if t['elapsed'] is None][-10:]:
         print(f"{datetime.fromtimestamp(row['start'],timezone.utc).isoformat()} | {row['action']} | {row['role']} | {row['name']}")
@@ -302,6 +458,7 @@ def report(events, status, cutoff, timing_events, top=None, library=None):
     print('Сумма задач не равна времени этапа: возможны вложенные задачи, параллельность и промежутки между задачами.')
     print('Незавершённые интервалы ограничены последним событием/статусом, а не текущими часами.')
     print('При обрезанном журнале или пропусках событий профиль неполон. Вывод модулей и значения переменных не печатаются.')
+    return True
 
 
 def main():
@@ -309,10 +466,13 @@ def main():
     parser.add_argument('run', nargs='?', help='ID запуска installer-…; без аргумента — выбор из списка')
     parser.add_argument('--events', help='Путь к events.jsonl, в том числе сохранённой копии журнала')
     parser.add_argument('--library', help='Показать только этап установки и проверки указанной библиотеки')
-    parser.add_argument('--top', metavar='N', type=int, help='Сколько строк задач показать (с --library по умолчанию 10)')
+    parser.add_argument('--application', help='Подробный цикл приложения (ID экземпляра или имя слота); требует --library')
+    parser.add_argument('--top', metavar='N', type=int, help='Лимит общей таблицы задач (с --library по умолчанию 10); группировку приложений не ограничивает')
     parser.add_argument('--benchmark-journal', action='store_true',
                         help='Дополнительно замерить операции журнала на временных файлах рядом с ним')
     args = parser.parse_args()
+    if args.application and not args.library:
+        parser.error('--application требует --library')
     if args.top is not None and args.top < 1:
         parser.error('--top должен быть положительным')
     if args.run and args.events:
@@ -379,7 +539,8 @@ def main():
     if broken:
         print(f'Предупреждение: пропущено неполных/некорректных строк: {broken}')
     top = 10 if args.library and args.top is None else args.top
-    report(events, status, cutoff, timing_events, top=top, library=args.library)
+    if not report(events, status, cutoff, timing_events, top=top, library=args.library, application=args.application):
+        return 2
     if args.benchmark_journal:
         benchmark_journal(path.parent, len(raw), journal_event_count, len(json.dumps(status)), len(events))
     return 0
