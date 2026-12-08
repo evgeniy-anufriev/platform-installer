@@ -85654,7 +85654,7 @@ public final class StartupMock {
 }
 
 @@END
-@@PORTABLE {"path":"examples/sdku/tools/ConvertTo-OpcView.ps1","mode":420,"size":17573,"sha256":"64b0160c7cdd048f302438d1989b3cdb877b6763917d1f1e0b9413171de43847","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17573}
+@@PORTABLE {"path":"examples/sdku/tools/ConvertTo-OpcView.ps1","mode":420,"size":18315,"sha256":"ce668de2909cd849c016afa27076494cabd7358c2e239d339cb9b8d5d3e9f4af","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18315}
 #requires -Version 5.1
 <#
 .SYNOPSIS
@@ -85667,6 +85667,8 @@ public final class StartupMock {
   .\ConvertTo-OpcView.ps1 .\model.xlsx .\view.csv -Prefix 'ak.demo'
 .EXAMPLE
   .\ConvertTo-OpcView.ps1 .\sdku.xlsx .\view.csv -AddressWorkbook .\cspa.xlsx -ObjectMap @{CSPA_NPS1='PUMP_STATION_A'}
+.EXAMPLE
+  .\ConvertTo-OpcView.ps1 .\sdku.xlsx .\view.csv -CspaBindings .\addressAttrs.tsv -Prefix 'ak.demo'
 .DESCRIPTION
   The signal address joins the instance name and relative attribute path with dots.
   -Prefix creates folders above all objects (ak.demo creates ak and then demo).
@@ -85689,7 +85691,10 @@ param(
     [switch]$Force,
     [string]$Prefix = '',
     [string]$AddressWorkbook,
-    [hashtable]$ObjectMap = @{}
+    [hashtable]$ObjectMap = @{},
+    [string]$CspaBindings,
+    [string]$ReferenceView,
+    [string]$CspaConnection = 'OPCUA_CSPA'
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -85786,9 +85791,11 @@ function Read-Workbook($file,[switch]$AddressOnly) {
         $sheets = @{}
         if (!$AddressOnly) {
             $sheets.Objects = @(Sheet-Rows 'objects')
-            $sheets.Definitions = @(Sheet-Rows 'objectTypes')
+            if (!$CspaBindings -or $book.SelectSingleNode("//*[local-name()='sheet' and @name='objectTypes']")) {
+                $sheets.Definitions = @(Sheet-Rows 'objectTypes')
+            }
         }
-        if ($AddressOnly -or (!$AddressWorkbook -and $book.SelectSingleNode("//*[local-name()='sheet' and @name='addressAttrs']"))) {
+        if ($AddressOnly -or (!$CspaBindings -and !$AddressWorkbook -and $book.SelectSingleNode("//*[local-name()='sheet' and @name='addressAttrs']"))) {
             $sheets.Addresses = @(Sheet-Rows 'addressAttrs')
         }
         return $sheets
@@ -85822,7 +85829,7 @@ foreach ($row in $addresses) {
     if (!$mapped.ContainsKey($signal)) { $mapped.Add($signal,[Collections.Generic.List[string]]::new()) }
     if (!$mapped[$signal].Contains($path)) { $mapped[$signal].Add($path) }
 }
-if (!$objects.Count -or !$definitions.Count) { throw 'The objects or objectTypes sheet is empty.' }
+if (!$objects.Count -or (!$definitions.Count -and !($CspaBindings -and $ReferenceView))) { throw 'Need objects and objectTypes, or -CspaBindings with -ReferenceView.' }
 $headers = @{}
 foreach ($key in $objects[0].Cells.Keys) { $headers[$objects[0].Cells[$key]] = $key }
 foreach ($field in 'parent','name','label','type') {
@@ -85841,7 +85848,7 @@ foreach ($row in $definitions) {
     foreach ($key in $c.Keys) { if ($c[$key] -eq 'OPERATION') { $opColumn = $key } }
     $headerEnd = $row.Number
 }
-if ($levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
+if ($definitions.Count -and $levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
 $map = @{
     BOOL = 'Boolean'; BOOLEAN = 'Boolean'
     INT = 'Int32'; INT32 = 'Int32'; LONG = 'Int64'
@@ -85896,7 +85903,7 @@ foreach ($row in $objects | Select-Object -Skip 1) {
     if ($headers.ContainsKey('OPERATION')) { Check-Operation $c[$headers['OPERATION']] "objects:$($row.Number)" }
     $name=$c[$headers['name']]; $type=$c[$headers['type']]
     Check-Name $name "objects:$($row.Number)"
-    if (!$type -or !$types.ContainsKey($type)) { throw "Missing type '$type' for '$name' (objects:$($row.Number))" }
+    if (!$type -or ($definitions.Count -and !$types.ContainsKey($type))) { throw "Missing type '$type' for '$name' (objects:$($row.Number))" }
     $index.Add($name,@{Name=$name; Parent=$c[$headers['parent']]; Label=$c[$headers['label']]; Type=$type})
     $order.Add($name)
 }
@@ -85905,6 +85912,10 @@ foreach ($alias in $ObjectMap.Keys) {
     if (!$index.ContainsKey([string]$ObjectMap[$alias])) {
         throw "Unknown SDKU object '$($ObjectMap[$alias])' in -ObjectMap for '$alias'."
     }
+}
+if ($CspaBindings) {
+    & (Join-Path $PSScriptRoot 'Write-CspaOpcView.ps1') -Bindings $CspaBindings -Target $dst -Reference $ReferenceView -Inventory $index -Types $types -Root $Prefix -Connection $CspaConnection -Aliases $ObjectMap -Replace:$Force
+    return
 }
 
 function Write-Node($parent,$name,$label,$flag,$signal,$directionField,$dataType) {
@@ -86014,6 +86025,210 @@ if ($usedMappings.Count -lt $mapped.Count) {
     $unmatched = @($mapped.Keys | Where-Object { !$usedMappings.Contains($_) } | Sort-Object)
     Write-Warning ("No matching SDKU signal for {0} addressAttrs entries. Check object aliases (-ObjectMap) and attribute names. Examples: {1}" -f $unmatched.Count,(($unmatched | Select-Object -First 5) -join ', '))
 }
+
+@@END
+@@PORTABLE {"path":"examples/sdku/tools/Write-CspaOpcView.ps1","mode":420,"size":11951,"sha256":"4416b1e0cf67867f147b47ba76efc98d982ccb685fb68b01623c85e0501dc21e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11951}
+# Called by ConvertTo-OpcView after reading the SDKU objects and objectTypes sheets.
+param($Bindings,$Target,$Reference,$Inventory,$Types,[string]$Root,$Connection,$Aliases,[switch]$Replace)
+$ErrorActionPreference = 'Stop'
+if (!$Root) { $Root = 'ak.demo' }
+$Root = ($Root.Split('.') | ForEach-Object { Browse-Name $_ 'Prefix' }) -join '.'
+$report = [IO.Path]::ChangeExtension($Target,'.bindings.csv')
+$inputs = @($src,(Resolve-Path -LiteralPath $Bindings).ProviderPath)
+if ($Reference) { $inputs += (Resolve-Path -LiteralPath $Reference).ProviderPath }
+if ($report -eq $Target -or $inputs -contains $report -or $inputs -contains $Target) { throw 'Output collides with an input.' }
+if (!$Replace -and ([IO.File]::Exists($Target) -or [IO.File]::Exists($report))) { throw 'Output exists. Use -Force.' }
+
+# Index the exact spelling and OPC type, retaining competing definitions.
+$schema = @{}
+function Add-Attribute($family,$relative,$dataType) {
+    if (!$schema.ContainsKey($family)) { $schema[$family] = @{} }
+    if (!$schema[$family].ContainsKey($relative)) {
+        $schema[$family][$relative] = [Collections.Generic.HashSet[string]]::new()
+    }
+    [void]$schema[$family][$relative].Add("$relative`t$dataType")
+}
+if ($Types.Count) {
+    $evidence = 'objectTypes'
+    foreach ($family in $Types.Keys) {
+        foreach ($a in $Types[$family]) { if (!$a.Folder) { Add-Attribute $family $a.Path $a.DataType } }
+    }
+} else {
+    $evidence = 'reference type'
+    foreach ($line in [IO.File]::ReadLines($inputs[-1])) {
+        $f = $line.Split([char]9)
+        if ($f.Length -ne 8 -or $f[4] -cne 'T' -or !$f[7]) { continue }
+        $signal = ($f[5] -split ':')[-1] -split '\.',2
+        if ($signal.Count -ne 2) { continue }
+        $id = $signal[0]
+        if ($id -match '(?:^|_)(ZDV|MNA|SKR|SOU)_[^_]+$') { $family = $Matches[1] }
+        elseif ($id.TrimEnd('_') -match '^[^_]+_(NPS_RP|NPS|RP|LU|MT)$') {
+            $family = $Matches[1] -replace '^NPS_RP$','RP'
+        } else { continue }
+        Add-Attribute $family $signal[1] $f[7]
+    }
+}
+
+# Station identity, equipment identifiers and parent links come from the SDKU inventory.
+# A line may be named LU1 in SDKU and lu_nps1nps2 in OPC. Read its endpoints from its label.
+$stations = @{}; $lines = @{}; $mains = @{}; $equipment = @{}; $linearValves = @{}
+function Index-Object($table,$key,$obj) {
+    if ($table.ContainsKey($key)) { $table[$key] = $null } else { $table[$key] = $obj }
+}
+foreach ($obj in $Inventory.Values) {
+    $id = $obj.Name.TrimEnd('_')
+    if ($obj.Type -in 'NPS','RP' -and $id -match '^[^_]+_+(?:NPS_RP|NPS|RP)$') {
+        Index-Object $stations ($obj.Type+'_'+($id -split '_')[0]) $obj
+    } elseif ($obj.Type -eq 'MT') {
+        Index-Object $mains ('mn_'+($id -split '_')[0]) $obj
+    } elseif ($obj.Type -eq 'LU') {
+        Index-Object $lines ('lu_'+($id -split '_')[0]) $obj
+        $label = $obj.Label -replace '\u041d\u041f\u0421','NPS' -replace '\u0420\u041f','RP'
+        $ends = [regex]::Matches($label,'(?i)(?:NPS|RP)\s*\d+')
+        if ($ends.Count -eq 2) {
+            $key = 'lu_'+(($ends[0].Value+$ends[1].Value) -replace '\s','')
+            if ($key -ne ('lu_'+($id -split '_')[0])) { Index-Object $lines $key $obj }
+        }
+    }
+    if ($obj.Parent -and $id -match '_(ZDV|MNA|SOU|SKR)_([^_]+)$') {
+        $family = $Matches[1]; $number = $Matches[2]
+        if ($family -ne $obj.Type) { continue }
+        Index-Object $equipment ($obj.Parent+'|'+$family+'|'+$number) $obj
+        $parent = $Inventory[$obj.Parent]
+        if ($family -eq 'ZDV' -and $parent -and $parent.Type -eq 'KP' -and $parent.Name.TrimEnd('_') -match '_KP_([^_]+)$') {
+            Index-Object $linearValves ($Matches[1]+'|'+$number) $obj
+        }
+    }
+}
+
+function Resolve-Address($p,$row) {
+    $obj = $null; $tail = ''; $issue = ''
+    if ($p -match '^(?<station>(?:nps|rp)_[^.]+)\.(?:(?<kind>sw|mna)_(?<num>[^.]+)\.)?(?<tail>.+)$') {
+        $obj = $stations[$Matches.station]; $tail = $Matches.tail
+        if ($obj -and $Matches.kind) {
+            $family = if ($Matches.kind -eq 'sw') { 'ZDV' } else { 'MNA' }
+            $obj = $equipment[$obj.Name+'|'+$family+'|'+$Matches.num]
+        }
+    } elseif ($p -match '^mn_[^.]+\.kp_(?<kp>[^.]+)\.sw_(?<sw>[^.]+)\.(?<tail>.+)$') {
+        $tail = $Matches.tail
+        $obj = $linearValves[$Matches.kp+'|'+$Matches.sw]
+        # A KP and valve number can recur on another line. In that case the source
+        # object may disambiguate only when its SDKU parent and equipment number agree.
+        if (!$obj -and $Inventory.ContainsKey($row.object)) {
+            $candidate = $Inventory[$row.object]; $parent = $Inventory[$candidate.Parent]
+            if ($parent -and $parent.Type -eq 'KP' -and $candidate.Type -eq 'ZDV' -and
+                $parent.Name.TrimEnd('_').EndsWith('_KP_'+$Matches.kp) -and $candidate.Name.EndsWith('_ZDV_'+$Matches.sw)) { $obj=$candidate }
+        }
+    } elseif ($p -match '^cspa\.mn_[^.]+\.internal\.(?:[^.]+\.)?(?<id>_[^.]+)\.(?<tail>.+)$') {
+        $tail = $Matches.tail
+        $technicalId = $Matches.id
+        $objects = @($Inventory.Values | Where-Object { $_.Name -eq $technicalId })
+        if ($objects.Count -eq 1) { $obj=$objects[0] }
+    } elseif ($p -match '^cspa\.(?<mn>mn_[^.]+)\.(?:(?<lu>lu_[^.]+)\.)?(?<tail>.+)$') {
+        $tail = $Matches.tail
+        $obj = if ($Matches.lu) { $lines[$Matches.lu] } else { $mains[$Matches.mn] }
+    } elseif ($p -match '^(?<kind>sou|skr)\.(?<lu>lu_[^.]+)\.(?<tail>.+)$') {
+        $family=$Matches.kind; $line=$lines[$Matches.lu]; $tail=$Matches.tail
+        if ($line -and $row.object -match ('(?i)_'+$family+'_([^_]+)$')) {
+            $obj=$equipment[$line.Name+'|'+$family+'|'+$Matches[1]]
+        }
+        # A line can expose a subsystem alarm directly, with no separate SOU/SKR object.
+        if (!$obj -and $line -and $tail -eq 'alarmleak') {
+            $obj=$line; $tail='Alm.AlmAllStop.AlarmLeak'+$family.ToUpperInvariant()
+        }
+    } else { return @{Reason='unsupported address layout'} }
+    if (!$obj -and $Aliases.ContainsKey($row.object)) { $obj=$Inventory[[string]$Aliases[$row.object]] }
+    if (!$obj) { return @{Reason='missing or ambiguous SDKU object'} }
+    if ($row.object -match '_ZDV_([^_]+)$' -and !$obj.Name.EndsWith('_ZDV_'+$Matches[1])) { $issue='valve number differs from client object' }
+    if ($row.object -match '_KIP_(PCONN?OUT|PCONNIN)$' -and
+        (($Matches[1].EndsWith('OUT') -and $tail.EndsWith('in')) -or ($Matches[1].EndsWith('IN') -and $tail.EndsWith('out')))) { $issue='pressure side differs from client object' }
+
+    $attributes = $schema[$obj.Type]
+    $choices = switch ($tail) {
+        'counttocspa'   { 'TI.CountToCSPA' }
+        'countfromcspa' { 'TR.CountFromCSPA'; 'TI.CountFromCSPA' }
+        'pconnin'       { 'TI.PconnIn' }
+        'pconnout'      { 'TI.PconnOut' }
+        'status'        { 'State.Status' }
+        'remont'        { 'Remont.Status' }
+        'off'           { 'State.Off' }
+        'pin'           { 'TI.Pin' }
+        'pout'          { 'TI.Pout' }
+        default         { $tail }
+    }
+    $clientAttr = $row.parameter.TrimStart('.')
+    # For abbreviated display paths, accept an original relative attribute only
+    # when it has the same suffix and is explicitly present on the server type.
+    $suffix = $tail -replace '^cspa\.',''
+    if (('.'+$clientAttr).EndsWith('.'+$suffix,[StringComparison]::OrdinalIgnoreCase)) { $choices = @($choices)+$clientAttr }
+    $found = [Collections.Generic.HashSet[string]]::new()
+    foreach ($choice in $choices) {
+        if ($attributes -and $attributes.ContainsKey($choice)) { $found.UnionWith($attributes[$choice]) }
+    }
+    if ($found.Count -ne 1) {
+        $reason = if ($found.Count) { 'ambiguous SDKU attribute' } else { 'unconfirmed SDKU attribute or data type' }
+        return @{Reason=$reason; Object=$obj.Name; Note=$issue}
+    }
+    $pair = (@($found)[0]).Split([char]9)
+    return @{Object=$obj.Name; Signal=$obj.Name+'.'+$pair[0]; Type=$pair[1]; Note=$issue}
+}
+
+$items = [Collections.Specialized.OrderedDictionary]::new()
+$audit = [Collections.Generic.List[object]]::new()
+$lineNumber = 1
+$bindingsRows = @(Import-Csv -LiteralPath $Bindings -Delimiter ([char]9) -Encoding UTF8)
+foreach ($key in 'object','parameter','active','driver','reference','direction','connection') {
+    if (!$bindingsRows.Count -or $key -notin $bindingsRows[0].PSObject.Properties.Name) { throw "Missing addressAttrs column: $key" }
+}
+foreach ($row in $bindingsRows) {
+    $lineNumber++
+    if (!$row.reference -and !$row.object) { continue }
+    $a = [pscustomobject]@{row=$lineNumber; object=$row.object; parameter=$row.parameter; active=$row.active;
+        direction=$row.direction; connection=$row.connection; reference=$row.reference; normalizedReference=''; path=''; sdkuObject=''; signal=''; dataType=''; status=''; note=''}
+    $audit.Add($a)
+    if ($row.connection -ne $Connection) { $a.status='other connection'; continue }
+    if ($row.reference -notmatch '^ns=2;s=([^,]+)(,.*)?$') { $a.status='unsupported NodeId'; continue }
+    $suffix=$Matches[2]
+    $a.path = (($Matches[1].Split('.') | ForEach-Object { Browse-Name $_ "bindings row $lineNumber" }) -join '.')
+    $a.normalizedReference='ns=2;s='+$a.path+$suffix
+    if ($row.active -eq 'false') { $a.status='inactive'; continue }
+    if ($row.active -ne 'true' -or $row.direction -notin 'Input','Output','Both') { throw "Invalid active/direction in row $lineNumber" }
+    if (!$a.path.StartsWith($Root+'.',[StringComparison]::Ordinal)) { $a.status='outside prefix'; continue }
+    $result=Resolve-Address $a.path.Substring($Root.Length+1) $row
+    $a.sdkuObject=$result.Object; $a.note=$result.Note
+    if ($result.Reason) { $a.status=$result.Reason; continue }
+    $a.signal=$result.Signal; $a.dataType=$result.Type; $a.status=$evidence
+    $direction = switch ($row.direction) { 'Input' {'Output'} 'Output' {'Input'} 'Both' {'Both'} }
+    if ($items.Contains($a.path)) {
+        $prev=$items[$a.path]
+        if ($prev.Signal -cne $a.signal -or $prev.Type -cne $a.dataType) { throw "Conflicting server signals at $($a.path)" }
+        if ($prev.Direction -ne $direction) { $prev.Direction='Both' }
+    } else { $items.Add($a.path,@{Signal=$a.signal;Type=$a.dataType;Direction=$direction}) }
+}
+if (!$audit.Count) { throw 'No bindings. Expected a UTF-8 tab-separated addressAttrs export.' }
+$outputRows = [Collections.Generic.List[string]]::new()
+$folders = [Collections.Generic.HashSet[string]]::new()
+foreach ($path in $items.Keys) {
+    $segments=$path.Split('.'); $branch=''
+    for ($i=0; $i -lt $segments.Count-1; $i++) {
+        $name=$segments[$i]; $next=if ($branch) { "$branch.$name" } else { $name }
+        if ($items.Contains($next)) { throw "OPC path is both tag and folder: $next" }
+        if ($folders.Add($next)) { $outputRows.Add((@($branch,$name,$name,'Node','F','','None','') -join "`t")) }
+        $branch=$next
+    }
+    $tag=$items[$path]; $name=$segments[-1]
+    $outputRows.Add((@($branch,$name,$name,'Node','T',$tag.Signal,$tag.Direction,$tag.Type) -join "`t"))
+}
+$audit | Export-Csv -LiteralPath $report -Delimiter ';' -Encoding UTF8 -NoTypeInformation
+$temp = Join-Path ([IO.Path]::GetDirectoryName($Target)) ([IO.Path]::GetRandomFileName())
+try {
+    [IO.File]::WriteAllLines($temp,$outputRows,[Text.UTF8Encoding]::new($false))
+    if ($Replace -and [IO.File]::Exists($Target)) { [IO.File]::Replace($temp,$Target,[NullString]::Value) }
+    else { [IO.File]::Move($temp,$Target) }
+} finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+Write-Output "Wrote $Target ($($items.Count) tags, $($folders.Count) folders). $($audit.Count) bindings accounted for in $report."
+$pending = @($audit | Where-Object { !$_.signal -and $_.status -notin 'inactive','other connection' }).Count
+if ($pending) { Write-Warning "$pending bindings could not be resolved. See the status column in $report." }
 
 @@END
 @@PORTABLE {"path":"examples/sdku/validate_packages.py","mode":420,"size":8839,"sha256":"cc160f1a75b998026c561226e39f9e9158c03b74c555d4acdc31e6c762dac01b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8839}
@@ -105334,359 +105549,6 @@ function BindingRow({
         </button>
       </div>
     </fieldset>
-  );
-}
-
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationSecretInputs.tsx","mode":420,"size":5139,"sha256":"0770bbfc08ac600d1cea84d8fa82a370ce83b343fcf37b66e6addb576529f746","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5139}
-import { useRef, useState } from "react";
-import type {
-  RuntimeSecretDescriptorOperation,
-  RuntimeSecretValuesInput,
-} from "./backend";
-
-export function ApplicationSecretInputs({
-  disabled,
-  inline = false,
-  load,
-  save,
-  libraryId,
-  title = "Секреты библиотек",
-  registryOnly = false,
-}: {
-  disabled: boolean;
-  inline?: boolean;
-  libraryId?: string;
-  title?: string;
-  registryOnly?: boolean;
-  load: () => Promise<RuntimeSecretDescriptorOperation>;
-  save: (input: RuntimeSecretValuesInput) => Promise<void>;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [operation, setOperation] =
-    useState<RuntimeSecretDescriptorOperation>();
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const close = () => {
-    setValues({});
-    setOperation(undefined);
-    dialog.current?.close();
-  };
-  const open = async () => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const result = await load();
-      if (result.status !== "READY") {
-        setMessage(result.error?.message || "Требования к секретам недоступны");
-        return;
-      }
-      const inputs = result.applicationInputs?.filter(
-        (item) =>
-          (!libraryId || item.applicationLibraries.includes(libraryId)) &&
-          item.purpose.startsWith("APPLICATION_REGISTRY_") === registryOnly,
-      );
-      if (!inputs?.length) {
-        setMessage("Секреты библиотек не требуются");
-        return;
-      }
-      setValues({});
-      setOperation({ ...result, applicationInputs: inputs });
-      if (!inline) dialog.current?.showModal();
-    } catch {
-      setMessage("Не удалось получить требования к секретам");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const form = (
-    <form
-      method="dialog"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!operation?.projectRevision || !operation.descriptorSetFingerprint)
-          return;
-        setBusy(true);
-        void save({
-          projectRevision: operation.projectRevision,
-          descriptorSetFingerprint: operation.descriptorSetFingerprint,
-          serviceDeployment: "",
-          ...(libraryId ? { applicationLibrary: libraryId } : {}),
-          values,
-        })
-          .then(() => {
-            close();
-            setMessage("Секреты сохранены только в сессии");
-          })
-          .catch(() => {
-            setValues({});
-            setMessage(
-              "Не удалось сохранить секреты; проверьте актуальность проекта и сессии",
-            );
-          })
-          .finally(() => setBusy(false));
-      }}
-    >
-      <h2>{title}</h2>
-      <p className="muted">
-        {registryOnly
-          ? "Логин и пароль остаются только в runtime-сессии и применяются на целевых серверах."
-          : "Значения остаются только в памяти и передаются через runtime lease для одобренного плана."}
-      </p>
-      {operation?.applicationInputs?.map((item) => (
-        <label key={item.requirementRef}>
-          <span>{item.displayLabel}</span>
-          {inline && (
-            <small>
-              Источник: {item.sourceRef} ·{" "}
-              {registryOnly
-                ? "Registry"
-                : (item.providerDeployment ?? "Приложение")}
-            </small>
-          )}
-          <input
-            aria-label={item.displayLabel}
-            type={
-              item.purpose === "APPLICATION_REGISTRY_USERNAME"
-                ? "text"
-                : "password"
-            }
-            autoComplete="new-password"
-            required
-            disabled={disabled || busy}
-            value={values[item.requirementRef] || ""}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                [item.requirementRef]: event.target.value,
-              }))
-            }
-          />
-        </label>
-      ))}
-      <button type="button" disabled={busy} onClick={close}>
-        Отмена
-      </button>
-      <button type="submit" disabled={disabled || busy}>
-        Сохранить в сессии
-      </button>
-    </form>
-  );
-  return (
-    <section className="card">
-      <button
-        type="button"
-        disabled={disabled || busy}
-        onClick={() => void open()}
-      >
-        {title}
-      </button>
-      {message && <p role="status">{message}</p>}
-      {inline ? (
-        operation && <div className="application-inline-secrets">{form}</div>
-      ) : (
-        <dialog
-          ref={dialog}
-          className="runtime-secret-dialog"
-          aria-label={title}
-          onCancel={(event) => {
-            event.preventDefault();
-            close();
-          }}
-        >
-          {form}{" "}
-        </dialog>
-      )}
-    </section>
-  );
-}
-
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationTopicBindings.tsx","mode":420,"size":6916,"sha256":"f95ada15af5304b3c76531d3ce7ff9f552ac1422b9a5880436d1d5a1b14a0d3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6916}
-import { objectValue, type ObjectValue } from "./application-draft";
-
-export function ApplicationTopicBindings({
-  connections,
-  resources,
-  bindings,
-  deployments,
-  defaults,
-  authored,
-  disabled,
-  onSave,
-  onReset,
-  resolvedTopics = {},
-}: {
-  connections: ObjectValue;
-  resources: ObjectValue;
-  bindings: ObjectValue;
-  deployments: Record<string, { serviceType: string }>;
-  defaults: ObjectValue;
-  authored: ObjectValue;
-  disabled: boolean;
-  onSave: (value: ObjectValue) => Promise<boolean>;
-  onReset: () => Promise<boolean>;
-  resolvedTopics?: ObjectValue;
-}) {
-  const kafka = Object.entries(connections).filter(
-    ([, raw]) =>
-      deployments[
-        String(
-          objectValue(bindings[String(objectValue(raw).library_binding)])
-            .deploymentRef,
-        )
-      ]?.serviceType === "kafka",
-  );
-  if (
-    !kafka.length ||
-    (!Object.keys(defaults).length && !Object.keys(authored).length)
-  )
-    return null;
-  return (
-    <section className="application-section">
-      <h3>Топики Kafka</h3>
-      <p>
-        Выберите ресурсы библиотеки. Именованные роли используются в шаблонах
-        ENV приложения. Выбор не создаёт ACL.
-      </p>
-      {kafka.map(([alias, raw]) => {
-        const provider = objectValue(
-          bindings[String(objectValue(raw).library_binding)],
-        ).deploymentRef;
-        const inherited = defaults[alias];
-        const roles = objectValue(inherited);
-        const roleOverrides = objectValue(authored[alias]);
-        const saveRoles = (next: ObjectValue) => {
-          const value = { ...authored };
-          if (Object.keys(next).length) value[alias] = next;
-          else delete value[alias];
-          void (Object.keys(value).length ? onSave(value) : onReset());
-        };
-        const selected = Array.isArray(authored[alias] ?? inherited)
-          ? ((authored[alias] ?? inherited) as string[])
-          : [];
-        const available = Object.entries(resources).filter(([, value]) => {
-          const r = objectValue(value);
-          return (
-            r.kind === "kafka.topic" &&
-            objectValue(bindings[String(r.binding)]).deploymentRef === provider
-          );
-        });
-        return (
-          <fieldset key={alias}>
-            <legend>
-              {alias} · {String(provider)}
-            </legend>
-            <small>
-              {Object.hasOwn(authored, alias)
-                ? "Переопределение экземпляра"
-                : "Из defaults приложения"}
-            </small>
-            {Object.keys(roles).length > 0
-              ? Object.keys(roles).map((role) => {
-                  const value = String(
-                    roleOverrides[role] ?? roles[role] ?? "",
-                  );
-                  return (
-                    <div key={role}>
-                      <label>
-                        {role}
-                        <select
-                          aria-label={`Топик ${alias}.${role}`}
-                          value={value}
-                          disabled={disabled}
-                          onChange={(e) =>
-                            saveRoles({
-                              ...roleOverrides,
-                              [role]: e.target.value,
-                            })
-                          }
-                        >
-                          <option value="">Выберите ресурс</option>
-                          {value && !available.some(([id]) => id === value) && (
-                            <option value={value}>
-                              Недоступный ресурс: {value}
-                            </option>
-                          )}
-                          {available.map(([id]) => (
-                            <option key={id} value={id}>
-                              {id}
-                              {resolvedTopics[id]
-                                ? ` · ${String(objectValue(resolvedTopics[id]).name)}`
-                                : " · имя ещё не рассчитано Core"}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <small>
-                        {Object.hasOwn(roleOverrides, role)
-                          ? "Переопределение экземпляра"
-                          : "Из defaults приложения"}
-                      </small>
-                      <button
-                        type="button"
-                        className="outline"
-                        disabled={
-                          disabled || !Object.hasOwn(roleOverrides, role)
-                        }
-                        onClick={() => {
-                          const next = { ...roleOverrides };
-                          delete next[role];
-                          saveRoles(next);
-                        }}
-                      >
-                        Сбросить · {role}
-                      </button>
-                    </div>
-                  );
-                })
-              : available.map(([id, rawResource]) => (
-                  <label key={id}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(id)}
-                      disabled={disabled}
-                      onChange={(e) =>
-                        void onSave({
-                          ...authored,
-                          [alias]: e.target.checked
-                            ? [...selected, id]
-                            : selected.filter((x) => x !== id),
-                        })
-                      }
-                    />
-                    {String(
-                      objectValue(objectValue(rawResource).parameters).name ??
-                        id,
-                    )}{" "}
-                    · {id}
-                  </label>
-                ))}
-            {selected
-              .filter((id) => !available.some(([key]) => key === id))
-              .map((id) => (
-                <p key={id}>Недоступный ресурс: {id}</p>
-              ))}
-            {!available.length && (
-              <p>Совместимые топики библиотеки не заданы.</p>
-            )}
-            <button
-              type="button"
-              className="outline"
-              disabled={disabled || !Object.hasOwn(authored, alias)}
-              onClick={() => {
-                const next = { ...authored };
-                delete next[alias];
-                void (Object.keys(next).length ? onSave(next) : onReset());
-              }}
-            >
-              Сбросить топики · {alias}
-            </button>
-          </fieldset>
-        );
-      })}
-    </section>
   );
 }
 
