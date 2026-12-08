@@ -6,6 +6,8 @@ $dir = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([g
 $model = Join-Path $dir 'model.xlsx'
 $addresses = Join-Path $dir 'addresses.xlsx'
 $output = Join-Path $dir 'view.csv'
+$bindings = Join-Path $dir 'addressAttrs.tsv'
+$report = Join-Path $dir 'view.bindings.csv'
 
 # Only the workbook parts read by the converter are needed for these fixtures.
 function Add-Part($zip,$name,$xml) {
@@ -94,8 +96,31 @@ try {
         throw 'Expected an address collision'
     } catch { if ($_.Exception.Message -notlike '*Duplicate browse path*') { throw } }
     if ([IO.File]::ReadAllText($output) -cne $expected) { throw 'Collision damaged the previous output' }
+
+    $modelRows = [ordered]@{
+        objects = @('parent|name|label|type','|NPS9_NPS___|Station|NPS',
+                    'NPS9_NPS___|NPS9_NPS__ZDV_3|Valve 3|ZDV','NPS9_NPS___|NPS9_NPS__ZDV_2|Valve 2|ZDV')
+        objectTypes = @('name|label|valueAttrType','|||name|label|valueAttrType','||||||name|label|valueAttrType',
+                        'NPS|Station|FOLDER','|||TI|Values|FOLDER','||||||PconnIn|Pressure|DOUBLE',
+                        'ZDV|Valve|FOLDER','|||Remont|Repair|FOLDER','||||||Status|Status|INT')
+    }
+    New-Workbook $model $modelRows
+    $data = @('object|parameter|active|driver|reference|direction|connection',
+              'NPS9_NPS__ZDV_2|.State.Rem|true|opc|ns=2;s=AK.Demo.NPS_NPS9.SW_3.Remont.Status,0,1(2)|Input|OPCUA_CSPA',
+              'NPS9_NPS__KIP_PCONNIN|.TI.Value|true|opc|ns=2;s=ak.demo.nps_nps9.pconnin,0,1(2)|Input|OPCUA_CSPA',
+              'NPS9_NPS__KIP_PCONOUT|.TI.Value|true|opc|ns=2;s=ak.demo.nps_nps9.pconnin,0,1(2)|Input|OPCUA_CSPA',
+              'NPS9_NPS__ZDV_3|.State.Rem|false|opc|ns=2;s=ak.demo.nps_nps9.sw_3.status|Input|OPCUA_CSPA',
+              'NPS9_NPS__ZDV_3|.State.Rem|true|opc|ns=2;s=ak.demo.nps_nps9.sw_3.unknown|Input|OPCUA_CSPA')
+    [IO.File]::WriteAllLines($bindings, [string[]]($data -replace '\|',([string][char]9)))
+    & $convert $model $output -CspaBindings $bindings -Force
+    $audit = @(Import-Csv $report -Delimiter ';')
+    $tags = @([IO.File]::ReadAllLines($output) | Where-Object { $_.Split([char]9)[4] -eq 'T' })
+    if ($audit.Count -ne 5 -or $tags.Count -ne 2 -or $audit[0].signal -cne 'NPS9_NPS__ZDV_3.Remont.Status' -or
+        $audit[0].dataType -ne 'Int32' -or !$audit[0].note -or $audit[1].signal -cne 'NPS9_NPS___.TI.PconnIn' -or
+        $audit[1].signal -cne $audit[2].signal -or !$audit[2].note -or $audit[3].status -ne 'inactive' -or
+        $audit[4].status -ne 'unconfirmed SDKU attribute or data type') { throw 'Incorrect CSPA address resolution' }
     Write-Output 'OPC view checks passed.'
 } finally {
-    foreach ($file in $model,$addresses,$output) { [IO.File]::Delete($file) }
+    foreach ($file in $model,$addresses,$output,$bindings,$report) { [IO.File]::Delete($file) }
     [IO.Directory]::Delete($dir)
 }

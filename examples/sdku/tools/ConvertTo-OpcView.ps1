@@ -10,6 +10,8 @@
   .\ConvertTo-OpcView.ps1 .\model.xlsx .\view.csv -Prefix 'ak.demo'
 .EXAMPLE
   .\ConvertTo-OpcView.ps1 .\sdku.xlsx .\view.csv -AddressWorkbook .\cspa.xlsx -ObjectMap @{CSPA_NPS1='PUMP_STATION_A'}
+.EXAMPLE
+  .\ConvertTo-OpcView.ps1 .\sdku.xlsx .\view.csv -CspaBindings .\addressAttrs.tsv -Prefix 'ak.demo'
 .DESCRIPTION
   The signal address joins the instance name and relative attribute path with dots.
   -Prefix creates folders above all objects (ak.demo creates ak and then demo).
@@ -32,7 +34,10 @@ param(
     [switch]$Force,
     [string]$Prefix = '',
     [string]$AddressWorkbook,
-    [hashtable]$ObjectMap = @{}
+    [hashtable]$ObjectMap = @{},
+    [string]$CspaBindings,
+    [string]$ReferenceView,
+    [string]$CspaConnection = 'OPCUA_CSPA'
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -129,9 +134,11 @@ function Read-Workbook($file,[switch]$AddressOnly) {
         $sheets = @{}
         if (!$AddressOnly) {
             $sheets.Objects = @(Sheet-Rows 'objects')
-            $sheets.Definitions = @(Sheet-Rows 'objectTypes')
+            if (!$CspaBindings -or $book.SelectSingleNode("//*[local-name()='sheet' and @name='objectTypes']")) {
+                $sheets.Definitions = @(Sheet-Rows 'objectTypes')
+            }
         }
-        if ($AddressOnly -or (!$AddressWorkbook -and $book.SelectSingleNode("//*[local-name()='sheet' and @name='addressAttrs']"))) {
+        if ($AddressOnly -or (!$CspaBindings -and !$AddressWorkbook -and $book.SelectSingleNode("//*[local-name()='sheet' and @name='addressAttrs']"))) {
             $sheets.Addresses = @(Sheet-Rows 'addressAttrs')
         }
         return $sheets
@@ -165,7 +172,7 @@ foreach ($row in $addresses) {
     if (!$mapped.ContainsKey($signal)) { $mapped.Add($signal,[Collections.Generic.List[string]]::new()) }
     if (!$mapped[$signal].Contains($path)) { $mapped[$signal].Add($path) }
 }
-if (!$objects.Count -or !$definitions.Count) { throw 'The objects or objectTypes sheet is empty.' }
+if (!$objects.Count -or (!$definitions.Count -and !($CspaBindings -and $ReferenceView))) { throw 'Need objects and objectTypes, or -CspaBindings with -ReferenceView.' }
 $headers = @{}
 foreach ($key in $objects[0].Cells.Keys) { $headers[$objects[0].Cells[$key]] = $key }
 foreach ($field in 'parent','name','label','type') {
@@ -184,7 +191,7 @@ foreach ($row in $definitions) {
     foreach ($key in $c.Keys) { if ($c[$key] -eq 'OPERATION') { $opColumn = $key } }
     $headerEnd = $row.Number
 }
-if ($levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
+if ($definitions.Count -and $levels.Count -lt 2) { throw 'The objectTypes sheet requires separate header rows for the type and its children.' }
 $map = @{
     BOOL = 'Boolean'; BOOLEAN = 'Boolean'
     INT = 'Int32'; INT32 = 'Int32'; LONG = 'Int64'
@@ -239,7 +246,7 @@ foreach ($row in $objects | Select-Object -Skip 1) {
     if ($headers.ContainsKey('OPERATION')) { Check-Operation $c[$headers['OPERATION']] "objects:$($row.Number)" }
     $name=$c[$headers['name']]; $type=$c[$headers['type']]
     Check-Name $name "objects:$($row.Number)"
-    if (!$type -or !$types.ContainsKey($type)) { throw "Missing type '$type' for '$name' (objects:$($row.Number))" }
+    if (!$type -or ($definitions.Count -and !$types.ContainsKey($type))) { throw "Missing type '$type' for '$name' (objects:$($row.Number))" }
     $index.Add($name,@{Name=$name; Parent=$c[$headers['parent']]; Label=$c[$headers['label']]; Type=$type})
     $order.Add($name)
 }
@@ -248,6 +255,10 @@ foreach ($alias in $ObjectMap.Keys) {
     if (!$index.ContainsKey([string]$ObjectMap[$alias])) {
         throw "Unknown SDKU object '$($ObjectMap[$alias])' in -ObjectMap for '$alias'."
     }
+}
+if ($CspaBindings) {
+    & (Join-Path $PSScriptRoot 'Write-CspaOpcView.ps1') -Bindings $CspaBindings -Target $dst -Reference $ReferenceView -Inventory $index -Types $types -Root $Prefix -Connection $CspaConnection -Aliases $ObjectMap -Replace:$Force
+    return
 }
 
 function Write-Node($parent,$name,$label,$flag,$signal,$directionField,$dataType) {
