@@ -1301,7 +1301,7 @@ AgICAgICByZXR1cm4gc29ydGVkKG5ldHdvcmtzKQogICAgZXhjZXB0IChWYWx1ZUVycm9yLCBLZXlFcn
   ]
 }
 @@END
-@@PORTABLE {"path":"scripts/Get-ProjectTasks.ps1","mode":420,"size":7236,"sha256":"0350b78e9861e1148472a41f0e84242b5cbba119126aa9fdf3741183cf8c5192","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7236}
+@@PORTABLE {"path":"scripts/Get-ProjectTasks.ps1","mode":420,"size":8841,"sha256":"5c930c559b4e533447798da83998b8c67de61f80a40fb7a39b2f839bb4c09fb9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8841}
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
@@ -1310,6 +1310,10 @@ AgICAgICByZXR1cm4gc29ydGVkKG5ldHdvcmtzKQogICAgZXhjZXB0IChWYWx1ZUVycm9yLCBLZXlFcn
     .\Get-ProjectTasks.ps1 evoscada 2026-12-01
 .EXAMPLE
     .\Get-ProjectTasks.ps1 EVOSCADA 2026-12-01 -Credential (Get-Credential)
+.EXAMPLE
+    .\Get-ProjectTasks.ps1 EVOSCADA 2026-12-01 -Repository data-manager,evo-scheduler -Credential (Get-Credential)
+.PARAMETER Repository
+    Имена репозиториев внутри проекта. Для подгруппы GitLab укажите путь подгруппа/репозиторий.
 .NOTES
     GIT_REPORT_PROVIDER: GitLab (группа с подгруппами), GitHub (организация)
     или Bitbucket (Server/Data Center, ключ проекта).
@@ -1322,7 +1326,8 @@ AgICAgICByZXR1cm4gc29ydGVkKG5ldHdvcmtzKQogICAgZXhjZXB0IChWYWx1ZUVycm9yLCBLZXlFcn
 param(
     [Parameter(Mandatory, Position=0)][string]$Project,
     [Parameter(Mandatory, Position=1)][string]$Since,
-    [ValidateNotNull()][pscredential]$Credential
+    [ValidateNotNull()][pscredential]$Credential,
+    [ValidateNotNullOrEmpty()][string[]]$Repository
 )
 $ErrorActionPreference = 'Stop'
 $start = [datetime]::ParseExact($Since, 'yyyy-MM-dd', [cultureinfo]::InvariantCulture)
@@ -1372,13 +1377,37 @@ function Get-Pages([string]$Path) {
 
 $Project = $Project.Trim('/')
 $key = [uri]::EscapeDataString($Project)
-$listing = switch ($provider) {
-    GitLab { "groups/$key/projects?include_subgroups=true&with_shared=false&order_by=id&sort=asc" }
-    GitHub { "orgs/$key/repos?type=all&sort=full_name" }
-    Bitbucket { "projects/$key/repos" }
+if ($PSBoundParameters.ContainsKey('Repository')) {
+    $repos = @(foreach ($selected in ($Repository | ForEach-Object { $_.Trim() } | Sort-Object -Unique)) {
+        $segments = $selected.Split('/')
+        if ($segments -contains '' -or $segments -contains '.' -or $segments -contains '..' -or
+            ($provider -ne 'GitLab' -and $segments.Count -ne 1)) {
+            throw "Некорректное имя репозитория: '$selected'."
+        }
+        $slug = [uri]::EscapeDataString($selected)
+        $path = switch ($provider) {
+            GitLab { 'projects/' + [uri]::EscapeDataString("$Project/$selected") }
+            GitHub { "repos/$key/$slug" }
+            Bitbucket { "projects/$key/repos/$slug" }
+        }
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "$base/$path" -Headers $headers -MaximumRedirection 0 -TimeoutSec 60
+            ConvertFrom-Json -InputObject $response.Content
+        } catch {
+            $status = [int]$_.Exception.Response.StatusCode
+            if ($status -notin 403,404) { throw }
+            Write-Warning "Репозиторий $Project/$selected недоступен (HTTP $status)."
+        }
+    })
+} else {
+    $listing = switch ($provider) {
+        GitLab { "groups/$key/projects?include_subgroups=true&with_shared=false&order_by=id&sort=asc" }
+        GitHub { "orgs/$key/repos?type=all&sort=full_name" }
+        Bitbucket { "projects/$key/repos" }
+    }
+    $repos = @(Get-Pages $listing | Where-Object { $null -ne $_ })
+    if (!$repos.Count) { Write-Warning "В проекте $Project нет доступных репозиториев."; return }
 }
-$repos = @(Get-Pages $listing | Where-Object { $null -ne $_ })
-if (!$repos.Count) { Write-Warning "В проекте $Project нет доступных репозиториев."; return }
 $report = foreach ($repo in $repos) {
     $empty = $false
     switch ($provider) {
@@ -32683,122 +32712,5 @@ func updateToVersion(targetVersion *github.SemanticVersion, force bool, currentV
 
 	return nil
 }
-
-@@END
-@@PORTABLE {"path":"third_party/wails/go.mod","mode":420,"size":4886,"sha256":"f78984d91560ec3ca43a37028ce9bd6af984ca8374db12319a8ea2338ea6340c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4886}
-module github.com/wailsapp/wails/v2
-
-go 1.25.0
-
-require (
-	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
-	github.com/Masterminds/semver v1.5.0
-	github.com/acarl005/stripansi v0.0.0-20180116102854-5a71ef0e047d
-	github.com/bep/debounce v1.2.1
-	github.com/bitfield/script v0.24.0
-	github.com/charmbracelet/glamour v0.8.0
-	github.com/flytam/filenamify v1.2.0
-	github.com/fsnotify/fsnotify v1.9.0
-	github.com/go-git/go-git/v5 v5.19.2
-	github.com/go-ole/go-ole v1.3.0
-	github.com/godbus/dbus/v5 v5.1.0
-	github.com/google/shlex v0.0.0-20191202100458-e7afc7fbc510
-	github.com/google/uuid v1.6.0
-	github.com/gorilla/websocket v1.5.3
-	github.com/jackmordaunt/icns v1.0.0
-	github.com/jaypipes/ghw v0.21.3
-	github.com/labstack/echo/v4 v4.13.3
-	github.com/labstack/gommon v0.4.2
-	github.com/leaanthony/clir v1.3.0
-	github.com/leaanthony/debme v1.2.1
-	github.com/leaanthony/go-ansi-parser v1.6.1
-	github.com/leaanthony/gosod v1.0.4
-	github.com/leaanthony/slicer v1.6.0
-	github.com/leaanthony/u v1.1.1
-	github.com/leaanthony/winicon v1.0.0
-	github.com/matryer/is v1.4.1
-	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c
-	github.com/pkg/errors v0.9.1
-	github.com/pterm/pterm v0.12.80
-	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
-	github.com/samber/lo v1.49.1
-	github.com/stretchr/testify v1.11.1
-	github.com/tc-hib/winres v0.3.1
-	github.com/tidwall/sjson v1.2.5
-	github.com/tkrajina/go-reflector v0.5.8
-	github.com/wailsapp/go-webview2 v1.0.22
-	github.com/wailsapp/mimetype v1.4.1
-	github.com/wzshiming/ctc v1.2.3
-	golang.org/x/mod v0.37.0
-	golang.org/x/net v0.56.0
-	golang.org/x/sys v0.46.0
-	golang.org/x/tools v0.47.0
-)
-
-require (
-	atomicgo.dev/cursor v0.2.0 // indirect
-	atomicgo.dev/keyboard v0.2.9 // indirect
-	atomicgo.dev/schedule v0.1.0 // indirect
-	dario.cat/mergo v1.0.0 // indirect
-	github.com/Microsoft/go-winio v0.6.2 // indirect
-	github.com/ProtonMail/go-crypto v1.1.6 // indirect
-	github.com/alecthomas/chroma/v2 v2.14.0 // indirect
-	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
-	github.com/aymerick/douceur v0.2.0 // indirect
-	github.com/charmbracelet/lipgloss v0.12.1 // indirect
-	github.com/charmbracelet/x/ansi v0.1.4 // indirect
-	github.com/cloudflare/circl v1.6.3 // indirect
-	github.com/containerd/console v1.0.3 // indirect
-	github.com/cyphar/filepath-securejoin v0.6.1 // indirect
-	github.com/davecgh/go-spew v1.1.1 // indirect
-	github.com/dlclark/regexp2 v1.11.0 // indirect
-	github.com/emirpasic/gods v1.18.1 // indirect
-	github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376 // indirect
-	github.com/go-git/go-billy/v5 v5.9.0 // indirect
-	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
-	github.com/gookit/color v1.5.4 // indirect
-	github.com/gorilla/css v1.0.1 // indirect
-	github.com/itchyny/gojq v0.12.13 // indirect
-	github.com/itchyny/timefmt-go v0.1.5 // indirect
-	github.com/jaypipes/pcidb v1.1.1 // indirect
-	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
-	github.com/jchv/go-winloader v0.0.0-20210711035445-715c2860da7e // indirect
-	github.com/kevinburke/ssh_config v1.2.0 // indirect
-	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
-	github.com/lithammer/fuzzysearch v1.1.8 // indirect
-	github.com/lucasb-eyer/go-colorful v1.2.0 // indirect
-	github.com/mattn/go-colorable v0.1.13 // indirect
-	github.com/mattn/go-isatty v0.0.20 // indirect
-	github.com/mattn/go-runewidth v0.0.16 // indirect
-	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
-	github.com/muesli/reflow v0.3.0 // indirect
-	github.com/muesli/termenv v0.15.3-0.20240618155329-98d742f6907a // indirect
-	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
-	github.com/pjbgf/sha1cd v0.6.0 // indirect
-	github.com/pmezard/go-difflib v1.0.0 // indirect
-	github.com/rivo/uniseg v0.4.7 // indirect
-	github.com/sergi/go-diff v1.3.2-0.20230802210424-5b0b94c5c0d3 // indirect
-	github.com/skeema/knownhosts v1.3.1 // indirect
-	github.com/tidwall/gjson v1.14.2 // indirect
-	github.com/tidwall/match v1.1.1 // indirect
-	github.com/tidwall/pretty v1.2.0 // indirect
-	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	github.com/valyala/fasttemplate v1.2.2 // indirect
-	github.com/wzshiming/winseq v0.0.0-20200112104235-db357dc107ae // indirect
-	github.com/xanzy/ssh-agent v0.3.3 // indirect
-	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
-	github.com/yuin/goldmark v1.7.4 // indirect
-	github.com/yuin/goldmark-emoji v1.0.3 // indirect
-	github.com/yusufpapurcu/wmi v1.2.4 // indirect
-	golang.org/x/crypto v0.53.0 // indirect
-	golang.org/x/image v0.41.0 // indirect
-	golang.org/x/sync v0.21.0 // indirect
-	golang.org/x/term v0.44.0 // indirect
-	golang.org/x/text v0.39.0 // indirect
-	gopkg.in/warnings.v0 v0.1.2 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
-	howett.net/plist v1.0.2-0.20250314012144-ee69052608d9 // indirect
-	mvdan.cc/sh/v3 v3.7.0 // indirect
-)
 
 @@END
