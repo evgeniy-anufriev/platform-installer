@@ -89,7 +89,12 @@ $report = foreach ($repo in $repos) {
         }
         Bitbucket {
             $name = $repo.slug
-            $history = "projects/$key/repos/$([uri]::EscapeDataString($name))/commits"
+            $repoKey = if ($repo.project.key) { [uri]::EscapeDataString($repo.project.key) } else { $key }
+            $repoPath = "projects/$repoKey/repos/$([uri]::EscapeDataString($name))"
+            $history = "$repoPath/commits"
+            if ($repo.defaultBranch -is [string] -and $repo.defaultBranch) {
+                $history += '?until=' + [uri]::EscapeDataString($repo.defaultBranch)
+            }
         }
     }
     $tasks = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
@@ -108,6 +113,26 @@ $report = foreach ($repo in $repos) {
                 }
             }
         } catch {
+            $status = [int]$_.Exception.Response.StatusCode
+            if ($provider -eq 'Bitbucket' -and $status -in 403,404) {
+                $reason = "HTTP $status"
+                try {
+                    $apiError = $_.ErrorDetails.Message | ConvertFrom-Json -ErrorAction Stop
+                    if ($apiError.errors[0].message) { $reason += ' — ' + $apiError.errors[0].message }
+                } catch { }
+                if ($status -eq 404) {
+                    try {
+                        $branches = @(Get-Pages "$repoPath/branches" | Select-Object -First 1)
+                        if (!$branches.Count) {
+                            "${name}: нет веток"
+                            continue
+                        }
+                    } catch { }
+                }
+                "${name}: история недоступна ($reason)"
+                Write-Warning "Запрос истории: $base/$history"
+                continue
+            }
             if (!($provider -eq 'GitHub' -and [int]$_.Exception.Response.StatusCode -eq 409 -and $_.ErrorDetails.Message -match 'repository is empty')) {
                 throw "Ошибка чтения истории $name. $($_.Exception.Message)"
             }
