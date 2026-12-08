@@ -4,6 +4,8 @@
     Номера задач из сообщений коммитов основной ветки каждого репозитория.
 .EXAMPLE
     .\Get-ProjectTasks.ps1 evoscada 2026-12-01
+.EXAMPLE
+    .\Get-ProjectTasks.ps1 EVOSCADA 2026-12-01 -Credential (Get-Credential)
 .NOTES
     GIT_REPORT_PROVIDER: GitLab (группа с подгруппами), GitHub (организация)
     или Bitbucket (Server/Data Center, ключ проекта).
@@ -15,7 +17,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position=0)][string]$Project,
-    [Parameter(Mandatory, Position=1)][string]$Since
+    [Parameter(Mandatory, Position=1)][string]$Since,
+    [ValidateNotNull()][pscredential]$Credential
 )
 $ErrorActionPreference = 'Stop'
 $start = [datetime]::ParseExact($Since, 'yyyy-MM-dd', [cultureinfo]::InvariantCulture)
@@ -29,7 +32,12 @@ if (!$api -or !$api.IsAbsoluteUri -or $api.Scheme -ne 'https' -or $api.UserInfo 
 }
 $base = $api.AbsoluteUri.TrimEnd('/')
 $headers = @{}
-if ($env:GIT_REPORT_TOKEN) {
+if ($Credential) {
+    if ($provider -ne 'Bitbucket') { throw 'Вход по логину и паролю поддерживается для Bitbucket.' }
+    $pair = '{0}:{1}' -f $Credential.UserName, $Credential.GetNetworkCredential().Password
+    $headers.Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))
+    Remove-Variable pair
+} elseif ($env:GIT_REPORT_TOKEN) {
     if ($provider -eq 'GitLab') { $headers['PRIVATE-TOKEN'] = $env:GIT_REPORT_TOKEN }
     else { $headers.Authorization = 'Bearer ' + $env:GIT_REPORT_TOKEN }
 }
