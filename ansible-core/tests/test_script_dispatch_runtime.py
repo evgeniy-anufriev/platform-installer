@@ -62,9 +62,12 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             jobs = [dict(libraryId='sample', instanceId='active', account=pwd.getpwuid(os.getuid()).pw_name,
                          instancePath=str(root), scripts=scripts),
                     dict(libraryId='sample', instanceId='empty', scripts=[])]
-            tasks = [phase(library, 'library', 'before_start'),
-                     phase(instance, 'instance', 'before_start'),
-                     phase(instance, 'instance', 'after_ready'),
+            instance_phases = []
+            for phase_name in ('before_start', 'after_ready'):
+                task = copy.deepcopy(instance[0])
+                task['vars']['application_instance_phase'] = phase_name
+                instance_phases.append(task)
+            tasks = [phase(library, 'library', 'before_start'), *instance_phases,
                      phase(library, 'library', 'after_ready')]
             self.run_play(root, tasks, dict(platform_application_preflight_jobs=jobs,
                 application_library_id='sample', application_library_runtime_jobs=jobs,
@@ -91,7 +94,15 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                     if role.get('name') == 'platform.core.application_runtime':
                         role['name'] = 'probe_runtime'
                 (root / file).write_text(yaml.safe_dump(source, sort_keys=False))
-            jobs = [dict(libraryId=lib, instanceId=name, startupPriority=priority, scripts=[])
+            docker = root / 'docker'
+            docker.write_text('#!/bin/sh\nprintf "[]\\n"\nexit 1\n')
+            docker.chmod(0o700)
+            jobs = [dict(libraryId=lib, instanceId=name, startupPriority=priority, scripts=[],
+                         account=pwd.getpwuid(os.getuid()).pw_name,
+                         dockerEnvironment=dict(PATH=str(root) + ':' + os.environ['PATH']),
+                         settings=dict(image=name + ':test'),
+                         authority=dict(requirement=dict(imageId='sha256:' + name,
+                                                         platform=dict(os='linux', architecture='amd64'))))
                     for lib, name, priority in [('a', 'second', 20), ('b', 'other', 1), ('a', 'first', 10)]]
             variables = dict(seen=[], platform_application_preflight_jobs=jobs,
                 platform_endpoint_sources={}, platform_application_completed_batches=[],
@@ -122,8 +133,9 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             deferred = copy.deepcopy(placement[0])
             del deferred['ansible.builtin.include_role']
             deferred['ansible.builtin.include_tasks'] = str(probe)
-            jobs = [dict(libraryId='sample', instanceId=name) for name in ('early', 'late')]
+            jobs = [dict(libraryId='sample', instanceId=name, archiveConfigs=[{}]) for name in ('early', 'late')]
             variables = dict(prepared=[], application_library_id='sample',
+                application_instance_phase='apply_instance',
                 platform_application_preflight_jobs=jobs, application_instance_runtime_jobs=jobs,
                 platform_application_completed_batches=['previous'], application_runtime_inputs=dict(integrations=dict(
                     dependencies={'sample/early': ['previous'], 'sample/late': ['next']})))
@@ -140,21 +152,22 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
     def test_coordination_keeps_endpoint_hosts_without_local_placements(self):
         with tempfile.TemporaryDirectory(prefix='application-coordination-') as folder:
             root = Path(folder)
-            source = yaml.safe_load((TASKS / 'ordered-instance.yml').read_text())
+            shutil.copyfile(TASKS / 'ordered-instance.yml', root / 'ordered-instance.yml')
             endpoint = root / 'endpoint.yml'
             endpoint.write_text(yaml.safe_dump([{'ansible.builtin.copy': {
                 'content': 'endpoint', 'dest': str(root / 'endpoint-{{ inventory_hostname }}')}}]))
             placement = root / 'instance-placement.yml'
             placement.write_text(yaml.safe_dump([{'ansible.builtin.copy': {
-                'content': 'placement', 'dest': str(root / 'placement-{{ inventory_hostname }}')}}]))
-            for task in source:
+                'content': 'placement', 'dest': str(root / 'placement-{{ inventory_hostname }}')},
+                'when': 'application_instance_runtime_jobs | length > 0'}]))
+            provider = yaml.safe_load((TASKS / 'instance-ready-provider.yml').read_text())
+            for task in provider:
                 path = task.get('ansible.builtin.include_tasks')
-                if path == 'instance-placement.yml':
-                    task['ansible.builtin.include_tasks'] = str(placement)
-                elif path and 'apply-source' in path:
+                if path and 'apply-source' in path:
                     task['ansible.builtin.include_tasks'] = str(endpoint)
                 elif path:  # provider/Vault side effects are outside this scheduling proof
                     task['ansible.builtin.include_tasks'] = str(root / 'noop.yml')
+            (root / 'instance-ready-provider.yml').write_text(yaml.safe_dump(provider))
             (root / 'noop.yml').write_text('[]')
             batch = dict(providerLibraryId='sample', providerInstanceId='one')
             context = {'ansible.builtin.set_fact': dict(platform_application_completed_batches=[],
@@ -162,9 +175,14 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                 'delegate_to': 'localhost', 'delegate_facts': True, 'run_once': True}
             variables = dict(application_library_id='sample', application_instance_id='one',
                 application_instance_runtime_jobs="{{ [{'instanceId': 'one'}] if inventory_hostname == 'node2' else [] }}")
-            self.run_play(root, [context] + source + [{'ansible.builtin.assert': {
-                'that': 'application_ready_provider_batches | length == 1'}}], variables,
-                hosts='all', inventory='node1,node2,node3,')
+            phases = next(task for task in yaml.safe_load((TASKS / 'ordered-library.yml').read_text())
+                          if 'application_library_optional_phases' in task.get('ansible.builtin.set_fact', {}))
+            tasks = [context, {'ansible.builtin.set_fact': {
+                'application_library_runtime_jobs': '{{ application_instance_runtime_jobs }}',
+                'application_prepared_instance_ids': ['one']}}, phases,
+                {'ansible.builtin.include_tasks': str(root / 'ordered-instance.yml')},
+                {'ansible.builtin.assert': {'that': 'application_ready_provider_batches | length == 1'}}]
+            self.run_play(root, tasks, variables, hosts='all', inventory='node1,node2,node3,')
             self.assertEqual(['placement-node2'], [path.name for path in root.glob('placement-*')])
             self.assertEqual(3, len(list(root.glob('endpoint-*'))))
 

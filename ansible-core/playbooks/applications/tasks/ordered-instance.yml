@@ -8,33 +8,13 @@
     fail_msg: APPLICATION_PROVIDER_PREPARATION_INCOMPLETE
   run_once: true
 
-- name: Подготовка и запуск размещений экземпляра на текущем узле
-  ansible.builtin.include_tasks: instance-placement.yml
-  when: application_instance_runtime_jobs | length > 0
-
-- name: Привязка выбранных пакетов потребителей готового экземпляра приложения
-  ansible.builtin.set_fact:
-    application_ready_provider_batches: >-
-      {{ hostvars['localhost'].application_runtime_inputs.integrations.batches |
-         selectattr('providerLibraryId', 'equalto', application_library_id) |
-         selectattr('providerInstanceId', 'equalto', application_instance_id) | list }}
-  no_log: true
-  run_once: true
-
-- name: Публикация и проверка конечной точки готового провайдера до запуска потребителей
-  ansible.builtin.include_tasks: ../../../../services/integrations/tasks/apply-source.yml
-  vars:
-    platform_endpoint_source_ids: "{{ [application_instance_id] }}"
-  when: application_ready_provider_batches | length > 0
-
-- name: Подготовка выбранных потребителей пакетов готового провайдера приложения
-  ansible.builtin.include_tasks: provider-batch.yml
-  loop: "{{ application_ready_provider_batches }}"
+# Every host sees the same phase list. The linear strategy must complete all
+# activations before running after_ready or publishing this provider.
+- name: Выполнение непустых этапов запуска логического экземпляра
+  ansible.builtin.include_tasks:
+    file: "{{ 'instance-ready-provider.yml' if application_instance_phase == 'provider' else 'instance-placement.yml' }}"
+  loop: >-
+    {{ ['apply_instance', 'before_start', 'activate_instance', 'after_ready', 'provider'] |
+       select('in', application_library_optional_phases.get(application_instance_id, [])) | list }}
   loop_control:
-    loop_var: application_provider_batch
-  run_once: true
-
-- name: "Завершение доставки учётных данных из Vault потребителям, чьи провайдеры готовы"
-  ansible.builtin.include_tasks: deliver-ready.yml
-  when: application_ready_provider_batches | length > 0
-  run_once: true
+    loop_var: application_instance_phase

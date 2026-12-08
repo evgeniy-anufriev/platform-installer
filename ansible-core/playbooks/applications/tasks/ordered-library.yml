@@ -57,6 +57,37 @@
   loop_control:
     loop_var: application_runtime_job
 
+- name: Выбор непустых этапов запуска для всех узлов библиотеки
+  ansible.builtin.set_fact:
+    application_library_optional_phases: >-
+      {%- set phases = {} -%}
+      {%- for host in ansible_play_hosts -%}
+        {%- set prepared = hostvars[host].application_prepared_instance_ids -%}
+        {%- for job in hostvars[host].application_library_runtime_jobs -%}
+          {%- set jobs = phases.setdefault(job.instanceId, []) -%}
+          {%- if 'activate_instance' not in jobs -%}
+            {%- set _ = jobs.append('activate_instance') -%}
+          {%- endif -%}
+          {%- if job.instanceId not in prepared and 'apply_instance' not in jobs -%}
+            {%- set _ = jobs.append('apply_instance') -%}
+          {%- endif -%}
+          {%- for script in job.scripts | default([]) if script.scope == 'instance'
+                and script.phase in ['before_start', 'after_ready'] and script.phase not in jobs -%}
+            {%- set _ = jobs.append(script.phase) -%}
+          {%- endfor -%}
+        {%- endfor -%}
+      {%- endfor -%}
+      {%- for batch in hostvars['localhost'].application_runtime_inputs.integrations.batches
+            if batch.providerLibraryId == application_library_id -%}
+        {%- set jobs = phases.setdefault(batch.providerInstanceId, []) -%}
+        {%- if 'provider' not in jobs -%}
+          {%- set _ = jobs.append('provider') -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ phases }}
+  run_once: true
+  no_log: true
+
 - name: "Обработка экземпляров приложения с проверкой завершения каждого этапа"
   ansible.builtin.include_tasks: ordered-instance.yml
   loop: "{{ application_library_instance_ids }}"

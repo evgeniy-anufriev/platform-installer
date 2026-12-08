@@ -96,7 +96,7 @@ else:sys.exit(3)
                                          sum('--force-recreate' in a for a in ups))
 
     def test_start_recreate_and_unrecoverable_failure(self):
-        for mode in ('success', 'volume', 'replaced', 'recover', 'fail'):
+        for mode in ('success', 'volume', 'replaced', 'restarted', 'recover', 'fail'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
                 work = Path(folder)
                 cli = work / 'docker'
@@ -105,14 +105,16 @@ import json,os,sys,pathlib
 p=pathlib.Path(os.environ['PROBE_DIR']); a=sys.argv[1:]
 with (p/'calls').open('a') as f:f.write(json.dumps(a)+'\\n')
 recreated=(p/'recreated').exists()
+restarted=(p/'restarted').exists()
 if a[:2]==['container','inspect']:
- print(json.dumps([{'Id':'new' if recreated else 'old','Image':'sha256:probe','Config':{'Labels':{'platform.installer.project':'p','platform.installer.library':'l','platform.installer.instance':'app','platform.installer.host':'localhost'}},'State':{'Running':True,'StartedAt':'start'}}]))
+ print(json.dumps([{'Id':'new' if recreated else 'old','Image':'sha256:probe','Config':{'Labels':{'platform.installer.project':'p','platform.installer.library':'l','platform.installer.instance':'app','platform.installer.host':'localhost'}},'State':{'Running':True,'StartedAt':'updated' if restarted else 'start'}}]))
 elif a[:2]==['compose','up']:
  if '--force-recreate' in a:
   if os.environ['PROBE_MODE']=='fail':sys.exit(2)
   (p/'recreated').touch()
  elif os.environ['PROBE_MODE'] in ('recover', 'fail'):sys.exit(1)
  elif os.environ['PROBE_MODE']=='replaced':(p/'recreated').touch()
+ elif os.environ['PROBE_MODE']=='restarted':(p/'restarted').touch()
 elif a==['compose','restart','--no-deps','app']:pass
 else:sys.exit(3)
 ''', encoding='utf-8')
@@ -127,7 +129,7 @@ else:sys.exit(3)
                            settings=dict(readiness=dict(mode='container', retries=1, delay=0)))
                 play = [dict(hosts='localhost', connection='local', gather_facts=False,
                              vars=dict(application_runtime_job=job,
-                                       application_changed_volume_instances=['l/app'] if mode in ('volume', 'replaced') else []),
+                                       application_changed_volume_instances=['l/app'] if mode in ('volume', 'replaced', 'restarted') else []),
                              tasks=[{'ansible.builtin.include_tasks': str(TASKS)}])]
                 probe = work / 'play.yml'
                 probe.write_text(yaml.safe_dump(play), encoding='utf-8')
@@ -149,7 +151,7 @@ else:sys.exit(3)
                 self.assertEqual(1 if mode == 'volume' else 0,
                                  calls.count(['compose', 'restart', '--no-deps', 'app']))
                 inspections = [args for args in calls if args[:2] == ['container', 'inspect']]
-                self.assertEqual(1 if mode == 'fail' else 3 if mode in ('volume', 'replaced') else 2, len(inspections))
+                self.assertEqual(1 if mode == 'fail' else 3 if mode in ('volume', 'replaced', 'restarted') else 2, len(inspections))
                 if mode == 'success':
                     self.assertIn('changed=0', result.stdout)
                 elif mode == 'recover':
