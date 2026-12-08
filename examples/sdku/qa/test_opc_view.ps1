@@ -66,7 +66,7 @@ try {
     & $convert $model $output -Prefix 'AK_.Demo_'
     $tags = Read-Tags
     if ($tags.Count -ne 3 -or $tags['ak.demo.nps_nps1.state.statussrc'] -cne 'NPS1__NPS.State_.StatusSrc_' -or
-        $tags['ak.demo.nps_nps1.zdv_1.state.statussrc'] -cne 'NPS1_NPS__ZDV_1.State_.StatusSrc_' -or
+        $tags['ak.demo.nps_nps1.sw_1.state.statussrc'] -cne 'NPS1_NPS__ZDV_1.State_.StatusSrc_' -or
         !$tags.ContainsKey('ak.demo.rp_rp1.state.statussrc')) { throw 'Incorrect model hierarchy' }
 
     $rows = @('object|parameter|active|driver|address',
@@ -119,6 +119,30 @@ try {
         $audit[0].dataType -ne 'Int32' -or !$audit[0].note -or $audit[1].signal -cne 'NPS9_NPS___.TI.PconnIn' -or
         $audit[1].signal -cne $audit[2].signal -or !$audit[2].note -or $audit[3].status -ne 'inactive' -or
         $audit[4].status -ne 'unconfirmed SDKU attribute or data type') { throw 'Incorrect CSPA address resolution' }
+    $modelRows.addressAttrs = @('object|parameter|active|driver|reference',
+        'NPS9_NPS__ZDV_2|.Remont.Status|true|opc|ns=2;s=ak.demo.nps_nps9.sw_3.remont.status')
+    $modelRows.objectTypes += '|||State|State|FOLDER','||||||Status|State|INT'
+    $modelRows.objects += '|LU1_LU___|NPS9 - NPS10|LU','|LU2_LU___|NPS10 - RP7|LU',
+        'LU1_LU___|LU1_KP_27__|KP 27|KP','LU1_KP_27__|LU1_LU_27_ZDV_005-2|Valve|ZDV'
+    $modelRows.objectTypes += 'LU|Line|FOLDER','KP|Point|FOLDER'
+    New-Workbook $model $modelRows
+    & $convert $model $output -Prefix AK.DEMO -Force
+    $actual=@{}
+    foreach ($line in [IO.File]::ReadAllLines($output)) {
+        $f=$line.Split([char]9)
+        if ($f[4] -eq 'T') { $actual[$f[0]+'.'+$f[1]]=$f[5] }
+    }
+    if ($actual.Count -ne 7 -or $actual['ak.demo.nps_nps9.sw_2.remont.status'] -cne 'NPS9_NPS__ZDV_2.Remont.Status' -or
+        $actual['ak.demo.nps_nps9.sw_3.status'] -cne 'NPS9_NPS__ZDV_3.State.Status' -or
+        $actual['ak.demo.mn_nps9rp7.kp_27.sw_005-2.status'] -cne 'LU1_LU_27_ZDV_005-2.State.Status' -or
+        $actual['ak.demo.nps_nps9.pconnin'] -cne 'NPS9_NPS___.TI.PconnIn') { throw 'Incorrect built-in SDKU naming' }
+    $modelRows.Remove('objectTypes')
+    New-Workbook $model $modelRows
+    & $convert $model $output -Prefix AK.DEMO -StandardSignals -Force
+    $text=[IO.File]::ReadAllText($output)
+    if (!$text.Contains("ak.demo.nps_nps9`tpconnout`tpconnout") -or !$text.Contains("NPS9_NPS___.TI.PconnOut`tOutput`tDouble")) {
+        throw 'Objects-only preview lost the outgoing pressure'
+    }
     Write-Output 'OPC view checks passed.'
 } finally {
     foreach ($file in $model,$addresses,$output,$bindings,$report) { [IO.File]::Delete($file) }

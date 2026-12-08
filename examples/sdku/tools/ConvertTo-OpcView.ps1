@@ -15,9 +15,9 @@
 .DESCRIPTION
   The signal address joins the instance name and relative attribute path with dots.
   -Prefix creates folders above all objects (ak.demo creates ak and then demo).
-  OPC names are lowercase without trailing underscores. An optional addressAttrs
-  sheet maps object (A) and relative attribute (B) to an absolute string NodeId
-  in E. Its path already includes its prefix. Unmapped signals use the model tree.
+  OPC names are lowercase without trailing underscores. Model generation uses
+  built-in equipment and signal naming rules. Only explicit address options
+  enable addressAttrs overrides. The original SDKU signal keeps its spelling.
   Blank operations and UPSERT are accepted. Prepare a current snapshot for other
   operations. The category column does not control signal direction.
   -Direction sets the direction for all tags (default: Output).
@@ -37,7 +37,8 @@ param(
     [hashtable]$ObjectMap = @{},
     [string]$CspaBindings,
     [string]$ReferenceView,
-    [string]$CspaConnection = 'OPCUA_CSPA'
+    [string]$CspaConnection = 'OPCUA_CSPA',
+    [switch]$StandardSignals
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -103,18 +104,38 @@ function Browse-Name([string]$value,$where) {
 }
 function Object-Segments($obj) {
     $code = $obj.Name.TrimEnd('_')
+    if ($obj.Type -eq 'LU' -and $lineEnds.ContainsKey($obj.Name)) {
+        return 'lu_'+($lineEnds[$obj.Name] -join '')
+    }
+    $typeName = Browse-Name $obj.Type $obj.Name
+    $opcType = switch ($typeName) { 'zdv' { 'sw' } 'mt' { 'mn' } default { $typeName } }
+    if ($obj.Parent -and $index[$obj.Parent].Type -eq 'KP' -and $code -match '^([^_]+)_(?:LU|KP)_([^_]+)_') {
+        $encodedParent = $Matches[1]+'_KP_'+$Matches[2]
+        if ($encodedParent -ne $obj.Parent.TrimEnd('_')) {
+            # Keep both the declared parent and original ID when location fields disagree.
+            Write-Warning "Location in '$code' differs from parent '$($obj.Parent)'. Keeping its full ID in the OPC name."
+            return Browse-Name ("${opcType}_${code}") $obj.Name
+        }
+    }
+    # The equipment suffix is local to objects.parent. Keep the entire ID,
+    # including zero padding, hyphens and composite suffixes.
+    if (($obj.Parent -or $code.StartsWith($obj.Type+'_',[StringComparison]::OrdinalIgnoreCase)) -and
+        $code -match ('(?:^|_)'+[regex]::Escape($obj.Type)+'_([^_].*)$')) {
+        return Browse-Name ("${opcType}_"+$Matches[1]) $obj.Name
+    }
     # Encoded station names: NPS1__NPS, NPS1_NPS___, RP1_NPS_RP__.
     # A suffix after the station fields names equipment within the station.
-    if (($obj.Name.Contains('__') -or $obj.Name.EndsWith('_')) -and $code -match '^([^_]+)_+([^_]+)(?:_([^_]+))?(?:__+(.+))?$') {
+    if (($obj.Name.Contains('__') -or $obj.Name.EndsWith('_') -or $code.EndsWith('_'+$obj.Type,[StringComparison]::OrdinalIgnoreCase)) -and
+        $code -match '^([^_]+)_+([^_]+)(?:_([^_]+))?(?:__+(.+))?$') {
         $station = $Matches[1]
         $family = if ($Matches[3]) { $Matches[3] } else { $Matches[2] }
         $equipment = $Matches[4]
+        if ($family -eq 'MT') { $family = 'mn' }
         Browse-Name ("${family}_${station}") $obj.Name
-        if ($equipment) { Browse-Name $equipment $obj.Name }
+        if ($equipment) { Browse-Name ($equipment -replace '^ZDV_','sw_') $obj.Name }
     } else {
-        $type = Browse-Name $obj.Type $obj.Name
         $name = Browse-Name $code $obj.Name
-        "${type}_${name}"
+        "${opcType}_${name}"
     }
 }
 function Read-Workbook($file,[switch]$AddressOnly) {
@@ -134,11 +155,11 @@ function Read-Workbook($file,[switch]$AddressOnly) {
         $sheets = @{}
         if (!$AddressOnly) {
             $sheets.Objects = @(Sheet-Rows 'objects')
-            if (!$CspaBindings -or $book.SelectSingleNode("//*[local-name()='sheet' and @name='objectTypes']")) {
+            if ($book.SelectSingleNode("//*[local-name()='sheet' and @name='objectTypes']")) {
                 $sheets.Definitions = @(Sheet-Rows 'objectTypes')
             }
         }
-        if ($AddressOnly -or (!$CspaBindings -and !$AddressWorkbook -and $book.SelectSingleNode("//*[local-name()='sheet' and @name='addressAttrs']"))) {
+        if ($AddressOnly -or ($ObjectMap.Count -and !$CspaBindings -and !$AddressWorkbook -and $book.SelectSingleNode("//*[local-name()='sheet' and @name='addressAttrs']"))) {
             $sheets.Addresses = @(Sheet-Rows 'addressAttrs')
         }
         return $sheets
@@ -172,7 +193,11 @@ foreach ($row in $addresses) {
     if (!$mapped.ContainsKey($signal)) { $mapped.Add($signal,[Collections.Generic.List[string]]::new()) }
     if (!$mapped[$signal].Contains($path)) { $mapped[$signal].Add($path) }
 }
-if (!$objects.Count -or (!$definitions.Count -and !($CspaBindings -and $ReferenceView))) { throw 'Need objects and objectTypes, or -CspaBindings with -ReferenceView.' }
+if (!$objects.Count) { throw 'Missing SDKU objects.' }
+if (!$definitions.Count -and !$StandardSignals -and !($CspaBindings -and $ReferenceView)) {
+    throw 'Missing objectTypes. Supply the SDKU model with its types, or use -StandardSignals for a preview from objects alone.'
+}
+if ($StandardSignals -and $CspaBindings) { throw 'Use -StandardSignals with the SDKU model alone.' }
 $headers = @{}
 foreach ($key in $objects[0].Cells.Keys) { $headers[$objects[0].Cells[$key]] = $key }
 foreach ($field in 'parent','name','label','type') {
@@ -261,6 +286,92 @@ if ($CspaBindings) {
     return
 }
 
+# Objects-only previews use a bounded set of typed SDKU signals seen on these
+# equipment classes. A supplied objectTypes sheet always defines the full schema.
+if (!$definitions.Count) {
+    Write-Warning 'No objectTypes: using standard example signals. Other classes are folders only. Verify these signals against the target model.'
+    $standard = @{
+        ZDV = 'State.Status:Int32 Remont.Status:Int32 TI.Pin:Double TI.Pout:Double Remont.StatusPin:Int32 Remont.StatusPout:Int32'
+        MNA = 'State.Off:Boolean Remont.Status:Int32'
+        NPS = 'TI.CountToCSPA:Int32 TR.CountFromCSPA:Int32 TI.PconnIn:Double TI.PconnOut:Double Remont.Status:Int32 Remont.StatusPin:Int32 Remont.StatusPout:Int32 Remont.StatusPconnIn:Int32 Remont.StatusPconnOut:Int32'
+        RP = 'TR.CountFromCSPA:Int32 Remont.Status:Int32 State.Status:Int32'
+        LU = 'Alm.AlmAllStop.AlarmLeakSOU:Boolean Alm.AlmAllStop.AlarmLeakSKR:Boolean CSPA.CondAlarm:Boolean'
+    }
+    foreach ($family in ($index.Values | ForEach-Object { $_.Type } | Sort-Object -Unique)) {
+        $members = [Collections.Generic.List[object]]::new()
+        $types.Add($family,$members)
+        if (!$standard[$family]) { continue }
+        $seen = @{}
+        foreach ($spec in $standard[$family].Split(' ')) {
+            $path,$kind = $spec.Split(':')
+            $parentPath = ''
+            foreach ($part in $path.Split('.')) {
+                $full = if ($parentPath) { "$parentPath.$part" } else { $part }
+                if (!$seen.ContainsKey($full)) {
+                    $isFolder = $full -ne $path
+                    $members.Add(@{Path=$full; Browse=$part.ToLowerInvariant(); Parent=$parentPath; BrowseParent=$parentPath.ToLowerInvariant()
+                                  Label=$part; Folder=$isFolder; HasChildren=$isFolder; DataType=$kind})
+                    $seen[$full]=$true
+                }
+                $parentPath=$full
+            }
+        }
+    }
+}
+
+# Short OPC signal names are scoped to the equipment type. Unknown attributes
+# keep their original folder hierarchy. All source signal IDs remain intact.
+$shortNames = @{
+    ZDV = @{'State.Status'='status'; 'TI.Pin'='pin'; 'TI.Pout'='pout'}
+    MNA = @{'State.Off'='off'; 'Remont.Status'='remont'}
+}
+$stationNames = @{'TI.CountToCSPA'='counttocspa'; 'TR.CountFromCSPA'='countfromcspa'; 'TI.CountFromCSPA'='countfromcspa'
+                  'TI.PconnIn'='pconnin'; 'TI.PconnOut'='pconnout'}
+$shortNames.NPS=$stationNames; $shortNames.RP=$stationNames
+foreach ($family in $types.Keys) {
+    $aliases=$shortNames[$family]
+    if (!$aliases) { continue }
+    $members=$types[$family]
+    $otherRepairFields = $family -eq 'MNA' -and @($members | Where-Object { $_.Path -like 'Remont.*' -and $_.Path -ne 'Remont.Status' }).Count -gt 0
+    $hasTrCounter = $family -in 'NPS','RP' -and @($members | Where-Object { $_.Path -eq 'TR.CountFromCSPA' -and !$_.Folder }).Count -gt 0
+    foreach ($member in $members) {
+        if ($member.Folder -or !$aliases.ContainsKey($member.Path)) { continue }
+        if ($otherRepairFields -and $member.Path -eq 'Remont.Status') { continue }
+        if ($hasTrCounter -and $member.Path -eq 'TI.CountFromCSPA') { continue }
+        $member.Browse=$aliases[$member.Path]; $member.BrowseParent=''
+    }
+}
+
+# A non-branching chain of line endpoint pairs identifies a main. If the
+# inventory already provides an MT parent, its identity takes precedence.
+$lineEnds=@{}; $mainForLine=@{}
+$outgoing=@{}; $incoming=@{}
+foreach ($obj in $index.Values) {
+    if ($obj.Type -ne 'LU') { continue }
+    $label = $obj.Label -replace '\u041d\u041f\u0421','NPS' -replace '\u0420\u041f','RP'
+    if ($obj.Name -match '^((?:NPS|RP)\d+(?:NPS|RP)\d+)_+LU_*$') { $label=$Matches[1] }
+    $ends = [regex]::Matches($label,'(?i)(?:NPS|RP)\s*\d+')
+    if ($ends.Count -ne 2) { continue }
+    $a=($ends[0].Value -replace '\s','').ToLowerInvariant(); $b=($ends[1].Value -replace '\s','').ToLowerInvariant()
+    $lineEnds[$obj.Name]=@($a,$b)
+    if ($obj.Parent) { continue }
+    if (!$outgoing.ContainsKey($a)) { $outgoing[$a]=@() }
+    $outgoing[$a]+= $obj.Name
+    if (!$incoming.ContainsKey($b)) { $incoming[$b]=@() }
+    $incoming[$b]+= $obj.Name
+}
+foreach ($first in $outgoing.Keys) {
+    if ($incoming.ContainsKey($first)) { continue }
+    $station=$first; $chainLines=[Collections.Generic.List[string]]::new()
+    while ($outgoing.ContainsKey($station) -and $outgoing[$station].Count -eq 1) {
+        $line=$outgoing[$station][0]; $station=$lineEnds[$line][1]
+        if ($incoming[$station].Count -ne 1) { break }
+        $chainLines.Add($line)
+    }
+    if ($outgoing.ContainsKey($station) -or $incoming[$station].Count -ne 1) { continue }
+    foreach ($line in $chainLines) { $mainForLine[$line]="mn_$first$station" }
+}
+
 function Write-Node($parent,$name,$label,$flag,$signal,$directionField,$dataType) {
     $path = if ($parent) { "$parent.$name" } else { $name }
     if (!$paths.Add($path)) { throw "Duplicate browse path: $path" }
@@ -291,6 +402,15 @@ function Write-ModelObject($id) {
     }
     while ($chain.Count) {
         $obj = $index[$chain.Pop()]
+        if ($mainForLine.ContainsKey($obj.Name)) {
+            $main=$mainForLine[$obj.Name]
+            $parent=Ensure-Folder $parent $main $main ''
+        } elseif ($obj.Type -eq 'KP' -and $obj.Parent) {
+            $line=$index[$obj.Parent]
+            if ($line.Type -eq 'LU' -and ($mainForLine.ContainsKey($line.Name) -or ($line.Parent -and $index[$line.Parent].Type -eq 'MT'))) {
+                $parent=$parent.Substring(0,$parent.LastIndexOf('.'))
+            }
+        }
         $parts = @(Object-Segments $obj)
         if ($parts.Count -gt 1) {
             # A child can encode the same station that objects.parent already supplied.
@@ -343,7 +463,30 @@ try {
                         }
                         continue
                     }
+                    # These OPC branches are shared between line objects. Build
+                    # them from the model, independent of any client references.
+                    if (!$attr.Folder -and $obj.Type -eq 'LU') {
+                        $lu=@(Object-Segments $obj)[-1]
+                        $route=@()
+                        if ($attr.Path -match '^Alm\.AlmAllStop\.AlarmLeak(SOU|SKR)$') {
+                            $route=@($Matches[1].ToLowerInvariant(),$lu,'alarmleak')
+                        } elseif ($attr.Path -match '^(CSPA|Part)\.') {
+                            $main=$mainForLine[$obj.Name]
+                            if (!$main -and $obj.Parent -and $index[$obj.Parent].Type -eq 'MT') {
+                                $main=@(Object-Segments $index[$obj.Parent])[-1]
+                            }
+                            if ($main) { $route=@('cspa',$main,$lu)+@($attr.BrowseParent.Split('.') | Where-Object { $_ })+@($attr.Browse) }
+                        }
+                        if ($route.Count) {
+                            $branch=''
+                            foreach ($segment in $prefixParts) { $branch=Ensure-Folder $branch $segment $segment '' }
+                            for ($k=0; $k -lt $route.Count-1; $k++) { $branch=Ensure-Folder $branch $route[$k] $route[$k] '' }
+                            Write-Node $branch $route[-1] $attr.Label 'T' $signal $Direction $attr.DataType
+                            continue
+                        }
+                    }
                     $relative = $attr.Path
+                    if (!$attr.BrowseParent) { [void]$needed.Add($relative); continue }
                     while ($needed.Add($relative) -and $relative.Contains('.')) {
                         $relative = $relative.Substring(0,$relative.LastIndexOf('.'))
                     }
