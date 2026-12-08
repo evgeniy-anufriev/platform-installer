@@ -1,6 +1,6 @@
 	ak	ak	Node	F		None	
 ak	demo	demo	Node	F		None	
-ak.demo	OPC_TEST_PUMP	SDKU test pump	Node	F		None	
-ak.demo.OPC_TEST_PUMP	TI	Measurements	Node	F		None	
-ak.demo.OPC_TEST_PUMP.TI	Pressure	Pressure	Node	T	OPC_TEST_PUMP.TI.Pressure	Output	Double
-ak.demo.OPC_TEST_PUMP	Running	Running	Node	T	OPC_TEST_PUMP.Running	Output	Boolean
+ak.demo	opc_test_pump_type_opc_test_pump	sdku test pump	Node	F		None	
+ak.demo.opc_test_pump_type_opc_test_pump	ti	measurements	Node	F		None	
+ak.demo.opc_test_pump_type_opc_test_pump.ti	pressure	pressure	Node	T	OPC_TEST_PUMP.TI.Pressure	Output	Double
+ak.demo.opc_test_pump_type_opc_test_pump	running	running	Node	T	OPC_TEST_PUMP.Running	Output	Boolean

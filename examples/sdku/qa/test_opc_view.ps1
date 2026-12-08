@@ -1,0 +1,101 @@
+#requires -Version 5.1
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$convert = Join-Path $PSScriptRoot '../tools/ConvertTo-OpcView.ps1'
+$dir = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))).FullName
+$model = Join-Path $dir 'model.xlsx'
+$addresses = Join-Path $dir 'addresses.xlsx'
+$output = Join-Path $dir 'view.csv'
+
+# Only the workbook parts read by the converter are needed for these fixtures.
+function Add-Part($zip,$name,$xml) {
+    $stream = [IO.StreamWriter]::new($zip.CreateEntry($name).Open())
+    try { $stream.Write($xml) } finally { $stream.Dispose() }
+}
+function New-Workbook($file,$sheets) {
+    [IO.File]::Delete($file)
+    $zip = [IO.Compression.ZipFile]::Open($file,'Create')
+    try {
+        $book = @()
+        $rels = @()
+        foreach ($name in $sheets.Keys) {
+            $book += "<sheet name='$name' r:id='$name'/>"
+            $rels += "<Relationship Id='$name' Target='worksheets/$name.xml'/>"
+            $number = 0
+            $rows = foreach ($line in $sheets[$name]) {
+                $number++
+                $column = 0
+                $cells = foreach ($value in $line.Split('|')) {
+                    $ref = [string][char](65+$column) + $number
+                    $column++
+                    if ($value) { "<c r='$ref' t='inlineStr'><is><t>$value</t></is></c>" }
+                }
+                "<row r='$number'>$($cells -join '')</row>"
+            }
+            Add-Part $zip "xl/worksheets/$name.xml" "<worksheet><sheetData>$($rows -join '')</sheetData></worksheet>"
+        }
+        Add-Part $zip 'xl/workbook.xml' "<workbook xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets>$($book -join '')</sheets></workbook>"
+        Add-Part $zip 'xl/_rels/workbook.xml.rels' "<Relationships>$($rels -join '')</Relationships>"
+    } finally { $zip.Dispose() }
+}
+function Read-Tags {
+    $tags = [Collections.Generic.Dictionary[string,string]]::new()
+    $seen = [Collections.Generic.HashSet[string]]::new()
+    foreach ($line in [IO.File]::ReadAllLines($output)) {
+        $f = $line.Split([char]9)
+        if ($f.Length -ne 8 -or $f[1] -cmatch '[A-Z]|_$') { throw "Invalid OPC row: $line" }
+        if ($f[0] -and !$seen.Contains($f[0])) { throw "Missing parent: $line" }
+        $path = (@($f[0],$f[1]) | Where-Object { $_ }) -join '.'
+        if (!$seen.Add($path)) { throw "Duplicate: $path" }
+        if ($f[4] -eq 'T') {
+            if ($f[6] -cne 'Output' -or $f[7] -cne 'Boolean') { throw "Invalid tag fields: $line" }
+            $tags.Add($path,$f[5])
+        }
+    }
+    return ,$tags
+}
+try {
+    $sheets = [ordered]@{
+        objects = @('parent|name|label|type','NPS1__NPS|NPS1_NPS__ZDV_1|Valve|T','|NPS1__NPS|Station|T','|RP1_NPS_RP__|RP|T')
+        objectTypes = @('name|label|valueAttrType','|||name|label|valueAttrType','||||||name|label|valueAttrType',
+                        'T|Type|FOLDER','|||State_|State|FOLDER','||||||StatusSrc_|Status|BOOL')
+    }
+    New-Workbook $model $sheets
+    & $convert $model $output -Prefix 'AK_.Demo_'
+    $tags = Read-Tags
+    if ($tags.Count -ne 3 -or $tags['ak.demo.nps_nps1.state.statussrc'] -cne 'NPS1__NPS.State_.StatusSrc_' -or
+        $tags['ak.demo.nps_nps1.zdv_1.state.statussrc'] -cne 'NPS1_NPS__ZDV_1.State_.StatusSrc_' -or
+        !$tags.ContainsKey('ak.demo.rp_rp1.state.statussrc')) { throw 'Incorrect model hierarchy' }
+
+    $rows = @('object|parameter|active|driver|address',
+              'ValveInCSPA|.State_.StatusSrc_|true|opcua-client-demo|ns=2;s=AK.DEMO.NPS_NPS1_.SW_1.STATUS,0,1,1(2)')
+    $aliases = @{ValveInCSPA='NPS1_NPS__ZDV_1'}
+    New-Workbook $addresses @{addressAttrs=$rows}
+    $warnings = @()
+    & $convert $model $output -AddressWorkbook $addresses -Prefix 'AK.DEMO' -Force -WarningVariable warnings
+    if ($warnings.Count -ne 1 -or $warnings[0] -notlike '*ValveInCSPA.State_.StatusSrc_*') {
+        throw 'Missing warning for an unmatched CSPA object'
+    }
+    & $convert $model $output -AddressWorkbook $addresses -ObjectMap $aliases -Prefix 'AK.DEMO' -Force
+    $expected = [IO.File]::ReadAllText($output)
+    $tags = Read-Tags
+    if ($tags.Count -ne 3 -or $tags['ak.demo.nps_nps1.sw_1.status'] -cne 'NPS1_NPS__ZDV_1.State_.StatusSrc_') {
+        throw 'Incorrect mapped address or SDKU signal'
+    }
+    $sheets.addressAttrs = $rows
+    New-Workbook $model $sheets
+    & $convert $model $output -ObjectMap $aliases -Prefix 'AK.DEMO' -Force
+    if ([IO.File]::ReadAllText($output) -cne $expected) { throw 'Embedded and separate maps differ' }
+
+    $sheets.addressAttrs += 'NPS1__NPS|.State_.StatusSrc_|true|opc|ns=2;s=ak.demo.nps_nps1.sw_1.status_,0,1(2)'
+    New-Workbook $model $sheets
+    try {
+        & $convert $model $output -ObjectMap $aliases -Force
+        throw 'Expected an address collision'
+    } catch { if ($_.Exception.Message -notlike '*Duplicate browse path*') { throw } }
+    if ([IO.File]::ReadAllText($output) -cne $expected) { throw 'Collision damaged the previous output' }
+    Write-Output 'OPC view checks passed.'
+} finally {
+    foreach ($file in $model,$addresses,$output) { [IO.File]::Delete($file) }
+    [IO.Directory]::Delete($dir)
+}

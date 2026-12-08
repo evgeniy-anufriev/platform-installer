@@ -265,10 +265,36 @@ user_scenarios:
 ```powershell
 .\tools\ConvertTo-OpcView.ps1 `
   -Workbook .\application-packages\evo-scheduler\1.0.0\assets\demo\demo_sdku.xlsx `
-  -Output .\application-packages\opc-ua-server\1.0.0\assets\views\demo.csv -Force
+  -Output .\application-packages\opc-ua-server\1.0.0\assets\views\demo.csv -Prefix 'ak.demo' -Force
 ```
 
-При необходимости добавьте `-Prefix 'ak.demo'`. После генерации обновите digest
+Имена узлов и папок OPC записываются строчными буквами, конечные `_`
+удаляются из каждого сегмента. Например, объект `NPS1__NPS` с атрибутом
+`.State.Rem` при префиксе `ak.demo` даёт путь `ak.demo.nps_nps1.state.rem`.
+В шестом поле CSV сохраняется исходное имя сигнала СДКУ с его регистром.
+
+Если в книге есть лист `addressAttrs`, для указанных в нём сигналов генератор
+берёт полный путь из строкового NodeId в колонке E. Колонки A и B задают
+объект и относительный атрибут. Например, `ns=2;s=AK.Demo.NPS_NPS1.SW_1.Status,0,1,1(2)`
+даёт путь `ak.demo.nps_nps1.sw_1.status`. Настройки драйвера после запятой
+в дерево не входят. `-Prefix` применяется только к путям, построенным по модели.
+
+Если карта адресов находится в отдельной книге ЦСПА, передайте её через
+`-AddressWorkbook`. Когда имя объекта в колонке A отличается от имени в
+`objects.name` СДКУ, задайте пару `'имя в ЦСПА' = 'имя в СДКУ'` в `-ObjectMap`.
+Например, для условной пары имён:
+
+```powershell
+.\tools\ConvertTo-OpcView.ps1 -Workbook .\sdku.xlsx -AddressWorkbook .\cspa.xlsx `
+  -ObjectMap @{ 'NPS1_NPS__ZDV_1' = 'StationA_Valve01' } -Prefix 'ak.demo' -Output .\view.csv
+```
+
+Для строки с атрибутом `.State.StatusSrc` шестое поле в таком случае будет
+`StationA_Valve01.State.StatusSrc`. Сигналы СДКУ без адреса получают путь
+из модели. Генератор предупреждает об адресах без соответствующего сигнала СДКУ.
+Если два разных сигнала получают один OPC-путь, генерация завершается ошибкой.
+
+После генерации обновите digest
 изменённых пакетов в используемом каталоге импорта и переимпортируйте
 пакеты `sdku` и `opc-ua-server` в проект. Для слота SDKU управляемый файл
 используется вместо источника `mount-1`. Файл из `config_files` с
