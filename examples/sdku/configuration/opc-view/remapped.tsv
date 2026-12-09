@@ -1,0 +1,15 @@
+клиент	строка исходника	объект клиента	параметр клиента	прежний путь в нижнем регистре	новый путь	сигнал СДКУ	основание
+hydro	3	NPS1_NPS___	.State	ak.demo.nps_nps1.state	ak.demo.nps_nps1.state.status	NPS1_NPS___.State.Status	Состояние НПС: State — папка; переменная состояния по описанию типа — State.Status
+hydro	4	NPS2_NPS___	.State	ak.demo.nps_nps2.state	ak.demo.nps_nps2.state.status	NPS2_NPS___.State.Status	Состояние НПС: State — папка; переменная состояния по описанию типа — State.Status
+cspa	130	NPS2_NPS__ZDV_1	.State.StatusSrc	ak.demo.nps_nps2.sw_2.remont.status	ak.demo.nps_nps2.sw_1.status	NPS2_NPS__ZDV_1.State.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	131	NPS2_NPS__ZDV_2	.State.Rem	ak.demo.nps_nps2.sw_3.remont.status	ak.demo.nps_nps2.sw_2.remont.status	NPS2_NPS__ZDV_2.Remont.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	132	NPS2_NPS__ZDV_2	.State.StatusSrc	ak.demo.nps_nps2.sw_1.status	ak.demo.nps_nps2.sw_2.status	NPS2_NPS__ZDV_2.State.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	133	NPS2_NPS__ZDV_3	.State.Rem	ak.demo.nps_nps2.sw_2.status	ak.demo.nps_nps2.sw_3.remont.status	NPS2_NPS__ZDV_3.Remont.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	136	RP1_RP__ZDV_1	.State.StatusSrc	ak.demo.rp_rp1.sw_2.remont.status	ak.demo.rp_rp1.sw_1.status	RP1_RP__ZDV_1.State.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	137	RP1_RP__ZDV_2	.State.Rem	ak.demo.rp_rp1.sw_3.remont.status	ak.demo.rp_rp1.sw_2.remont.status	RP1_RP__ZDV_2.Remont.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	138	RP1_RP__ZDV_2	.State.StatusSrc	ak.demo.rp_rp1.sw_1.status	ak.demo.rp_rp1.sw_2.status	RP1_RP__ZDV_2.State.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	139	RP1_RP__ZDV_3	.State.Rem	ak.demo.rp_rp1.sw_2.status	ak.demo.rp_rp1.sw_3.remont.status	RP1_RP__ZDV_3.Remont.Status	Задвижка и назначение сигнала по объекту и параметру клиента
+cspa	147	RP1_NPS_RP__KIP_PCONNIN	.TI.Value	ak.demo.rp_rp1.pconnin	ak.demo.rp_rp1.pconnin	RP1_RP___.TI.PinRP	Входное давление РП по описанию TI.PinRP
+cspa	473	NPS1RP1_MT___	.Alm.AlmAllStop.AlarmP.MaskIn	ak.demo.cspa.mn_nps1rp1.alarmp.maskindepricated	ak.demo.cspa.mn_nps1rp1.alarmp.maskin	NPS1RP1_MT___.CSPA.AlarmP.MaskIn	В типе СДКУ атрибут называется MaskIn
+cspa	474	NPS1RP1_MT___	.Alm.AlmAllStop.AlarmStatusToCloseZDV.MaskIn	ak.demo.cspa.mn_nps1rp1.alarmstatustoclosezdv.maskindepricated	ak.demo.cspa.mn_nps1rp1.alarmstatustoclosezdv.maskin	NPS1RP1_MT___.CSPA.AlarmStatusToCloseZDV.MaskIn	В типе СДКУ атрибут называется MaskIn
+cspa	475	NPS1RP1_MT___	.Alm.AlmAllStop.AlarmStatusCloseFlow.MaskIn	ak.demo.cspa.mn_nps1rp1.alarmstatuscloseflow.maskindepricated	ak.demo.cspa.mn_nps1rp1.alarmstatuscloseflow.maskin	NPS1RP1_MT___.CSPA.AlarmStatusCloseFlow.MaskIn	В типе СДКУ атрибут называется MaskIn

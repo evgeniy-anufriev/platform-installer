@@ -1,0 +1,184 @@
+parent	name	label	type	OPERATION
+				
+	LU1_LU___	ЛУ НПС1 - НПС2	LU	UPSERT
+LU1_LU___	LU1_KP_10__	ЛУ НПС1 - НПС2.КП 10,0 км	KP	UPSERT
+LU1_KP_10__	LU1_LU_10_ZDV_1	ЛУ НПС1 - НПС2 КП 10,0 км.Задвижка 1	ZDV	UPSERT
+LU1_LU___	LU1_KP_20__	ЛУ НПС1 - НПС2.КП 20,0 км	KP	UPSERT
+LU1_LU___	LU1_KP_30__	ЛУ НПС1 - НПС2.КП 30,0 км	KP	UPSERT
+LU1_LU___	LU1_KP_40__	ЛУ НПС1 - НПС2.КП 40,0 км	KP	UPSERT
+LU1_LU___	LU1_KP_50__	ЛУ НПС1 - НПС2.КП 50,0 км	KP	UPSERT
+	LU2_LU___	ЛУ НПС2 - РП1	LU	UPSERT
+	RP1_RP___	РП РП1	RP	UPSERT
+RP1_RP___	RP1_RP__GRRP_4	РП РП1	RP	UPSERT
+RP1_RP___	RP1_RP__RZV_1	РП 1.Резервуар 1	RZV	UPSERT
+RP1_RP___	RP1_RP__RZV_2	РП 1.Резервуар 2	RZV	UPSERT
+	NPS1_NPS___	НПС2	NPS	UPSERT
+NPS1_NPS___	NPS1_NPS__MNA_1	НПС2.МНА 1	MNA	UPSERT
+NPS1_NPS___	NPS1_NPS__MNA_2	НПС2.МНА 2	MNA	UPSERT
+NPS1_NPS___	NPS1_NPS__MNA_3	НПС2.МНА 3	MNA	UPSERT
+NPS1_NPS___	NPS1_NPS__MNA_4	НПС2.МНА 4	MNA	UPSERT
+LU1_KP_20__	LU1_LU_20_ZDV_2	ЛУ НПС1 - НПС2 КП 20,0 км.Задвижка 2	ZDV	UPSERT
+LU1_KP_30__	LU1_LU_30_ZDV_3	ЛУ НПС1 - НПС2 КП 30,0 км.Задвижка 3	ZDV	UPSERT
+LU1_KP_40__	LU1_LU_40_ZDV_4	ЛУ НПС1 - НПС2 КП 40,0 км.Задвижка 4	ZDV	UPSERT
+LU1_KP_40__	LU1_LU_40_ZDV_4-1	ЛУ НПС1 - НПС2 КП 40,0 км.Задвижка 4-1	ZDV	UPSERT
+LU1_KP_40__	LU1_LU_40_ZDV_4-2	ЛУ НПС1 - НПС2 КП 40,0 км.Задвижка 4-2	ZDV	UPSERT
+LU1_KP_40__	LU1_LU_40_ZDV_4-3	ЛУ НПС1 - НПС2 КП 40,0 км.Задвижка 4-3	ZDV	UPSERT
+LU1_KP_50__	LU1_LU_50_ZDV_5	ЛУ НПС1 - НПС2 КП 50,0 км.Задвижка 5	ZDV	UPSERT
+LU1_KP_50__	LU1_LU_50_ZDV_5-1	ЛУ НПС1 - НПС2 КП 50,0 км.Задвижка 5-1	ZDV	UPSERT
+LU1_KP_50__	LU1_LU_50_ZDV_5-2	ЛУ НПС1 - НПС2 КП 50,0 км.Задвижка 5-2	ZDV	UPSERT
+LU1_KP_50__	LU1_LU_50_ZDV_5-3	ЛУ НПС1 - НПС2 КП 50,0 км.Задвижка 5-3	ZDV	UPSERT
+	NPS2_NPS___	НПС НПС2	NPS	UPSERT
+NPS2_NPS___	NPS2_NPS__MNA_1	НПС2.МНА 1	MNA	UPSERT
+NPS2_NPS___	NPS2_NPS__MNA_2	НПС2.МНА 2	MNA	UPSERT
+NPS2_NPS___	NPS2_NPS__MNA_3	НПС2.МНА 3	MNA	UPSERT
+NPS2_NPS___	NPS2_NPS__MNA_4	НПС2.МНА 4	MNA	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_024-2	НПС1.Задвижка 24ꓸ2	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1	НПС1.Задвижка 1	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-1	НПС1.Задвижка 1-1	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-2	НПС1.Задвижка 1-2	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-3	НПС1.Задвижка 1-3	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-4	НПС1.Задвижка 1-4	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-5	НПС1.Задвижка 1-5	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-6	НПС1.Задвижка 1-6	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-7	НПС1.Задвижка 1-7	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_1-8	НПС1.Задвижка 1-8	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_2	НПС1.Задвижка 2	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5	НПС1.Задвижка 5	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5-1	НПС1.Задвижка 5-1	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5-2	НПС1.Задвижка 5-2	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5-3	НПС1.Задвижка 5-3	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5-4	НПС1.Задвижка 5-4	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5-5	НПС1.Задвижка 5-5	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_5-6	НПС1.Задвижка 5-6	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_51	НПС1.Задвижка 51	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_52	НПС1.Задвижка 52	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_53	НПС1.Задвижка 53	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_54	НПС1.Задвижка 54	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_6	НПС1.Задвижка 6	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_7-1	НПС1.Задвижка 7-1	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_7-2	НПС1.Задвижка 7-2	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_7-3	НПС1.Задвижка 7-3	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_7-4	НПС1.Задвижка 7-4	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_8	НПС1.Задвижка 8	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__ZDV_9	НПС1.Задвижка 9	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1	НПС2.Задвижка 1	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-1	НПС2.Задвижка 1-1	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-2	НПС2.Задвижка 1-2	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-3	НПС2.Задвижка 1-3	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-4	НПС2.Задвижка 1-4	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-5	НПС2.Задвижка 1-5	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-6	НПС2.Задвижка 1-6	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-7	НПС2.Задвижка 1-7	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_1-8	НПС2.Задвижка 1-8	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_10	НПС2.Задвижка 10	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_125	НПС2.Задвижка 125	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_126	НПС2.Задвижка 126	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_2	НПС2.Задвижка 2	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_3	НПС2.Задвижка 3	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_4	НПС2.Задвижка 4	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5	НПС2.Задвижка 5	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5-1	НПС2.Задвижка 5-1	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5-2	НПС2.Задвижка 5-2	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5-3	НПС2.Задвижка 5-3	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5-4	НПС2.Задвижка 5-4	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5-5	НПС2.Задвижка 5-5	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_5-6	НПС2.Задвижка 5-6	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_6	НПС2.Задвижка 6	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_7	НПС2.Задвижка 7	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_7-1	НПС2.Задвижка 7-1	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_7-2	НПС2.Задвижка 7-2	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_7-3	НПС2.Задвижка 7-3	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_7-4	НПС2.Задвижка 7-4	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_8	НПС2.Задвижка 8	ZDV	UPSERT
+NPS2_NPS___	NPS2_NPS__ZDV_9	НПС2.Задвижка 9	ZDV	UPSERT
+NPS1_NPS___	NPS1_NPS__TEMK_1	НПС1.Емкость ЕП20 №1	TEMK	UPSERT
+NPS1_NPS___	NPS1_NPS__TEMK_2	НПС1.Емкость №2	TEMK	UPSERT
+NPS2_NPS___	NPS2_NPS__TEMK_1	НПС1.Емкость №1	TEMK	UPSERT
+NPS2_NPS___	NPS2_NPS__TEMK_2	НПС2.Емкость №2	TEMK	UPSERT
+NPS2_NPS___	NPS2_NPS__TEMK_3	НПС3.Емкость №3	TEMK	UPSERT
+RP1_RP___	RP1_RP__ZDV_1	РП РП1.Задвижка 1	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_1R-1	РП РП1.Задвижка 1Р-1	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_1R-2	РП РП1.Задвижка 1Р-2	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_1R-3	РП РП1.Задвижка 1Р-3	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_1R-4	РП РП1.Задвижка 1Р-4	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_2	РП РП1.Задвижка 2	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_2R-1	РП РП1.Задвижка 2Р-1	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_2R-2	РП РП1.Задвижка 2Р-2	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_3	РП РП1.Задвижка 3	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_4	РП РП1.Задвижка 4	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_5	РП РП1.Задвижка 5	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_6	РП РП1.Задвижка 6	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_7	РП РП1.Задвижка 7	ZDV	UPSERT
+RP1_RP___	RP1_RP__ZDV_8	РП РП1.Задвижка 8	ZDV	UPSERT
+LU1_KP_40__	LU1_LU_40_KPPS_1	ЛУ1 КП 40,0 км.Камера пуска СОД	KPPS	UPSERT
+LU1_KP_40__	LU1_LU_50_KPPS_1	ЛУ1 КП 50,0 км.Камера приема СОД	KPPS	UPSERT
+NPS2_NPS___	NPS2_NPS__KPPS_1	НПС2.Камера пуска СОД	KPPS	UPSERT
+NPS2_NPS___	NPS2_NPS__KPPS_2	НПС2.Камера приема СОД	KPPS	UPSERT
+NPS1_NPS___	NPS1_NPS__DPS_1	НПС1 ДПС 1	DPS	UPSERT
+NPS1_NPS___	NPS1_NPS__DPS_2	НПС1 ДПС 2	DPS	UPSERT
+NPS1_NPS___	NPS1_NPS__DPS_3	НПС1 ДПС 3	DPS	UPSERT
+LU1_KP_10__	LU1_LU_10_DPS_OSN	ЛУ1 КП 10,0 км ДПС 1	DPS	UPSERT
+LU1_KP_20__	LU1_LU_20_DPS_OSN	ЛУ1 КП 20,0 км ДПС 1	DPS	UPSERT
+LU1_KP_30__	LU1_LU_30_DPS_OSN	ЛУ1 КП 30,0 км ДПС 1	DPS	UPSERT
+LU1_KP_40__	LU1_LU_40_DPS_OSN	ЛУ1 КП 40,0 км ДПС 1	DPS	UPSERT
+LU1_KP_40__	LU1_LU_40_DPS_RES	ЛУ1 КП 40,0 км ДПС 2	DPS	UPSERT
+LU1_KP_50__	LU1_LU_50_DPS_OSN	ЛУ1 КП 50,0 км ДПС 1	DPS	UPSERT
+LU1_KP_50__	LU1_LU_50_DPS_RES	ЛУ1 КП 50,0 км ДПС 2	DPS	UPSERT
+NPS2_NPS___	NPS2_NPS__DPS_1	НПС2 ДПС 1	DPS	UPSERT
+LU1_KP_10__	LU1_LU_10_TKSI_1	ЛУ ЛУ1 КП 10,0 км.Колодец ОД-10-1	TKSI	UPSERT
+LU1_KP_10__	LU1_LU_10_TKSI_1V	ЛУ ЛУ1 КП 10,0 км.Вантузный колодец 1/1	TKSI	UPSERT
+LU1_KP_10__	LU1_LU_10_TKSI_2	ЛУ ЛУ1 КП 10,0 км.Колодец ОД-10-2	TKSI	UPSERT
+LU1_KP_10__	LU1_LU_10_TKSI_2V	ЛУ ЛУ1 КП 10,0 км.Вантузный колодец 1/2	TKSI	UPSERT
+LU1_KP_20__	LU1_LU_20_TKSI_1	ЛУ ЛУ1 КП 20,0 км.Колодец ОД-20-1	TKSI	UPSERT
+LU1_KP_20__	LU1_LU_20_TKSI_1V	ЛУ ЛУ1 КП 20,0 км.Вантузный колодец 2/1	TKSI	UPSERT
+LU1_KP_20__	LU1_LU_20_TKSI_2	ЛУ ЛУ1 КП 20,0 км.Колодец ОД-20-2	TKSI	UPSERT
+LU1_KP_20__	LU1_LU_20_TKSI_2V	ЛУ ЛУ1 КП 20,0 км.Вантузный колодец 2/2	TKSI	UPSERT
+LU1_KP_30__	LU1_LU_30_TKSI_1	ЛУ ЛУ1 КП 30,0 км.Колодец ОД-30-1	TKSI	UPSERT
+LU1_KP_30__	LU1_LU_30_TKSI_2	ЛУ ЛУ1 КП 30,0 км.Колодец ОД-30-2	TKSI	UPSERT
+LU1_KP_30__	LU1_LU_30_TKSI_1V	ЛУ ЛУ1 КП 30,0 км.Вантузный колодец 3/1	TKSI	UPSERT
+LU1_KP_30__	LU1_LU_30_TKSI_2V	ЛУ ЛУ1 КП 30,0 км.Вантузный колодец 3/2	TKSI	UPSERT
+LU1_KP_40__	LU1_LU_40_TKSI_1	ЛУ ЛУ1 КП 40,0 км.Колодец ОД-40-1	TKSI	UPSERT
+LU1_KP_40__	LU1_LU_40_TKSI_2	ЛУ ЛУ1 КП 40,0 км.Колодец ОД-40-2	TKSI	UPSERT
+LU1_KP_40__	LU1_LU_40_TKSI_3	ЛУ ЛУ1 КП 40,0 км.Колодец ОД-40-3	TKSI	UPSERT
+LU1_KP_40__	LU1_LU_40_TKSI_4	ЛУ ЛУ1 КП 40,0 км.Колодец ОД-40-4	TKSI	UPSERT
+LU1_KP_50__	LU1_LU_50_TKSI_1	ЛУ ЛУ1 КП 50,0 км.Колодец ОД-50-1	TKSI	UPSERT
+LU1_KP_50__	LU1_LU_50_TKSI_2	ЛУ ЛУ1 КП 50,0 км.Колодец ОД-50-2	TKSI	UPSERT
+LU1_KP_50__	LU1_LU_50_TKSI_3	ЛУ ЛУ1 КП 50,0 км.Колодец ОД-50-3	TKSI	UPSERT
+NPS1_NPS___	NPS1_NPS__RGR_1	НПС НПС1.РД 1	RGR	UPSERT
+NPS1_NPS___	NPS1_NPS__RGR_2	НПС НПС1.РД 2	RGR	UPSERT
+NPS2_NPS___	NPS2_NPS__RGR_1	НПС НПС2.РД 1	RGR	UPSERT
+NPS2_NPS___	NPS2_NPS__RGR_2	НПС НПС2.РД 2	RGR	UPSERT
+NPS2_NPS___	NPS2_NPS__UR_1	НПС2.Расходомер 1 (ультразвуковой)	UR	UPSERT
+LU1_KP_40__	LU1_KP_40_DGE_1	ЛУ НПС1 - НПС2.КП 40,0 км ДЭС БКАЭС	DGE	UPSERT
+LU1_KP_50__	LU1_KP_50_DGE_1	ЛУ НПС1 - НПС2.КП 50,0 км ДЭС БКАЭС	DGE	UPSERT
+	LINK_SDKU_NPS1RP1		LINK	UPSERT
+	_alerts_NPS1RP1		_tnCSPA_alertsExchange	UPSERT
+	_CSDK_AlgExecOff_NPS1RP1		_tnCSPA_setting	UPSERT
+	_CSDK_DescAlmEvents_NPS1RP1		_tnCSPA_setting	UPSERT
+	_CSDK_ImitData_NPS1RP1		_tnCSPA_setting	UPSERT
+	_CSDK_mask_NPS1RP1_DISP		_CSDK_mask	UPSERT
+	_CSDK_mask_NPS1RP1_KIP		_CSDK_mask	UPSERT
+	_CSDK_mask_NPS1RP1_MNA		_CSDK_mask	UPSERT
+	_CSDK_mask_NPS1RP1_NPS		_CSDK_mask	UPSERT
+	_CSDK_mask_NPS1RP1_SKR		_CSDK_mask	UPSERT
+	_CSDK_mask_NPS1RP1_SOU		_CSDK_mask	UPSERT
+	_CSDK_mask_NPS1RP1_ZDV		_CSDK_mask	UPSERT
+	_CSDK_MsgCatalog_NPS1RP1		_tnCSPA_setting	UPSERT
+	_CSDK_protId_NPS1RP1		_CSDK_mask	UPSERT
+	NPS1RP1_MT___		LU	UPSERT
+	NPS1NPS2_LU___		LU	UPSERT
+	NPS2RP1_LU___		LU	UPSERT
+	NPS1NPS2_LU__SKR_1		SKR	UPSERT
+	NPS2RP1_LU__SKR_2		SKR	UPSERT
+	NPS1NPS2_LU__SOU_1		SOU	UPSERT
+	NPS2RP1_LU__SOU_2		SOU	UPSERT
+LU2_LU___	LU2_KP_60__	ЛУ НПС2 - РП1.КП 60,0 км	KP	UPSERT
+LU2_KP_60__	LU2_LU_60_ZDV_21	ЛУ НПС2 - РП1 КП 60,0 км.Задвижка 21	ZDV	UPSERT
+LU2_LU___	LU2_KP_70__	ЛУ НПС2 - РП1.КП 70,0 км	KP	UPSERT
+LU2_KP_70__	LU2_LU_70_ZDV_22	ЛУ НПС2 - РП1 КП 70,0 км.Задвижка 22	ZDV	UPSERT
+LU2_LU___	LU2_KP_80__	ЛУ НПС2 - РП1.КП 80,0 км	KP	UPSERT
+LU2_KP_80__	LU2_LU_80_ZDV_23	ЛУ НПС2 - РП1 КП 80,0 км.Задвижка 23	ZDV	UPSERT
+LU2_LU___	LU2_KP_90__	ЛУ НПС2 - РП1.КП 90,0 км	KP	UPSERT
+LU2_KP_90__	LU2_LU_90_ZDV_24	ЛУ НПС2 - РП1 КП 90,0 км.Задвижка 24	ZDV	UPSERT
+LU2_LU___	LU2_KP_100__	ЛУ НПС2 - РП1.КП 100,0 км	KP	UPSERT
+LU2_KP_100__	LU2_LU_100_ZDV_25	ЛУ НПС2 - РП1 КП 100,0 км.Задвижка 25	ZDV	UPSERT
