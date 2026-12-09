@@ -18938,7 +18938,7 @@ const qaE4 =
 renderApplication(qaE4 ? qaE4Backend : backend);
 
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76027,"sha256":"f6045b95478cd96fe53cf47e2f4f10e7f8df99ebc79eb5ce99d3cf8fd590b38a","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48107}
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76326,"sha256":"cee3b710058c175a4bd156cbce7f07a4688d0ce56a916c4decc301bdbc0640de","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48107}
 /* Desktop target from UI-DESIGN-01. Work regions, not the window, own overflow. */
 :root {
   --evo-navy: #00447c;
@@ -20386,12 +20386,17 @@ button:disabled {
   color: #7a2e26;
 }
 .topology-servers-grid .topology-detail > .topology-list-scroll {
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
   gap: 6px;
   margin-top: 0;
 }
+.topology-servers-grid .topology-detail > .topology-list-scroll > p {
+  grid-column: 1 / -1;
+}
 .topology-servers-grid .topology-assignment {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 12px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 8px;
   align-items: center;
   padding: 8px 10px;
 }
@@ -20409,12 +20414,12 @@ button:disabled {
   font-size: 12px;
 }
 .topology-assignment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
 }
 .topology-assignment-actions button {
+  grid-area: auto;
   min-height: 34px;
   padding: 6px 10px;
   white-space: nowrap;
@@ -20459,11 +20464,14 @@ button:disabled {
   }
 }
 @media (max-width: 620px) {
-  .topology-servers-grid .topology-assignment {
-    grid-template-columns: minmax(0, 1fr);
+  .topology-servers-grid .topology-detail > .topology-list-scroll {
+    grid-template-columns: max-content minmax(0, 1fr);
   }
-  .topology-assignment-actions {
-    justify-content: flex-start;
+  .topology-assignment-info {
+    grid-column: 1 / -1;
+  }
+  .topology-servers-grid .topology-assignment-actions button {
+    white-space: normal;
   }
 }
 
@@ -21061,7 +21069,10 @@ button:disabled {
 }
 .workspace-content:has(> .topology-title)
   .topology-grid:not(.topology-servers-grid)
-  > .topology-list
+  > .topology-li
+@@END
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76326,"sha256":"cee3b710058c175a4bd156cbce7f07a4688d0ce56a916c4decc301bdbc0640de","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":28219}
+st
   .topology-row.draft-deleting {
   opacity: 1;
   border-bottom-color: transparent;
@@ -21073,10 +21084,7 @@ button:disabled {
   .topology-row.draft-deleting.selected {
   background: #fff0ed;
 }
-.topology-insta
-@@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76027,"sha256":"f6045b95478cd96fe53cf47e2f4f10e7f8df99ebc79eb5ce99d3cf8fd590b38a","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":27920}
-nce-icon {
+.topology-instance-icon {
   grid-column: 1;
   grid-row: 1;
   width: 16px;
