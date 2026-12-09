@@ -40104,7 +40104,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"fb8144c20ea5c9a426bb7060b0af67090c49452da510f8b61b7251ba793fd246","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
+@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"2fbdaf2dfa94785ca2b9608f8f4e9527f70fb1d75fb3fb323376f83f97bb1512","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40112,7 +40112,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services: {}
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
@@ -40154,7 +40154,7 @@ all:
           ansible_host: 192.0.2.10
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"76f7d59879e676167bfb7837659b77890b27f53a865a373140ea9ed2e0105823","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
+@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"c4310e0f2dffd735ed579322a46d91954b406993a4d1c49080eb3b2ca5453279","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40162,7 +40162,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -40209,7 +40209,7 @@ all:
                   roles: [broker, controller]
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"b321d5de964bba1347785de17448ded5b9e185999d5135e645716917d9a28291","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
+@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"04277fcc0bdef0ac444bd28c54363e2819df3e7f4f11be421fe3fcf117d37b11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40218,7 +40218,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -67077,6 +67077,97 @@ libraryExecutionPriorities:
 }
 
 @@END
+@@PORTABLE {"path":"contracts/project-edit/v1alpha13/schema.json","mode":420,"size":2063,"sha256":"7a55f969d47707ff8c385174582f4a31a7057a1ddfa20ca41243d3a6562a78a3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2063}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platform-installer.local/contracts/project-edit/v1alpha13/schema.json",
+  "title": "Catalog-defined host placement priority",
+  "oneOf": [
+    {
+      "$ref": "../v1alpha12/schema.json"
+    },
+    {
+      "$ref": "#/$defs/hostPlacementReconcile"
+    }
+  ],
+  "$defs": {
+    "commandBase": {
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind",
+        "baseProjectRevision",
+        "operation"
+      ],
+      "properties": {
+        "apiVersion": {
+          "const": "platform.installer/edit-command/v1alpha13"
+        },
+        "kind": {
+          "const": "EditCommand"
+        },
+        "baseProjectRevision": {
+          "$ref": "../v1alpha10/schema.json#/$defs/digest"
+        },
+        "operation": {
+          "type": "string"
+        }
+      }
+    },
+    "hostPlacementReconcile": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/commandBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "deploymentId",
+            "hosts"
+          ],
+          "properties": {
+            "operation": {
+              "const": "ReconcileHostScopedDeploymentPlacement"
+            },
+            "deploymentId": {
+              "$ref": "../v1alpha10/schema.json#/$defs/id"
+            },
+            "hosts": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/placementHost"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "placementHost": {
+      "type": "object",
+      "required": [
+        "hostId"
+      ],
+      "properties": {
+        "hostId": {
+          "$ref": "../v1alpha10/schema.json#/$defs/id"
+        },
+        "roles": {
+          "$ref": "../v1alpha10/schema.json#/$defs/roles"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 254
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
+
+@@END
 @@PORTABLE {"path":"contracts/project-edit/v1alpha2/schema.json","mode":420,"size":12565,"sha256":"712588934fed4c17039e319ac03e615db26ba5e789db5b37dc666cd1b3501804","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12565}
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -70066,7 +70157,7 @@ libraryExecutionPriorities:
 }
 
 @@END
-@@PORTABLE {"path":"contracts/service-manifest/v1alpha1/schema.json","mode":420,"size":10843,"sha256":"0c7e7bd9f59105afc565cc8ff357421adef6cbd6cc65446de4c59fc1893f73a4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10843}
+@@PORTABLE {"path":"contracts/service-manifest/v1alpha1/schema.json","mode":420,"size":10995,"sha256":"d000ae85462d68b1be2e43c58422ea9580ce586775b301ae69fb6ffd10451ff0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10995}
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://platform-installer.local/contracts/service-manifest/v1alpha1/schema.json",
@@ -70228,6 +70319,7 @@ libraryExecutionPriorities:
             "minMembers": { "type": "integer", "minimum": 1 },
             "maxMembers": { "type": "integer", "minimum": 1 },
             "distinctHosts": { "type": "boolean", "default": false },
+            "requiresHostPriority": { "type": "boolean", "description": "Whether each host placement requires an explicit priority (1 through 254)." },
             "hostScoped": {
               "description": "Participants are inventory hosts with deployment-scoped host configuration, not logical members.",
               "type": "boolean",
@@ -70365,7 +70457,7 @@ libraryExecutionPriorities:
 }
 
 @@END
-@@PORTABLE {"path":"contracts/service-manifest/v1alpha2/schema.json","mode":420,"size":12980,"sha256":"f5e5d661c0be282204eb01af0a81ca23ba1cd036c2858c59b71f9b61d54adc86","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12980}
+@@PORTABLE {"path":"contracts/service-manifest/v1alpha2/schema.json","mode":420,"size":13132,"sha256":"6a9c3bf67feefea15dda23af894e437ffa032b7a29e1929801ed734bee81d2f1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13132}
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://platform-installer.local/contracts/service-manifest/v1alpha2/schema.json",
@@ -70655,6 +70747,7 @@ libraryExecutionPriorities:
               "type": "boolean",
               "default": false
             },
+            "requiresHostPriority": { "type": "boolean", "description": "Whether each host placement requires an explicit priority (1 through 254)." },
             "hostScoped": {
               "description": "Participants are inventory hosts with deployment-scoped host configuration, not logical members.",
               "type": "boolean",
@@ -71667,7 +71760,7 @@ artifacts: []
 x-conformanceOnly: true
 
 @@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63003,"sha256":"32f6de5d98108f1420d900df3c8db32955cbc370e9191d6074d88286d6104d82","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63268,"sha256":"c13ab4f18aca6a2d8c729a218fe67504a99d069910ea41604ffed62a9915bcee","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
 apiVersion: platform.installer/catalog/v1alpha1
 kind: ServiceCatalog
 definitions:
@@ -72035,6 +72128,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-requiredRuntimeSecretSettings:
@@ -72046,6 +72140,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-requiredRuntimeSecretSettings:
@@ -72057,6 +72152,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-requiredRuntimeSecretSettings:
@@ -72215,7 +72311,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/docker/compatibility.yml
-    x-definitionDigest: sha256:41f9d9661c227c26efe5aa58f9c7ca8089c407b9713dc94335df5d2b9eb32205
+    x-definitionDigest: sha256:de2150af3c9f0ca8684f454dbb1ce5879dd767600b9b0e618b70ad5b168ecb47
     x-sourceManifest: services/docker/service.yml
   kafka:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73310,13 +73406,13 @@ definitions:
     x-secretInputs:
       apiVersion: ServiceSecretInputs/v1alpha1
       inputs:
-      - requirementRef: vault-admin-token
+      - requirementRef: vault-admin-t
+@@END
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63268,"sha256":"c13ab4f18aca6a2d8c729a218fe67504a99d069910ea41604ffed62a9915bcee","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13651}
+oken
         purpose: SERVICE_ADMIN_TOKEN
         displayLabel: Administrative token
-        requiredWhen: INITIAL
-@@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63003,"sha256":"32f6de5d98108f1420d900df3c8db32955cbc370e9191d6074d88286d6104d82","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13386}
-IZED
+        requiredWhen: INITIALIZED
         operations:
         - SERVICE_APPLY
         - SERVICE_VERIFY
@@ -73345,6 +73441,7 @@ IZED
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: true
           minMembers: 2
           distinctHosts: true
         x-maturity: implemented-net-02
@@ -73480,7 +73577,7 @@ IZED
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/keepalived/compatibility.yml
-    x-definitionDigest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+    x-definitionDigest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
     x-sourceManifest: services/keepalived/service.yml
   bind:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73503,6 +73600,7 @@ IZED
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-maturity: implemented-net-03
@@ -73585,7 +73683,7 @@ IZED
         variablesPrefix: platform_bind_
     artifacts: []
     compatibilityRef: ../../services/bind/compatibility.yml
-    x-definitionDigest: sha256:bc994da16bf24fc347607d58f03c286af9c9885f4f55fdfb02674e98e221bc94
+    x-definitionDigest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
     x-sourceManifest: services/bind/service.yml
   dns-client:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73605,6 +73703,7 @@ IZED
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: false
         x-maturity: implemented-net-03-1
@@ -73638,7 +73737,7 @@ IZED
         variablesPrefix: platform_dns_client_
     artifacts: []
     compatibilityRef: ../../services/dns-client/compatibility.yml
-    x-definitionDigest: sha256:716d24621f57a17be8658cf4b7b846706dcfa2115b1b9393837e14e2c680b162
+    x-definitionDigest: sha256:f09810de24bfa152f65054265769df876a2797ba8f0beebf83ab64f728333aca
     x-sourceManifest: services/dns-client/service.yml
   haproxy:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73657,6 +73756,7 @@ IZED
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-maturity: implemented-net-04
@@ -73722,7 +73822,7 @@ IZED
         variablesPrefix: platform_haproxy_
     artifacts: []
     compatibilityRef: ../../services/haproxy/compatibility.yml
-    x-definitionDigest: sha256:fbb7260777f57459fb77adaa0d4afb4efe88af8bd76774e483d490afdb42984e
+    x-definitionDigest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     x-sourceManifest: services/haproxy/service.yml
   etcd:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73764,7 +73864,7 @@ IZED
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
 
 @@END
 @@PORTABLE {"path":"examples/invalid/invalid-placement/expected.yml","mode":420,"size":119,"sha256":"b9ebce3a64d448933d1e167792b4c808b03174d6037ccee12db52f53850d82bd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":119}
@@ -73805,7 +73905,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"a334e96133e87c7501122a017706203b4e4178e57416178685613228f0a453d0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
+@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"2a8fd7d5697c77e9acdc851ad047659a4f97e960479d07926e6a484df96b7b95","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -73817,7 +73917,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -73860,7 +73960,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"0967692c1e28560dcdb074f90047f8c25be904d5ed793bc12b78e7cd7b8067b3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
+@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"7e8cb43cb25fd2c53faf2acb426c42a52145eae6793babd2b101cd000257dfa3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -73872,7 +73972,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -73915,7 +74015,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"9c1c4b7b3ecc635e5e564c21af1b6a501271acb8ed5c227883aaccd588e29741","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"b5b0eae1b5137ef66d0aba21dbb08d8fa8b31dbca1920307a1733c0f74e0f155","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -73927,7 +74027,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -93838,7 +93938,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":937,"sha256":"28f1bb84135cf1c06ba5eefb8f72698af6683d17be883af405abdb413c68197b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":937}
+@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":937,"sha256":"8652b9cafca777d08044dee2bb948d5072cd5903cf2808331afdc058b1b7e09a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":937}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -93850,14 +93950,14 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
-      digest: sha256:bc994da16bf24fc347607d58f03c286af9c9885f4f55fdfb02674e98e221bc94
+      digest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+      digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
     postgresql:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
@@ -93887,7 +93987,7 @@ all:
         bind1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"130aa34f4e12722ec3b95252d73536486672eb8774992ea76785594f2648f964","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
+@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"79203bcd3f7bcde4f5941f34847226955c2be0dd8e38a37ab68a7b72dde12d36","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -93899,11 +93999,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
-      digest: sha256:bc994da16bf24fc347607d58f03c286af9c9885f4f55fdfb02674e98e221bc94
+      digest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
 
 @@END
 @@PORTABLE {"path":"examples/valid/empty/inventory/group_vars/all/platform.yml","mode":420,"size":298,"sha256":"c50748f3111cccad4e3870367cb21498e6144e7fbbdafbceecea573074dd92de","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":298}
@@ -93926,7 +94026,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"32007471f6a0f34468ac40434c9eba5dcd2a6898386681b84d576bc135ab79ba","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
+@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"d48920c4574b854f34c2831f6affffc0f3933e6a4bf53cdc66ab567d4cd7d66c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -93938,7 +94038,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services: {}
 
 @@END
@@ -94032,7 +94132,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":929,"sha256":"574d6c97f349afe8dcdf4e373f2a30625f4143e6ce78e39c4f0fb18fce5faf89","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":929}
+@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":929,"sha256":"590d3c7c29d963518a0cb90e2532b031402dd219df7d2495c156387c14d12f27","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":929}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94044,17 +94144,17 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     haproxy:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:fbb7260777f57459fb77adaa0d4afb4efe88af8bd76774e483d490afdb42984e
+      digest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     postgresql:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+      digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
 
 @@END
 @@PORTABLE {"path":"examples/valid/kafka-distributed/inventory/group_vars/all/platform-state.yml","mode":420,"size":545,"sha256":"cdded46181357ed657a11f93bd913831605b935d915ea8356a06da6a4ae6eb4c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":545}
@@ -94120,7 +94220,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"3a29674abb9405cdd885ce9729954b4e6589120c461d462158a747f61e54e44f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"9b27b68488b21716e43debd1966a4f2d22f8b9b759cff983c589134c6c152665","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94132,7 +94232,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94221,7 +94321,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"70d16e52f685604b1149ad592e1eb22b7b78a4ed5ec70c04aed133a63dad9c23","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
+@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"367b1bcfef529d666bbf4538f0d00914313d1fef1d8d1e74d89494392e839b44","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94233,7 +94333,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94301,7 +94401,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"60c79a7d8face5594ea1e0127882cf98834c076b2e55202b26c96ac7e8154ac1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
+@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"3c85442d9cc0b6880744aca95ba9e358057c3be372c64f6a512a53e820928613","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94313,7 +94413,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94385,7 +94485,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"998672073e3ec580fd7a996cbb3d8670641648d5e7492a9e64086e81c2a2330e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
+@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"5eeef80e1531334e436184b0e94683099039027acec191b5fd65d44f3449ad08","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94397,7 +94497,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94522,7 +94622,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"7a0887db5d7cabf9ae197afd19cc70ff00c037cc6a24a5ae3ec640155e1264b0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"d3a27681ea9f62451d160d2f93ded749340e77d94aba94ec666a346240e3f411","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94534,11 +94634,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+      digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
 
 @@END
 @@PORTABLE {"path":"examples/valid/net-04-2-integration/inventory/group_vars/all/platform.yml","mode":420,"size":1527,"sha256":"98250dfb041b0ff041b78619e21de3cbaf20bf895e71f34ab66c72217fc56ef2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1527}
@@ -94615,7 +94715,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1086,"sha256":"2949ae4c4b9746509b081b868031dcf146bf4cdb17eb3b003beeaaa2d06f150b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1086}
+@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1086,"sha256":"015ba47ae6bd0f5b3b108fc035e7b276e8c4f326a6c90ee3e9efe6b42e3f1748","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1086}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94627,17 +94727,17 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
-      digest: sha256:bc994da16bf24fc347607d58f03c286af9c9885f4f55fdfb02674e98e221bc94
+      digest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
     haproxy:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:fbb7260777f57459fb77adaa0d4afb4efe88af8bd76774e483d490afdb42984e
+      digest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+      digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
     postgresql:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
@@ -94687,7 +94787,7 @@ all:
         node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"b62a658b7e16ac16f05a4177fc74c3062d6d8e32af561863d27ae3f7a4154749","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
+@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"e01c9ad887d518ed44200a1be5022f902da1c0927acc6f7b44597529a25b1542","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94699,7 +94799,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94764,7 +94864,7 @@ all:
         db-node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/postgresql-patroni/project.yml","mode":420,"size":782,"sha256":"e6d3e82d4ab3bc13a5ac98059f48bfb481e38c8d2ecbea20f31f602f457370a3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":782}
+@@PORTABLE {"path":"examples/valid/postgresql-patroni/project.yml","mode":420,"size":782,"sha256":"adcd51a7567ff2fda4d85251cbe34d196b53ef60d3f27bbd341897e722353848","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":782}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94776,7 +94876,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
@@ -94821,7 +94921,7 @@ all:
       hosts: {db-node1: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"525aaa76382facf1e823bf610da05d7f8a406503f9c8d9ea57fe9c7a2643b055","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"245121d3e0876db93e1815cc9c74004b3cd5d7062fc8d43ea54a6588ca0135e8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94833,7 +94933,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
@@ -94949,7 +95049,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1353,"sha256":"cdf8bd0dc3256d9b78d5aa34fa293524f2d991c950995e935e876a82067b9d54","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1353}
+@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1353,"sha256":"f2679fcc45ac5c545fb2b0269db028e939b0ee7cee749814a42c6c3acf3f7a26","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1353}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94961,23 +95061,23 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
-      digest: sha256:bc994da16bf24fc347607d58f03c286af9c9885f4f55fdfb02674e98e221bc94
+      digest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
     dns-client:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:716d24621f57a17be8658cf4b7b846706dcfa2115b1b9393837e14e2c680b162
+      digest: sha256:f09810de24bfa152f65054265769df876a2797ba8f0beebf83ab64f728333aca
     haproxy:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:fbb7260777f57459fb77adaa0d4afb4efe88af8bd76774e483d490afdb42984e
+      digest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     kafka:
       definitionVersion: 1.0.0-alpha.3
       digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+      digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
     postgresql:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84

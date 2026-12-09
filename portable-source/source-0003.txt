@@ -6791,7 +6791,7 @@ platforms:
       platform_bind_phase: verify
 
 @@END
-@@PORTABLE {"path":"services/bind/service.yml","mode":420,"size":2224,"sha256":"49d401e64b51fb69a2ef111aad7386bbbda09593a2177f32d0fcaca337a94f7b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2224}
+@@PORTABLE {"path":"services/bind/service.yml","mode":420,"size":2253,"sha256":"1f8f8fff74ddbcec45e91d41000c4774925729435384e0f1261cd62349924af9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2253}
 apiVersion: platform.installer/service-manifest/v1alpha2
 kind: ServiceManifest
 metadata:
@@ -6805,7 +6805,7 @@ modes:
     displayName: Authoritative primary-secondary
     description: One primary and zero or more secondary BIND participants placed directly on inventory hosts
     memberRoles: [primary, secondary]
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: true}
     x-maturity: implemented-net-03
 capabilities: [service.bind.authoritative-dns]
 dependencies: []
@@ -9936,7 +9936,7 @@ platforms:
       platform_dns_client_phase: verify
 
 @@END
-@@PORTABLE {"path":"services/dns-client/service.yml","mode":420,"size":1253,"sha256":"88aaa70abbfff909d66f9b861c82c9c13e70238740c1cb66e842321654347373","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1253}
+@@PORTABLE {"path":"services/dns-client/service.yml","mode":420,"size":1282,"sha256":"72b77dd8e346020a3509c40262b3b3bd4a2ac75d9b3c399e711b3c113419088c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1282}
 apiVersion: platform.installer/service-manifest/v1alpha2
 kind: ServiceManifest
 metadata:
@@ -9950,7 +9950,7 @@ modes:
     displayName: Host resolver
     description: Inventory hosts consume one derived authoritative DNS deployment through a safe local resolver adapter
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: false}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: false}
     x-maturity: implemented-net-03-1
 capabilities: [service.dns-client.split-dns]
 dependencies: []
@@ -11389,7 +11389,7 @@ status: requires-service-install-10-runtime-evidence
       platform_docker_verify_only: true
 
 @@END
-@@PORTABLE {"path":"services/docker/service.yml","mode":420,"size":4398,"sha256":"b47fd948fae9eb9fcf3794ef6caa33fd4f6f7669e2758d66fbd0cd1b22e47e77","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4398}
+@@PORTABLE {"path":"services/docker/service.yml","mode":420,"size":4485,"sha256":"1fa59c3ac6e8d596b12f53d2a2d30451558756bade8b53256dd62afbd3915f3c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4485}
 apiVersion: platform.installer/service-manifest/v1alpha2
 kind: ServiceManifest
 metadata:
@@ -11403,19 +11403,19 @@ modes:
     displayName: Автоматически
     description: Use an existing account after password verification, or create it when absent
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: true}
     x-requiredRuntimeSecretSettings: [accountCredential]
   create-user:
     displayName: Create Docker user
     description: Create a dedicated account using a runtime-only password
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: true}
     x-requiredRuntimeSecretSettings: [accountCredential]
   existing-user:
     displayName: Existing Docker user
     description: Use an existing eligible account without changing its password
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: true}
     x-requiredRuntimeSecretSettings: [accountCredential]
 listeners:
   api: {protocol: tcp, defaultPort: 2376, tlsCapable: true, scope: deployment}
@@ -13268,7 +13268,7 @@ platforms:
       platform_haproxy_phase: verify
 
 @@END
-@@PORTABLE {"path":"services/haproxy/service.yml","mode":420,"size":1666,"sha256":"27f13ab515699dfdd07925a6f2ddd5fc4fcfd5fc751536ee10591ccfbff6e89d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1666}
+@@PORTABLE {"path":"services/haproxy/service.yml","mode":420,"size":1695,"sha256":"e52520b8cc2199328e3b14f1762eec338b19bf6f326793abc5b4160a0c49451a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1695}
 apiVersion: platform.installer/service-manifest/v1alpha2
 kind: ServiceManifest
 metadata:
@@ -13282,7 +13282,7 @@ modes:
     displayName: HTTPS host routing
     description: One public HTTPS frontend on each explicitly placed host
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: true}
     x-maturity: implemented-net-04
 endpoint: {}
 capabilities: [service.haproxy.https-routing]
@@ -19631,7 +19631,7 @@ status: accepted-net-02-runtime-evidence
       platform_keepalived_verify_only: true
 
 @@END
-@@PORTABLE {"path":"services/keepalived/service.yml","mode":420,"size":3165,"sha256":"ad7edcb051495a168e35c3b2cf175b1939bece3be43ce744421c765d4dc45990","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3165}
+@@PORTABLE {"path":"services/keepalived/service.yml","mode":420,"size":3193,"sha256":"5ebe199ac15b2ce79f613f3171e1a005010166140d6820cb5fa80f005611f0c4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3193}
 apiVersion: platform.installer/service-manifest/v1alpha2
 kind: ServiceManifest
 metadata:
@@ -19645,7 +19645,7 @@ modes:
     displayName: Unicast VRRP
     description: Two or more inventory hosts participate in one deployment-owned VRRP election domain
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 2, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: true, minMembers: 2, distinctHosts: true}
     x-maturity: implemented-net-02
 capabilities: [service.keepalived.vip]
 endpointProvider: {}

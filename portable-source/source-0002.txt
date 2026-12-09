@@ -11775,7 +11775,7 @@ function SessionActions({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/TopologyPage.tsx","mode":420,"size":52460,"sha256":"d4b9b1a8837e25a3154459bb0866a73d26d2918507bd35d6eac1e337bb90d531","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":50478}
+@@PORTABLE {"path":"frontend/src/TopologyPage.tsx","mode":420,"size":52844,"sha256":"952a8084d643b01268e860d133140e568ea287b6b17f2460b4d57c58016c39da","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":50511}
 import { useEffect, useMemo, useState } from "react";
 import type { EndpointPreview, OpenResult } from "./backend";
 import {
@@ -11809,7 +11809,7 @@ export type PlacementIntent =
   | {
       operation: "ReconcileHostScopedDeploymentPlacement";
       deploymentId: string;
-      hosts: Array<{ hostId: string; roles?: string[]; priority: number }>;
+      hosts: Array<{ hostId: string; roles?: string[]; priority?: number }>;
     };
 export type TopologyIntent =
   DeploymentIntent | PlacementIntent | EndpointIntent | ProviderIntent;
@@ -11863,7 +11863,7 @@ function deploymentRows(
 
 type ServerRow = { hostId: string; label: string; state?: "new" | "deleting" };
 type MemberRow = { memberId: string; hostId: string; roles: string[] };
-type HostRow = { hostId: string; roles: string[]; priority: number };
+type HostRow = { hostId: string; roles: string[]; priority?: number };
 type Placement =
   | { kind: "MEMBER_SCOPED"; members: MemberRow[] }
   | { kind: "HOST_SCOPED"; hosts: HostRow[] };
@@ -11924,9 +11924,7 @@ function finalPlacements(
         {
           hostId: item.hostId,
           roles: item.roles || [],
-          // A legacy project has no host priority.  Keep that absence visible
-          // as an invalid form field: v1alpha9 requires an explicit choice.
-          priority: item.priority ?? 0,
+          priority: item.priority,
         },
       ],
     });
@@ -12356,7 +12354,7 @@ export function TopologyPage({
                       <article className="topology-assignment" key={host.hostId}>
                         <span className="topology-assignment-host">
                           <b>{host.hostId}</b>
-                          <small>Приоритет: {host.priority}</small>
+                          {selectedMode?.requiresHostPriority && <small>Приоритет: {host.priority ?? "не задан"}</small>}
                         </span>
                         <span className="topology-role-chip">
                           {host.roles.join(", ") || "Без роли"}
@@ -12807,15 +12805,13 @@ function PlacementDialog({
       hosts.some(
         (host) =>
           !host.hostId ||
-          !Number.isInteger(host.priority) ||
-          host.priority < 1 ||
-          host.priority > 254 ||
+          (mode?.requiresHostPriority && (host.priority === undefined || !Number.isInteger(host.priority) || host.priority < 1 || host.priority > 254)) ||
           seen.has(host.hostId) ||
           (seen.add(host.hostId), false),
       )
     ) {
       setError(
-        "Укажите уникальные серверы и приоритет каждого от 1 до 254.",
+        mode?.requiresHostPriority ? "Укажите уникальные серверы и приоритет каждого от 1 до 254." : "Укажите уникальные серверы.",
       );
       return;
     }
@@ -12823,17 +12819,17 @@ function PlacementDialog({
       !(await onAppend({
         operation: "ReconcileHostScopedDeploymentPlacement",
         deploymentId: row.deploymentId,
-        hosts,
+        hosts: mode?.requiresHostPriority ? hosts : hosts.map(({ hostId, roles }) => ({ hostId, roles })),
       }))
     )
       setError("Размещение не добавлено в общий черновик.");
   };
-  if (!kind)
+  if (!kind || (kind === "HOST_SCOPED" && mode?.requiresHostPriority == null))
     return (
       <div className="modal">
         <section className="card dialog">
           <h1>Размещение недоступно</h1>
-          <p>Для нового размещения требуется READY catalog.</p>
+          <p>{kind ? "Обновите каталог проекта: для режима не указано требование к приоритету." : "Для нового размещения требуется READY catalog."}</p>
           {placement && (
             <button
               onClick={async () => {
@@ -12987,23 +12983,23 @@ function PlacementDialog({
                       )
                     }
                   />
-                  <input
+                  {mode?.requiresHostPriority && <input
                     aria-label={`Приоритет ${index + 1}`}
                     type="number"
                     min={1}
                     max={254}
                     required
-                    value={host.priority}
+                    value={host.priority ?? ""}
                     onChange={(event) =>
                       setHosts((current) =>
                         current.map((value, i) =>
                           i === index
-                            ? { ...value, priority: Number(event.target.value) }
+                            ? { ...value, priority: event.target.value === "" ? undefined : Number(event.target.value) }
                             : value,
                         ),
                       )
                     }
-                  />
+                  />}
                   <button
                     type="button"
                     className="outline"
@@ -13027,7 +13023,6 @@ function PlacementDialog({
                   {
                     hostId: preferredHostId || selectable[0]?.hostId || "",
                     roles: [],
-                    priority: 0,
                   },
                 ])
               }
@@ -13204,7 +13199,10 @@ function AddDeploymentDialog({
             {error}
           </p>
         )}
-        <p className="muted">
+        <p className="
+@@END
+@@PORTABLE {"path":"frontend/src/TopologyPage.tsx","mode":420,"size":52844,"sha256":"952a8084d643b01268e860d133140e568ea287b6b17f2460b4d57c58016c39da","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":2333}
+muted">
           Размещение, группы точек входа и настройки сервиса здесь не создаются.
         </p>
         <div className="actions">
@@ -13214,10 +13212,7 @@ function AddDeploymentDialog({
             onClick={onClose}
             disabled={busy}
           >
-          
-@@END
-@@PORTABLE {"path":"frontend/src/TopologyPage.tsx","mode":420,"size":52460,"sha256":"d4b9b1a8837e25a3154459bb0866a73d26d2918507bd35d6eac1e337bb90d531","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":1982}
-  Отмена
+            Отмена
           </button>
           <button type="submit" disabled={busy || services.length === 0}>
             Добавить в черновик
@@ -23128,7 +23123,7 @@ export function VerifyProject() {
 }
 
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119760,"sha256":"d5f80782c592469a7d3a4468766e6bb65c4851a9125e1169ac2e4aa22c28fffd","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119862,"sha256":"eb758c52e62a1ef9ab294123c6b5b41aff1f8a09be93934d0f8e03b614833929","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 export namespace appconfig {
   export class LibraryExecutionPriority {
     libraryName: string;
@@ -24700,7 +24695,7 @@ export namespace desktop {
         return (a as any[]).map((elem) => this.convertValues(elem, classs));
    
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119760,"sha256":"d5f80782c592469a7d3a4468766e6bb65c4851a9125e1169ac2e4aa22c28fffd","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119862,"sha256":"eb758c52e62a1ef9ab294123c6b5b41aff1f8a09be93934d0f8e03b614833929","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
    } else if ("object" === typeof a) {
         if (asMap) {
           for (const key of Object.keys(a)) {
@@ -26303,7 +26298,7 @@ export namespace installer {
 
     static
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119760,"sha256":"d5f80782c592469a7d3a4468766e6bb65c4851a9125e1169ac2e4aa22c28fffd","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":23760}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119862,"sha256":"eb758c52e62a1ef9ab294123c6b5b41aff1f8a09be93934d0f8e03b614833929","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":23862}
  createFrom(source: any = {}) {
       return new SemanticChange(source);
     }
@@ -26809,6 +26804,7 @@ export namespace projectlifecycle {
     id: string;
     displayName: string;
     description?: string;
+    requiresHostPriority?: boolean;
     placementKind: string;
     roles: string[];
     requiredRuntimeSecretSettings?: string[];
@@ -26823,6 +26819,7 @@ export namespace projectlifecycle {
       this.id = source["id"];
       this.displayName = source["displayName"];
       this.description = source["description"];
+      this.requiresHostPriority = source["requiresHostPriority"];
       this.placementKind = source["placementKind"];
       this.roles = source["roles"];
       this.requiredRuntimeSecretSettings =
@@ -49662,7 +49659,7 @@ func runtimePath(root string, elements ...string) string {
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/edit.go","mode":420,"size":46649,"sha256":"5c1fef1e3652008bb5e153cf2872bb1e49de5eb1856310ca0bb14c9fc2a929de","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":46649}
+@@PORTABLE {"path":"internal/installer/edit.go","mode":420,"size":47043,"sha256":"f7cc85e6778d23e2e21e5f3a2a4f662edc32683cb071e5b06891c6dae53d7b3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":47043}
 package installer
 
 import (
@@ -49797,14 +49794,14 @@ func validateCommand(command EditCommand) error {
 }
 
 func isEditCommandV2OrLater(version string) bool {
-	if version == EditCommandAPIVersionV11 || version == EditCommandAPIVersionV12 {
+	if version == EditCommandAPIVersionV13 || version == EditCommandAPIVersionV11 || version == EditCommandAPIVersionV12 {
 		return true
 	}
 	return version == EditCommandAPIVersionV2 || version == EditCommandAPIVersionV3 || version == EditCommandAPIVersionV4 || version == EditCommandAPIVersionV5 || version == EditCommandAPIVersionV6 || version == EditCommandAPIVersionV7 || version == EditCommandAPIVersionV8 || version == EditCommandAPIVersionV9 || version == EditCommandAPIVersionV10
 }
 
 func isEditCommandV5OrLater(version string) bool {
-	return version == EditCommandAPIVersionV5 || version == EditCommandAPIVersionV6 || version == EditCommandAPIVersionV7 || version == EditCommandAPIVersionV8 || version == EditCommandAPIVersionV9 || version == EditCommandAPIVersionV10
+	return version == EditCommandAPIVersionV13 || version == EditCommandAPIVersionV5 || version == EditCommandAPIVersionV6 || version == EditCommandAPIVersionV7 || version == EditCommandAPIVersionV8 || version == EditCommandAPIVersionV9 || version == EditCommandAPIVersionV10
 }
 
 func validateCommandWithInternalBatch(command EditCommand, allowV2Batch bool) error {
@@ -49939,6 +49936,8 @@ func validateCommandWithInternalBatch(command EditCommand, allowV2Batch bool) er
 		fields = fieldsV9
 	} else if command.APIVersion == EditCommandAPIVersionV10 {
 		fields = fieldsV10
+	} else if command.APIVersion == EditCommandAPIVersionV13 {
+		fields = map[string][]string{"ReconcileHostScopedDeploymentPlacement": fieldsV10["ReconcileHostScopedDeploymentPlacement"]}
 	}
 	allowedFields, allowed := fields[command.Operation]
 	if !allowed {
@@ -50006,7 +50005,8 @@ func validateCommandWithInternalBatch(command EditCommand, allowV2Batch bool) er
 		}
 		hostIDs := make(map[string]bool)
 		for _, host := range command.Hosts {
-			if !identifierPattern.MatchString(host.HostID) || len(host.Roles) > maxManagedRoles || hostIDs[host.HostID] || len(host.unknownFields) != 0 || (command.APIVersion == EditCommandAPIVersionV9 || command.APIVersion == EditCommandAPIVersionV10) && (host.Priority < 1 || host.Priority > 254) {
+			checkPriority := command.APIVersion == EditCommandAPIVersionV9 || command.APIVersion == EditCommandAPIVersionV10 || command.APIVersion == EditCommandAPIVersionV13 && (host.priorityPresent || host.Priority != 0)
+			if !identifierPattern.MatchString(host.HostID) || len(host.Roles) > maxManagedRoles || hostIDs[host.HostID] || len(host.unknownFields) != 0 || checkPriority && (host.Priority < 1 || host.Priority > 254) {
 				return blocked("INVALID_EDIT_COMMAND", "Placement host is invalid or duplicated", "command.hosts")
 			}
 			hostIDs[host.HostID] = true
@@ -55173,7 +55173,7 @@ func (candidate *structuralCandidate) configurationTarget(command EditCommand, d
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/session.go","mode":420,"size":15775,"sha256":"e8dfc6ade7da1b56d0cae2f1cf083dc003bdb8ee8bc3a77c376d99336e50e24f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15775}
+@@PORTABLE {"path":"internal/installer/session.go","mode":420,"size":15898,"sha256":"d3b4d61682a9a933fc5008d85c39c56ae24803765c9999fb4247590a57e0ff07","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15898}
 package installer
 
 import (
@@ -55293,7 +55293,9 @@ func (s *EditSessionStore) Append(sessionID string, command EditCommand, backend
 		return EditSession{}, blocked("EDIT_SESSION_BUSY", "Edit session review is in progress", "sessionId")
 	}
 	command.APIVersion = EditCommandAPIVersionV10
-	if applicationEditOperation(command.Operation) {
+	if command.Operation == "ReconcileHostScopedDeploymentPlacement" {
+		command.APIVersion = EditCommandAPIVersionV13
+	} else if applicationEditOperation(command.Operation) {
 		command.APIVersion = applicationCommandVersion(command.Operation)
 	}
 	command.Kind = "EditCommand"
@@ -55626,7 +55628,7 @@ func applicationCommandFamily(operation string) string {
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/topology_save.go","mode":420,"size":46423,"sha256":"c37af826fd88d3ad23558674d22e3222c211913182c7928daaf763c66e20744d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":46423}
+@@PORTABLE {"path":"internal/installer/topology_save.go","mode":420,"size":47176,"sha256":"1566649aa94e52738d8ce2e18f282d02b5ef117e878511519a73ad1aa7e6a9db","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":47176}
 package installer
 
 import (
@@ -56218,6 +56220,14 @@ func (candidate *structuralCandidate) reconcilePlacement(command EditCommand, de
 			}
 		}
 		for _, host := range command.Hosts {
+			if command.APIVersion == EditCommandAPIVersionV13 {
+				if mode.RequiresHostPriority == nil {
+					return blocked("CATALOG_VALUE_UNKNOWN", "Обновите каталог проекта: для режима не указано требование к приоритету.", "command.hosts.priority")
+				}
+				if *mode.RequiresHostPriority != (host.Priority != 0) {
+					return blocked("PLACEMENT_PRIORITY_MISMATCH", "Приоритет размещения не соответствует описанию режима сервиса.", "command.hosts.priority")
+				}
+			}
 			for _, role := range host.Roles {
 				if !roles[role] {
 					return blocked("CATALOG_VALUE_UNKNOWN", "Placement role is not declared by the catalog mode", "command.hosts.roles")
@@ -56307,6 +56317,12 @@ func (candidate *structuralCandidate) reconcilePlacement(command EditCommand, de
 			// placement entry. Earlier immutable contracts retain their existing
 			// preservation behavior for fields they cannot express.
 			value["priority"] = host.Priority
+		} else if command.APIVersion == EditCommandAPIVersionV13 {
+			if host.Priority == 0 {
+				delete(value, "priority")
+			} else {
+				value["priority"] = host.Priority
+			}
 		}
 		placements[command.DeploymentID] = value
 		candidate.dirty[managedHostDocument(host.HostID)] = true
@@ -58139,7 +58155,7 @@ func (b *Backend) commitEditPlan(ctx context.Context, planID, missingPlanVersion
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/types.go","mode":420,"size":18513,"sha256":"7721fe1e9d2af1dfa724dc3aa0993956fc9b28e0535605e93988255b3bea0cdd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18513}
+@@PORTABLE {"path":"internal/installer/types.go","mode":420,"size":18664,"sha256":"e7716801fa02c6029d68d69137c720c09e42bc1da86136e1b16b10c7b8eeb5b2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18664}
 package installer
 
 import (
@@ -58160,6 +58176,7 @@ const (
 	EditCommandAPIVersionV9    = "platform.installer/edit-command/v1alpha9"
 	EditCommandAPIVersionV10   = "platform.installer/edit-command/v1alpha10"
 	EditCommandAPIVersionV11   = "platform.installer/edit-command/v1alpha11"
+	EditCommandAPIVersionV13   = "platform.installer/edit-command/v1alpha13"
 	EditCommandAPIVersionV12   = "platform.installer/edit-command/v1alpha12"
 	EditPlanAPIVersion         = "platform.installer/edit-plan/v1alpha1"
 	EditPlanAPIVersionV2       = "platform.installer/edit-plan/v1alpha2"
@@ -58291,10 +58308,11 @@ func (value *PlacementMember) UnmarshalJSON(content []byte) error {
 }
 
 type PlacementHost struct {
-	HostID        string   `json:"hostId"`
-	Roles         []string `json:"roles,omitempty"`
-	Priority      int      `json:"priority,omitempty"`
-	unknownFields []string
+	HostID          string   `json:"hostId"`
+	Roles           []string `json:"roles,omitempty"`
+	Priority        int      `json:"priority,omitempty"`
+	priorityPresent bool
+	unknownFields   []string
 }
 
 func (value *PlacementHost) UnmarshalJSON(content []byte) error {
@@ -58308,6 +58326,7 @@ func (value *PlacementHost) UnmarshalJSON(content []byte) error {
 		return err
 	}
 	*value = PlacementHost(decoded)
+	_, value.priorityPresent = fields["priority"]
 	for field := range fields {
 		if field != "hostId" && field != "roles" && field != "priority" {
 			value.unknownFields = append(value.unknownFields, field)
@@ -59040,7 +59059,7 @@ func deterministicYAML(document map[string]any) ([]byte, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":54826,"sha256":"83b266718d20a4142bd4ee1824cac3ed35cee3c12b6b07c5a5aa00f4ce82cc80","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55088,"sha256":"0ff6aada948569ced766596a55cd5a24bf765907c308bd0d5df77e48712475e0","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 // Package projectlifecycle owns the local, metadata-only project lifecycle.
 // It deliberately does not load Ansible, contact an Execution Node or create
 // any first-save inventory documents.
@@ -59202,6 +59221,7 @@ type ProjectCatalogMode struct {
 	ID                            string                     `json:"id"`
 	DisplayName                   string                     `json:"displayName"`
 	Description                   string                     `json:"description,omitempty"`
+	RequiresHostPriority          *bool                      `json:"requiresHostPriority,omitempty"`
 	PlacementKind                 string                     `json:"placementKind"`
 	Roles                         []string                   `json:"roles"`
 	RequiredRuntimeSecretSettings []string                   `json:"requiredRuntimeSecretSettings,omitempty"`
@@ -59484,11 +59504,12 @@ type catalogMode struct {
 	MemberRoles                    []string `yaml:"memberRoles"`
 	XRequiredRuntimeSecretSettings []string `yaml:"x-requiredRuntimeSecretSettings"`
 	Placement                      struct {
-		HostScoped      bool                       `yaml:"hostScoped"`
-		MinMembers      int                        `yaml:"minMembers"`
-		MaxMembers      *int                       `yaml:"maxMembers"`
-		DistinctHosts   bool                       `yaml:"distinctHosts"`
-		RoleCardinality map[string]roleCardinality `yaml:"roleCardinality"`
+		RequiresHostPriority *bool                      `yaml:"requiresHostPriority"`
+		HostScoped           bool                       `yaml:"hostScoped"`
+		MinMembers           int                        `yaml:"minMembers"`
+		MaxMembers           *int                       `yaml:"maxMembers"`
+		DistinctHosts        bool                       `yaml:"distinctHosts"`
+		RoleCardinality      map[string]roleCardinality `yaml:"roleCardinality"`
 	} `yaml:"placement"`
 }
 
@@ -59842,7 +59863,7 @@ func (value catalog) view(verified executionbundle.Verified) *ProjectCatalogView
 			sort.Slice(cardinality, func(left, right int) bool { return cardinality[left].Role < cardinality[right].Role })
 			requiredSecrets := append([]string(nil), mode.XRequiredRuntimeSecretSettings...)
 			sort.Strings(requiredSecrets)
-			modes = append(modes, ProjectCatalogMode{ID: modeID, DisplayName: mode.DisplayName, Description: mode.Description, Roles: roles, PlacementKind: kind, RequiredRuntimeSecretSettings: requiredSecrets, Guidance: ProjectCatalogModeGuidance{MinParticipants: mode.Placement.MinMembers, MaxParticipants: mode.Placement.MaxMembers, DistinctHosts: mode.Placement.DistinctHosts, RoleCardinality: cardinality}})
+			modes = append(modes, ProjectCatalogMode{ID: modeID, DisplayName: mode.DisplayName, Description: mode.Description, Roles: roles, PlacementKind: kind, RequiresHostPriority: mode.Placement.RequiresHostPriority, RequiredRuntimeSecretSettings: requiredSecrets, Guidance: ProjectCatalogModeGuidance{MinParticipants: mode.Placement.MinMembers, MaxParticipants: mode.Placement.MaxMembers, DistinctHosts: mode.Placement.DistinctHosts, RoleCardinality: cardinality}})
 		}
 		sort.Slice(modes, func(left, right int) bool {
 			return catalogOrderLess(nil, modes[left].DisplayName, modes[left].ID, nil, modes[right].DisplayName, modes[right].ID)
@@ -60312,14 +60333,14 @@ func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, d
 		return RuntimeLockUpgradeCandidate{}, err
 	}
 	project, err := readManifest(root)
-	if err != nil || project.Metadata.Labels[managedProjectLabel] != managedProjectMarker || !validEmptyManifest(project) {
+	i
+@@END
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55088,"sha256":"0ff6aada948569ced766596a55cd5a24bf765907c308bd0d5df77e48712475e0","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7088}
+f err != nil || project.Metadata.Labels[managedProjectLabel] != managedProjectMarker || !validEmptyManifest(project) {
 		return RuntimeLockUpgradeCandidate{}, errors.New("MANAGED_PROJECT_INVALID")
 	}
 	verified, err := executionbundle.ValidateRoot(bundleRoot)
-	if
-@@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":54826,"sha256":"83b266718d20a4142bd4ee1824cac3ed35cee3c12b6b07c5a5aa00f4ce82cc80","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":6826}
- err != nil {
+	if err != nil {
 		return RuntimeLockUpgradeCandidate{}, errors.New("ARTIFACT_LOCK_BUNDLE_UNAVAILABLE")
 	}
 	if verified.Digest != digest {
