@@ -3,6 +3,15 @@ platform_desired_state:
   endpointGroups:
     asutp:
       address: {domain: asutp.scada.local, wildcard: true}
+  certificateAuthorities:
+    platform-ca: {mode: MANAGED, commonName: Platform test CA}
+  certificateProfiles:
+    infrastructure:
+      authorityRef: platform-ca
+      sanPolicy:
+        includeEndpointWildcard: true
+  tlsProfiles:
+    platform-tls: {certificateProfileRef: infrastructure, scope: DEPLOYMENT, storePasswordSecretRef: runtime:pki-store-password}
   serviceDeployments:
     dns-main:
       serviceType: bind
@@ -21,8 +30,8 @@ platform_desired_state:
         - {address: 192.168.56.111, interface: enp0s8}
         - {address: 192.168.56.112, interface: enp0s8}
       configuration: {}
-    postgres-main:
-      serviceType: postgresql
+    vault-main:
+      serviceType: vault
       mode: standalone
       endpointGroup: asutp
-      configuration: {}
+      configuration: {tlsProfile: platform-tls}

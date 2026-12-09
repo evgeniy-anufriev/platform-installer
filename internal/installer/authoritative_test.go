@@ -110,16 +110,16 @@ func TestAuthoritativeCoreAdapterRoundTrip(t *testing.T) {
 		EndpointGroup: map[string]any{"address": map[string]any{"domain": "unused.scada.local", "wildcard": false}}})
 	commit(EditCommand{Operation: "UpdateEndpointGroup", EndpointGroupID: "unused",
 		EndpointGroup: map[string]any{"address": map[string]any{"domain": "changed.scada.local", "wildcard": false}}})
-	commit(EditCommand{Operation: "ClearHAProxyIntegration", DeploymentID: "postgres-ha"})
-	endpointSnapshot := commit(EditCommand{Operation: "ClearServiceEndpointGroup", DeploymentID: "postgres-ha"})
-	if endpointSnapshot.ServiceDeployments["postgres-ha"]["endpointGroup"] != nil {
+	commit(EditCommand{Operation: "ClearHAProxyIntegration", DeploymentID: "vault-main"})
+	endpointSnapshot := commit(EditCommand{Operation: "ClearServiceEndpointGroup", DeploymentID: "vault-main"})
+	if endpointSnapshot.ServiceDeployments["vault-main"]["endpointGroup"] != nil {
 		t.Fatal("authoritative endpoint relation clear was not effective")
 	}
-	endpointSnapshot = commit(EditCommand{Operation: "SetServiceEndpointGroup", DeploymentID: "postgres-ha", EndpointGroupID: "asutp-a"})
-	if endpointSnapshot.ServiceDeployments["postgres-ha"]["endpointGroup"] != "asutp-a" {
+	endpointSnapshot = commit(EditCommand{Operation: "SetServiceEndpointGroup", DeploymentID: "vault-main", EndpointGroupID: "asutp-a"})
+	if endpointSnapshot.ServiceDeployments["vault-main"]["endpointGroup"] != "asutp-a" {
 		t.Fatal("authoritative endpoint relation set was not effective")
 	}
-	commit(EditCommand{Operation: "SetHAProxyIntegration", DeploymentID: "postgres-ha",
+	commit(EditCommand{Operation: "SetHAProxyIntegration", DeploymentID: "vault-main",
 		HAProxyDeploymentID: "haproxy-a", Backend: map[string]any{"balance": "leastconn", "check": true,
 			"fall": 3, "rise": 2, "ssl": true, "sslVerify": "required"}})
 	commit(EditCommand{Operation: "DeleteEndpointGroup", EndpointGroupID: "unused"})

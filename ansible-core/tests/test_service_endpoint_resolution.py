@@ -3,6 +3,9 @@ import importlib.util
 import os
 import sys
 import unittest
+from pathlib import Path
+
+import yaml
 
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "collections", "ansible_collections", "platform", "core", "plugins", "module_utils")
@@ -22,13 +25,13 @@ ENDPOINTS = load_module("service_endpoint_resolution", "service_endpoint_resolut
 
 def catalog():
     return {"definitions": {
-        "postgresql": {"endpoint": {}},
+        "vault": {"endpoint": {}},
         "kafka": {"listeners": {"client": {"protocol": "tcp", "defaultPort": 9092}}},
         "test-http": {"endpoint": {}},
     }}
 
 
-def topology(service_type="postgresql", deployment_id="postgres-main", group="asutp"):
+def topology(service_type="vault", deployment_id="vault-main", group="asutp"):
     return {
         "endpointGroups": {
             "asutp": {"address": {"domain": "asutp.scada.local", "wildcard": True}},
@@ -45,12 +48,12 @@ class ServiceEndpointResolutionTests(unittest.TestCase):
         value = value or topology()
         return ENDPOINTS.resolve_service_endpoints(value, catalog())
 
-    def test_postgresql_endpoint_uses_group(self):
+    def test_vault_endpoint_uses_group(self):
         result = self.resolve()
         self.assertEqual("PASS", result["status"])
-        endpoint = result["endpoints"]["postgres-main"]
-        self.assertEqual("postgres-main.asutp.scada.local", endpoint["fqdn"])
-        self.assertEqual(["postgres-main.asutp.scada.local"], endpoint["sanDnsNames"])
+        endpoint = result["endpoints"]["vault-main"]
+        self.assertEqual("vault-main.asutp.scada.local", endpoint["fqdn"])
+        self.assertEqual(["vault-main.asutp.scada.local"], endpoint["sanDnsNames"])
         self.assertEqual(["*.asutp.scada.local"], endpoint["wildcardDnsNames"])
         self.assertNotIn("address", endpoint)
         self.assertNotIn("sanIpAddresses", endpoint)
@@ -58,7 +61,7 @@ class ServiceEndpointResolutionTests(unittest.TestCase):
     def test_certificate_wildcard_candidate_without_dns_wildcard(self):
         result = self.resolve(topology(group="dmz"))
         self.assertEqual("PASS", result["status"])
-        self.assertEqual(["*.dmz.scada.local"], result["endpoints"]["postgres-main"]["wildcardDnsNames"])
+        self.assertEqual(["*.dmz.scada.local"], result["endpoints"]["vault-main"]["wildcardDnsNames"])
 
     def test_domain_change_changes_endpoint_fingerprint(self):
         first = self.resolve()
@@ -85,6 +88,16 @@ class ServiceEndpointResolutionTests(unittest.TestCase):
     def test_kafka_assignment_is_explicitly_unsupported(self):
         result = self.resolve(topology(service_type="kafka"))
         self.assertEqual("ENDPOINT_SERVICE_UNSUPPORTED", result["findings"][0]["code"])
+
+    def test_database_packages_reject_legacy_endpoint_assignments(self):
+        catalog_path = Path(__file__).resolve().parents[2] / "examples/catalog/service-catalog.yml"
+        with catalog_path.open(encoding="utf-8") as source:
+            packages = yaml.safe_load(source)
+        for service_type in ("postgresql", "redis"):
+            with self.subTest(service_type=service_type):
+                result = ENDPOINTS.resolve_service_endpoints(topology(service_type, service_type), packages)
+                self.assertEqual("ENDPOINT_SERVICE_UNSUPPORTED", result["findings"][0]["code"])
+                self.assertNotIn(service_type, result["endpoints"])
 
     def test_synthetic_service_proves_generic_resolution(self):
         value = topology(service_type="test-http", deployment_id="web-main", group="dmz")

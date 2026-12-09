@@ -26,11 +26,11 @@ platform_desired_state:
       mode: https-host-routing
       endpointGroup: asutp
       configuration: {tlsProfile: platform-tls}
-    postgres-main:
-      serviceType: postgresql
+    vault-main:
+      serviceType: vault
       mode: standalone
       endpointGroup: asutp
-      configuration: {port: 5432}
+      configuration: {tlsProfile: platform-tls}
       haproxy:
         deploymentRef: haproxy
-        backend: {balance: leastconn, ssl: false, check: false}
+        backend: {balance: leastconn, ssl: true, sslVerify: required, check: true}

@@ -7,3 +7,4 @@ platform_deployments:
   haproxy-a: {hostEndpoint: true}
   kafka-main: {members: {kafka-2: {roles: [broker, controller]}}}
   postgres-ha: {members: {data-1: {roles: [database]}}}
+  vault-main: {members: {vault-1: {roles: [vault]}}}

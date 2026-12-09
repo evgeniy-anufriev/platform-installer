@@ -38,12 +38,16 @@ platform_desired_state:
       configuration: {tlsProfile: platform-tls}
     kafka-main:
       serviceType: kafka
-      definitionVersion: 1.0.0-alpha.1
+      definitionVersion: 1.0.0-alpha.3
       mode: kraft-distributed
       configuration: {quorumMode: dynamic, runtimePathNamespace: kafka-main, tlsProfile: platform-tls}
     postgres-ha:
       serviceType: postgresql
       mode: pg_auto_failover
+      configuration: {tlsProfile: platform-tls}
+    vault-main:
+      serviceType: vault
+      mode: standalone
       endpointGroup: asutp-a
       configuration: {tlsProfile: platform-tls}
       haproxy:

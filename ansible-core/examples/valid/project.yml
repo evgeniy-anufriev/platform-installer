@@ -6,7 +6,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3

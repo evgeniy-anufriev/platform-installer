@@ -33,8 +33,12 @@ platform_desired_state:
     postgres-ha:
       serviceType: postgresql
       mode: pg_auto_failover
-      endpointGroup: asutp-a
       configuration: {port: 5432, tlsProfile: platform-tls}
+    vault-main:
+      serviceType: vault
+      mode: standalone
+      endpointGroup: asutp-a
+      configuration: {tlsProfile: platform-tls}
       haproxy:
         deploymentRef: haproxy-a
         backend: {balance: leastconn, check: true, fall: 3, rise: 2, ssl: true, sslVerify: required}

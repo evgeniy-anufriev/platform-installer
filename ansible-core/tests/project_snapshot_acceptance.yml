@@ -37,15 +37,15 @@
           - first_snapshot.snapshot.hosts.node1.platformDeployments['bind-main'].roles == ['primary']
           - first_snapshot.snapshot.hosts.node1.provenance.editPolicy == 'FUTURE_EDITABLE'
           - first_snapshot.snapshot.serviceDeployments.values() | map(attribute='serviceType') | unique | difference(first_snapshot.snapshot.serviceCatalog.keys()) | length == 0
-          - first_snapshot.snapshot.serviceDeployments | length == 6
-          - first_snapshot.snapshot.effectiveConfiguration.services | length == 6
+          - first_snapshot.snapshot.serviceDeployments | length == 7
+          - first_snapshot.snapshot.effectiveConfiguration.services | length == 7
           - first_snapshot.snapshot.pki.certificateIdentities | length == 3
           - first_snapshot.snapshot.pki.certificateIdentities[0].consumers | length >= 3
           - first_snapshot.snapshot.effectiveConfiguration.services['postgres-ha'].configuration.port.source == 'ROLE_DEFAULT'
           - first_snapshot.snapshot.effectiveConfiguration.services['postgres-ha'].configuration.port.editPolicy == 'OVERRIDE'
-          - first_snapshot.snapshot.effectiveConfiguration.services['postgres-ha'].configuration.dataDirectory.source == 'ROLE_DEFAULT'
+          - first_snapshot.snapshot.effectiveConfiguration.services['postgres-ha'].configuration.dataDirectory.source == 'RUNTIME_DEFERRED'
           - first_snapshot.snapshot.effectiveConfiguration.services['postgres-ha'].configuration.port.overrideTarget.intendedDocument == 'inventory/group_vars/all/platform-installer.yml'
-          - first_snapshot.snapshot.integrations.haproxyBackends['haproxy-a'][0].targetDeploymentId == 'postgres-ha'
+          - first_snapshot.snapshot.integrations.haproxyBackends['haproxy-a'][0].targetDeploymentId == 'vault-main'
           - first_snapshot.snapshot.integrations.dnsZones['bind-main'].records | length > 0
           - first_snapshot.snapshot.integrations.relations[0].addressProviders[0].deploymentId == 'keepalived-a'
           - "'materializationPlans' not in (first_snapshot.snapshot | to_json)"

@@ -457,11 +457,11 @@ func TestGenericEndpointHAProxyPlacementAndDeploymentEdits(t *testing.T) {
 	commit(EditCommand{Operation: "UpdateEndpointGroup", EndpointGroupID: "unused",
 		EndpointGroup: map[string]any{"address": map[string]any{"domain": "changed.example.test", "wildcard": false}}})
 	commit(EditCommand{Operation: "DeleteEndpointGroup", EndpointGroupID: "unused"})
-	commit(EditCommand{Operation: "ClearHAProxyIntegration", DeploymentID: "postgres-ha"})
-	commit(EditCommand{Operation: "SetHAProxyIntegration", DeploymentID: "postgres-ha", HAProxyDeploymentID: "haproxy-a",
+	commit(EditCommand{Operation: "ClearHAProxyIntegration", DeploymentID: "vault-main"})
+	commit(EditCommand{Operation: "SetHAProxyIntegration", DeploymentID: "vault-main", HAProxyDeploymentID: "haproxy-a",
 		Backend: map[string]any{"balance": "leastconn", "check": true, "fall": 3, "rise": 2, "ssl": true, "sslVerify": "required"}})
-	commit(EditCommand{Operation: "ClearServiceEndpointGroup", DeploymentID: "postgres-ha"})
-	commit(EditCommand{Operation: "SetServiceEndpointGroup", DeploymentID: "postgres-ha", EndpointGroupID: "asutp-a"})
+	commit(EditCommand{Operation: "ClearServiceEndpointGroup", DeploymentID: "vault-main"})
+	commit(EditCommand{Operation: "SetServiceEndpointGroup", DeploymentID: "vault-main", EndpointGroupID: "asutp-a"})
 	createBatch := EditCommand{Operation: "Batch", Commands: []EditCommand{
 		{Operation: "CreateServiceDeployment", DeploymentID: "dns-client-extra",
 			Deployment: map[string]any{"serviceType": "dns-client", "mode": "host-resolver", "configuration": map[string]any{"dnsServerRef": "bind-main"}}},

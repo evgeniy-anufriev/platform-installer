@@ -985,14 +985,6 @@ definitions:
         defaultPort: 5432
         tlsCapable: true
         scope: deployment
-    endpoint: {}
-    x-haproxyBackendDefaults:
-      balance: roundrobin
-      check: true
-      fall: 3
-      rise: 2
-      ssl: true
-      sslVerify: required
     capabilities:
     - service.postgresql.client
     - service.postgresql.database
@@ -1198,7 +1190,7 @@ definitions:
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+    x-definitionDigest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1258,14 +1250,6 @@ definitions:
         defaultPort: 26379
         tlsCapable: true
         scope: member
-    endpoint: {}
-    x-haproxyBackendDefaults:
-      balance: roundrobin
-      check: true
-      fall: 3
-      rise: 2
-      ssl: true
-      sslVerify: required
     capabilities:
     - service.redis.client
     - service.redis.sentinel
@@ -1444,7 +1428,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:73141d74c3aa6cf7f81ca7a950464bc3fd020317627705772381ff5ab72381ef
+    x-definitionDigest: sha256:6e3e551abeed5774e8bae4288c61c0abc0eacdd8af354ee72cab94ab9c2f2c6d
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2098,4 +2082,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
