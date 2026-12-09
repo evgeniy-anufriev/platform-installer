@@ -25572,7 +25572,7 @@ def describe_progress(result, scope, skip_infrastructure_verify=False):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_providers.py","mode":420,"size":33389,"sha256":"30fcc7f88e6e4400da469ac6370e4461fd216e6a6fc7daa1cdf38a22f9fb6944","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":33389}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_providers.py","mode":420,"size":34042,"sha256":"f4fbf98314a15044842370792714d4b8b9150747b6ad172e4841888f79d1c6b7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":34042}
 """Target-free provider hook projection. Ansible remains the variable resolver."""
 import hashlib
 import re
@@ -25586,6 +25586,7 @@ except ImportError:
 
 NAME = re.compile(r'^[a-z_][a-z0-9_]{0,62}$')
 USER = re.compile(r'^[a-z_][a-z0-9_-]{0,62}$')
+RESERVED_IDENTIFIERS = {'postgres', 'template0', 'template1', 'public'}
 GRANTS = {'schema': {'USAGE'}, 'table': {'SELECT', 'INSERT', 'UPDATE', 'DELETE'},
           'sequence': {'USAGE', 'SELECT', 'UPDATE'}}
 
@@ -25630,7 +25631,7 @@ def normalize_clickhouse_grants(values, databases, provider_id):
 
 def identifier(value, username=False, database=False):
     if (not isinstance(value, str) or not (USER if username or database else NAME).fullmatch(value)
-            or value.startswith('pg_') or value in {'postgres', 'template0', 'template1', 'public'}):
+            or value.startswith('pg_') or value in RESERVED_IDENTIFIERS):
         raise ValueError('APPLICATION_PROVIDER_IDENTIFIER_INVALID')
     return value
 
@@ -25874,10 +25875,18 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                     if credentials['password']['source']['kind'] == 'generated' and (account['mode'] != 'managed' or not instance.get('agentRequired')):
                         raise ValueError('APPLICATION_PROVIDER_GENERATED_PASSWORD_SCOPE_INVALID')
                     field = f'{account_field}.credentials.username'
-                    username = identifier(credentials['username']['source']['value'], True)
+                    username = credentials['username']['source']['value']
+                    if isinstance(username, str) and any(marker in username for marker in ('{{', '{%', '{#')):
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_TEMPLATE_UNRESOLVED')
+                    if not isinstance(username, str) or not USER.fullmatch(username):
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_FORMAT_INVALID')
                     admin = configuration['services'][ref]['configuration'].get('adminSuperuser', {}).get('value', {}).get('username')
-                    if username in {admin, 'default', 'autoctl_node', 'pgautofailover_replicator'} or (service_type == 'kafka' and username == 'admin'):
-                        raise ValueError('APPLICATION_PROVIDER_IDENTIFIER_INVALID')
+                    if username == admin:
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_ADMIN_CONFLICT')
+                    if (username.startswith('pg_') or username in RESERVED_IDENTIFIERS
+                            or username in {'default', 'autoctl_node', 'pgautofailover_replicator'}
+                            or (service_type == 'kafka' and username == 'admin')):
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_RESERVED')
                     field = f"{account_field}.{'databaseAccess' if bulk_access else 'grants'}"
                     listener = connection.get('connectionRef', 'client')
                     if service_type == 'kafka':
@@ -48756,7 +48765,7 @@ def required(manifest):
                for item in manifest.get("operations", []))
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":19993,"sha256":"bee3123eda2bc082cf21b6783cacd1c9a58ad185333c863df0eac767550252e6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19993}
+@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":20200,"sha256":"245d32aeec4c0abb5e38c346f1c667fa144a6dc2a9bbcdd3473e7df29074635c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20200}
 """Task diagnostics and bounded output respecting Ansible's no_log boundary."""
 
 import json
@@ -48925,6 +48934,10 @@ CORE_DIAGNOSTIC_CODES = frozenset(('PROJECT_SNAPSHOT_INPUT_INVALID',
     'APPLICATION_PROVIDER_REQUIRED',
     'APPLICATION_PROVIDER_RESOURCE_INVALID',
     'APPLICATION_PROVIDER_SECRET_FILE_INVALID',
+    'APPLICATION_PROVIDER_USERNAME_ADMIN_CONFLICT',
+    'APPLICATION_PROVIDER_USERNAME_FORMAT_INVALID',
+    'APPLICATION_PROVIDER_USERNAME_RESERVED',
+    'APPLICATION_PROVIDER_USERNAME_TEMPLATE_UNRESOLVED',
     'APPLICATION_PROVISIONER_REQUIRED',
     'APPLICATION_REGISTRY_',
     'APPLICATION_REGISTRY_CONFIG_DIGEST_INVALID',
