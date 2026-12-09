@@ -1,3 +1,1196 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/go-ansi-parser/logo.png","mode":420,"size":10362,"sha256":"87a36c82f2898cd5ab2bbc76096dadf422933f6f7b77f76a269526243f945d1b","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":13816}
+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
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/go-ansi-parser/options.go","mode":420,"size":845,"sha256":"1e7ed890b78e3a4fa87b6c41fd50be1a7331065de846bfa7c25e98a977bbe238","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":845}
+package ansi
+
+// ParseOption specifies parse option.
+type ParseOption struct {
+	ignoreUnexpectedCode bool
+	ansiForegroundColor  string
+	ansiBackgroundColor  string
+}
+
+// WithIgnoreInvalidCodes disables returning an error on invalid ANSI code.
+func WithIgnoreInvalidCodes() ParseOption {
+	return ParseOption{ignoreUnexpectedCode: true}
+}
+
+// WithDefaultForegroundColor specifies default foreground code (ANSI 39).
+// See ColourMap variable and foreground color codes 30-37.
+func WithDefaultForegroundColor(ansiColor string) ParseOption {
+	return ParseOption{ansiForegroundColor: ansiColor}
+}
+
+// WithDefaultBackgroundColor specifies default foreground code (ANSI 49).
+// See ColourMap variable and foreground color codes 30-37.
+func WithDefaultBackgroundColor(ansiColor string) ParseOption {
+	return ParseOption{ansiBackgroundColor: ansiColor}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/.gitignore","mode":420,"size":272,"sha256":"750e5fd3dc47744ff1c098703e872469c972d8b9b5ab56449793592eb47de1ad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":272}
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, build with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+
+generated
+examples/ignore/ignore
+examples/basic/basic
+examples/filters/filters
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/LICENSE","mode":420,"size":1068,"sha256":"6ec71bfac83b3a260158e53408a81392f84982fe19c43b4c2b6e2b6f0b44457b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
+MIT License
+
+Copyright (c) 2019 Lea Anthony
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/README.md","mode":420,"size":3097,"sha256":"78372ba337881cb00dc7107ec7e82fecfef35829092a73f8894846673d831313","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3097}
+<p align="center" style="text-align: center">
+   <img src="logo.png" width="50%"><br/>
+</p>
+
+<p align="center">
+	Scaffolding simplified<br/><br/>
+   <a href="https://github.com/leaanthony/gosod/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
+   <a href="https://goreportcard.com/report/github.com/leaanthony/gosod"><img src="https://goreportcard.com/badge/github.com/leaanthony/gosod"/></a>
+   <a href="https://godoc.org/github.com/leaanthony/gosod"><img src="https://img.shields.io/badge/godoc-reference-blue.svg"/></a>
+   <a href="https://github.com/leaanthony/gosod/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat" alt="CodeFactor" /></a>
+   <a href="https://app.fossa.io/projects/git%2Bgithub.com%2Fleaanthony%2Fgosod?ref=badge_shield" alt="FOSSA Status"><img src="https://app.fossa.io/api/projects/git%2Bgithub.com%2Fleaanthony%2Fgosod.svg?type=shield"/></a>
+</p>
+
+
+Features:
+  - Scaffold out project directories from templates
+  - Uses Go's native templating engine
+  - Uses `fs.FS` for input, so it works well with `go:embed` and [debme](https://github.com/leaanthony/debme)
+  - Go alternative to [cookiecutter](https://github.com/cookiecutter/cookiecutter)
+
+## Installation 
+
+`go get github.com/leaanthony/gosod`
+
+## Usage
+
+  1. Define a template directory
+  2. Define some data
+  3. Extract to a target directory
+
+```go
+package main
+
+import (
+	"log"
+
+	"github.com/leaanthony/gosod"
+)
+
+type config struct {
+	Name string
+}
+
+
+// mytemplate/
+// ├── custom.filtername.txt
+// ├── ignored.txt
+// ├── subdir
+// │   ├── included.txt
+// │   └── sub.tmpl.go
+// └── test.tmpl.go
+//go:embed mytemplate/*
+var mytemplate embed.FS
+
+func main() {
+
+	// Define a new Template directory
+	basic, err := gosod.New(mytemplate)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Make some config data
+	myConfig := &config{
+		Name: "Mat",
+	}
+		
+	// Ignore files
+	basic.IgnoreFile("ignored.txt")
+	
+	// Custom template filters
+	basic.SetTemplateFilters([]string{ ".filtername", ".tmpl" })
+
+	// Create a new directory using the template and config
+	err = basic.Extract("./generated", myConfig)
+	if err != nil {
+		log.Fatal(err)
+	}
+	
+	// Ouput FS:
+	// generated/
+	// ├── custom.txt
+	// ├── subdir
+	// │   ├── included.txt
+	// │   └── sub.go
+	// └── test.go
+}
+```
+
+## Template Directories
+
+A template directory is simply a directory structure contianing files you wish to copy. The algorithm for copying is:
+
+  * Categorise all files into one of: directory, standard file and template files
+	* Create the directory structure
+	* Copy standard files
+	* Copy template files, assembled using the given data
+
+Template files, by default, are any file with ".tmpl" in their filename. To change this, use `SetTemplateFilters([]string)`. This allows you to set any number of filters.
+
+Files may also be ignored by using the `IgnoreFilename(string)` method.
+
+## What's with the name?
+
+Google is your [friend](https://translate.google.com/?sl=cy&tl=en&text=gosod&op=translate)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/gosod.go","mode":420,"size":232,"sha256":"f9fc78ccf72763047b815f0f00aa3be3c3c4dee1c8bf2ba683edae44cb87c1e9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":232}
+package gosod
+
+import (
+	"github.com/leaanthony/gosod/internal/templatedir"
+	"io/fs"
+)
+
+// New creates a new TemplateDir structure for the given filesystem
+func New(fs fs.FS) *templatedir.TemplateDir {
+	return templatedir.New(fs)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/internal/templatedir/templatedir.go","mode":420,"size":6017,"sha256":"2faaab0bb516666df02b206b3cf1ea1f89e8cd4886bf17a5969835efe6c7ba42","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6017}
+package templatedir
+
+import (
+	"bytes"
+	"io"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"text/template"
+)
+
+// TemplateDir defines a directory containing directories and files, including template files
+type TemplateDir struct {
+	fs              fs.FS
+	templateFilters []string
+	dirs            []string
+	standardFiles   []string
+	templateFiles   []string
+	ignoredFiles    map[string]struct{}
+	renameFiles     map[string]string
+}
+
+// New attempts to create a new TemplateDir from the given FS
+func New(fs fs.FS) *TemplateDir {
+
+	return &TemplateDir{
+		fs:              fs,
+		templateFilters: []string{".tmpl"},
+		ignoredFiles:    make(map[string]struct{}),
+		renameFiles:     make(map[string]string),
+	}
+
+}
+
+// IgnoreFile will add the given filename to the list of files to ignore
+// during extraction
+func (t *TemplateDir) IgnoreFile(filename string) {
+	t.ignoredFiles[filename] = struct{}{}
+}
+
+// SetTemplateFilters sets the template filter. Each filename is checked to see if
+// it contains this string and if so, it is deemed to be a template file
+func (t *TemplateDir) SetTemplateFilters(filters []string) {
+	t.templateFilters = filters
+}
+
+func (t *TemplateDir) RenameFiles(renameFiles map[string]string) {
+	t.renameFiles = renameFiles
+}
+
+// Extract the templates to the given directory, using data as input
+func (t *TemplateDir) Extract(targetDirectory string, data interface{}) error {
+
+	// Get the absolute path
+	targetDirectory, err := filepath.Abs(targetDirectory)
+	if err != nil {
+		return err
+	}
+
+	// If the targetDirectory doesn't exist, then create it
+	if _, err := os.Stat(targetDirectory); os.IsNotExist(err) == true {
+		// Create the targetDirectory
+		err = os.MkdirAll(targetDirectory, 0755)
+		if err != nil {
+			return err
+		}
+	}
+
+	// Process the template files
+	err = t.processTemplateDirFiles(targetDirectory, data)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (t *TemplateDir) processTemplateDirFiles(targetDirectory string, data interface{}) error {
+	// Categorise all files
+	err := t.categoriseFiles()
+	if err != nil {
+		return err
+	}
+
+	// Create all directories
+	err = t.createDirectories(targetDirectory, data)
+	if err != nil {
+		return err
+	}
+
+	// Process TemplateDirs
+	err = t.processTemplateDirs(targetDirectory, data)
+	if err != nil {
+		return err
+	}
+
+	// Copy files
+	err = t.copyFiles(targetDirectory, data)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (t *TemplateDir) categoriseFiles() error {
+	return fs.WalkDir(t.fs, ".", t.categoriseFile)
+}
+
+func (t *TemplateDir) categoriseFile(path string, info fs.DirEntry, err error) error {
+
+	// Process error
+	if err != nil {
+		return err
+	}
+
+	// Is it a directory?
+	if info.IsDir() {
+		// Ignore base dir
+		if path != "." {
+			t.dirs = append(t.dirs, path)
+		}
+		return nil
+	}
+
+	// Get the filename
+	filename := filepath.Base(path)
+
+	// Is it a file we are ignoring?
+	_, ignored := t.ignoredFiles[filename]
+	if ignored {
+		return nil
+	}
+
+	// Is it a template?
+	for _, filter := range t.templateFilters {
+		if strings.Index(filename, filter) > -1 {
+			t.templateFiles = append(t.templateFiles, path)
+			return nil
+		}
+	}
+
+	// Treat as standard file
+	t.standardFiles = append(t.standardFiles, path)
+	return nil
+}
+
+func (t *TemplateDir) convertPathTarget(path string, targetDirectory string, data any) string {
+
+	result := filepath.Join(targetDirectory, path)
+	if data == nil {
+		return result
+	}
+
+	// Load the filename as a template
+	tmpl, err := template.New("filename").Parse(result)
+	if err != nil {
+		return result
+	}
+
+	// Execute the template
+	var buf bytes.Buffer
+	err = tmpl.Execute(&buf, data)
+	if err != nil {
+		return result
+	}
+
+	// Return the result
+	return buf.String()
+}
+
+func (t *TemplateDir) createDirectories(targetDirectory string, data any) error {
+
+	// Iterate all directories and attempt to create them
+	for _, dirPath := range t.dirs {
+
+		targetDir := t.convertPathTarget(dirPath, targetDirectory, data)
+
+		// Create the directory
+		err := os.MkdirAll(targetDir, 0755)
+
+		// Ignore directory exists errors
+		if err != nil && err != syscall.EEXIST {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (t *TemplateDir) processTemplateDirs(targetDirectory string, data interface{}) error {
+
+	// Iterate template files
+	for _, templateFile := range t.templateFiles {
+
+		// Parse template
+		tmpl, err := template.ParseFS(t.fs, templateFile)
+		if err != nil {
+			return err
+		}
+
+		// Convert path to target path
+		targetFile := t.convertPathTarget(templateFile, targetDirectory, data)
+
+		// update filename
+		baseDir := filepath.Dir(targetFile)
+		filename := filepath.Base(targetFile)
+		for _, filter := range t.templateFilters {
+			filename = strings.ReplaceAll(filename, filter, "")
+		}
+		renamedFile := t.renameFiles[filename]
+		if renamedFile != "" {
+			filename = renamedFile
+		}
+		targetFile = filepath.Join(baseDir, filename)
+
+		// Create target file
+		writer, err := os.Create(targetFile)
+		if err != nil {
+			return err
+		}
+
+		err = tmpl.Execute(writer, data)
+		if err != nil {
+			err2 := writer.Close()
+			if err2 != nil {
+				return err2
+			}
+			return err
+		}
+
+		err = writer.Close()
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (t *TemplateDir) copyFiles(targetDirectory string, data any) error {
+
+	// Iterate over files
+	for _, filename := range t.standardFiles {
+		targetFile := filename
+		renamedFile := t.renameFiles[filename]
+		if renamedFile != "" {
+			targetFile = renamedFile
+		}
+
+		targetFilename := t.convertPathTarget(targetFile, targetDirectory, data)
+		err := t.copyFile(filename, targetFilename)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (t *TemplateDir) copyFile(source, target string) error {
+	s, err := t.fs.Open(source)
+	if err != nil {
+		return err
+	}
+	defer func(s fs.File) {
+		err := s.Close()
+		if err != nil {
+			log.Fatal(err)
+		}
+	}(s)
+	d, err := os.Create(target)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(d, s); err != nil {
+		err := d.Close()
+		if err != nil {
+			return err
+		}
+		return err
+	}
+	return d.Close()
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/logo.png","mode":420,"size":5050,"sha256":"7e2d8ec2d0cb3a13f2131f13526ad0435e7da3e030f14d56dbf26f434152bbcb","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":6736}
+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LLw73oe+mpqbdu3fHB+pT5UM7ePDgcccdF2cN6uzsrJ1JfOZI3njjjRUrVsTnhxBYkEtgQUkvvfTSCDffMcWVP2/evKVLl37ve9/bsmXL/w5j/fr18clCucCqueKKK+KsIdra2pYvX3777bfXtvToo4/+eYhaEd577721/SxZsmS47xK97Z577olvHY0333xz6HuP6ne/+91dd93V1dX13ve+N25l0Ic+9KH4mtGo8qF97Wtfi7OGqH0R1r7GNmzYsHnz5kceeWTo3moefPDB7u7ub3zjG6eddlp88v8TWJBLYEF5w/2DrBSlA+vJJ59sbm6O4/LUrur6/wL0iEb4BFtp3/nOd+JrRqPKh/bcc8+NnG4pBBbkElhQXn9//6c+9al4UyUpHVg1XV1dcVySpqamzZs3x/eNUnpg1fKlt7c3vmaUqnxoV199dRyaTWBBLoEFY/Laa691dHTEyyrDWAKrr69vuI9aj9HatWvjy0YvN7COPfbY+++/P75j9Kp8aLWUv+CCC+LcVAILcgksGKtXX331sssui/fVmI0lsGr27du3cOHCOHQMmpqaVq1aNTAwEN80eomBNWnSpJ///OfxBWVV+dB6enqG+3ldKQQW5BJYkOOuu+4a7jeulDPGwHqr+JEBt912W0tLSxw9etOnT3/ggQfiC8rKCqz29vY//vGPcfrYVPbQ3ir2tmHDhjHubcqUKfE/FQQW5BJYkObf//733Xff/ZGPfCTeXaWMPbDetmfPnltuueWMM86IL6jP3Llza3+oAwcOxLljMPbA+vCHP/yDH/ygduBxdJIKHtphu3fvvvnmm08//fT41qNpa2u74YYbXnrppfg/CgILcgksyPfCCy/84he/uPrqq+fPn9/R0TFjxozhfrT3CLIC620DAwOPPfbYpk2brrzyynnz5p111lmnnnrq0G9mNDc3T506tbbVs88+e+HChddee+199923a9euOCjDqALr2GOPnTZtWq115syZ89WvfvXOO+98/PHH48TxUalDCw7vrbOz8+Mf/3h7e/v06dNrX2ZNTU2Ht9fS0nLmmWdedNFFy5cv/+EPf/jGG2+8/ezhBUMJLMglsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACDZ/wFIDEqvYfgNzQAAAABJRU5ErkJggg==
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/.gitignore","mode":420,"size":205,"sha256":"c304b752c90a39f286390f1f38a1ef510f1671b60d386689bb5e0e142234db5d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":205}
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, build with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+coverage.txt
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/CHANGELOG.md","mode":420,"size":803,"sha256":"5c71935b43141c571f3ff3e387828aa6d7252d56ab58d2cd2ea25762c1b84ec9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":803}
+<a name="unreleased"></a>
+## [Unreleased]
+
+
+<a name="v1.3.1"></a>
+## [v1.3.1] - 2019-03-03
+### Fix
+- Fix Float tests
+
+
+<a name="v1.3.0"></a>
+## [v1.3.0] - 2019-03-03
+### Feat
+- Add optional slice as part of construction
+
+
+<a name="v1.2.0"></a>
+## [v1.2.0] - 2019-02-26
+### Chore
+- add changelog
+
+### Feat
+- Add Slicer.Each()
+
+
+<a name="v1.1.0"></a>
+## [v1.1.0] - 2019-02-26
+### Feat
+- Added Filter
+
+
+<a name="v1.0.0"></a>
+## v1.0.0 - 2019-01-13
+
+[Unreleased]: https://github.com/leaanthony/slicer/compare/v1.3.1...HEAD
+[v1.3.1]: https://github.com/leaanthony/slicer/compare/v1.3.0...v1.3.1
+[v1.3.0]: https://github.com/leaanthony/slicer/compare/v1.2.0...v1.3.0
+[v1.2.0]: https://github.com/leaanthony/slicer/compare/v1.1.0...v1.2.0
+[v1.1.0]: https://github.com/leaanthony/slicer/compare/v1.0.0...v1.1.0
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/LICENSE","mode":420,"size":1068,"sha256":"6ec71bfac83b3a260158e53408a81392f84982fe19c43b4c2b6e2b6f0b44457b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
+MIT License
+
+Copyright (c) 2019 Lea Anthony
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/README.md","mode":420,"size":4121,"sha256":"2bd8b12ccc6150eea82fb4c87f4cce44114a2aff15abe6e63f33ec860e0bf1cc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4121}
+
+<div style="text-align:center; width:400px">
+  <img src="logo.png"/>
+  Utility class for handling slices.
+</div>
+
+
+[![Go Report Card](https://goreportcard.com/badge/github.com/leaanthony/slicer)](https://goreportcard.com/report/github.com/leaanthony/slicer)  [![GoDoc](https://img.shields.io/badge/godoc-reference-blue.svg)](http://godoc.org/github.com/leaanthony/slicer) [![CodeFactor](https://www.codefactor.io/repository/github/leaanthony/slicer/badge)](https://www.codefactor.io/repository/github/leaanthony/slicer) [![codecov](https://codecov.io/gh/leaanthony/slicer/branch/master/graph/badge.svg)](https://codecov.io/gh/leaanthony/slicer) [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)  
+
+
+
+
+
+## Install
+
+`go get -u github.com/leaanthony/slicer`
+
+## Quick Start
+
+```
+  import "github.com/leaanthony/slicer"
+
+  func test() {
+    s := slicer.String()
+    s.Add("one")
+    s.Add("two")
+    s.AddSlice([]string{"three","four"})
+    fmt.Printf("My slice = %+v\n", s.AsSlice())
+    
+    t := slicer.String()
+    t.Add("zero")
+    t.AddSlicer(s)
+    fmt.Printf("My slice = %+v\n", t.AsSlice())
+  }
+```
+
+## Available slicers
+
+- Int
+- Int8
+- Int16
+- Int32
+- Int64  
+- UInt
+- UInt8
+- UInt16
+- UInt32
+- UInt64
+- Float32
+- Float64
+- String
+- Bool
+- Interface
+  
+## API
+
+### Construction
+
+Create new Slicers by calling one of the following functions:
+  - Int()
+  - Int8()
+  - Int16()
+  - Int32()
+  - Int64()
+  - Float32()
+  - Float64()
+  - String()
+  - Bool()
+  - Interface()
+
+```
+  s := slicer.String()
+```
+
+If you wish to convert an existing slice to a Slicer, you may pass it in during creation:
+
+```
+  values := []string{"one", "two", "three"}
+  s := slicer.String(values)
+```
+
+### Add 
+
+Adds a value to the slice.
+
+```
+  values := []string{"one", "two", "three"}
+  s := slicer.String(values)
+  s.Add("four")
+```
+
+### AddUnique
+
+Adds a value to the slice if it doesn't already contain it.
+
+```
+  values := []string{"one", "two", "three", "one", "two", "three"}
+  s := slicer.String(values)
+  result := s.Join(",")
+  // result is "one,two,three"
+```
+### AddSlice
+
+Adds an existing slice of values to a slicer
+
+```
+  s := slicer.String([]string{"one"})
+  s.AddSlice([]string{"two"})
+```
+
+### AsSlice
+
+Returns a regular slice from the slicer.
+
+```
+  s := slicer.String([]string{"one"})
+  for _, value := range s.AsSlice() {
+    ...
+  }
+```
+
+### AddSlicer
+
+Adds an existing slicer of values to another slicer
+
+```
+  a := slicer.String([]string{"one"})
+  b := slicer.String([]string{"two"})
+  a.AddSlicer(b)
+```
+
+### Filter
+
+Filter the values of a slicer based on the result of calling the given function with each value of the slice. If it returns true, the value is added to the result.
+
+```
+  a := slicer.Int([]int{1,5,7,9,6,3,1,9,1})
+  result := a.Filter(func(v int) bool {
+    return v > 5
+  })
+  // result is []int{7,9,9}
+  
+```
+
+### Each 
+
+Each iterates over all the values of a slicer, passing them in as paramter to a function
+
+```
+  a := slicer.Int([]int{1,5,7,9,6,3,1,9,1})
+  result := 0
+  a.Each(func(v int) {
+    result += v
+  })
+  // result is 42
+```
+
+### Contains
+
+Contains returns true if the slicer contains the given value
+
+```
+  a := slicer.Int([]int{1,5,7,9,6,3,1,9,1})
+  result := a.Contains(9)
+  // result is True
+```
+
+### Join
+
+Returns a string with the slicer elements separated by the given separator
+
+```
+  a := slicer.String([]string{"one", "two", "three"})
+  result := a.Join(",")
+  // result is "one,two,three"
+```
+### Length
+
+Returns the length of the slice
+
+```
+  a := slicer.String([]string{"one", "two", "three"})
+  result := a.Length()
+  // result is 3
+```
+
+### Clear
+
+Clears all elements from the current slice
+
+```
+  a := slicer.String([]string{"one", "two", "three"})
+  a.Clear()
+  // a.Length() == 0
+```
+
+### Sort
+
+Sorts the elements of a slice
+Not supported by: InterfaceSlicer, BoolSlicer
+
+```
+  a := slicer.Int([]int{5,3,4,1,2})
+  a.Sort()
+  // a is []int{1,2,3,4,5}
+```
+
+### Deduplicate
+
+Deduplicate removes all duplicates within a slice.
+
+```
+  a := slicer.Int([]int{5,3,5,1,3})
+  a.Deduplicate()
+  // a is []int{5,3,1}
+```
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/bool.go","mode":420,"size":2773,"sha256":"c95875f68c77e7641184bb829b6b6436661bff8395a24b00ad2d36055c3152ce","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2773}
+// Package slicer contains utility classes for handling slices
+package slicer
+
+// Imports
+import "fmt"
+import "strings"
+
+// BoolSlicer handles slices of bool
+type BoolSlicer struct {
+	slice []bool
+}
+
+// Bool creates a new BoolSlicer
+func Bool(slice ...[]bool) *BoolSlicer {
+	if len(slice) > 0 {
+		return &BoolSlicer{slice: slice[0]}
+	}
+	return &BoolSlicer{}
+}
+
+// Add a bool value to the slicer
+func (s *BoolSlicer) Add(value bool, additional ...bool) {
+	s.slice = append(s.slice, value)
+	s.slice = append(s.slice, additional...)
+}
+
+// AddUnique adds a bool value to the slicer if it does not already exist
+func (s *BoolSlicer) AddUnique(value bool, additional ...bool) {
+
+	if !s.Contains(value) {
+		s.slice = append(s.slice, value)
+	}
+
+	// Add additional values
+	for _, value := range additional {
+		if !s.Contains(value) {
+			s.slice = append(s.slice, value)
+		}
+	}
+}
+
+// AddSlice adds a bool slice to the slicer
+func (s *BoolSlicer) AddSlice(value []bool) {
+	s.slice = append(s.slice, value...)
+}
+
+// AsSlice returns the slice
+func (s *BoolSlicer) AsSlice() []bool {
+	return s.slice
+}
+
+// AddSlicer appends a BoolSlicer to the slicer
+func (s *BoolSlicer) AddSlicer(value *BoolSlicer) {
+	s.slice = append(s.slice, value.AsSlice()...)
+}
+
+// Filter the slice based on the given function
+func (s *BoolSlicer) Filter(fn func(bool) bool) *BoolSlicer {
+	result := &BoolSlicer{}
+	for _, elem := range s.slice {
+		if fn(elem) {
+			result.Add(elem)
+		}
+	}
+	return result
+}
+
+// Each runs a function on every element of the slice
+func (s *BoolSlicer) Each(fn func(bool)) {
+	for _, elem := range s.slice {
+		fn(elem)
+	}
+}
+
+// Contains indicates if the given value is in the slice
+func (s *BoolSlicer) Contains(matcher bool) bool {
+	result := false
+	for _, elem := range s.slice {
+		if elem == matcher {
+			result = true
+		}
+	}
+	return result
+}
+
+// Length returns the number of elements in the slice
+func (s *BoolSlicer) Length() int {
+	return len(s.slice)
+}
+
+// Clear all elements in the slice
+func (s *BoolSlicer) Clear() {
+	s.slice = []bool{}
+}
+
+// Deduplicate removes duplicate values from the slice
+func (s *BoolSlicer) Deduplicate() {
+
+	result := &BoolSlicer{}
+
+	for _, elem := range s.slice {
+		if !result.Contains(elem) {
+			result.Add(elem)
+		}
+	}
+
+	s.slice = result.AsSlice()
+}
+
+// Join returns a string with the slicer elements separated by the given separator
+func (s *BoolSlicer) Join(separator string) string {
+	var builder strings.Builder
+
+	// Shortcut no elements
+	if len(s.slice) == 0 {
+		return ""
+	}
+
+	// Iterate over length - 1
+	index := 0
+	for index = 0; index < len(s.slice)-1; index++ {
+		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
+	}
+	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
+	result := builder.String()
+	return result
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/float32.go","mode":420,"size":3048,"sha256":"a63231fc141ed9165b040980e0cde49cf00b3b931d712c1ad63337947d8f01b7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3048}
+// Package slicer contains utility classes for handling slices
+package slicer
+
+// Imports
+import "sort"
+import "fmt"
+import "strings"
+
+// Float32Slicer handles slices of float32
+type Float32Slicer struct {
+	slice []float32
+}
+
+// Float32 creates a new Float32Slicer
+func Float32(slice ...[]float32) *Float32Slicer {
+	if len(slice) > 0 {
+		return &Float32Slicer{slice: slice[0]}
+	}
+	return &Float32Slicer{}
+}
+
+// Add a float32 value to the slicer
+func (s *Float32Slicer) Add(value float32, additional ...float32) {
+	s.slice = append(s.slice, value)
+	s.slice = append(s.slice, additional...)
+}
+
+// AddUnique adds a float32 value to the slicer if it does not already exist
+func (s *Float32Slicer) AddUnique(value float32, additional ...float32) {
+
+	if !s.Contains(value) {
+		s.slice = append(s.slice, value)
+	}
+
+	// Add additional values
+	for _, value := range additional {
+		if !s.Contains(value) {
+			s.slice = append(s.slice, value)
+		}
+	}
+}
+
+// AddSlice adds a float32 slice to the slicer
+func (s *Float32Slicer) AddSlice(value []float32) {
+	s.slice = append(s.slice, value...)
+}
+
+// AsSlice returns the slice
+func (s *Float32Slicer) AsSlice() []float32 {
+	return s.slice
+}
+
+// AddSlicer appends a Float32Slicer to the slicer
+func (s *Float32Slicer) AddSlicer(value *Float32Slicer) {
+	s.slice = append(s.slice, value.AsSlice()...)
+}
+
+// Filter the slice based on the given function
+func (s *Float32Slicer) Filter(fn func(float32) bool) *Float32Slicer {
+	result := &Float32Slicer{}
+	for _, elem := range s.slice {
+		if fn(elem) {
+			result.Add(elem)
+		}
+	}
+	return result
+}
+
+// Each runs a function on every element of the slice
+func (s *Float32Slicer) Each(fn func(float32)) {
+	for _, elem := range s.slice {
+		fn(elem)
+	}
+}
+
+// Contains indicates if the given value is in the slice
+func (s *Float32Slicer) Contains(matcher float32) bool {
+	result := false
+	for _, elem := range s.slice {
+		if elem == matcher {
+			result = true
+		}
+	}
+	return result
+}
+
+// Length returns the number of elements in the slice
+func (s *Float32Slicer) Length() int {
+	return len(s.slice)
+}
+
+// Clear all elements in the slice
+func (s *Float32Slicer) Clear() {
+	s.slice = []float32{}
+}
+
+// Deduplicate removes duplicate values from the slice
+func (s *Float32Slicer) Deduplicate() {
+
+	result := &Float32Slicer{}
+
+	for _, elem := range s.slice {
+		if !result.Contains(elem) {
+			result.Add(elem)
+		}
+	}
+
+	s.slice = result.AsSlice()
+}
+
+// Join returns a string with the slicer elements separated by the given separator
+func (s *Float32Slicer) Join(separator string) string {
+	var builder strings.Builder
+
+	// Shortcut no elements
+	if len(s.slice) == 0 {
+		return ""
+	}
+
+	// Iterate over length - 1
+	index := 0
+	for index = 0; index < len(s.slice)-1; index++ {
+		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
+	}
+	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
+	result := builder.String()
+	return result
+}
+
+// Sort the slice values
+func (s *Float32Slicer) Sort() {
+	sort.Slice(s.slice, func(i, j int) bool { return s.slice[i] < s.slice[j] })
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/float64.go","mode":420,"size":3048,"sha256":"9fb081d1b0e7e3619122c4d98316387ecaf97722e246ee239013ec066099500d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3048}
+// Package slicer contains utility classes for handling slices
+package slicer
+
+// Imports
+import "sort"
+import "fmt"
+import "strings"
+
+// Float64Slicer handles slices of float64
+type Float64Slicer struct {
+	slice []float64
+}
+
+// Float64 creates a new Float64Slicer
+func Float64(slice ...[]float64) *Float64Slicer {
+	if len(slice) > 0 {
+		return &Float64Slicer{slice: slice[0]}
+	}
+	return &Float64Slicer{}
+}
+
+// Add a float64 value to the slicer
+func (s *Float64Slicer) Add(value float64, additional ...float64) {
+	s.slice = append(s.slice, value)
+	s.slice = append(s.slice, additional...)
+}
+
+// AddUnique adds a float64 value to the slicer if it does not already exist
+func (s *Float64Slicer) AddUnique(value float64, additional ...float64) {
+
+	if !s.Contains(value) {
+		s.slice = append(s.slice, value)
+	}
+
+	// Add additional values
+	for _, value := range additional {
+		if !s.Contains(value) {
+			s.slice = append(s.slice, value)
+		}
+	}
+}
+
+// AddSlice adds a float64 slice to the slicer
+func (s *Float64Slicer) AddSlice(value []float64) {
+	s.slice = append(s.slice, value...)
+}
+
+// AsSlice returns the slice
+func (s *Float64Slicer) AsSlice() []float64 {
+	return s.slice
+}
+
+// AddSlicer appends a Float64Slicer to the slicer
+func (s *Float64Slicer) AddSlicer(value *Float64Slicer) {
+	s.slice = append(s.slice, value.AsSlice()...)
+}
+
+// Filter the slice based on the given function
+func (s *Float64Slicer) Filter(fn func(float64) bool) *Float64Slicer {
+	result := &Float64Slicer{}
+	for _, elem := range s.slice {
+		if fn(elem) {
+			result.Add(elem)
+		}
+	}
+	return result
+}
+
+// Each runs a function on every element of the slice
+func (s *Float64Slicer) Each(fn func(float64)) {
+	for _, elem := range s.slice {
+		fn(elem)
+	}
+}
+
+// Contains indicates if the given value is in the slice
+func (s *Float64Slicer) Contains(matcher float64) bool {
+	result := false
+	for _, elem := range s.slice {
+		if elem == matcher {
+			result = true
+		}
+	}
+	return result
+}
+
+// Length returns the number of elements in the slice
+func (s *Float64Slicer) Length() int {
+	return len(s.slice)
+}
+
+// Clear all elements in the slice
+func (s *Float64Slicer) Clear() {
+	s.slice = []float64{}
+}
+
+// Deduplicate removes duplicate values from the slice
+func (s *Float64Slicer) Deduplicate() {
+
+	result := &Float64Slicer{}
+
+	for _, elem := range s.slice {
+		if !result.Contains(elem) {
+			result.Add(elem)
+		}
+	}
+
+	s.slice = result.AsSlice()
+}
+
+// Join returns a string with the slicer elements separated by the given separator
+func (s *Float64Slicer) Join(separator string) string {
+	var builder strings.Builder
+
+	// Shortcut no elements
+	if len(s.slice) == 0 {
+		return ""
+	}
+
+	// Iterate over length - 1
+	index := 0
+	for index = 0; index < len(s.slice)-1; index++ {
+		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
+	}
+	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
+	result := builder.String()
+	return result
+}
+
+// Sort the slice values
+func (s *Float64Slicer) Sort() {
+	sort.Slice(s.slice, func(i, j int) bool { return s.slice[i] < s.slice[j] })
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/int.go","mode":420,"size":2880,"sha256":"f08a65580a4dfdd34b29adebcae47b45e63473fa0cee7041dcf4f7aad4d68e1a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2880}
 // Package slicer contains utility classes for handling slices
 package slicer
@@ -78377,1765 +79570,5 @@ Advanced usage
 	// Output:
 	// Hello, John! You won $100500!!! [unknown tag "foobar"]
 ```
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/fasttemplate/template.go","mode":420,"size":13579,"sha256":"bce23da7c8adb718f486971739a5c5083199d809796b495ceb74c40874d00931","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13579}
-// Package fasttemplate implements simple and fast template library.
-//
-// Fasttemplate is faster than text/template, strings.Replace
-// and strings.Replacer.
-//
-// Fasttemplate ideally fits for fast and simple placeholders' substitutions.
-package fasttemplate
-
-import (
-	"bytes"
-	"fmt"
-	"io"
-
-	"github.com/valyala/bytebufferpool"
-)
-
-// ExecuteFunc calls f on each template tag (placeholder) occurrence.
-//
-// Returns the number of bytes written to w.
-//
-// This function is optimized for constantly changing templates.
-// Use Template.ExecuteFunc for frozen templates.
-func ExecuteFunc(template, startTag, endTag string, w io.Writer, f TagFunc) (int64, error) {
-	s := unsafeString2Bytes(template)
-	a := unsafeString2Bytes(startTag)
-	b := unsafeString2Bytes(endTag)
-
-	var nn int64
-	var ni int
-	var err error
-	for {
-		n := bytes.Index(s, a)
-		if n < 0 {
-			break
-		}
-		ni, err = w.Write(s[:n])
-		nn += int64(ni)
-		if err != nil {
-			return nn, err
-		}
-
-		s = s[n+len(a):]
-		n = bytes.Index(s, b)
-		if n < 0 {
-			// cannot find end tag - just write it to the output.
-			ni, _ = w.Write(a)
-			nn += int64(ni)
-			break
-		}
-
-		ni, err = f(w, unsafeBytes2String(s[:n]))
-		nn += int64(ni)
-		if err != nil {
-			return nn, err
-		}
-		s = s[n+len(b):]
-	}
-	ni, err = w.Write(s)
-	nn += int64(ni)
-
-	return nn, err
-}
-
-// Execute substitutes template tags (placeholders) with the corresponding
-// values from the map m and writes the result to the given writer w.
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// Returns the number of bytes written to w.
-//
-// This function is optimized for constantly changing templates.
-// Use Template.Execute for frozen templates.
-func Execute(template, startTag, endTag string, w io.Writer, m map[string]interface{}) (int64, error) {
-	return ExecuteFunc(template, startTag, endTag, w, func(w io.Writer, tag string) (int, error) { return stdTagFunc(w, tag, m) })
-}
-
-// ExecuteStd works the same way as Execute, but keeps the unknown placeholders.
-// This can be used as a drop-in replacement for strings.Replacer
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// Returns the number of bytes written to w.
-//
-// This function is optimized for constantly changing templates.
-// Use Template.ExecuteStd for frozen templates.
-func ExecuteStd(template, startTag, endTag string, w io.Writer, m map[string]interface{}) (int64, error) {
-	return ExecuteFunc(template, startTag, endTag, w, func(w io.Writer, tag string) (int, error) { return keepUnknownTagFunc(w, startTag, endTag, tag, m) })
-}
-
-// ExecuteFuncString calls f on each template tag (placeholder) occurrence
-// and substitutes it with the data written to TagFunc's w.
-//
-// Returns the resulting string.
-//
-// This function is optimized for constantly changing templates.
-// Use Template.ExecuteFuncString for frozen templates.
-func ExecuteFuncString(template, startTag, endTag string, f TagFunc) string {
-	s, err := ExecuteFuncStringWithErr(template, startTag, endTag, f)
-	if err != nil {
-		panic(fmt.Sprintf("unexpected error: %s", err))
-	}
-	return s
-}
-
-// ExecuteFuncStringWithErr is nearly the same as ExecuteFuncString
-// but when f returns an error, ExecuteFuncStringWithErr won't panic like ExecuteFuncString
-// it just returns an empty string and the error f returned
-func ExecuteFuncStringWithErr(template, startTag, endTag string, f TagFunc) (string, error) {
-	if n := bytes.Index(unsafeString2Bytes(template), unsafeString2Bytes(startTag)); n < 0 {
-		return template, nil
-	}
-
-	bb := byteBufferPool.Get()
-	if _, err := ExecuteFunc(template, startTag, endTag, bb, f); err != nil {
-		bb.Reset()
-		byteBufferPool.Put(bb)
-		return "", err
-	}
-	s := string(bb.B)
-	bb.Reset()
-	byteBufferPool.Put(bb)
-	return s, nil
-}
-
-var byteBufferPool bytebufferpool.Pool
-
-// ExecuteString substitutes template tags (placeholders) with the corresponding
-// values from the map m and returns the result.
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// This function is optimized for constantly changing templates.
-// Use Template.ExecuteString for frozen templates.
-func ExecuteString(template, startTag, endTag string, m map[string]interface{}) string {
-	return ExecuteFuncString(template, startTag, endTag, func(w io.Writer, tag string) (int, error) { return stdTagFunc(w, tag, m) })
-}
-
-// ExecuteStringStd works the same way as ExecuteString, but keeps the unknown placeholders.
-// This can be used as a drop-in replacement for strings.Replacer
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// This function is optimized for constantly changing templates.
-// Use Template.ExecuteStringStd for frozen templates.
-func ExecuteStringStd(template, startTag, endTag string, m map[string]interface{}) string {
-	return ExecuteFuncString(template, startTag, endTag, func(w io.Writer, tag string) (int, error) { return keepUnknownTagFunc(w, startTag, endTag, tag, m) })
-}
-
-// Template implements simple template engine, which can be used for fast
-// tags' (aka placeholders) substitution.
-type Template struct {
-	template string
-	startTag string
-	endTag   string
-
-	texts          [][]byte
-	tags           []string
-	byteBufferPool bytebufferpool.Pool
-}
-
-// New parses the given template using the given startTag and endTag
-// as tag start and tag end.
-//
-// The returned template can be executed by concurrently running goroutines
-// using Execute* methods.
-//
-// New panics if the given template cannot be parsed. Use NewTemplate instead
-// if template may contain errors.
-func New(template, startTag, endTag string) *Template {
-	t, err := NewTemplate(template, startTag, endTag)
-	if err != nil {
-		panic(err)
-	}
-	return t
-}
-
-// NewTemplate parses the given template using the given startTag and endTag
-// as tag start and tag end.
-//
-// The returned template can be executed by concurrently running goroutines
-// using Execute* methods.
-func NewTemplate(template, startTag, endTag string) (*Template, error) {
-	var t Template
-	err := t.Reset(template, startTag, endTag)
-	if err != nil {
-		return nil, err
-	}
-	return &t, nil
-}
-
-// TagFunc can be used as a substitution value in the map passed to Execute*.
-// Execute* functions pass tag (placeholder) name in 'tag' argument.
-//
-// TagFunc must be safe to call from concurrently running goroutines.
-//
-// TagFunc must write contents to w and return the number of bytes written.
-type TagFunc func(w io.Writer, tag string) (int, error)
-
-// Reset resets the template t to new one defined by
-// template, startTag and endTag.
-//
-// Reset allows Template object re-use.
-//
-// Reset may be called only if no other goroutines call t methods at the moment.
-func (t *Template) Reset(template, startTag, endTag string) error {
-	// Keep these vars in t, so GC won't collect them and won't break
-	// vars derived via unsafe*
-	t.template = template
-	t.startTag = startTag
-	t.endTag = endTag
-	t.texts = t.texts[:0]
-	t.tags = t.tags[:0]
-
-	if len(startTag) == 0 {
-		panic("startTag cannot be empty")
-	}
-	if len(endTag) == 0 {
-		panic("endTag cannot be empty")
-	}
-
-	s := unsafeString2Bytes(template)
-	a := unsafeString2Bytes(startTag)
-	b := unsafeString2Bytes(endTag)
-
-	tagsCount := bytes.Count(s, a)
-	if tagsCount == 0 {
-		return nil
-	}
-
-	if tagsCount+1 > cap(t.texts) {
-		t.texts = make([][]byte, 0, tagsCount+1)
-	}
-	if tagsCount > cap(t.tags) {
-		t.tags = make([]string, 0, tagsCount)
-	}
-
-	for {
-		n := bytes.Index(s, a)
-		if n < 0 {
-			t.texts = append(t.texts, s)
-			break
-		}
-		t.texts = append(t.texts, s[:n])
-
-		s = s[n+len(a):]
-		n = bytes.Index(s, b)
-		if n < 0 {
-			return fmt.Errorf("Cannot find end tag=%q in the template=%q starting from %q", endTag, template, s)
-		}
-
-		t.tags = append(t.tags, unsafeBytes2String(s[:n]))
-		s = s[n+len(b):]
-	}
-
-	return nil
-}
-
-// ExecuteFunc calls f on each template tag (placeholder) occurrence.
-//
-// Returns the number of bytes written to w.
-//
-// This function is optimized for frozen templates.
-// Use ExecuteFunc for constantly changing templates.
-func (t *Template) ExecuteFunc(w io.Writer, f TagFunc) (int64, error) {
-	var nn int64
-
-	n := len(t.texts) - 1
-	if n == -1 {
-		ni, err := w.Write(unsafeString2Bytes(t.template))
-		return int64(ni), err
-	}
-
-	for i := 0; i < n; i++ {
-		ni, err := w.Write(t.texts[i])
-		nn += int64(ni)
-		if err != nil {
-			return nn, err
-		}
-
-		ni, err = f(w, t.tags[i])
-		nn += int64(ni)
-		if err != nil {
-			return nn, err
-		}
-	}
-	ni, err := w.Write(t.texts[n])
-	nn += int64(ni)
-	return nn, err
-}
-
-// Execute substitutes template tags (placeholders) with the corresponding
-// values from the map m and writes the result to the given writer w.
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// Returns the number of bytes written to w.
-func (t *Template) Execute(w io.Writer, m map[string]interface{}) (int64, error) {
-	return t.ExecuteFunc(w, func(w io.Writer, tag string) (int, error) { return stdTagFunc(w, tag, m) })
-}
-
-// ExecuteStd works the same way as Execute, but keeps the unknown placeholders.
-// This can be used as a drop-in replacement for strings.Replacer
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// Returns the number of bytes written to w.
-func (t *Template) ExecuteStd(w io.Writer, m map[string]interface{}) (int64, error) {
-	return t.ExecuteFunc(w, func(w io.Writer, tag string) (int, error) { return keepUnknownTagFunc(w, t.startTag, t.endTag, tag, m) })
-}
-
-// ExecuteFuncString calls f on each template tag (placeholder) occurrence
-// and substitutes it with the data written to TagFunc's w.
-//
-// Returns the resulting string.
-//
-// This function is optimized for frozen templates.
-// Use ExecuteFuncString for constantly changing templates.
-func (t *Template) ExecuteFuncString(f TagFunc) string {
-	s, err := t.ExecuteFuncStringWithErr(f)
-	if err != nil {
-		panic(fmt.Sprintf("unexpected error: %s", err))
-	}
-	return s
-}
-
-// ExecuteFuncStringWithErr calls f on each template tag (placeholder) occurrence
-// and substitutes it with the data written to TagFunc's w.
-//
-// Returns the resulting string.
-//
-// This function is optimized for frozen templates.
-// Use ExecuteFuncString for constantly changing templates.
-func (t *Template) ExecuteFuncStringWithErr(f TagFunc) (string, error) {
-	bb := t.byteBufferPool.Get()
-	if _, err := t.ExecuteFunc(bb, f); err != nil {
-		bb.Reset()
-		t.byteBufferPool.Put(bb)
-		return "", err
-	}
-	s := string(bb.Bytes())
-	bb.Reset()
-	t.byteBufferPool.Put(bb)
-	return s, nil
-}
-
-// ExecuteString substitutes template tags (placeholders) with the corresponding
-// values from the map m and returns the result.
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// This function is optimized for frozen templates.
-// Use ExecuteString for constantly changing templates.
-func (t *Template) ExecuteString(m map[string]interface{}) string {
-	return t.ExecuteFuncString(func(w io.Writer, tag string) (int, error) { return stdTagFunc(w, tag, m) })
-}
-
-// ExecuteStringStd works the same way as ExecuteString, but keeps the unknown placeholders.
-// This can be used as a drop-in replacement for strings.Replacer
-//
-// Substitution map m may contain values with the following types:
-//   * []byte - the fastest value type
-//   * string - convenient value type
-//   * TagFunc - flexible value type
-//
-// This function is optimized for frozen templates.
-// Use ExecuteStringStd for constantly changing templates.
-func (t *Template) ExecuteStringStd(m map[string]interface{}) string {
-	return t.ExecuteFuncString(func(w io.Writer, tag string) (int, error) { return keepUnknownTagFunc(w, t.startTag, t.endTag, tag, m) })
-}
-
-func stdTagFunc(w io.Writer, tag string, m map[string]interface{}) (int, error) {
-	v := m[tag]
-	if v == nil {
-		return 0, nil
-	}
-	switch value := v.(type) {
-	case []byte:
-		return w.Write(value)
-	case string:
-		return w.Write([]byte(value))
-	case TagFunc:
-		return value(w, tag)
-	default:
-		panic(fmt.Sprintf("tag=%q contains unexpected value type=%#v. Expected []byte, string or TagFunc", tag, v))
-	}
-}
-
-func keepUnknownTagFunc(w io.Writer, startTag, endTag, tag string, m map[string]interface{}) (int, error) {
-	v, ok := m[tag]
-	if !ok {
-		if _, err := w.Write(unsafeString2Bytes(startTag)); err != nil {
-			return 0, err
-		}
-		if _, err := w.Write(unsafeString2Bytes(tag)); err != nil {
-			return 0, err
-		}
-		if _, err := w.Write(unsafeString2Bytes(endTag)); err != nil {
-			return 0, err
-		}
-		return len(startTag) + len(tag) + len(endTag), nil
-	}
-	if v == nil {
-		return 0, nil
-	}
-	switch value := v.(type) {
-	case []byte:
-		return w.Write(value)
-	case string:
-		return w.Write([]byte(value))
-	case TagFunc:
-		return value(w, tag)
-	default:
-		panic(fmt.Sprintf("tag=%q contains unexpected value type=%#v. Expected []byte, string or TagFunc", tag, v))
-	}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/fasttemplate/unsafe.go","mode":420,"size":375,"sha256":"9672391c88f374967192da79f35660fd5400f33b5e72f48091b7dda8e273a874","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":375}
-// +build !appengine
-
-package fasttemplate
-
-import (
-	"reflect"
-	"unsafe"
-)
-
-func unsafeBytes2String(b []byte) string {
-	return *(*string)(unsafe.Pointer(&b))
-}
-
-func unsafeString2Bytes(s string) (b []byte) {
-	sh := (*reflect.StringHeader)(unsafe.Pointer(&s))
-	bh := (*reflect.SliceHeader)(unsafe.Pointer(&b))
-	bh.Data = sh.Data
-	bh.Cap = sh.Len
-	bh.Len = sh.Len
-	return b
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/fasttemplate/unsafe_gae.go","mode":420,"size":170,"sha256":"a4080a326ac8902e15518ec486d32772f09f46d1f963970f3adb3653849e51b1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":170}
-// +build appengine
-
-package fasttemplate
-
-func unsafeBytes2String(b []byte) string {
-	return string(b)
-}
-
-func unsafeString2Bytes(s string) []byte {
-	return []byte(s)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/LICENSE","mode":420,"size":1117,"sha256":"3f10f3374cf30076196eb239667ce6063c64e4275afd2b397f6343f69676bb79","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1117}
-MIT License
-
-Copyright (c) 2020 John Chadwick
-Some portions Copyright (c) 2017 Serge Zaitsev
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/internal/w32/w32.go","mode":420,"size":5129,"sha256":"1fb79500ac8da0dffe518eb3965c1f7bf51b2e8103cac3d9a3dc0821ef6779ad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5129}
-//go:build windows
-
-package w32
-
-import (
-	"syscall"
-	"unicode/utf16"
-	"unsafe"
-
-	"golang.org/x/sys/windows"
-)
-
-var (
-	ole32               = windows.NewLazySystemDLL("ole32")
-	Ole32CoInitializeEx = ole32.NewProc("CoInitializeEx")
-
-	kernel32                   = windows.NewLazySystemDLL("kernel32")
-	Kernel32GetCurrentThreadID = kernel32.NewProc("GetCurrentThreadId")
-
-	shlwapi                  = windows.NewLazySystemDLL("shlwapi")
-	shlwapiSHCreateMemStream = shlwapi.NewProc("SHCreateMemStream")
-
-	user32                   = windows.NewLazySystemDLL("user32")
-	User32LoadImageW         = user32.NewProc("LoadImageW")
-	User32GetSystemMetrics   = user32.NewProc("GetSystemMetrics")
-	User32RegisterClassExW   = user32.NewProc("RegisterClassExW")
-	User32CreateWindowExW    = user32.NewProc("CreateWindowExW")
-	User32DestroyWindow      = user32.NewProc("DestroyWindow")
-	User32ShowWindow         = user32.NewProc("ShowWindow")
-	User32UpdateWindow       = user32.NewProc("UpdateWindow")
-	User32SetFocus           = user32.NewProc("SetFocus")
-	User32GetMessageW        = user32.NewProc("GetMessageW")
-	User32TranslateMessage   = user32.NewProc("TranslateMessage")
-	User32DispatchMessageW   = user32.NewProc("DispatchMessageW")
-	User32DefWindowProcW     = user32.NewProc("DefWindowProcW")
-	User32GetClientRect      = user32.NewProc("GetClientRect")
-	User32PostQuitMessage    = user32.NewProc("PostQuitMessage")
-	User32SetWindowTextW     = user32.NewProc("SetWindowTextW")
-	User32PostThreadMessageW = user32.NewProc("PostThreadMessageW")
-	User32GetWindowLongPtrW  = user32.NewProc("GetWindowLongPtrW")
-	User32SetWindowLongPtrW  = user32.NewProc("SetWindowLongPtrW")
-	User32AdjustWindowRect   = user32.NewProc("AdjustWindowRect")
-	User32SetWindowPos       = user32.NewProc("SetWindowPos")
-)
-
-const (
-	SystemMetricsCxIcon = 11
-	SystemMetricsCyIcon = 12
-)
-
-const (
-	COINIT_APARTMENTTHREADED = 0x2
-	COINIT_MULTITHREADED     = 0x0
-	COINIT_DISABLE_OLE1DDE   = 0x4
-	COINIT_SPEED_OVER_MEMORY = 0x8
-)
-
-const (
-	SWShow = 5
-)
-
-const (
-	SWPNoZOrder     = 0x0004
-	SWPNoActivate   = 0x0010
-	SWPNoMove       = 0x0002
-	SWPFrameChanged = 0x0020
-)
-
-const (
-	WMDestroy       = 0x0002
-	WMMove          = 0x0003
-	WMSize          = 0x0005
-	WMClose         = 0x0010
-	WMQuit          = 0x0012
-	WMGetMinMaxInfo = 0x0024
-	WMNCLButtonDown = 0x00A1
-	WMMoving        = 0x0216
-	WMApp           = 0x8000
-)
-
-const (
-	GWLStyle = -16
-)
-
-const (
-	WSOverlapped       = 0x00000000
-	WSMaximizeBox      = 0x00020000
-	WSThickFrame       = 0x00040000
-	WSCaption          = 0x00C00000
-	WSSysMenu          = 0x00080000
-	WSMinimizeBox      = 0x00020000
-	WSOverlappedWindow = (WSOverlapped | WSCaption | WSSysMenu | WSThickFrame | WSMinimizeBox | WSMaximizeBox)
-)
-
-type WndClassExW struct {
-	CbSize        uint32
-	Style         uint32
-	LpfnWndProc   uintptr
-	CnClsExtra    int32
-	CbWndExtra    int32
-	HInstance     windows.Handle
-	HIcon         windows.Handle
-	HCursor       windows.Handle
-	HbrBackground windows.Handle
-	LpszMenuName  *uint16
-	LpszClassName *uint16
-	HIconSm       windows.Handle
-}
-
-type Rect struct {
-	Left   int32
-	Top    int32
-	Right  int32
-	Bottom int32
-}
-
-type MinMaxInfo struct {
-	PtReserved     Point
-	PtMaxSize      Point
-	PtMaxPosition  Point
-	PtMinTrackSize Point
-	PtMaxTrackSize Point
-}
-
-type Point struct {
-	X, Y int32
-}
-
-type Msg struct {
-	Hwnd     syscall.Handle
-	Message  uint32
-	WParam   uintptr
-	LParam   uintptr
-	Time     uint32
-	Pt       Point
-	LPrivate uint32
-}
-
-func Utf16PtrToString(p *uint16) string {
-	if p == nil {
-		return ""
-	}
-	// Find NUL terminator.
-	end := unsafe.Pointer(p)
-	n := 0
-	for *(*uint16)(end) != 0 {
-		end = unsafe.Pointer(uintptr(end) + unsafe.Sizeof(*p))
-		n++
-	}
-	s := (*[(1 << 30) - 1]uint16)(unsafe.Pointer(p))[:n:n]
-	return string(utf16.Decode(s))
-}
-
-func SHCreateMemStream(data []byte) (uintptr, error) {
-	ret, _, err := shlwapiSHCreateMemStream.Call(
-		uintptr(unsafe.Pointer(&data[0])),
-		uintptr(len(data)),
-	)
-	if ret == 0 {
-		return 0, err
-	}
-
-	return ret, nil
-}
-
-const CW_USEDEFAULT = 0x80000000
-
-// GetClientRect retrieves the coordinates of a window's client area. The client coordinates specify the upper-left and lower-right corners of the
-// client area. Because client coordinates are relative to the upper-left corner of a window's client area, the coordinates of the upper-left
-// corner are (0,0).
-func GetClientRect(hwnd uintptr) (Rect, error) {
-	var rect Rect
-	ret, _, err := User32GetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&rect)))
-	if ret == 0 {
-		return Rect{}, err
-	}
-
-	return rect, nil
-}
-
-// DefWindowProc calls the default window procedure to provide default processing for any window messages that an application does not process.
-func DefWindowProc(hwnd, msg, wparam, lparam uintptr) uintptr {
-	ret, _, _ := User32DefWindowProcW.Call(hwnd, msg, wparam, lparam)
-	return ret
-}
-
-// DestroyWindow destroys the specified window. The function sends WM_DESTROY and WM_NCDESTROY messages to the window
-// to deactivate it and remove the keyboard focus from it.
-func DestroyWindow(hwnd uintptr) error {
-	ret, _, err := User32DestroyWindow.Call(hwnd)
-	if ret == 0 {
-		return err
-	}
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/combridge/bridge.go","mode":420,"size":5702,"sha256":"7624f925a08376123b0e06f70a8e398c0a02d8e084e3ae81f7d248939680c58a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5702}
-//go:build windows
-
-package combridge
-
-import (
-	"fmt"
-	"runtime"
-	"sync"
-	"sync/atomic"
-)
-
-var (
-	comIfcePointersL sync.RWMutex
-	comIfcePointers  = map[uintptr]*comObject{} // Map from ComInterfacePointer to the Go ComObject
-)
-
-// Resolve the GoInterface of the specified ComInterfacePointer
-func Resolve[T IUnknown](ifceP uintptr) T {
-	comIfcePointersL.RLock()
-	comObj := comIfcePointers[ifceP]
-	comIfcePointersL.RUnlock()
-
-	var n T
-	if comObj != nil {
-		t := comObj.resolve(ifceP)
-		if t != nil {
-			n = t.(T)
-		}
-	}
-
-	return n
-}
-
-// New returns a new ComObject which implements the specified Com Interface, com calls will be redirected
-// to the specified go interface.
-func New[T IUnknown](obj T) *ComObject[T] {
-	cObj := new(
-		ifceDef[T]{obj},
-	)
-	return newComObject[T](cObj)
-}
-
-// New2 returns a new ComObject which implements the two specified Com Interfaces, com calls will be redirected
-// to those interfaces accordingly.
-// This is needed if a ComObject should implement two interfaces that are not descendants of each other,
-// then you get multiple inheritance.
-func New2[T IUnknown, T2 IUnknown](obj T, obj2 T2) *ComObject[T] {
-	cObj := new(
-		ifceDef[T]{obj},
-		ifceDef[T2]{obj2},
-	)
-	return newComObject[T](cObj)
-}
-
-// new returns a new ComObject which implements multiple specified Com Interfaces, com calls will be redirected
-// to the specified go interfaces accordingly.
-// This is needed if a ComObject should implement multiple interfaces that are not descendants of each other,
-// then you get multiple inheritance.
-func new(impls ...ifceImpl) *comObject {
-	impls = append([]ifceImpl{ifceDef[IUnknown]{}}, impls...)
-
-	cObj := &comObject{
-		refCount:  1,
-		ifces:     map[string]int{},
-		ifcesImpl: make([]comInterfaceDesc, len(impls)),
-	}
-
-	for i, ifceDef := range impls {
-		vtable, err := ifceDef.ifce()
-		if err != nil {
-			panic(err)
-		}
-
-		needsImplement := false
-		for table := vtable; table != nil; table = table.Parent {
-			guid := table.ComGUID
-			if i, found := cObj.ifces[guid]; found {
-				// This Interface is already implemented
-				if guid == iUnknownGUID {
-					// IUnknown is a special interface and never has an user specific implementation
-				} else if cObj.ifcesImpl[i].impl != ifceDef.impl() {
-					panic(fmt.Sprintf("Interface '%s' is already implemented by another object", table.Name))
-				}
-
-				break
-			}
-
-			needsImplement = true
-			cObj.ifces[guid] = i
-		}
-
-		if !needsImplement {
-			continue
-		}
-
-		ifceP, ifcePSlice := allocUintptrObject(1)
-		ifcePSlice[0] = vtable.ComVTable
-		cObj.ifcesImpl[i] = comInterfaceDesc{ifceP, ifceDef.impl()}
-	}
-
-	comIfcePointersL.Lock()
-	for _, ifceImpl := range cObj.ifcesImpl {
-		comIfcePointers[ifceImpl.ref] = cObj
-	}
-	comIfcePointersL.Unlock()
-
-	return cObj
-}
-
-func newComObject[T IUnknown](comObj *comObject) *ComObject[T] {
-	c := &ComObject[T]{obj: comObj}
-	// Make sure to async release since release needs locks and might block the finalizer goroutine for a longer period
-	runtime.SetFinalizer(c, func(obj *ComObject[T]) { obj.close(true) })
-	return c
-}
-
-// ComObject describes an exported go instance to be used as a ComObject which implements
-// the specified Interface.
-type ComObject[T IUnknown] struct {
-	obj    *comObject
-	closed int32
-}
-
-// Ref returns the native uintptr that points to the ComObject that is an interface pointer to T.
-// This can be used in native calls. If the object has been closed this function will panic.
-func (o *ComObject[T]) Ref() uintptr {
-	if atomic.LoadInt32(&o.closed) != 0 {
-		panic("ComObject has been released")
-	}
-	return o.obj.queryInterface(guidOf[T](), false)
-}
-
-// Close releases the native com object from the go side. It will only be destroyed if the ref counter
-// reaches zero.
-// After closing `Ref()` will panic.
-func (o *ComObject[T]) Close() error {
-	o.close(false)
-	return nil
-}
-
-// close releases the native com object from the go side. It will only be destroyed if the ref counter
-// reaches zero.
-// After closing `Ref()` will panic.
-func (o *ComObject[T]) close(asyncRelease bool) {
-	if atomic.CompareAndSwapInt32(&o.closed, 0, 1) {
-		runtime.SetFinalizer(o, nil)
-		if asyncRelease {
-			go o.obj.release()
-		} else {
-			o.obj.release()
-		}
-	}
-}
-
-type comInterfaceDesc struct {
-	ref  uintptr // The native Com InterfacePointer
-	impl any     // The golang target object
-}
-
-type comObject struct {
-	l sync.Mutex
-
-	refCount  int32
-	ifces     map[string]int     // Map of ComInterfaceGUID to Interface Slots
-	ifcesImpl []comInterfaceDesc // Slots with InterfaceDescriptors
-}
-
-func (c *comObject) queryInterface(ifceGUID string, withAddRef bool) uintptr {
-	c.l.Lock()
-	defer c.l.Unlock()
-	if c.refCount <= 0 {
-		panic("call on released com object")
-	}
-
-	i, found := c.ifces[ifceGUID]
-	if !found {
-		return 0
-	}
-
-	if withAddRef {
-		c.refCount++
-	}
-	return c.ifcesImpl[i].ref
-}
-
-func (c *comObject) resolve(ifceP uintptr) any {
-	c.l.Lock()
-	defer c.l.Unlock()
-	if c.refCount <= 0 {
-		panic("call on destroyed com object")
-	}
-
-	for _, ifce := range c.ifcesImpl {
-		if ifce.ref != ifceP {
-			continue
-		}
-
-		return ifce.impl
-	}
-	return nil
-}
-
-func (c *comObject) addRef() int32 {
-	c.l.Lock()
-	defer c.l.Unlock()
-	if c.refCount <= 0 {
-		panic("call on destroyed com object")
-	}
-
-	c.refCount++
-	return c.refCount
-}
-
-func (c *comObject) release() int32 {
-	c.l.Lock()
-	defer c.l.Unlock()
-	if c.refCount <= 0 {
-		panic("call on destroyed com object")
-	}
-
-	if c.refCount--; c.refCount == 0 {
-		comIfcePointersL.Lock()
-		for _, ref := range c.ifcesImpl {
-			delete(comIfcePointers, ref.ref)
-		}
-		comIfcePointersL.Unlock()
-
-		for _, impl := range c.ifcesImpl {
-			ref := impl.ref
-			if ref == 0 {
-				continue
-			}
-
-			globalFree(ref)
-		}
-	}
-
-	return c.refCount
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/combridge/iunknown.go","mode":420,"size":1080,"sha256":"20a46decc58228afa73b693caaa4eead51b9a4966bef9f68b83666c7f0986d36","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1080}
-//go:build windows
-
-package combridge
-
-import (
-	"golang.org/x/sys/windows"
-)
-
-const iUnknownGUID = "{00000000-0000-0000-C000-000000000046}"
-
-func init() {
-	registerVTableInternal[IUnknown, IUnknown](
-		iUnknownGUID,
-		true,
-		iUnknownQueryInterface,
-		iUnknownAddRef,
-		iUnknownRelease,
-	)
-}
-
-type IUnknown interface{}
-
-func iUnknownQueryInterface(this uintptr, refiid *windows.GUID, ppvObject *uintptr) uintptr {
-	if refiid == nil || ppvObject == nil {
-		return uintptr(windows.E_INVALIDARG)
-	}
-
-	comIfcePointersL.RLock()
-	obj := comIfcePointers[this]
-	comIfcePointersL.RUnlock()
-
-	ref := obj.queryInterface(refiid.String(), true)
-	if ref != 0 {
-		*ppvObject = ref
-		return windows.NO_ERROR
-	}
-
-	*ppvObject = 0
-	return uintptr(windows.E_NOINTERFACE)
-}
-
-func iUnknownAddRef(this uintptr) uintptr {
-	comIfcePointersL.RLock()
-	obj := comIfcePointers[this]
-	comIfcePointersL.RUnlock()
-
-	return uintptr(obj.addRef())
-}
-
-func iUnknownRelease(this uintptr) uintptr {
-	comIfcePointersL.RLock()
-	obj := comIfcePointers[this]
-	comIfcePointersL.RUnlock()
-
-	return uintptr(obj.release())
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/combridge/iunknown_impl.go","mode":420,"size":1559,"sha256":"f4ced0d5e8f64ae3c524b08149ed8c4bc52d29260d615065a3307bd6b9d0b3e9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1559}
-//go:build windows
-
-package combridge
-
-import (
-	"syscall"
-	"unsafe"
-
-	"golang.org/x/sys/windows"
-)
-
-// IUnknownFromPointer cast a generic pointer into a IUnknownImpl pointer
-func IUnknownFromPointer(ref unsafe.Pointer) *IUnknownImpl {
-	return (*IUnknownImpl)(ref)
-}
-
-// IUnknownFromPointer cast native pointer into a IUnknownImpl pointer
-func IUnknownFromUintptr(ref uintptr) *IUnknownImpl {
-	return IUnknownFromPointer(unsafe.Pointer(ref))
-}
-
-type IUnknownVtbl struct {
-	queryInterface uintptr
-	addRef         uintptr
-	release        uintptr
-}
-
-func (i *IUnknownVtbl) QueryInterface(this unsafe.Pointer, refiid *windows.GUID, ppvObject **IUnknownImpl) error {
-	r, _, _ := syscall.SyscallN(
-		i.queryInterface,
-		uintptr(this),
-		uintptr(unsafe.Pointer(refiid)),
-		uintptr(unsafe.Pointer(ppvObject)),
-	)
-
-	if r != uintptr(windows.S_OK) {
-		return syscall.Errno(r)
-	}
-
-	return nil
-}
-
-func (i *IUnknownVtbl) AddRef(this unsafe.Pointer) uint32 {
-	r, _, _ := syscall.SyscallN(
-		i.addRef,
-		uintptr(this),
-	)
-	return uint32(r)
-}
-
-func (i *IUnknownVtbl) Release(this unsafe.Pointer) uint32 {
-	r, _, _ := syscall.SyscallN(
-		i.release,
-		uintptr(this),
-	)
-
-	return uint32(r)
-}
-
-type IUnknownImpl struct {
-	vtbl *IUnknownVtbl
-}
-
-func (i *IUnknownImpl) QueryInterface(refiid *windows.GUID, ppvObject **IUnknownImpl) error {
-	return i.vtbl.QueryInterface(unsafe.Pointer(i), refiid, ppvObject)
-}
-
-func (i *IUnknownImpl) AddRef() uint32 {
-	return i.vtbl.AddRef(unsafe.Pointer(i))
-}
-
-func (i *IUnknownImpl) Release() uint32 {
-	return i.vtbl.Release(unsafe.Pointer(i))
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/combridge/syscall.go","mode":420,"size":777,"sha256":"5df1c4cbd9b2a8d4abd473e2eed03be714eea69a49d350c7fca1b214de34b256","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":777}
-//go:build windows
-
-package combridge
-
-import (
-	"unsafe"
-
-	"golang.org/x/sys/windows"
-)
-
-var (
-	modkernel32     = windows.NewLazySystemDLL("kernel32.dll")
-	procGlobalAlloc = modkernel32.NewProc("GlobalAlloc")
-	procGlobalFree  = modkernel32.NewProc("GlobalFree")
-
-	uintptrSize = unsafe.Sizeof(uintptr(0))
-)
-
-func allocUintptrObject(size int) (uintptr, []uintptr) {
-	v := globalAlloc(uintptr(size) * uintptrSize)
-	slice := unsafe.Slice((*uintptr)(unsafe.Pointer(v)), size)
-	return v, slice
-}
-
-func globalAlloc(dwBytes uintptr) uintptr {
-	ret, _, _ := procGlobalAlloc.Call(uintptr(0), dwBytes)
-	if ret == 0 {
-		panic("globalAlloc failed")
-	}
-
-	return ret
-}
-
-func globalFree(data uintptr) {
-	ret, _, _ := procGlobalFree.Call(data)
-	if ret != 0 {
-		panic("globalFree failed")
-	}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/combridge/vtables.go","mode":420,"size":3699,"sha256":"068e49113d50685fd82bf5dc0041f9d0bb60187296e657596ab57c92957006e0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3699}
-//go:build windows
-
-package combridge
-
-import (
-	"fmt"
-	"reflect"
-	"sync"
-
-	"golang.org/x/sys/windows"
-)
-
-var (
-	vTablesL sync.Mutex
-	vTables  = make(map[string]*vTable)
-)
-
-// RegisterVTable registers the vtable trampoline methods for the specified ComInterface
-// TBase is the base interface of T, and must be another ComInterface which roots in IUnknown or IUnknown itself.
-// The first paramter of the fn is always the uintptr of the ComObject and the GoObject can be resolved with Resolve().
-// After having resolved the GoObject the call must be redirected to the GoObject.
-// Typically a trampoline FN looks like this.
-//
-//	func _ICoreWebView2NavigationCompletedEventHandlerInvoke(this uintptr, sender *ICoreWebView2, args *ICoreWebView2NavigationCompletedEventArgs) uintptr {
-//	   return combridge.Resolve[_ICoreWebView2NavigationCompletedEventHandler](this).NavigationCompleted(sender, args)
-//	}
-//
-// The order of registration must be in the correct order as specified in the IDL of the interface.
-func RegisterVTable[TParent, T IUnknown](guid string, fns ...interface{}) {
-	registerVTableInternal[TParent, T](guid, false, fns...)
-}
-
-type vTable struct {
-	Parent *vTable
-
-	Name      string
-	ComGUID   string
-	ComVTable uintptr
-	ComProcs  []uintptr
-}
-
-func registerVTableInternal[TParent, T IUnknown](guid string, isInternal bool, fns ...interface{}) {
-	vTablesL.Lock()
-	defer vTablesL.Unlock()
-
-	t, tName := typeInterfaceToString[T]()
-	tParent, tParentName := typeInterfaceToString[TParent]()
-	if !t.Implements(tParent) {
-		panic(fmt.Errorf("RegisterVTable '%s': '%s' must implement '%s'", tName, tName, tParentName))
-	}
-
-	if !isInternal {
-		if t == reflect.TypeOf((*IUnknown)(nil)).Elem() {
-			panic(fmt.Errorf("RegisterVTable '%s' IUnknown can't be registered", tName))
-		}
-
-		if t == tParent {
-			panic(fmt.Errorf("RegisterVTable '%s': T and TParent can't be the same type", tName))
-		}
-	}
-
-	var parent *vTable
-	var parentProcs []uintptr
-	var parentProcsCount int
-	if t != tParent {
-		parent = vTables[tParentName]
-		if parent == nil {
-			panic(fmt.Errorf("RegisterVTable '%s': Parent VTable '%s' not registered", tName, tParentName))
-		}
-
-		parentProcs = parent.ComProcs
-		parentProcsCount = len(parentProcs)
-	}
-
-	comGuid, err := windows.GUIDFromString(guid)
-	if err != nil {
-		panic(fmt.Errorf("RegisterVTable '%s': invalid guid: %s", tName, err))
-	}
-
-	vTable := &vTable{
-		Parent:  parent,
-		Name:    tName,
-		ComGUID: comGuid.String(),
-	}
-	vTable.ComVTable, vTable.ComProcs = allocUintptrObject(parentProcsCount + len(fns))
-
-	for i, proc := range parentProcs {
-		vTable.ComProcs[i] = proc
-	}
-
-	for i, fn := range fns {
-		vTable.ComProcs[parentProcsCount+i] = windows.NewCallback(fn)
-	}
-
-	vTables[tName] = vTable
-}
-
-func typeInterfaceToString[T any]() (reflect.Type, string) {
-	t := reflect.TypeOf((*T)(nil))
-	if t.Kind() != reflect.Pointer {
-		panic("must be a (*yourInterfaceType)(nil)")
-	}
-	t = t.Elem()
-	return t, t.PkgPath() + "/" + t.Name()
-}
-
-func typeInterfaceToStringOnly[T any]() string {
-	_, nane := typeInterfaceToString[T]()
-	return nane
-}
-
-func guidOf[T any]() string {
-	vtable := vTableOf[T]()
-	if vtable == nil {
-		return ""
-	}
-	return vtable.ComGUID
-}
-
-func vTableOf[T any]() *vTable {
-	name := typeInterfaceToStringOnly[T]()
-	vTablesL.Lock()
-	defer vTablesL.Unlock()
-
-	return vTables[name]
-}
-
-type ifceImpl interface {
-	impl() any
-	ifce() (*vTable, error)
-}
-
-type ifceDef[T any] struct {
-	objImpl any
-}
-
-func (i ifceDef[T]) impl() any {
-	return i.objImpl
-}
-
-func (i ifceDef[T]) ifce() (*vTable, error) {
-	vtable := vTableOf[T]()
-	if vtable == nil {
-		return nil, fmt.Errorf("Unable to find vTable for %s", typeInterfaceToStringOnly[T]())
-	}
-	return vtable, nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_BOUNDS_MODE.go","mode":420,"size":190,"sha256":"99e15dd54a4091d78de4bb55af26ea8918177c2857fa796f837a7bb4e89165c3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":190}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_BOUNDS_MODE uint32
-
-const (
-	COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS          = 0
-	COREWEBVIEW2_BOUNDS_MODE_USE_RASTERIZATION_SCALE = 1
-)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_COLOR.go","mode":420,"size":105,"sha256":"e648562ebafc4b5464d2aa523882bacbb596624b17480f416deb27c2adcedd5c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":105}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_COLOR struct {
-	A uint8
-	R uint8
-	G uint8
-	B uint8
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND.go","mode":420,"size":244,"sha256":"b0ba6f42e6bbc57faea1e7caf62cc0df4e86840db1ecb0419c1381007e41695e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":244}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND uint32
-
-const (
-	COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY = iota
-	COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW
-	COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS
-)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_KEY_EVENT_KIND.go","mode":420,"size":281,"sha256":"67676c6087bde7c0a8232a7299b2fbdb30038bed505926e38137279b2a46722c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":281}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_KEY_EVENT_KIND uint32
-
-const (
-	COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN        = 0
-	COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP          = 1
-	COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN = 2
-	COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_UP   = 3
-)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_MOVE_FOCUS_REASON.go","mode":420,"size":235,"sha256":"a970739e73e86a583d2f2228375aaa730c0a0f4e4fcfd922ae1339376252153f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":235}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_MOVE_FOCUS_REASON uint32
-
-const (
-	COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC = 0
-	COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT         = 1
-	COREWEBVIEW2_MOVE_FOCUS_REASON_PREVIOUS     = 2
-)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_PHYSICAL_KEY_STATUS.go","mode":420,"size":567,"sha256":"2f40d9ceb36d5286c049daf7052709f16ed627c89563b221983bb8ac7baaa0e7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":567}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_PHYSICAL_KEY_STATUS struct {
-	RepeatCount   uint32
-	ScanCode      uint32
-	IsExtendedKey bool
-	IsMenuKeyDown bool
-	WasKeyDown    bool
-	IsKeyReleased bool
-}
-
-// Bools need to be int32 in the native struct otherwise we end up in memory corruption. Using the internal
-// struct is a hacky way so we don't break the public interface.
-type internal_COREWEBVIEW2_PHYSICAL_KEY_STATUS struct {
-	RepeatCount   uint32
-	ScanCode      uint32
-	IsExtendedKey int32
-	IsMenuKeyDown int32
-	WasKeyDown    int32
-	IsKeyReleased int32
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_PROCESS_FAILED_KIND.go","mode":420,"size":2065,"sha256":"6f46f6daabe33d650f6517548dac73b5479680184a89a9c871b2c71cd0392185","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2065}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_PROCESS_FAILED_KIND uint32
-
-const (
-	// Indicates that the browser process ended unexpectedly.  The WebView
-	// automatically moves to the Closed state.  The app has to recreate a new
-	// WebView to recover from this failure.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED = 0
-
-	// Indicates that the main frame's render process ended unexpectedly.  A new
-	// render process is created automatically and navigated to an error page.
-	// You can use the `Reload` method to try to reload the page that failed.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED = 1
-
-	// Indicates that the main frame's render process is unresponsive.
-	//
-	// Note that this does not seem to work right now.
-	// Does not fire for simple long running script case, the only related test
-	// SitePerProcessBrowserTest::NoCommitTimeoutForInvisibleWebContents is
-	// disabled.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE = 2
-
-	// Indicates that a frame-only render process ended unexpectedly. The process
-	// exit does not affect the top-level document, only a subset of the
-	// subframes within it. The content in these frames is replaced with an error
-	// page in the frame.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED = 3
-
-	// Indicates that a utility process ended unexpectedly.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED = 4
-
-	// Indicates that a sandbox helper process ended unexpectedly.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_SANDBOX_HELPER_PROCESS_EXITED = 5
-
-	// Indicates that the GPU process ended unexpectedly.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED = 6
-
-	// Indicates that a PPAPI plugin process ended unexpectedly.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_PPAPI_PLUGIN_PROCESS_EXITED = 7
-
-	// Indicates that a PPAPI plugin broker process ended unexpectedly.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_PPAPI_BROKER_PROCESS_EXITED = 8
-
-	// Indicates that a process of unspecified kind ended unexpectedly.
-	COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED = 9
-)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/COREWEBVIEW2_WEB_RESOURCE_CONTEXT.go","mode":420,"size":1118,"sha256":"c7be3fc59617a18a8525d4bf1112f58dd48892e400e7adb2fe116abafc4df584","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1118}
-//go:build windows
-
-package edge
-
-type COREWEBVIEW2_WEB_RESOURCE_CONTEXT uint32
-
-const (
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL                  = 0
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT             = 1
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET           = 2
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE                = 3
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA                = 4
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT                 = 5
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT               = 6
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST     = 7
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH                = 8
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_TEXT_TRACK           = 9
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_EVENT_SOURCE         = 10
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET            = 11
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MANIFEST             = 12
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SIGNED_EXCHANGE      = 13
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING                 = 14
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_CSP_VIOLATION_REPORT = 15
-	COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER                = 16
-)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/ICoreWebView2AcceleratorKeyPressedEventArgs.go","mode":420,"size":2534,"sha256":"183da2168cb30813921dc8b036db790f8c246d1ca6dc1948df03534532a16dd5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2534}
-//go:build windows
-
-package edge
-
-import (
-	"unsafe"
-
-	"golang.org/x/sys/windows"
-)
-
-type _ICoreWebView2AcceleratorKeyPressedEventArgsVtbl struct {
-	_IUnknownVtbl
-	GetKeyEventKind      ComProc
-	GetVirtualKey        ComProc
-	GetKeyEventLParam    ComProc
-	GetPhysicalKeyStatus ComProc
-	GetHandled           ComProc
-	PutHandled           ComProc
-}
-
-type ICoreWebView2AcceleratorKeyPressedEventArgs struct {
-	vtbl *_ICoreWebView2AcceleratorKeyPressedEventArgsVtbl
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventArgs) AddRef() uint32 {
-	ret, _, _ := i.vtbl.AddRef.Call(uintptr(unsafe.Pointer(i)))
-
-	return uint32(ret)
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventArgs) Release() uint32 {
-	ret, _, _ := i.vtbl.Release.Call(uintptr(unsafe.Pointer(i)))
-
-	return uint32(ret)
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventArgs) GetKeyEventKind() (COREWEBVIEW2_KEY_EVENT_KIND, error) {
-	var keyEventKind COREWEBVIEW2_KEY_EVENT_KIND
-	hr, _, _ := i.vtbl.GetKeyEventKind.Call(
-		uintptr(unsafe.Pointer(i)),
-		uintptr(unsafe.Pointer(&keyEventKind)),
-	)
-	if windows.Handle(hr) != windows.S_OK {
-		return 0, windows.Errno(hr)
-	}
-	return keyEventKind, nil
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventArgs) GetVirtualKey() (uint, error) {
-	var virtualKey uint
-	hr, _, _ := i.vtbl.GetVirtualKey.Call(
-		uintptr(unsafe.Pointer(i)),
-		uintptr(unsafe.Pointer(&virtualKey)),
-	)
-	if windows.Handle(hr) != windows.S_OK {
-		return 0, windows.Errno(hr)
-	}
-	return virtualKey, nil
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventArgs) GetPhysicalKeyStatus() (COREWEBVIEW2_PHYSICAL_KEY_STATUS, error) {
-	var physicalKeyStatus internal_COREWEBVIEW2_PHYSICAL_KEY_STATUS
-	hr, _, _ := i.vtbl.GetPhysicalKeyStatus.Call(
-		uintptr(unsafe.Pointer(i)),
-		uintptr(unsafe.Pointer(&physicalKeyStatus)),
-	)
-	if windows.Handle(hr) != windows.S_OK {
-		return COREWEBVIEW2_PHYSICAL_KEY_STATUS{}, windows.Errno(hr)
-	}
-	return COREWEBVIEW2_PHYSICAL_KEY_STATUS{
-		RepeatCount:   physicalKeyStatus.RepeatCount,
-		ScanCode:      physicalKeyStatus.ScanCode,
-		IsExtendedKey: physicalKeyStatus.IsExtendedKey != 0,
-		IsMenuKeyDown: physicalKeyStatus.IsMenuKeyDown != 0,
-		WasKeyDown:    physicalKeyStatus.WasKeyDown != 0,
-		IsKeyReleased: physicalKeyStatus.IsKeyReleased != 0,
-	}, nil
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventArgs) PutHandled(handled bool) error {
-	hr, _, _ := i.vtbl.PutHandled.Call(
-		uintptr(unsafe.Pointer(i)),
-		uintptr(boolToInt(handled)),
-	)
-	if windows.Handle(hr) != windows.S_OK {
-		return windows.Errno(hr)
-	}
-
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/ICoreWebView2AcceleratorKeyPressedEventHandler.go","mode":420,"size":2389,"sha256":"34b106b74239bb210d262b7d0a5f27c45ffda988042c6a344e549e7fba254ca4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2389}
-//go:build windows
-
-package edge
-
-import (
-	"unsafe"
-)
-
-type _ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl struct {
-	_IUnknownVtbl
-	Invoke ComProc
-}
-
-type ICoreWebView2AcceleratorKeyPressedEventHandler struct {
-	vtbl *_ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl
-	impl _ICoreWebView2AcceleratorKeyPressedEventHandlerImpl
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventHandler) AddRef() uintptr {
-	ret, _, _ := i.vtbl.AddRef.Call(uintptr(unsafe.Pointer(i)))
-
-	return ret
-}
-
-func (i *ICoreWebView2AcceleratorKeyPressedEventHandler) Release() uintptr {
-	ret, _, _ := i.vtbl.Release.Call(uintptr(unsafe.Pointer(i)))
-
-	return ret
-}
-
-func _ICoreWebView2AcceleratorKeyPressedEventHandlerIUnknownQueryInterface(this *ICoreWebView2AcceleratorKeyPressedEventHandler, refiid, object uintptr) uintptr {
-	return this.impl.QueryInterface(refiid, object)
-}
-
-func _ICoreWebView2AcceleratorKeyPressedEventHandlerIUnknownAddRef(this *ICoreWebView2AcceleratorKeyPressedEventHandler) uintptr {
-	return this.impl.AddRef()
-}
-
-func _ICoreWebView2AcceleratorKeyPressedEventHandlerIUnknownRelease(this *ICoreWebView2AcceleratorKeyPressedEventHandler) uintptr {
-	return this.impl.Release()
-}
-
-func _ICoreWebView2AcceleratorKeyPressedEventHandlerInvoke(this *ICoreWebView2AcceleratorKeyPressedEventHandler, sender *ICoreWebView2Controller, args *ICoreWebView2AcceleratorKeyPressedEventArgs) uintptr {
-	return this.impl.AcceleratorKeyPressed(sender, args)
-}
-
-type _ICoreWebView2AcceleratorKeyPressedEventHandlerImpl interface {
-	_IUnknownImpl
-	AcceleratorKeyPressed(sender *ICoreWebView2Controller, args *ICoreWebView2AcceleratorKeyPressedEventArgs) uintptr
-}
-
-var _ICoreWebView2AcceleratorKeyPressedEventHandlerFn = _ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl{
-	_IUnknownVtbl{
-		NewComProc(_ICoreWebView2AcceleratorKeyPressedEventHandlerIUnknownQueryInterface),
-		NewComProc(_ICoreWebView2AcceleratorKeyPressedEventHandlerIUnknownAddRef),
-		NewComProc(_ICoreWebView2AcceleratorKeyPressedEventHandlerIUnknownRelease),
-	},
-	NewComProc(_ICoreWebView2AcceleratorKeyPressedEventHandlerInvoke),
-}
-
-func newICoreWebView2AcceleratorKeyPressedEventHandler(impl _ICoreWebView2AcceleratorKeyPressedEventHandlerImpl) *ICoreWebView2AcceleratorKeyPressedEventHandler {
-	return &ICoreWebView2AcceleratorKeyPressedEventHandler{
-		vtbl: &_ICoreWebView2AcceleratorKeyPressedEventHandlerFn,
-		impl: impl,
-	}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler.go","mode":420,"size":2851,"sha256":"c39ccc5d8eef4d08a4e6d5e58258e555bce8c21f7458657829d7b41162ba05ba","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2851}
-package edge
-
-import (
-	"unsafe"
-)
-
-type _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerVtbl struct {
-	_IUnknownVtbl
-	Invoke ComProc
-}
-
-type iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler struct {
-	vtbl *_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerVtbl
-	impl _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerImpl
-}
-
-func (i *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler) AddRef() uint32 {
-	ret, _, _ := i.vtbl.AddRef.Call(uintptr(unsafe.Pointer(i)))
-
-	return uint32(ret)
-}
-
-func (i *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler) Release() uint32 {
-	ret, _, _ := i.vtbl.Release.Call(uintptr(unsafe.Pointer(i)))
-
-	return uint32(ret)
-}
-
-func _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerIUnknownQueryInterface(this *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler, refiid, object uintptr) uintptr {
-	return this.impl.QueryInterface(refiid, object)
-}
-
-func iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerIUnknownAddRef(this *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler) uintptr {
-	return this.impl.AddRef()
-}
-
-func _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerIUnknownRelease(this *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler) uintptr {
-	return this.impl.Release()
-}
-
-func _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerInvoke(this *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler, errorCode uintptr, addedScript *ICoreWebView2Controller) uintptr {
-	return this.impl.AddScriptToExecuteOnDocumentCreatedCompleted(errorCode, addedScript)
-}
-
-type _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerImpl interface {
-	_IUnknownImpl
-	AddScriptToExecuteOnDocumentCreatedCompleted(errorCode uintptr, addedScript *ICoreWebView2Controller) uintptr
-}
-
-var _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerFn = _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerVtbl{
-	_IUnknownVtbl{
-		NewComProc(_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerIUnknownQueryInterface),
-		NewComProc(iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerIUnknownAddRef),
-		NewComProc(_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerIUnknownRelease),
-	},
-	NewComProc(_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerInvoke),
-}
-
-func newICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler(impl _ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerImpl) *iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler {
-	return &iCoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler{
-		vtbl: &_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerFn,
-		impl: impl,
-	}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/ICoreWebView2ContainsFullScreenElementChangedEventArgs.go","mode":420,"size":447,"sha256":"239cd1a3c735b5a962a213c374b363463522837028f807a7b893ac3ec9d9383b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":447}
-//go:build windows
-
-package edge
-
-import (
-	"unsafe"
-)
-
-type _ICoreWebView2ContainsFullScreenElementChangedEventArgsVtbl struct {
-	_IUnknownVtbl
-}
-
-type ICoreWebView2ContainsFullScreenElementChangedEventArgs struct {
-	vtbl *_ICoreWebView2ContainsFullScreenElementChangedEventArgsVtbl
-}
-
-func (i *ICoreWebView2ContainsFullScreenElementChangedEventArgs) AddRef() uintptr {
-	ret, _, _ := i.vtbl.AddRef.Call(uintptr(unsafe.Pointer(i)))
-
-	return ret
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/wailsapp/go-webview2/pkg/edge/ICoreWebView2ContainsFullScreenElementChangedEventHandler.go","mode":420,"size":2479,"sha256":"606a4f48f68331d53418e9dba8effe107eb44a8ae7c29349b717c2d366db0b4a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2479}
-//go:build windows
-
-package edge
-
-import (
-	"unsafe"
-)
-
-type _ICoreWebView2ContainsFullScreenElementChangedEventHandlerVtbl struct {
-	_IUnknownVtbl
-	Invoke ComProc
-}
-
-type ICoreWebView2ContainsFullScreenElementChangedEventHandler struct {
-	vtbl *_ICoreWebView2ContainsFullScreenElementChangedEventHandlerVtbl
-	impl _ICoreWebView2ContainsFullScreenElementChangedEventHandlerImpl
-}
-
-func (i *ICoreWebView2ContainsFullScreenElementChangedEventHandler) AddRef() uintptr {
-	ret, _, _ := i.vtbl.AddRef.Call(uintptr(unsafe.Pointer(i)))
-
-	return ret
-}
-func _ICoreWebView2ContainsFullScreenElementChangedEventHandlerIUnknownQueryInterface(this *ICoreWebView2ContainsFullScreenElementChangedEventHandler, refiid, object uintptr) uintptr {
-	return this.impl.QueryInterface(refiid, object)
-}
-
-func _ICoreWebView2ContainsFullScreenElementChangedEventHandlerIUnknownAddRef(this *ICoreWebView2ContainsFullScreenElementChangedEventHandler) uintptr {
-	return this.impl.AddRef()
-}
-
-func _ICoreWebView2ContainsFullScreenElementChangedEventHandlerIUnknownRelease(this *ICoreWebView2ContainsFullScreenElementChangedEventHandler) uintptr {
-	return this.impl.Release()
-}
-
-func _ICoreWebView2ContainsFullScreenElementChangedEventHandlerInvoke(this *ICoreWebView2ContainsFullScreenElementChangedEventHandler, sender *ICoreWebView2, args *ICoreWebView2ContainsFullScreenElementChangedEventArgs) uintptr {
-	return this.impl.ContainsFullScreenElementChanged(sender, args)
-}
-
-type _ICoreWebView2ContainsFullScreenElementChangedEventHandlerImpl interface {
-	_IUnknownImpl
-	ContainsFullScreenElementChanged(sender *ICoreWebView2, args *ICoreWebView2ContainsFullScreenElementChangedEventArgs) uintptr
-}
-
-var _ICoreWebView2ContainsFullScreenElementChangedEventHandlerFn = _ICoreWebView2ContainsFullScreenElementChangedEventHandlerVtbl{
-	_IUnknownVtbl{
-		NewComProc(_ICoreWebView2ContainsFullScreenElementChangedEventHandlerIUnknownQueryInterface),
-		NewComProc(_ICoreWebView2ContainsFullScreenElementChangedEventHandlerIUnknownAddRef),
-		NewComProc(_ICoreWebView2ContainsFullScreenElementChangedEventHandlerIUnknownRelease),
-	},
-	NewComProc(_ICoreWebView2ContainsFullScreenElementChangedEventHandlerInvoke),
-}
-
-func newICoreWebView2ContainsFullScreenElementChangedEventHandler(impl *Chromium) *ICoreWebView2ContainsFullScreenElementChangedEventHandler {
-	return &ICoreWebView2ContainsFullScreenElementChangedEventHandler{
-		vtbl: &_ICoreWebView2ContainsFullScreenElementChangedEventHandlerFn,
-		impl: impl,
-	}
-}
 
 @@END

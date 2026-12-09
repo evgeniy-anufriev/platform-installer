@@ -1,3 +1,2072 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/styles/pink.json","mode":420,"size":1368,"sha256":"75c7ffc2ebe5cbaeb49c66393c56e28263dc38b72428cc9cf398a3fcaa1fe955","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1368}
+{
+  "document": {
+    "margin": 2
+  },
+  "block_quote": {
+    "indent": 1,
+    "indent_token": "│ "
+  },
+  "paragraph": {},
+  "list": {
+    "level_indent": 2
+  },
+  "heading": {
+    "block_suffix": "\n",
+    "color": "212",
+    "bold": true
+  },
+  "h1": {
+    "block_prefix": "\n",
+    "block_suffix": "\n"
+  },
+  "h2": {
+    "prefix": "▌ "
+  },
+  "h3": {
+    "prefix": "┃ "
+  },
+  "h4": {
+    "prefix": "│ "
+  },
+  "h5": {
+    "prefix": "┆ "
+  },
+  "h6": {
+    "prefix": "┊ ",
+    "bold": false
+  },
+  "text": {},
+  "strikethrough": {
+    "crossed_out": true
+  },
+  "emph": {
+    "italic": true
+  },
+  "strong": {
+    "bold": true
+  },
+  "hr": {
+    "color": "212",
+    "format": "\n──────\n"
+  },
+  "item": {
+    "block_prefix": "• "
+  },
+  "enumeration": {
+    "block_prefix": ". "
+  },
+  "task": {
+    "ticked": "[✓] ",
+    "unticked": "[ ] "
+  },
+  "link": {
+    "color": "99",
+    "underline": true
+  },
+  "link_text": {
+    "bold": true
+  },
+  "image": {
+    "underline": true
+  },
+  "image_text": {
+    "format": "Image: {{.text}}"
+  },
+  "code": {
+    "prefix": " ",
+    "suffix": " ",
+    "color": "212",
+    "background_color": "236"
+  },
+  "code_block": {},
+  "table": {},
+  "definition_list": {},
+  "definition_term": {},
+  "definition_description": {
+    "block_prefix": "\n🠶 "
+  },
+  "html_block": {},
+  "html_span": {}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/styles/styles.go","mode":420,"size":15969,"sha256":"13bd5b7d13b7818200f0e849281ac3857f175de9ae11e1bbb63bd805676eb24b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15969}
+package styles
+
+//go:generate go run ../internal/generate-style-json
+
+import (
+	"github.com/charmbracelet/glamour/ansi"
+)
+
+const (
+	defaultListIndent      = 2
+	defaultListLevelIndent = 4
+	defaultMargin          = 2
+)
+
+// Default styles.
+const (
+	AsciiStyle      = "ascii"
+	AutoStyle       = "auto"
+	DarkStyle       = "dark"
+	DraculaStyle    = "dracula"
+	TokyoNightStyle = "tokyo-night"
+	LightStyle      = "light"
+	NoTTYStyle      = "notty"
+	PinkStyle       = "pink"
+)
+
+var (
+	// ASCIIStyleConfig uses only ASCII characters.
+	ASCIIStyleConfig = ansi.StyleConfig{
+		Document: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockPrefix: "\n",
+				BlockSuffix: "\n",
+			},
+			Margin: uintPtr(defaultMargin),
+		},
+		BlockQuote: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{},
+			Indent:         uintPtr(1),
+			IndentToken:    stringPtr("| "),
+		},
+		Paragraph: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{},
+		},
+		List: ansi.StyleList{
+			StyleBlock: ansi.StyleBlock{
+				StylePrimitive: ansi.StylePrimitive{},
+			},
+			LevelIndent: defaultListLevelIndent,
+		},
+		Heading: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockSuffix: "\n",
+			},
+		},
+		H1: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "# ",
+			},
+		},
+		H2: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "## ",
+			},
+		},
+		H3: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "### ",
+			},
+		},
+		H4: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "#### ",
+			},
+		},
+		H5: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "##### ",
+			},
+		},
+		H6: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "###### ",
+			},
+		},
+		Strikethrough: ansi.StylePrimitive{
+			BlockPrefix: "~~",
+			BlockSuffix: "~~",
+		},
+		Emph: ansi.StylePrimitive{
+			BlockPrefix: "*",
+			BlockSuffix: "*",
+		},
+		Strong: ansi.StylePrimitive{
+			BlockPrefix: "**",
+			BlockSuffix: "**",
+		},
+		HorizontalRule: ansi.StylePrimitive{
+			Format: "\n--------\n",
+		},
+		Item: ansi.StylePrimitive{
+			BlockPrefix: "• ",
+		},
+		Enumeration: ansi.StylePrimitive{
+			BlockPrefix: ". ",
+		},
+		Task: ansi.StyleTask{
+			Ticked:   "[x] ",
+			Unticked: "[ ] ",
+		},
+		ImageText: ansi.StylePrimitive{
+			Format: "Image: {{.text}} →",
+		},
+		Code: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockPrefix: "`",
+				BlockSuffix: "`",
+			},
+		},
+		CodeBlock: ansi.StyleCodeBlock{
+			StyleBlock: ansi.StyleBlock{
+				Margin: uintPtr(defaultMargin),
+			},
+		},
+		Table: ansi.StyleTable{},
+		DefinitionDescription: ansi.StylePrimitive{
+			BlockPrefix: "\n* ",
+		},
+	}
+
+	// DarkStyleConfig is the default dark style.
+	DarkStyleConfig = ansi.StyleConfig{
+		Document: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockPrefix: "\n",
+				BlockSuffix: "\n",
+				Color:       stringPtr("252"),
+			},
+			Margin: uintPtr(defaultMargin),
+		},
+		BlockQuote: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{},
+			Indent:         uintPtr(1),
+			IndentToken:    stringPtr("│ "),
+		},
+		List: ansi.StyleList{
+			LevelIndent: defaultListIndent,
+		},
+		Heading: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockSuffix: "\n",
+				Color:       stringPtr("39"),
+				Bold:        boolPtr(true),
+			},
+		},
+		H1: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix:          " ",
+				Suffix:          " ",
+				Color:           stringPtr("228"),
+				BackgroundColor: stringPtr("63"),
+				Bold:            boolPtr(true),
+			},
+		},
+		H2: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "## ",
+			},
+		},
+		H3: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "### ",
+			},
+		},
+		H4: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "#### ",
+			},
+		},
+		H5: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "##### ",
+			},
+		},
+		H6: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "###### ",
+				Color:  stringPtr("35"),
+				Bold:   boolPtr(false),
+			},
+		},
+		Strikethrough: ansi.StylePrimitive{
+			CrossedOut: boolPtr(true),
+		},
+		Emph: ansi.StylePrimitive{
+			Italic: boolPtr(true),
+		},
+		Strong: ansi.StylePrimitive{
+			Bold: boolPtr(true),
+		},
+		HorizontalRule: ansi.StylePrimitive{
+			Color:  stringPtr("240"),
+			Format: "\n--------\n",
+		},
+		Item: ansi.StylePrimitive{
+			BlockPrefix: "• ",
+		},
+		Enumeration: ansi.StylePrimitive{
+			BlockPrefix: ". ",
+		},
+		Task: ansi.StyleTask{
+			StylePrimitive: ansi.StylePrimitive{},
+			Ticked:         "[✓] ",
+			Unticked:       "[ ] ",
+		},
+		Link: ansi.StylePrimitive{
+			Color:     stringPtr("30"),
+			Underline: boolPtr(true),
+		},
+		LinkText: ansi.StylePrimitive{
+			Color: stringPtr("35"),
+			Bold:  boolPtr(true),
+		},
+		Image: ansi.StylePrimitive{
+			Color:     stringPtr("212"),
+			Underline: boolPtr(true),
+		},
+		ImageText: ansi.StylePrimitive{
+			Color:  stringPtr("243"),
+			Format: "Image: {{.text}} →",
+		},
+		Code: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix:          " ",
+				Suffix:          " ",
+				Color:           stringPtr("203"),
+				BackgroundColor: stringPtr("236"),
+			},
+		},
+		CodeBlock: ansi.StyleCodeBlock{
+			StyleBlock: ansi.StyleBlock{
+				StylePrimitive: ansi.StylePrimitive{
+					Color: stringPtr("244"),
+				},
+				Margin: uintPtr(defaultMargin),
+			},
+			Chroma: &ansi.Chroma{
+				Text: ansi.StylePrimitive{
+					Color: stringPtr("#C4C4C4"),
+				},
+				Error: ansi.StylePrimitive{
+					Color:           stringPtr("#F1F1F1"),
+					BackgroundColor: stringPtr("#F05B5B"),
+				},
+				Comment: ansi.StylePrimitive{
+					Color: stringPtr("#676767"),
+				},
+				CommentPreproc: ansi.StylePrimitive{
+					Color: stringPtr("#FF875F"),
+				},
+				Keyword: ansi.StylePrimitive{
+					Color: stringPtr("#00AAFF"),
+				},
+				KeywordReserved: ansi.StylePrimitive{
+					Color: stringPtr("#FF5FD2"),
+				},
+				KeywordNamespace: ansi.StylePrimitive{
+					Color: stringPtr("#FF5F87"),
+				},
+				KeywordType: ansi.StylePrimitive{
+					Color: stringPtr("#6E6ED8"),
+				},
+				Operator: ansi.StylePrimitive{
+					Color: stringPtr("#EF8080"),
+				},
+				Punctuation: ansi.StylePrimitive{
+					Color: stringPtr("#E8E8A8"),
+				},
+				Name: ansi.StylePrimitive{
+					Color: stringPtr("#C4C4C4"),
+				},
+				NameBuiltin: ansi.StylePrimitive{
+					Color: stringPtr("#FF8EC7"),
+				},
+				NameTag: ansi.StylePrimitive{
+					Color: stringPtr("#B083EA"),
+				},
+				NameAttribute: ansi.StylePrimitive{
+					Color: stringPtr("#7A7AE6"),
+				},
+				NameClass: ansi.StylePrimitive{
+					Color:     stringPtr("#F1F1F1"),
+					Underline: boolPtr(true),
+					Bold:      boolPtr(true),
+				},
+				NameDecorator: ansi.StylePrimitive{
+					Color: stringPtr("#FFFF87"),
+				},
+				NameFunction: ansi.StylePrimitive{
+					Color: stringPtr("#00D787"),
+				},
+				LiteralNumber: ansi.StylePrimitive{
+					Color: stringPtr("#6EEFC0"),
+				},
+				LiteralString: ansi.StylePrimitive{
+					Color: stringPtr("#C69669"),
+				},
+				LiteralStringEscape: ansi.StylePrimitive{
+					Color: stringPtr("#AFFFD7"),
+				},
+				GenericDeleted: ansi.StylePrimitive{
+					Color: stringPtr("#FD5B5B"),
+				},
+				GenericEmph: ansi.StylePrimitive{
+					Italic: boolPtr(true),
+				},
+				GenericInserted: ansi.StylePrimitive{
+					Color: stringPtr("#00D787"),
+				},
+				GenericStrong: ansi.StylePrimitive{
+					Bold: boolPtr(true),
+				},
+				GenericSubheading: ansi.StylePrimitive{
+					Color: stringPtr("#777777"),
+				},
+				Background: ansi.StylePrimitive{
+					BackgroundColor: stringPtr("#373737"),
+				},
+			},
+		},
+		Table: ansi.StyleTable{
+			StyleBlock: ansi.StyleBlock{
+				StylePrimitive: ansi.StylePrimitive{},
+			},
+		},
+		DefinitionDescription: ansi.StylePrimitive{
+			BlockPrefix: "\n🠶 ",
+		},
+	}
+
+	// LightStyleConfig is the default light style.
+	LightStyleConfig = ansi.StyleConfig{
+		Document: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockPrefix: "\n",
+				BlockSuffix: "\n",
+				Color:       stringPtr("234"),
+			},
+			Margin: uintPtr(defaultMargin),
+		},
+		BlockQuote: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{},
+			Indent:         uintPtr(1),
+			IndentToken:    stringPtr("│ "),
+		},
+		List: ansi.StyleList{
+			LevelIndent: defaultListIndent,
+		},
+		Heading: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockSuffix: "\n",
+				Color:       stringPtr("27"),
+				Bold:        boolPtr(true),
+			},
+		},
+		H1: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix:          " ",
+				Suffix:          " ",
+				Color:           stringPtr("228"),
+				BackgroundColor: stringPtr("63"),
+				Bold:            boolPtr(true),
+			},
+		},
+		H2: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "## ",
+			},
+		},
+		H3: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "### ",
+			},
+		},
+		H4: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "#### ",
+			},
+		},
+		H5: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "##### ",
+			},
+		},
+		H6: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "###### ",
+				Bold:   boolPtr(false),
+			},
+		},
+		Strikethrough: ansi.StylePrimitive{
+			CrossedOut: boolPtr(true),
+		},
+		Emph: ansi.StylePrimitive{
+			Italic: boolPtr(true),
+		},
+		Strong: ansi.StylePrimitive{
+			Bold: boolPtr(true),
+		},
+		HorizontalRule: ansi.StylePrimitive{
+			Color:  stringPtr("249"),
+			Format: "\n--------\n",
+		},
+		Item: ansi.StylePrimitive{
+			BlockPrefix: "• ",
+		},
+		Enumeration: ansi.StylePrimitive{
+			BlockPrefix: ". ",
+		},
+		Task: ansi.StyleTask{
+			StylePrimitive: ansi.StylePrimitive{},
+			Ticked:         "[✓] ",
+			Unticked:       "[ ] ",
+		},
+		Link: ansi.StylePrimitive{
+			Color:     stringPtr("36"),
+			Underline: boolPtr(true),
+		},
+		LinkText: ansi.StylePrimitive{
+			Color: stringPtr("29"),
+			Bold:  boolPtr(true),
+		},
+		Image: ansi.StylePrimitive{
+			Color:     stringPtr("205"),
+			Underline: boolPtr(true),
+		},
+		ImageText: ansi.StylePrimitive{
+			Color:  stringPtr("243"),
+			Format: "Image: {{.text}} →",
+		},
+		Code: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix:          " ",
+				Suffix:          " ",
+				Color:           stringPtr("203"),
+				BackgroundColor: stringPtr("254"),
+			},
+		},
+		CodeBlock: ansi.StyleCodeBlock{
+			StyleBlock: ansi.StyleBlock{
+				StylePrimitive: ansi.StylePrimitive{
+					Color: stringPtr("242"),
+				},
+				Margin: uintPtr(defaultMargin),
+			},
+			Chroma: &ansi.Chroma{
+				Text: ansi.StylePrimitive{
+					Color: stringPtr("#2A2A2A"),
+				},
+				Error: ansi.StylePrimitive{
+					Color:           stringPtr("#F1F1F1"),
+					BackgroundColor: stringPtr("#FF5555"),
+				},
+				Comment: ansi.StylePrimitive{
+					Color: stringPtr("#8D8D8D"),
+				},
+				CommentPreproc: ansi.StylePrimitive{
+					Color: stringPtr("#FF875F"),
+				},
+				Keyword: ansi.StylePrimitive{
+					Color: stringPtr("#279EFC"),
+				},
+				KeywordReserved: ansi.StylePrimitive{
+					Color: stringPtr("#FF5FD2"),
+				},
+				KeywordNamespace: ansi.StylePrimitive{
+					Color: stringPtr("#FB406F"),
+				},
+				KeywordType: ansi.StylePrimitive{
+					Color: stringPtr("#7049C2"),
+				},
+				Operator: ansi.StylePrimitive{
+					Color: stringPtr("#FF2626"),
+				},
+				Punctuation: ansi.StylePrimitive{
+					Color: stringPtr("#FA7878"),
+				},
+				NameBuiltin: ansi.StylePrimitive{
+					Color: stringPtr("#0A1BB1"),
+				},
+				NameTag: ansi.StylePrimitive{
+					Color: stringPtr("#581290"),
+				},
+				NameAttribute: ansi.StylePrimitive{
+					Color: stringPtr("#8362CB"),
+				},
+				NameClass: ansi.StylePrimitive{
+					Color:     stringPtr("#212121"),
+					Underline: boolPtr(true),
+					Bold:      boolPtr(true),
+				},
+				NameConstant: ansi.StylePrimitive{
+					Color: stringPtr("#581290"),
+				},
+				NameDecorator: ansi.StylePrimitive{
+					Color: stringPtr("#A3A322"),
+				},
+				NameFunction: ansi.StylePrimitive{
+					Color: stringPtr("#019F57"),
+				},
+				LiteralNumber: ansi.StylePrimitive{
+					Color: stringPtr("#22CCAE"),
+				},
+				LiteralString: ansi.StylePrimitive{
+					Color: stringPtr("#7E5B38"),
+				},
+				LiteralStringEscape: ansi.StylePrimitive{
+					Color: stringPtr("#00AEAE"),
+				},
+				GenericDeleted: ansi.StylePrimitive{
+					Color: stringPtr("#FD5B5B"),
+				},
+				GenericEmph: ansi.StylePrimitive{
+					Italic: boolPtr(true),
+				},
+				GenericInserted: ansi.StylePrimitive{
+					Color: stringPtr("#00D787"),
+				},
+				GenericStrong: ansi.StylePrimitive{
+					Bold: boolPtr(true),
+				},
+				GenericSubheading: ansi.StylePrimitive{
+					Color: stringPtr("#777777"),
+				},
+				Background: ansi.StylePrimitive{
+					BackgroundColor: stringPtr("#373737"),
+				},
+			},
+		},
+		Table: ansi.StyleTable{
+			StyleBlock: ansi.StyleBlock{
+				StylePrimitive: ansi.StylePrimitive{},
+			},
+		},
+		DefinitionDescription: ansi.StylePrimitive{
+			BlockPrefix: "\n🠶 ",
+		},
+	}
+
+	// PinkStyleConfig is the default pink style.
+	PinkStyleConfig = ansi.StyleConfig{
+		Document: ansi.StyleBlock{
+			Margin: uintPtr(defaultMargin),
+		},
+		BlockQuote: ansi.StyleBlock{
+			Indent:      uintPtr(1),
+			IndentToken: stringPtr("│ "),
+		},
+		List: ansi.StyleList{
+			LevelIndent: defaultListIndent,
+		},
+		Heading: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockSuffix: "\n",
+				Color:       stringPtr("212"),
+				Bold:        boolPtr(true),
+			},
+		},
+		H1: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				BlockSuffix: "\n",
+				BlockPrefix: "\n",
+				Prefix:      "",
+			},
+		},
+		H2: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "▌ ",
+			},
+		},
+		H3: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "┃ ",
+			},
+		},
+		H4: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "│ ",
+			},
+		},
+		H5: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "┆ ",
+			},
+		},
+		H6: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Prefix: "┊ ",
+				Bold:   boolPtr(false),
+			},
+		},
+		Text: ansi.StylePrimitive{},
+		Strikethrough: ansi.StylePrimitive{
+			CrossedOut: boolPtr(true),
+		},
+		Emph: ansi.StylePrimitive{
+			Italic: boolPtr(true),
+		},
+		Strong: ansi.StylePrimitive{
+			Bold: boolPtr(true),
+		},
+		HorizontalRule: ansi.StylePrimitive{
+			Color:  stringPtr("212"),
+			Format: "\n──────\n",
+		},
+		Item: ansi.StylePrimitive{
+			BlockPrefix: "• ",
+		},
+		Enumeration: ansi.StylePrimitive{
+			BlockPrefix: ". ",
+		},
+		Task: ansi.StyleTask{
+			Ticked:   "[✓] ",
+			Unticked: "[ ] ",
+		},
+		Link: ansi.StylePrimitive{
+			Color:     stringPtr("99"),
+			Underline: boolPtr(true),
+		},
+		LinkText: ansi.StylePrimitive{
+			Bold: boolPtr(true),
+		},
+		Image: ansi.StylePrimitive{
+			Underline: boolPtr(true),
+		},
+		ImageText: ansi.StylePrimitive{
+			Format: "Image: {{.text}}",
+		},
+		Code: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Color:           stringPtr("212"),
+				BackgroundColor: stringPtr("236"),
+				Prefix:          " ",
+				Suffix:          " ",
+			},
+		},
+		Table:          ansi.StyleTable{},
+		DefinitionList: ansi.StyleBlock{},
+		DefinitionTerm: ansi.StylePrimitive{},
+		DefinitionDescription: ansi.StylePrimitive{
+			BlockPrefix: "\n🠶 ",
+		},
+		HTMLBlock: ansi.StyleBlock{},
+		HTMLSpan:  ansi.StyleBlock{},
+	}
+
+	// NoTTYStyleConfig is the default notty style.
+	NoTTYStyleConfig = ASCIIStyleConfig
+
+	// DefaultStyles are the default styles.
+	DefaultStyles = map[string]*ansi.StyleConfig{
+		AsciiStyle: &ASCIIStyleConfig,
+		DarkStyle:  &DarkStyleConfig,
+		LightStyle: &LightStyleConfig,
+		NoTTYStyle: &NoTTYStyleConfig,
+		PinkStyle:  &PinkStyleConfig,
+
+		// Popular themes
+		DraculaStyle:    &DraculaStyleConfig,
+		TokyoNightStyle: &TokyoNightStyleConfig,
+	}
+)
+
+func boolPtr(b bool) *bool       { return &b }
+func stringPtr(s string) *string { return &s }
+func uintPtr(u uint) *uint       { return &u }
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/styles/tokyo-night.go","mode":420,"size":4888,"sha256":"8e12f107a3ecb06310737815c19f134c190d0dc328f698fd20bdce2edff92cce","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4888}
+package styles
+
+import "github.com/charmbracelet/glamour/ansi"
+
+// TokyoNightStyle is the tokyo night style.
+var TokyoNightStyleConfig = ansi.StyleConfig{
+	Document: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			BlockPrefix: "\n",
+			BlockSuffix: "\n",
+			Color:       stringPtr("#a9b1d6"),
+		},
+		Margin: uintPtr(defaultMargin),
+	},
+	BlockQuote: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{},
+		Indent:         uintPtr(1),
+		IndentToken:    stringPtr("│ "),
+	},
+	List: ansi.StyleList{
+		StyleBlock: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Color: stringPtr("#a9b1d6"),
+			},
+		},
+		LevelIndent: defaultListIndent,
+	},
+	Heading: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			BlockSuffix: "\n",
+			Color:       stringPtr("#bb9af7"),
+			Bold:        boolPtr(true),
+		},
+	},
+	H1: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Prefix: "# ",
+			Bold:   boolPtr(true),
+		},
+	},
+	H2: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Prefix: "## ",
+		},
+	},
+	H3: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Prefix: "### ",
+		},
+	},
+	H4: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Prefix: "#### ",
+		},
+	},
+	H5: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Prefix: "##### ",
+		},
+	},
+	H6: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Prefix: "###### ",
+		},
+	},
+	Strikethrough: ansi.StylePrimitive{
+		CrossedOut: boolPtr(true),
+	},
+	Emph: ansi.StylePrimitive{
+		Italic: boolPtr(true),
+	},
+	Strong: ansi.StylePrimitive{
+		Bold: boolPtr(true),
+	},
+	HorizontalRule: ansi.StylePrimitive{
+		Color:  stringPtr("#565f89"),
+		Format: "\n--------\n",
+	},
+	Item: ansi.StylePrimitive{
+		BlockPrefix: "• ",
+	},
+	Enumeration: ansi.StylePrimitive{
+		BlockPrefix: ". ",
+		Color:       stringPtr("#7aa2f7"),
+	},
+	Task: ansi.StyleTask{
+		StylePrimitive: ansi.StylePrimitive{},
+		Ticked:         "[✓] ",
+		Unticked:       "[ ] ",
+	},
+	Link: ansi.StylePrimitive{
+		Color:     stringPtr("#7aa2f7"),
+		Underline: boolPtr(true),
+	},
+	LinkText: ansi.StylePrimitive{
+		Color: stringPtr("#2ac3de"),
+	},
+	Image: ansi.StylePrimitive{
+		Color:     stringPtr("#7aa2f7"),
+		Underline: boolPtr(true),
+	},
+	ImageText: ansi.StylePrimitive{
+		Color:  stringPtr("#2ac3de"),
+		Format: "Image: {{.text}} →",
+	},
+	Code: ansi.StyleBlock{
+		StylePrimitive: ansi.StylePrimitive{
+			Color: stringPtr("#9ece6a"),
+		},
+	},
+	CodeBlock: ansi.StyleCodeBlock{
+		StyleBlock: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{
+				Color: stringPtr("#ff9e64"),
+			},
+			Margin: uintPtr(defaultMargin),
+		},
+		Chroma: &ansi.Chroma{
+			Text: ansi.StylePrimitive{
+				Color: stringPtr("#a9b1d6"),
+			},
+			Error: ansi.StylePrimitive{
+				Color:           stringPtr("#a9b1d6"),
+				BackgroundColor: stringPtr("#f7768e"),
+			},
+			Comment: ansi.StylePrimitive{
+				Color: stringPtr("#565f89"),
+			},
+			CommentPreproc: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			Keyword: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			KeywordReserved: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			KeywordNamespace: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			KeywordType: ansi.StylePrimitive{
+				Color: stringPtr("#7aa2f7"),
+			},
+			Operator: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			Punctuation: ansi.StylePrimitive{
+				Color: stringPtr("#a9b1d6"),
+			},
+			Name: ansi.StylePrimitive{
+				Color: stringPtr("#7aa2f7"),
+			},
+			NameConstant: ansi.StylePrimitive{
+				Color: stringPtr("#bb9af7"),
+			},
+			NameBuiltin: ansi.StylePrimitive{
+				Color: stringPtr("#7aa2f7"),
+			},
+			NameTag: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			NameAttribute: ansi.StylePrimitive{
+				Color: stringPtr("#9ece6a"),
+			},
+			NameClass: ansi.StylePrimitive{
+				Color: stringPtr("#7aa2f7"),
+			},
+			NameDecorator: ansi.StylePrimitive{
+				Color: stringPtr("#9ece6a"),
+			},
+			NameFunction: ansi.StylePrimitive{
+				Color: stringPtr("#9ece6a"),
+			},
+			LiteralNumber: ansi.StylePrimitive{},
+			LiteralString: ansi.StylePrimitive{
+				Color: stringPtr("#e0af68"),
+			},
+			LiteralStringEscape: ansi.StylePrimitive{
+				Color: stringPtr("#2ac3de"),
+			},
+			GenericDeleted: ansi.StylePrimitive{
+				Color: stringPtr("#f7768e"),
+			},
+			GenericEmph: ansi.StylePrimitive{
+				Italic: boolPtr(true),
+			},
+			GenericInserted: ansi.StylePrimitive{
+				Color: stringPtr("#9ece6a"),
+			},
+			GenericStrong: ansi.StylePrimitive{
+				Bold: boolPtr(true),
+			},
+			GenericSubheading: ansi.StylePrimitive{
+				Color: stringPtr("#bb9af7"),
+			},
+			Background: ansi.StylePrimitive{
+				BackgroundColor: stringPtr("#1a1b26"),
+			},
+		},
+	},
+	Table: ansi.StyleTable{
+		StyleBlock: ansi.StyleBlock{
+			StylePrimitive: ansi.StylePrimitive{},
+		},
+	},
+	DefinitionDescription: ansi.StylePrimitive{
+		BlockPrefix: "\n🠶 ",
+	},
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/styles/tokyo_night.json","mode":420,"size":3250,"sha256":"9e1bba67ddc53c3f85e619ff0659c3d0806682eb302658b9cce531cf1202bada","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3250}
+{
+  "document": {
+    "block_prefix": "\n",
+    "block_suffix": "\n",
+    "color": "#a9b1d6",
+    "margin": 2
+  },
+  "block_quote": {
+    "indent": 1,
+    "indent_token": "│ "
+  },
+  "paragraph": {},
+  "list": {
+    "color": "#a9b1d6",
+    "level_indent": 2
+  },
+  "heading": {
+    "block_suffix": "\n",
+    "color": "#bb9af7",
+    "bold": true
+  },
+  "h1": {
+    "prefix": "# ",
+    "bold": true
+  },
+  "h2": {
+    "prefix": "## "
+  },
+  "h3": {
+    "prefix": "### "
+  },
+  "h4": {
+    "prefix": "#### "
+  },
+  "h5": {
+    "prefix": "##### "
+  },
+  "h6": {
+    "prefix": "###### "
+  },
+  "text": {},
+  "strikethrough": {
+    "crossed_out": true
+  },
+  "emph": {
+    "italic": true
+  },
+  "strong": {
+    "bold": true
+  },
+  "hr": {
+    "color": "#565f89",
+    "format": "\n--------\n"
+  },
+  "item": {
+    "block_prefix": "• "
+  },
+  "enumeration": {
+    "block_prefix": ". ",
+    "color": "#7aa2f7"
+  },
+  "task": {
+    "ticked": "[✓] ",
+    "unticked": "[ ] "
+  },
+  "link": {
+    "color": "#7aa2f7",
+    "underline": true
+  },
+  "link_text": {
+    "color": "#2ac3de"
+  },
+  "image": {
+    "color": "#7aa2f7",
+    "underline": true
+  },
+  "image_text": {
+    "color": "#2ac3de",
+    "format": "Image: {{.text}} →"
+  },
+  "code": {
+    "color": "#9ece6a"
+  },
+  "code_block": {
+    "color": "#ff9e64",
+    "margin": 2,
+    "chroma": {
+      "text": {
+        "color": "#a9b1d6"
+      },
+      "error": {
+        "color": "#a9b1d6",
+        "background_color": "#f7768e"
+      },
+      "comment": {
+        "color": "#565f89"
+      },
+      "comment_preproc": {
+        "color": "#2ac3de"
+      },
+      "keyword": {
+        "color": "#2ac3de"
+      },
+      "keyword_reserved": {
+        "color": "#2ac3de"
+      },
+      "keyword_namespace": {
+        "color": "#2ac3de"
+      },
+      "keyword_type": {
+        "color": "#7aa2f7"
+      },
+      "operator": {
+        "color": "#2ac3de"
+      },
+      "punctuation": {
+        "color": "#a9b1d6"
+      },
+      "name": {
+        "color": "#7aa2f7"
+      },
+      "name_builtin": {
+        "color": "#7aa2f7"
+      },
+      "name_tag": {
+        "color": "#2ac3de"
+      },
+      "name_attribute": {
+        "color": "#9ece6a"
+      },
+      "name_class": {
+        "color": "#7aa2f7"
+      },
+      "name_constant": {
+        "color": "#bb9af7"
+      },
+      "name_decorator": {
+        "color": "#9ece6a"
+      },
+      "name_exception": {},
+      "name_function": {
+        "color": "#9ece6a"
+      },
+      "name_other": {},
+      "literal": {},
+      "literal_number": {},
+      "literal_date": {},
+      "literal_string": {
+        "color": "#e0af68"
+      },
+      "literal_string_escape": {
+        "color": "#2ac3de"
+      },
+      "generic_deleted": {
+        "color": "#f7768e"
+      },
+      "generic_emph": {
+        "italic": true
+      },
+      "generic_inserted": {
+        "color": "#9ece6a"
+      },
+      "generic_strong": {
+        "bold": true
+      },
+      "generic_subheading": {
+        "color": "#bb9af7"
+      },
+      "background": {
+        "background_color": "#1a1b26"
+      }
+    }
+  },
+  "table": {},
+  "definition_list": {},
+  "definition_term": {},
+  "definition_description": {
+    "block_prefix": "\n🠶 "
+  },
+  "html_block": {},
+  "html_span": {}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/.gitignore","mode":420,"size":21,"sha256":"562cfa9d06e29e0734fbb909c387b3d0c837372199f1989df3280df33b18fd8d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21}
+ssh_example_ed25519*
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/.golangci-soft.yml","mode":420,"size":682,"sha256":"6fa08f3e82e6c7c1f187643021f3774859e094cfd954f16d311c666e739de6d1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":682}
+run:
+  tests: false
+
+issues:
+  include:
+    - EXC0001
+    - EXC0005
+    - EXC0011
+    - EXC0012
+    - EXC0013
+
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  enable:
+    # - dupl
+    - exhaustive
+    # - exhaustivestruct
+    - goconst
+    - godot
+    - godox
+    - gomnd
+    - gomoddirectives
+    - goprintffuncname
+    # - lll
+    - misspell
+    - nakedret
+    - nestif
+    - noctx
+    - nolintlint
+    - prealloc
+    - wrapcheck
+
+  # disable default linters, they are already enabled in .golangci.yml
+  disable:
+    - deadcode
+    - errcheck
+    - gosimple
+    - govet
+    - ineffassign
+    - staticcheck
+    - structcheck
+    - typecheck
+    - unused
+    - varcheck
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/.golangci.yml","mode":420,"size":403,"sha256":"9407049d303d0dc6344c879e72627f98d4112ddf4c49d44a39c03880cd596ef8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":403}
+run:
+  tests: false
+
+issues:
+  include:
+    - EXC0001
+    - EXC0005
+    - EXC0011
+    - EXC0012
+    - EXC0013
+
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  enable:
+    - bodyclose
+    - exportloopref
+    - gofumpt
+    - goimports
+    - gosec
+    - nilerr
+    - predeclared
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - tparallel
+    - unconvert
+    - unparam
+    - whitespace
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/.goreleaser.yml","mode":420,"size":158,"sha256":"e11cac998d8933b24bc0765dc84373c87e412e7a1262d300e8ab4d1ca77cd6d7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":158}
+includes:
+  - from_url:
+      url: charmbracelet/meta/main/goreleaser-lib.yaml
+# yaml-language-server: $schema=https://goreleaser.com/static/schema-pro.json
+
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/LICENSE","mode":420,"size":1080,"sha256":"699cffa88b62691ea09706d356e5ee0982e87ca2b1c58ca682f27d6ae87f9efc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1080}
+MIT License
+
+Copyright (c) 2021-2023 Charmbracelet, Inc
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/README.md","mode":420,"size":18254,"sha256":"602aefd936abc8e590c468bef8809e6a055f76da03aa127685e57bddfbd91334","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18254}
+# Lip Gloss
+
+<p>
+    <a href="https://stuff.charm.sh/lipgloss/lipgloss-mascot-2k.png"><img width="340" alt="Lip Gloss title treatment" src="https://github.com/charmbracelet/lipgloss/assets/25087/147cadb1-4254-43ec-ae6b-8d6ca7b029a1"></a><br>
+    <a href="https://github.com/charmbracelet/lipgloss/releases"><img src="https://img.shields.io/github/release/charmbracelet/lipgloss.svg" alt="Latest Release"></a>
+    <a href="https://pkg.go.dev/github.com/charmbracelet/lipgloss?tab=doc"><img src="https://godoc.org/github.com/golang/gddo?status.svg" alt="GoDoc"></a>
+    <a href="https://github.com/charmbracelet/lipgloss/actions"><img src="https://github.com/charmbracelet/lipgloss/workflows/build/badge.svg" alt="Build Status"></a>
+    <a href="https://www.phorm.ai/query?projectId=a0e324b6-b706-4546-b951-6671ea60c13f"><img src="https://stuff.charm.sh/misc/phorm-badge.svg" alt="phorm.ai"></a>
+</p>
+
+Style definitions for nice terminal layouts. Built with TUIs in mind.
+
+![Lip Gloss example](https://stuff.charm.sh/lipgloss/lipgloss-example.png)
+
+Lip Gloss takes an expressive, declarative approach to terminal rendering.
+Users familiar with CSS will feel at home with Lip Gloss.
+
+```go
+
+import "github.com/charmbracelet/lipgloss"
+
+var style = lipgloss.NewStyle().
+    Bold(true).
+    Foreground(lipgloss.Color("#FAFAFA")).
+    Background(lipgloss.Color("#7D56F4")).
+    PaddingTop(2).
+    PaddingLeft(4).
+    Width(22)
+
+fmt.Println(style.Render("Hello, kitty"))
+```
+
+## Colors
+
+Lip Gloss supports the following color profiles:
+
+### ANSI 16 colors (4-bit)
+
+```go
+lipgloss.Color("5")  // magenta
+lipgloss.Color("9")  // red
+lipgloss.Color("12") // light blue
+```
+
+### ANSI 256 Colors (8-bit)
+
+```go
+lipgloss.Color("86")  // aqua
+lipgloss.Color("201") // hot pink
+lipgloss.Color("202") // orange
+```
+
+### True Color (16,777,216 colors; 24-bit)
+
+```go
+lipgloss.Color("#0000FF") // good ol' 100% blue
+lipgloss.Color("#04B575") // a green
+lipgloss.Color("#3C3C3C") // a dark gray
+```
+
+...as well as a 1-bit ASCII profile, which is black and white only.
+
+The terminal's color profile will be automatically detected, and colors outside
+the gamut of the current palette will be automatically coerced to their closest
+available value.
+
+### Adaptive Colors
+
+You can also specify color options for light and dark backgrounds:
+
+```go
+lipgloss.AdaptiveColor{Light: "236", Dark: "248"}
+```
+
+The terminal's background color will automatically be detected and the
+appropriate color will be chosen at runtime.
+
+### Complete Colors
+
+CompleteColor specifies exact values for truecolor, ANSI256, and ANSI color
+profiles.
+
+```go
+lipgloss.CompleteColor{True: "#0000FF", ANSI256: "86", ANSI: "5"}
+```
+
+Automatic color degradation will not be performed in this case and it will be
+based on the color specified.
+
+### Complete Adaptive Colors
+
+You can use CompleteColor with AdaptiveColor to specify the exact values for
+light and dark backgrounds without automatic color degradation.
+
+```go
+lipgloss.CompleteAdaptiveColor{
+    Light: CompleteColor{TrueColor: "#d7ffae", ANSI256: "193", ANSI: "11"},
+    Dark:  CompleteColor{TrueColor: "#d75fee", ANSI256: "163", ANSI: "5"},
+}
+```
+
+## Inline Formatting
+
+Lip Gloss supports the usual ANSI text formatting options:
+
+```go
+var style = lipgloss.NewStyle().
+    Bold(true).
+    Italic(true).
+    Faint(true).
+    Blink(true).
+    Strikethrough(true).
+    Underline(true).
+    Reverse(true)
+```
+
+## Block-Level Formatting
+
+Lip Gloss also supports rules for block-level formatting:
+
+```go
+// Padding
+var style = lipgloss.NewStyle().
+    PaddingTop(2).
+    PaddingRight(4).
+    PaddingBottom(2).
+    PaddingLeft(4)
+
+// Margins
+var style = lipgloss.NewStyle().
+    MarginTop(2).
+    MarginRight(4).
+    MarginBottom(2).
+    MarginLeft(4)
+```
+
+There is also shorthand syntax for margins and padding, which follows the same
+format as CSS:
+
+```go
+// 2 cells on all sides
+lipgloss.NewStyle().Padding(2)
+
+// 2 cells on the top and bottom, 4 cells on the left and right
+lipgloss.NewStyle().Margin(2, 4)
+
+// 1 cell on the top, 4 cells on the sides, 2 cells on the bottom
+lipgloss.NewStyle().Padding(1, 4, 2)
+
+// Clockwise, starting from the top: 2 cells on the top, 4 on the right, 3 on
+// the bottom, and 1 on the left
+lipgloss.NewStyle().Margin(2, 4, 3, 1)
+```
+
+## Aligning Text
+
+You can align paragraphs of text to the left, right, or center.
+
+```go
+var style = lipgloss.NewStyle().
+    Width(24).
+    Align(lipgloss.Left).  // align it left
+    Align(lipgloss.Right). // no wait, align it right
+    Align(lipgloss.Center) // just kidding, align it in the center
+```
+
+## Width and Height
+
+Setting a minimum width and height is simple and straightforward.
+
+```go
+var style = lipgloss.NewStyle().
+    SetString("What’s for lunch?").
+    Width(24).
+    Height(32).
+    Foreground(lipgloss.Color("63"))
+```
+
+## Borders
+
+Adding borders is easy:
+
+```go
+// Add a purple, rectangular border
+var style = lipgloss.NewStyle().
+    BorderStyle(lipgloss.NormalBorder()).
+    BorderForeground(lipgloss.Color("63"))
+
+// Set a rounded, yellow-on-purple border to the top and left
+var anotherStyle = lipgloss.NewStyle().
+    BorderStyle(lipgloss.RoundedBorder()).
+    BorderForeground(lipgloss.Color("228")).
+    BorderBackground(lipgloss.Color("63")).
+    BorderTop(true).
+    BorderLeft(true)
+
+// Make your own border
+var myCuteBorder = lipgloss.Border{
+    Top:         "._.:*:",
+    Bottom:      "._.:*:",
+    Left:        "|*",
+    Right:       "|*",
+    TopLeft:     "*",
+    TopRight:    "*",
+    BottomLeft:  "*",
+    BottomRight: "*",
+}
+```
+
+There are also shorthand functions for defining borders, which follow a similar
+pattern to the margin and padding shorthand functions.
+
+```go
+// Add a thick border to the top and bottom
+lipgloss.NewStyle().
+    Border(lipgloss.ThickBorder(), true, false)
+
+// Add a double border to the top and left sides. Rules are set clockwise
+// from top.
+lipgloss.NewStyle().
+    Border(lipgloss.DoubleBorder(), true, false, false, true)
+```
+
+For more on borders see [the docs][docs].
+
+## Copying Styles
+
+Just use assignment:
+
+```go
+style := lipgloss.NewStyle().Foreground(lipgloss.Color("219"))
+
+copiedStyle := style // this is a true copy
+
+wildStyle := style.Blink(true) // this is also true copy, with blink added
+
+```
+
+Since `Style` data structures contains only primitive types, assigning a style
+to another effectively creates a new copy of the style without mutating the
+original.
+
+## Inheritance
+
+Styles can inherit rules from other styles. When inheriting, only unset rules
+on the receiver are inherited.
+
+```go
+var styleA = lipgloss.NewStyle().
+    Foreground(lipgloss.Color("229")).
+    Background(lipgloss.Color("63"))
+
+// Only the background color will be inherited here, because the foreground
+// color will have been already set:
+var styleB = lipgloss.NewStyle().
+    Foreground(lipgloss.Color("201")).
+    Inherit(styleA)
+```
+
+## Unsetting Rules
+
+All rules can be unset:
+
+```go
+var style = lipgloss.NewStyle().
+    Bold(true).                        // make it bold
+    UnsetBold().                       // jk don't make it bold
+    Background(lipgloss.Color("227")). // yellow background
+    UnsetBackground()                  // never mind
+```
+
+When a rule is unset, it won't be inherited or copied.
+
+## Enforcing Rules
+
+Sometimes, such as when developing a component, you want to make sure style
+definitions respect their intended purpose in the UI. This is where `Inline`
+and `MaxWidth`, and `MaxHeight` come in:
+
+```go
+// Force rendering onto a single line, ignoring margins, padding, and borders.
+someStyle.Inline(true).Render("yadda yadda")
+
+// Also limit rendering to five cells
+someStyle.Inline(true).MaxWidth(5).Render("yadda yadda")
+
+// Limit rendering to a 5x5 cell block
+someStyle.MaxWidth(5).MaxHeight(5).Render("yadda yadda")
+```
+
+## Tabs
+
+The tab character (`\t`) is rendered differently in different terminals (often
+as 8 spaces, sometimes 4). Because of this inconsistency, Lip Gloss converts
+tabs to 4 spaces at render time. This behavior can be changed on a per-style
+basis, however:
+
+```go
+style := lipgloss.NewStyle() // tabs will render as 4 spaces, the default
+style = style.TabWidth(2)    // render tabs as 2 spaces
+style = style.TabWidth(0)    // remove tabs entirely
+style = style.TabWidth(lipgloss.NoTabConversion) // leave tabs intact
+```
+
+## Rendering
+
+Generally, you just call the `Render(string...)` method on a `lipgloss.Style`:
+
+```go
+style := lipgloss.NewStyle().Bold(true).SetString("Hello,")
+fmt.Println(style.Render("kitty.")) // Hello, kitty.
+fmt.Println(style.Render("puppy.")) // Hello, puppy.
+```
+
+But you could also use the Stringer interface:
+
+```go
+var style = lipgloss.NewStyle().SetString("你好，猫咪。").Bold(true)
+fmt.Println(style) // 你好，猫咪。
+```
+
+### Custom Renderers
+
+Custom renderers allow you to render to a specific outputs. This is
+particularly important when you want to render to different outputs and
+correctly detect the color profile and dark background status for each, such as
+in a server-client situation.
+
+```go
+func myLittleHandler(sess ssh.Session) {
+    // Create a renderer for the client.
+    renderer := lipgloss.NewRenderer(sess)
+
+    // Create a new style on the renderer.
+    style := renderer.NewStyle().Background(lipgloss.AdaptiveColor{Light: "63", Dark: "228"})
+
+    // Render. The color profile and dark background state will be correctly detected.
+    io.WriteString(sess, style.Render("Heyyyyyyy"))
+}
+```
+
+For an example on using a custom renderer over SSH with [Wish][wish] see the
+[SSH example][ssh-example].
+
+## Utilities
+
+In addition to pure styling, Lip Gloss also ships with some utilities to help
+assemble your layouts.
+
+### Joining Paragraphs
+
+Horizontally and vertically joining paragraphs is a cinch.
+
+```go
+// Horizontally join three paragraphs along their bottom edges
+lipgloss.JoinHorizontal(lipgloss.Bottom, paragraphA, paragraphB, paragraphC)
+
+// Vertically join two paragraphs along their center axes
+lipgloss.JoinVertical(lipgloss.Center, paragraphA, paragraphB)
+
+// Horizontally join three paragraphs, with the shorter ones aligning 20%
+// from the top of the tallest
+lipgloss.JoinHorizontal(0.2, paragraphA, paragraphB, paragraphC)
+```
+
+### Measuring Width and Height
+
+Sometimes you’ll want to know the width and height of text blocks when building
+your layouts.
+
+```go
+// Render a block of text.
+var style = lipgloss.NewStyle().
+    Width(40).
+    Padding(2)
+var block string = style.Render(someLongString)
+
+// Get the actual, physical dimensions of the text block.
+width := lipgloss.Width(block)
+height := lipgloss.Height(block)
+
+// Here's a shorthand function.
+w, h := lipgloss.Size(block)
+```
+
+### Placing Text in Whitespace
+
+Sometimes you’ll simply want to place a block of text in whitespace.
+
+```go
+// Center a paragraph horizontally in a space 80 cells wide. The height of
+// the block returned will be as tall as the input paragraph.
+block := lipgloss.PlaceHorizontal(80, lipgloss.Center, fancyStyledParagraph)
+
+// Place a paragraph at the bottom of a space 30 cells tall. The width of
+// the text block returned will be as wide as the input paragraph.
+block := lipgloss.PlaceVertical(30, lipgloss.Bottom, fancyStyledParagraph)
+
+// Place a paragraph in the bottom right corner of a 30x80 cell space.
+block := lipgloss.Place(30, 80, lipgloss.Right, lipgloss.Bottom, fancyStyledParagraph)
+```
+
+You can also style the whitespace. For details, see [the docs][docs].
+
+### Rendering Tables
+
+Lip Gloss ships with a table rendering sub-package.
+
+```go
+import "github.com/charmbracelet/lipgloss/table"
+```
+
+Define some rows of data.
+
+```go
+rows := [][]string{
+    {"Chinese", "您好", "你好"},
+    {"Japanese", "こんにちは", "やあ"},
+    {"Arabic", "أهلين", "أهلا"},
+    {"Russian", "Здравствуйте", "Привет"},
+    {"Spanish", "Hola", "¿Qué tal?"},
+}
+```
+
+Use the table package to style and render the table.
+
+```go
+t := table.New().
+    Border(lipgloss.NormalBorder()).
+    BorderStyle(lipgloss.NewStyle().Foreground(lipgloss.Color("99"))).
+    StyleFunc(func(row, col int) lipgloss.Style {
+        switch {
+        case row == 0:
+            return HeaderStyle
+        case row%2 == 0:
+            return EvenRowStyle
+        default:
+            return OddRowStyle
+        }
+    }).
+    Headers("LANGUAGE", "FORMAL", "INFORMAL").
+    Rows(rows...)
+
+// You can also add tables row-by-row
+t.Row("English", "You look absolutely fabulous.", "How's it going?")
+```
+
+Print the table.
+
+```go
+fmt.Println(t)
+```
+
+![Table Example](https://github.com/charmbracelet/lipgloss/assets/42545625/6e4b70c4-f494-45da-a467-bdd27df30d5d)
+
+For more on tables see [the docs](https://pkg.go.dev/github.com/charmbracelet/lipgloss?tab=doc) and [examples](https://github.com/charmbracelet/lipgloss/tree/master/examples/table).
+
+## Rendering Lists
+
+Lip Gloss ships with a list rendering sub-package.
+
+```go
+import "github.com/charmbracelet/lipgloss/list"
+```
+
+Define a new list.
+
+```go
+l := list.New("A", "B", "C")
+```
+
+Print the list.
+
+```go
+fmt.Println(l)
+
+// • A
+// • B
+// • C
+```
+
+Lists have the ability to nest.
+
+```go
+l := list.New(
+  "A", list.New("Artichoke"),
+  "B", list.New("Baking Flour", "Bananas", "Barley", "Bean Sprouts"),
+  "C", list.New("Cashew Apple", "Cashews", "Coconut Milk", "Curry Paste", "Currywurst"),
+  "D", list.New("Dill", "Dragonfruit", "Dried Shrimp"),
+  "E", list.New("Eggs"),
+  "F", list.New("Fish Cake", "Furikake"),
+  "J", list.New("Jicama"),
+  "K", list.New("Kohlrabi"),
+  "L", list.New("Leeks", "Lentils", "Licorice Root"),
+)
+```
+
+Print the list.
+
+```go
+fmt.Println(l)
+```
+
+<p align="center">
+<img width="600" alt="image" src="https://github.com/charmbracelet/lipgloss/assets/42545625/0dc9f440-0748-4151-a3b0-7dcf29dfcdb0">
+</p>
+
+Lists can be customized via their enumeration function as well as using
+`lipgloss.Style`s.
+
+```go
+enumeratorStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("99")).MarginRight(1)
+itemStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("212")).MarginRight(1)
+
+l := list.New(
+  "Glossier",
+  "Claire’s Boutique",
+  "Nyx",
+  "Mac",
+  "Milk",
+).
+  Enumerator(list.Roman).
+  EnumeratorStyle(enumeratorStyle).
+  ItemStyle(itemStyle)
+```
+
+Print the list.
+
+<p align="center">
+<img width="600" alt="List example" src="https://github.com/charmbracelet/lipgloss/assets/42545625/360494f1-57fb-4e13-bc19-0006efe01561">
+</p>
+
+In addition to the predefined enumerators (`Arabic`, `Alphabet`, `Roman`, `Bullet`, `Tree`),
+you may also define your own custom enumerator:
+
+```go
+l := list.New("Duck", "Duck", "Duck", "Duck", "Goose", "Duck", "Duck")
+
+func DuckDuckGooseEnumerator(l list.Items, i int) string {
+    if l.At(i).Value() == "Goose" {
+        return "Honk →"
+    }
+    return ""
+}
+
+l = l.Enumerator(DuckDuckGooseEnumerator)
+```
+
+Print the list:
+
+<p align="center">
+<img width="600" alt="image" src="https://github.com/charmbracelet/lipgloss/assets/42545625/157aaf30-140d-4948-9bb4-dfba46e5b87e">
+</p>
+
+If you need, you can also build lists incrementally:
+
+```go
+l := list.New()
+
+for i := 0; i < repeat; i++ {
+    l.Item("Lip Gloss")
+}
+```
+
+---
+
+## FAQ
+
+<details>
+<summary>
+Why are things misaligning? Why are borders at the wrong widths?
+</summary>
+<p>This is most likely due to your locale and encoding, particularly with
+regard to Chinese, Japanese, and Korean (for example, <code>zh_CN.UTF-8</code>
+or <code>ja_JP.UTF-8</code>). The most direct way to fix this is to set
+<code>RUNEWIDTH_EASTASIAN=0</code> in your environment.</p>
+
+<p>For details see <a href="https://github.com/charmbracelet/lipgloss/issues/40">https://github.com/charmbracelet/lipgloss/issues/40.</a></p>
+</details>
+
+<details>
+<summary>
+Why isn't Lip Gloss displaying colors?
+</summary>
+<p>Lip Gloss automatically degrades colors to the best available option in the
+given terminal, and if output's not a TTY it will remove color output entirely.
+This is common when running tests, CI, or when piping output elsewhere.</p>
+
+<p>If necessary, you can force a color profile in your tests with
+<a href="https://pkg.go.dev/github.com/charmbracelet/lipgloss#SetColorProfile"><code>SetColorProfile</code></a>.</p>
+
+```go
+import (
+    "github.com/charmbracelet/lipgloss"
+    "github.com/muesli/termenv"
+)
+
+lipgloss.SetColorProfile(termenv.TrueColor)
+```
+
+_Note:_ this option limits the flexibility of your application and can cause
+ANSI escape codes to be output in cases where that might not be desired. Take
+careful note of your use case and environment before choosing to force a color
+profile.
+
+</details>
+
+## What about [Bubble Tea][tea]?
+
+Lip Gloss doesn’t replace Bubble Tea. Rather, it is an excellent Bubble Tea
+companion. It was designed to make assembling terminal user interface views as
+simple and fun as possible so that you can focus on building your application
+instead of concerning yourself with low-level layout details.
+
+In simple terms, you can use Lip Gloss to help build your Bubble Tea views.
+
+[tea]: https://github.com/charmbracelet/tea
+
+## Under the Hood
+
+Lip Gloss is built on the excellent [Termenv][termenv] and [Reflow][reflow]
+libraries which deal with color and ANSI-aware text operations, respectively.
+For many use cases Termenv and Reflow will be sufficient for your needs.
+
+[termenv]: https://github.com/muesli/termenv
+[reflow]: https://github.com/muesli/reflow
+
+## Rendering Markdown
+
+For a more document-centric rendering solution with support for things like
+lists, tables, and syntax-highlighted code have a look at [Glamour][glamour],
+the stylesheet-based Markdown renderer.
+
+[glamour]: https://github.com/charmbracelet/glamour
+
+## Feedback
+
+We’d love to hear your thoughts on this project. Feel free to drop us a note!
+
+- [Twitter](https://twitter.com/charmcli)
+- [The Fediverse](https://mastodon.social/@charmcli)
+- [Discord](https://charm.sh/chat)
+
+## License
+
+[MIT](https://github.com/charmbracelet/lipgloss/raw/master/LICENSE)
+
+---
+
+Part of [Charm](https://charm.sh).
+
+<a href="https://charm.sh/"><img alt="The Charm logo" src="https://stuff.charm.sh/charm-badge.jpg" width="400"></a>
+
+Charm热爱开源 • Charm loves open source
+
+[docs]: https://pkg.go.dev/github.com/charmbracelet/lipgloss?tab=doc
+[wish]: https://github.com/charmbracelet/wish
+[ssh-example]: examples/ssh
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/align.go","mode":420,"size":2195,"sha256":"670ff15a322dacaa44ff22922878af3228a0ad2cd415eb1ea0244b164a7ab66b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2195}
+package lipgloss
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+)
+
+// Perform text alignment. If the string is multi-lined, we also make all lines
+// the same width by padding them with spaces. If a termenv style is passed,
+// use that to style the spaces added.
+func alignTextHorizontal(str string, pos Position, width int, style *termenv.Style) string {
+	lines, widestLine := getLines(str)
+	var b strings.Builder
+
+	for i, l := range lines {
+		lineWidth := ansi.StringWidth(l)
+
+		shortAmount := widestLine - lineWidth                // difference from the widest line
+		shortAmount += max(0, width-(shortAmount+lineWidth)) // difference from the total width, if set
+
+		if shortAmount > 0 {
+			switch pos { //nolint:exhaustive
+			case Right:
+				s := strings.Repeat(" ", shortAmount)
+				if style != nil {
+					s = style.Styled(s)
+				}
+				l = s + l
+			case Center:
+				// Note: remainder goes on the right.
+				left := shortAmount / 2       //nolint:gomnd
+				right := left + shortAmount%2 //nolint:gomnd
+
+				leftSpaces := strings.Repeat(" ", left)
+				rightSpaces := strings.Repeat(" ", right)
+
+				if style != nil {
+					leftSpaces = style.Styled(leftSpaces)
+					rightSpaces = style.Styled(rightSpaces)
+				}
+				l = leftSpaces + l + rightSpaces
+			default: // Left
+				s := strings.Repeat(" ", shortAmount)
+				if style != nil {
+					s = style.Styled(s)
+				}
+				l += s
+			}
+		}
+
+		b.WriteString(l)
+		if i < len(lines)-1 {
+			b.WriteRune('\n')
+		}
+	}
+
+	return b.String()
+}
+
+func alignTextVertical(str string, pos Position, height int, _ *termenv.Style) string {
+	strHeight := strings.Count(str, "\n") + 1
+	if height < strHeight {
+		return str
+	}
+
+	switch pos {
+	case Top:
+		return str + strings.Repeat("\n", height-strHeight)
+	case Center:
+		topPadding, bottomPadding := (height-strHeight)/2, (height-strHeight)/2 //nolint:gomnd
+		if strHeight+topPadding+bottomPadding > height {
+			topPadding--
+		} else if strHeight+topPadding+bottomPadding < height {
+			bottomPadding++
+		}
+		return strings.Repeat("\n", topPadding) + str + strings.Repeat("\n", bottomPadding)
+	case Bottom:
+		return strings.Repeat("\n", height-strHeight) + str
+	}
+	return str
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/ansi_unix.go","mode":420,"size":146,"sha256":"0d510270a74e2eb3e39005d7637282e2653d494ddd4ec07d85568ca2269f16e1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":146}
+//go:build !windows
+// +build !windows
+
+package lipgloss
+
+// enableLegacyWindowsANSI is only needed on Windows.
+func enableLegacyWindowsANSI() {}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/ansi_windows.go","mode":420,"size":485,"sha256":"a97c735e3e2522dde9e018d15e93f8e9d294163d577d0c304d7d453370a14ead","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":485}
+//go:build windows
+// +build windows
+
+package lipgloss
+
+import (
+	"sync"
+
+	"github.com/muesli/termenv"
+)
+
+var enableANSI sync.Once
+
+// enableANSIColors enables support for ANSI color sequences in the Windows
+// default console (cmd.exe and the PowerShell application). Note that this
+// only works with Windows 10. Also note that Windows Terminal supports colors
+// by default.
+func enableLegacyWindowsANSI() {
+	enableANSI.Do(func() {
+		_, _ = termenv.EnableWindowsANSIConsole()
+	})
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/borders.go","mode":420,"size":10375,"sha256":"e4b5f6f8f05e48fb083800c99a78a481dc7a210dd8863c54e340e1fa006fcf39","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10375}
 package lipgloss
 
@@ -158026,1199 +160095,6 @@ var Cols = []*Col{
 		Hsl:  Hsl{0, 0, 93},
 		Name: "Grey93",
 	},
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/go-ansi-parser/logo.png","mode":420,"size":10362,"sha256":"87a36c82f2898cd5ab2bbc76096dadf422933f6f7b77f76a269526243f945d1b","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":13816}
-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
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/go-ansi-parser/options.go","mode":420,"size":845,"sha256":"1e7ed890b78e3a4fa87b6c41fd50be1a7331065de846bfa7c25e98a977bbe238","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":845}
-package ansi
-
-// ParseOption specifies parse option.
-type ParseOption struct {
-	ignoreUnexpectedCode bool
-	ansiForegroundColor  string
-	ansiBackgroundColor  string
-}
-
-// WithIgnoreInvalidCodes disables returning an error on invalid ANSI code.
-func WithIgnoreInvalidCodes() ParseOption {
-	return ParseOption{ignoreUnexpectedCode: true}
-}
-
-// WithDefaultForegroundColor specifies default foreground code (ANSI 39).
-// See ColourMap variable and foreground color codes 30-37.
-func WithDefaultForegroundColor(ansiColor string) ParseOption {
-	return ParseOption{ansiForegroundColor: ansiColor}
-}
-
-// WithDefaultBackgroundColor specifies default foreground code (ANSI 49).
-// See ColourMap variable and foreground color codes 30-37.
-func WithDefaultBackgroundColor(ansiColor string) ParseOption {
-	return ParseOption{ansiBackgroundColor: ansiColor}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/.gitignore","mode":420,"size":272,"sha256":"750e5fd3dc47744ff1c098703e872469c972d8b9b5ab56449793592eb47de1ad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":272}
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, build with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-
-generated
-examples/ignore/ignore
-examples/basic/basic
-examples/filters/filters
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/LICENSE","mode":420,"size":1068,"sha256":"6ec71bfac83b3a260158e53408a81392f84982fe19c43b4c2b6e2b6f0b44457b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
-MIT License
-
-Copyright (c) 2019 Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/README.md","mode":420,"size":3097,"sha256":"78372ba337881cb00dc7107ec7e82fecfef35829092a73f8894846673d831313","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3097}
-<p align="center" style="text-align: center">
-   <img src="logo.png" width="50%"><br/>
-</p>
-
-<p align="center">
-	Scaffolding simplified<br/><br/>
-   <a href="https://github.com/leaanthony/gosod/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-   <a href="https://goreportcard.com/report/github.com/leaanthony/gosod"><img src="https://goreportcard.com/badge/github.com/leaanthony/gosod"/></a>
-   <a href="https://godoc.org/github.com/leaanthony/gosod"><img src="https://img.shields.io/badge/godoc-reference-blue.svg"/></a>
-   <a href="https://github.com/leaanthony/gosod/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat" alt="CodeFactor" /></a>
-   <a href="https://app.fossa.io/projects/git%2Bgithub.com%2Fleaanthony%2Fgosod?ref=badge_shield" alt="FOSSA Status"><img src="https://app.fossa.io/api/projects/git%2Bgithub.com%2Fleaanthony%2Fgosod.svg?type=shield"/></a>
-</p>
-
-
-Features:
-  - Scaffold out project directories from templates
-  - Uses Go's native templating engine
-  - Uses `fs.FS` for input, so it works well with `go:embed` and [debme](https://github.com/leaanthony/debme)
-  - Go alternative to [cookiecutter](https://github.com/cookiecutter/cookiecutter)
-
-## Installation 
-
-`go get github.com/leaanthony/gosod`
-
-## Usage
-
-  1. Define a template directory
-  2. Define some data
-  3. Extract to a target directory
-
-```go
-package main
-
-import (
-	"log"
-
-	"github.com/leaanthony/gosod"
-)
-
-type config struct {
-	Name string
-}
-
-
-// mytemplate/
-// ├── custom.filtername.txt
-// ├── ignored.txt
-// ├── subdir
-// │   ├── included.txt
-// │   └── sub.tmpl.go
-// └── test.tmpl.go
-//go:embed mytemplate/*
-var mytemplate embed.FS
-
-func main() {
-
-	// Define a new Template directory
-	basic, err := gosod.New(mytemplate)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// Make some config data
-	myConfig := &config{
-		Name: "Mat",
-	}
-		
-	// Ignore files
-	basic.IgnoreFile("ignored.txt")
-	
-	// Custom template filters
-	basic.SetTemplateFilters([]string{ ".filtername", ".tmpl" })
-
-	// Create a new directory using the template and config
-	err = basic.Extract("./generated", myConfig)
-	if err != nil {
-		log.Fatal(err)
-	}
-	
-	// Ouput FS:
-	// generated/
-	// ├── custom.txt
-	// ├── subdir
-	// │   ├── included.txt
-	// │   └── sub.go
-	// └── test.go
-}
-```
-
-## Template Directories
-
-A template directory is simply a directory structure contianing files you wish to copy. The algorithm for copying is:
-
-  * Categorise all files into one of: directory, standard file and template files
-	* Create the directory structure
-	* Copy standard files
-	* Copy template files, assembled using the given data
-
-Template files, by default, are any file with ".tmpl" in their filename. To change this, use `SetTemplateFilters([]string)`. This allows you to set any number of filters.
-
-Files may also be ignored by using the `IgnoreFilename(string)` method.
-
-## What's with the name?
-
-Google is your [friend](https://translate.google.com/?sl=cy&tl=en&text=gosod&op=translate)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/gosod.go","mode":420,"size":232,"sha256":"f9fc78ccf72763047b815f0f00aa3be3c3c4dee1c8bf2ba683edae44cb87c1e9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":232}
-package gosod
-
-import (
-	"github.com/leaanthony/gosod/internal/templatedir"
-	"io/fs"
-)
-
-// New creates a new TemplateDir structure for the given filesystem
-func New(fs fs.FS) *templatedir.TemplateDir {
-	return templatedir.New(fs)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/internal/templatedir/templatedir.go","mode":420,"size":6017,"sha256":"2faaab0bb516666df02b206b3cf1ea1f89e8cd4886bf17a5969835efe6c7ba42","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6017}
-package templatedir
-
-import (
-	"bytes"
-	"io"
-	"io/fs"
-	"log"
-	"os"
-	"path/filepath"
-	"strings"
-	"syscall"
-	"text/template"
-)
-
-// TemplateDir defines a directory containing directories and files, including template files
-type TemplateDir struct {
-	fs              fs.FS
-	templateFilters []string
-	dirs            []string
-	standardFiles   []string
-	templateFiles   []string
-	ignoredFiles    map[string]struct{}
-	renameFiles     map[string]string
-}
-
-// New attempts to create a new TemplateDir from the given FS
-func New(fs fs.FS) *TemplateDir {
-
-	return &TemplateDir{
-		fs:              fs,
-		templateFilters: []string{".tmpl"},
-		ignoredFiles:    make(map[string]struct{}),
-		renameFiles:     make(map[string]string),
-	}
-
-}
-
-// IgnoreFile will add the given filename to the list of files to ignore
-// during extraction
-func (t *TemplateDir) IgnoreFile(filename string) {
-	t.ignoredFiles[filename] = struct{}{}
-}
-
-// SetTemplateFilters sets the template filter. Each filename is checked to see if
-// it contains this string and if so, it is deemed to be a template file
-func (t *TemplateDir) SetTemplateFilters(filters []string) {
-	t.templateFilters = filters
-}
-
-func (t *TemplateDir) RenameFiles(renameFiles map[string]string) {
-	t.renameFiles = renameFiles
-}
-
-// Extract the templates to the given directory, using data as input
-func (t *TemplateDir) Extract(targetDirectory string, data interface{}) error {
-
-	// Get the absolute path
-	targetDirectory, err := filepath.Abs(targetDirectory)
-	if err != nil {
-		return err
-	}
-
-	// If the targetDirectory doesn't exist, then create it
-	if _, err := os.Stat(targetDirectory); os.IsNotExist(err) == true {
-		// Create the targetDirectory
-		err = os.MkdirAll(targetDirectory, 0755)
-		if err != nil {
-			return err
-		}
-	}
-
-	// Process the template files
-	err = t.processTemplateDirFiles(targetDirectory, data)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (t *TemplateDir) processTemplateDirFiles(targetDirectory string, data interface{}) error {
-	// Categorise all files
-	err := t.categoriseFiles()
-	if err != nil {
-		return err
-	}
-
-	// Create all directories
-	err = t.createDirectories(targetDirectory, data)
-	if err != nil {
-		return err
-	}
-
-	// Process TemplateDirs
-	err = t.processTemplateDirs(targetDirectory, data)
-	if err != nil {
-		return err
-	}
-
-	// Copy files
-	err = t.copyFiles(targetDirectory, data)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (t *TemplateDir) categoriseFiles() error {
-	return fs.WalkDir(t.fs, ".", t.categoriseFile)
-}
-
-func (t *TemplateDir) categoriseFile(path string, info fs.DirEntry, err error) error {
-
-	// Process error
-	if err != nil {
-		return err
-	}
-
-	// Is it a directory?
-	if info.IsDir() {
-		// Ignore base dir
-		if path != "." {
-			t.dirs = append(t.dirs, path)
-		}
-		return nil
-	}
-
-	// Get the filename
-	filename := filepath.Base(path)
-
-	// Is it a file we are ignoring?
-	_, ignored := t.ignoredFiles[filename]
-	if ignored {
-		return nil
-	}
-
-	// Is it a template?
-	for _, filter := range t.templateFilters {
-		if strings.Index(filename, filter) > -1 {
-			t.templateFiles = append(t.templateFiles, path)
-			return nil
-		}
-	}
-
-	// Treat as standard file
-	t.standardFiles = append(t.standardFiles, path)
-	return nil
-}
-
-func (t *TemplateDir) convertPathTarget(path string, targetDirectory string, data any) string {
-
-	result := filepath.Join(targetDirectory, path)
-	if data == nil {
-		return result
-	}
-
-	// Load the filename as a template
-	tmpl, err := template.New("filename").Parse(result)
-	if err != nil {
-		return result
-	}
-
-	// Execute the template
-	var buf bytes.Buffer
-	err = tmpl.Execute(&buf, data)
-	if err != nil {
-		return result
-	}
-
-	// Return the result
-	return buf.String()
-}
-
-func (t *TemplateDir) createDirectories(targetDirectory string, data any) error {
-
-	// Iterate all directories and attempt to create them
-	for _, dirPath := range t.dirs {
-
-		targetDir := t.convertPathTarget(dirPath, targetDirectory, data)
-
-		// Create the directory
-		err := os.MkdirAll(targetDir, 0755)
-
-		// Ignore directory exists errors
-		if err != nil && err != syscall.EEXIST {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (t *TemplateDir) processTemplateDirs(targetDirectory string, data interface{}) error {
-
-	// Iterate template files
-	for _, templateFile := range t.templateFiles {
-
-		// Parse template
-		tmpl, err := template.ParseFS(t.fs, templateFile)
-		if err != nil {
-			return err
-		}
-
-		// Convert path to target path
-		targetFile := t.convertPathTarget(templateFile, targetDirectory, data)
-
-		// update filename
-		baseDir := filepath.Dir(targetFile)
-		filename := filepath.Base(targetFile)
-		for _, filter := range t.templateFilters {
-			filename = strings.ReplaceAll(filename, filter, "")
-		}
-		renamedFile := t.renameFiles[filename]
-		if renamedFile != "" {
-			filename = renamedFile
-		}
-		targetFile = filepath.Join(baseDir, filename)
-
-		// Create target file
-		writer, err := os.Create(targetFile)
-		if err != nil {
-			return err
-		}
-
-		err = tmpl.Execute(writer, data)
-		if err != nil {
-			err2 := writer.Close()
-			if err2 != nil {
-				return err2
-			}
-			return err
-		}
-
-		err = writer.Close()
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (t *TemplateDir) copyFiles(targetDirectory string, data any) error {
-
-	// Iterate over files
-	for _, filename := range t.standardFiles {
-		targetFile := filename
-		renamedFile := t.renameFiles[filename]
-		if renamedFile != "" {
-			targetFile = renamedFile
-		}
-
-		targetFilename := t.convertPathTarget(targetFile, targetDirectory, data)
-		err := t.copyFile(filename, targetFilename)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (t *TemplateDir) copyFile(source, target string) error {
-	s, err := t.fs.Open(source)
-	if err != nil {
-		return err
-	}
-	defer func(s fs.File) {
-		err := s.Close()
-		if err != nil {
-			log.Fatal(err)
-		}
-	}(s)
-	d, err := os.Create(target)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(d, s); err != nil {
-		err := d.Close()
-		if err != nil {
-			return err
-		}
-		return err
-	}
-	return d.Close()
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/gosod/logo.png","mode":420,"size":5050,"sha256":"7e2d8ec2d0cb3a13f2131f13526ad0435e7da3e030f14d56dbf26f434152bbcb","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":6736}
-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Lw73oe+mpqbdu3fHB+pT5UM7ePDgcccdF2cN6uzsrJ1JfOZI3njjjRUrVsTnhxBYkEtgQUkvvfTSCDffMcWVP2/evKVLl37ve9/bsmXL/w5j/fr18clCucCqueKKK+KsIdra2pYvX3777bfXtvToo4/+eYhaEd577721/SxZsmS47xK97Z577olvHY0333xz6HuP6ne/+91dd93V1dX13ve+N25l0Ic+9KH4mtGo8qF97Wtfi7OGqH0R1r7GNmzYsHnz5kceeWTo3moefPDB7u7ub3zjG6eddlp88v8TWJBLYEF5w/2DrBSlA+vJJ59sbm6O4/LUrur6/wL0iEb4BFtp3/nOd+JrRqPKh/bcc8+NnG4pBBbkElhQXn9//6c+9al4UyUpHVg1XV1dcVySpqamzZs3x/eNUnpg1fKlt7c3vmaUqnxoV199dRyaTWBBLoEFY/Laa691dHTEyyrDWAKrr69vuI9aj9HatWvjy0YvN7COPfbY+++/P75j9Kp8aLWUv+CCC+LcVAILcgksGKtXX331sssui/fVmI0lsGr27du3cOHCOHQMmpqaVq1aNTAwEN80eomBNWnSpJ///OfxBWVV+dB6enqG+3ldKQQW5BJYkOOuu+4a7jeulDPGwHqr+JEBt912W0tLSxw9etOnT3/ggQfiC8rKCqz29vY//vGPcfrYVPbQ3ir2tmHDhjHubcqUKfE/FQQW5BJYkObf//733Xff/ZGPfCTeXaWMPbDetmfPnltuueWMM86IL6jP3Llza3+oAwcOxLljMPbA+vCHP/yDH/ygduBxdJIKHtphu3fvvvnmm08//fT41qNpa2u74YYbXnrppfg/CgILcgksyPfCCy/84he/uPrqq+fPn9/R0TFjxozhfrT3CLIC620DAwOPPfbYpk2brrzyynnz5p111lmnnnrq0G9mNDc3T506tbbVs88+e+HChddee+199923a9euOCjDqALr2GOPnTZtWq115syZ89WvfvXOO+98/PHH48TxUalDCw7vrbOz8+Mf/3h7e/v06dNrX2ZNTU2Ht9fS0nLmmWdedNFFy5cv/+EPf/jGG2+8/ezhBUMJLMglsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACCZwAIASCawAACSCSwAgGQCCwAgmcACAEgmsAAAkgksAIBkAgsAIJnAAgBIJrAAAJIJLACAZAILACDZ/wFIDEqvYfgNzQAAAABJRU5ErkJggg==
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/.gitignore","mode":420,"size":205,"sha256":"c304b752c90a39f286390f1f38a1ef510f1671b60d386689bb5e0e142234db5d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":205}
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, build with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-coverage.txt
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/CHANGELOG.md","mode":420,"size":803,"sha256":"5c71935b43141c571f3ff3e387828aa6d7252d56ab58d2cd2ea25762c1b84ec9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":803}
-<a name="unreleased"></a>
-## [Unreleased]
-
-
-<a name="v1.3.1"></a>
-## [v1.3.1] - 2019-03-03
-### Fix
-- Fix Float tests
-
-
-<a name="v1.3.0"></a>
-## [v1.3.0] - 2019-03-03
-### Feat
-- Add optional slice as part of construction
-
-
-<a name="v1.2.0"></a>
-## [v1.2.0] - 2019-02-26
-### Chore
-- add changelog
-
-### Feat
-- Add Slicer.Each()
-
-
-<a name="v1.1.0"></a>
-## [v1.1.0] - 2019-02-26
-### Feat
-- Added Filter
-
-
-<a name="v1.0.0"></a>
-## v1.0.0 - 2019-01-13
-
-[Unreleased]: https://github.com/leaanthony/slicer/compare/v1.3.1...HEAD
-[v1.3.1]: https://github.com/leaanthony/slicer/compare/v1.3.0...v1.3.1
-[v1.3.0]: https://github.com/leaanthony/slicer/compare/v1.2.0...v1.3.0
-[v1.2.0]: https://github.com/leaanthony/slicer/compare/v1.1.0...v1.2.0
-[v1.1.0]: https://github.com/leaanthony/slicer/compare/v1.0.0...v1.1.0
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/LICENSE","mode":420,"size":1068,"sha256":"6ec71bfac83b3a260158e53408a81392f84982fe19c43b4c2b6e2b6f0b44457b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
-MIT License
-
-Copyright (c) 2019 Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/README.md","mode":420,"size":4121,"sha256":"2bd8b12ccc6150eea82fb4c87f4cce44114a2aff15abe6e63f33ec860e0bf1cc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4121}
-
-<div style="text-align:center; width:400px">
-  <img src="logo.png"/>
-  Utility class for handling slices.
-</div>
-
-
-[![Go Report Card](https://goreportcard.com/badge/github.com/leaanthony/slicer)](https://goreportcard.com/report/github.com/leaanthony/slicer)  [![GoDoc](https://img.shields.io/badge/godoc-reference-blue.svg)](http://godoc.org/github.com/leaanthony/slicer) [![CodeFactor](https://www.codefactor.io/repository/github/leaanthony/slicer/badge)](https://www.codefactor.io/repository/github/leaanthony/slicer) [![codecov](https://codecov.io/gh/leaanthony/slicer/branch/master/graph/badge.svg)](https://codecov.io/gh/leaanthony/slicer) [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)  
-
-
-
-
-
-## Install
-
-`go get -u github.com/leaanthony/slicer`
-
-## Quick Start
-
-```
-  import "github.com/leaanthony/slicer"
-
-  func test() {
-    s := slicer.String()
-    s.Add("one")
-    s.Add("two")
-    s.AddSlice([]string{"three","four"})
-    fmt.Printf("My slice = %+v\n", s.AsSlice())
-    
-    t := slicer.String()
-    t.Add("zero")
-    t.AddSlicer(s)
-    fmt.Printf("My slice = %+v\n", t.AsSlice())
-  }
-```
-
-## Available slicers
-
-- Int
-- Int8
-- Int16
-- Int32
-- Int64  
-- UInt
-- UInt8
-- UInt16
-- UInt32
-- UInt64
-- Float32
-- Float64
-- String
-- Bool
-- Interface
-  
-## API
-
-### Construction
-
-Create new Slicers by calling one of the following functions:
-  - Int()
-  - Int8()
-  - Int16()
-  - Int32()
-  - Int64()
-  - Float32()
-  - Float64()
-  - String()
-  - Bool()
-  - Interface()
-
-```
-  s := slicer.String()
-```
-
-If you wish to convert an existing slice to a Slicer, you may pass it in during creation:
-
-```
-  values := []string{"one", "two", "three"}
-  s := slicer.String(values)
-```
-
-### Add 
-
-Adds a value to the slice.
-
-```
-  values := []string{"one", "two", "three"}
-  s := slicer.String(values)
-  s.Add("four")
-```
-
-### AddUnique
-
-Adds a value to the slice if it doesn't already contain it.
-
-```
-  values := []string{"one", "two", "three", "one", "two", "three"}
-  s := slicer.String(values)
-  result := s.Join(",")
-  // result is "one,two,three"
-```
-### AddSlice
-
-Adds an existing slice of values to a slicer
-
-```
-  s := slicer.String([]string{"one"})
-  s.AddSlice([]string{"two"})
-```
-
-### AsSlice
-
-Returns a regular slice from the slicer.
-
-```
-  s := slicer.String([]string{"one"})
-  for _, value := range s.AsSlice() {
-    ...
-  }
-```
-
-### AddSlicer
-
-Adds an existing slicer of values to another slicer
-
-```
-  a := slicer.String([]string{"one"})
-  b := slicer.String([]string{"two"})
-  a.AddSlicer(b)
-```
-
-### Filter
-
-Filter the values of a slicer based on the result of calling the given function with each value of the slice. If it returns true, the value is added to the result.
-
-```
-  a := slicer.Int([]int{1,5,7,9,6,3,1,9,1})
-  result := a.Filter(func(v int) bool {
-    return v > 5
-  })
-  // result is []int{7,9,9}
-  
-```
-
-### Each 
-
-Each iterates over all the values of a slicer, passing them in as paramter to a function
-
-```
-  a := slicer.Int([]int{1,5,7,9,6,3,1,9,1})
-  result := 0
-  a.Each(func(v int) {
-    result += v
-  })
-  // result is 42
-```
-
-### Contains
-
-Contains returns true if the slicer contains the given value
-
-```
-  a := slicer.Int([]int{1,5,7,9,6,3,1,9,1})
-  result := a.Contains(9)
-  // result is True
-```
-
-### Join
-
-Returns a string with the slicer elements separated by the given separator
-
-```
-  a := slicer.String([]string{"one", "two", "three"})
-  result := a.Join(",")
-  // result is "one,two,three"
-```
-### Length
-
-Returns the length of the slice
-
-```
-  a := slicer.String([]string{"one", "two", "three"})
-  result := a.Length()
-  // result is 3
-```
-
-### Clear
-
-Clears all elements from the current slice
-
-```
-  a := slicer.String([]string{"one", "two", "three"})
-  a.Clear()
-  // a.Length() == 0
-```
-
-### Sort
-
-Sorts the elements of a slice
-Not supported by: InterfaceSlicer, BoolSlicer
-
-```
-  a := slicer.Int([]int{5,3,4,1,2})
-  a.Sort()
-  // a is []int{1,2,3,4,5}
-```
-
-### Deduplicate
-
-Deduplicate removes all duplicates within a slice.
-
-```
-  a := slicer.Int([]int{5,3,5,1,3})
-  a.Deduplicate()
-  // a is []int{5,3,1}
-```
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/bool.go","mode":420,"size":2773,"sha256":"c95875f68c77e7641184bb829b6b6436661bff8395a24b00ad2d36055c3152ce","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2773}
-// Package slicer contains utility classes for handling slices
-package slicer
-
-// Imports
-import "fmt"
-import "strings"
-
-// BoolSlicer handles slices of bool
-type BoolSlicer struct {
-	slice []bool
-}
-
-// Bool creates a new BoolSlicer
-func Bool(slice ...[]bool) *BoolSlicer {
-	if len(slice) > 0 {
-		return &BoolSlicer{slice: slice[0]}
-	}
-	return &BoolSlicer{}
-}
-
-// Add a bool value to the slicer
-func (s *BoolSlicer) Add(value bool, additional ...bool) {
-	s.slice = append(s.slice, value)
-	s.slice = append(s.slice, additional...)
-}
-
-// AddUnique adds a bool value to the slicer if it does not already exist
-func (s *BoolSlicer) AddUnique(value bool, additional ...bool) {
-
-	if !s.Contains(value) {
-		s.slice = append(s.slice, value)
-	}
-
-	// Add additional values
-	for _, value := range additional {
-		if !s.Contains(value) {
-			s.slice = append(s.slice, value)
-		}
-	}
-}
-
-// AddSlice adds a bool slice to the slicer
-func (s *BoolSlicer) AddSlice(value []bool) {
-	s.slice = append(s.slice, value...)
-}
-
-// AsSlice returns the slice
-func (s *BoolSlicer) AsSlice() []bool {
-	return s.slice
-}
-
-// AddSlicer appends a BoolSlicer to the slicer
-func (s *BoolSlicer) AddSlicer(value *BoolSlicer) {
-	s.slice = append(s.slice, value.AsSlice()...)
-}
-
-// Filter the slice based on the given function
-func (s *BoolSlicer) Filter(fn func(bool) bool) *BoolSlicer {
-	result := &BoolSlicer{}
-	for _, elem := range s.slice {
-		if fn(elem) {
-			result.Add(elem)
-		}
-	}
-	return result
-}
-
-// Each runs a function on every element of the slice
-func (s *BoolSlicer) Each(fn func(bool)) {
-	for _, elem := range s.slice {
-		fn(elem)
-	}
-}
-
-// Contains indicates if the given value is in the slice
-func (s *BoolSlicer) Contains(matcher bool) bool {
-	result := false
-	for _, elem := range s.slice {
-		if elem == matcher {
-			result = true
-		}
-	}
-	return result
-}
-
-// Length returns the number of elements in the slice
-func (s *BoolSlicer) Length() int {
-	return len(s.slice)
-}
-
-// Clear all elements in the slice
-func (s *BoolSlicer) Clear() {
-	s.slice = []bool{}
-}
-
-// Deduplicate removes duplicate values from the slice
-func (s *BoolSlicer) Deduplicate() {
-
-	result := &BoolSlicer{}
-
-	for _, elem := range s.slice {
-		if !result.Contains(elem) {
-			result.Add(elem)
-		}
-	}
-
-	s.slice = result.AsSlice()
-}
-
-// Join returns a string with the slicer elements separated by the given separator
-func (s *BoolSlicer) Join(separator string) string {
-	var builder strings.Builder
-
-	// Shortcut no elements
-	if len(s.slice) == 0 {
-		return ""
-	}
-
-	// Iterate over length - 1
-	index := 0
-	for index = 0; index < len(s.slice)-1; index++ {
-		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
-	}
-	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
-	result := builder.String()
-	return result
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/float32.go","mode":420,"size":3048,"sha256":"a63231fc141ed9165b040980e0cde49cf00b3b931d712c1ad63337947d8f01b7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3048}
-// Package slicer contains utility classes for handling slices
-package slicer
-
-// Imports
-import "sort"
-import "fmt"
-import "strings"
-
-// Float32Slicer handles slices of float32
-type Float32Slicer struct {
-	slice []float32
-}
-
-// Float32 creates a new Float32Slicer
-func Float32(slice ...[]float32) *Float32Slicer {
-	if len(slice) > 0 {
-		return &Float32Slicer{slice: slice[0]}
-	}
-	return &Float32Slicer{}
-}
-
-// Add a float32 value to the slicer
-func (s *Float32Slicer) Add(value float32, additional ...float32) {
-	s.slice = append(s.slice, value)
-	s.slice = append(s.slice, additional...)
-}
-
-// AddUnique adds a float32 value to the slicer if it does not already exist
-func (s *Float32Slicer) AddUnique(value float32, additional ...float32) {
-
-	if !s.Contains(value) {
-		s.slice = append(s.slice, value)
-	}
-
-	// Add additional values
-	for _, value := range additional {
-		if !s.Contains(value) {
-			s.slice = append(s.slice, value)
-		}
-	}
-}
-
-// AddSlice adds a float32 slice to the slicer
-func (s *Float32Slicer) AddSlice(value []float32) {
-	s.slice = append(s.slice, value...)
-}
-
-// AsSlice returns the slice
-func (s *Float32Slicer) AsSlice() []float32 {
-	return s.slice
-}
-
-// AddSlicer appends a Float32Slicer to the slicer
-func (s *Float32Slicer) AddSlicer(value *Float32Slicer) {
-	s.slice = append(s.slice, value.AsSlice()...)
-}
-
-// Filter the slice based on the given function
-func (s *Float32Slicer) Filter(fn func(float32) bool) *Float32Slicer {
-	result := &Float32Slicer{}
-	for _, elem := range s.slice {
-		if fn(elem) {
-			result.Add(elem)
-		}
-	}
-	return result
-}
-
-// Each runs a function on every element of the slice
-func (s *Float32Slicer) Each(fn func(float32)) {
-	for _, elem := range s.slice {
-		fn(elem)
-	}
-}
-
-// Contains indicates if the given value is in the slice
-func (s *Float32Slicer) Contains(matcher float32) bool {
-	result := false
-	for _, elem := range s.slice {
-		if elem == matcher {
-			result = true
-		}
-	}
-	return result
-}
-
-// Length returns the number of elements in the slice
-func (s *Float32Slicer) Length() int {
-	return len(s.slice)
-}
-
-// Clear all elements in the slice
-func (s *Float32Slicer) Clear() {
-	s.slice = []float32{}
-}
-
-// Deduplicate removes duplicate values from the slice
-func (s *Float32Slicer) Deduplicate() {
-
-	result := &Float32Slicer{}
-
-	for _, elem := range s.slice {
-		if !result.Contains(elem) {
-			result.Add(elem)
-		}
-	}
-
-	s.slice = result.AsSlice()
-}
-
-// Join returns a string with the slicer elements separated by the given separator
-func (s *Float32Slicer) Join(separator string) string {
-	var builder strings.Builder
-
-	// Shortcut no elements
-	if len(s.slice) == 0 {
-		return ""
-	}
-
-	// Iterate over length - 1
-	index := 0
-	for index = 0; index < len(s.slice)-1; index++ {
-		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
-	}
-	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
-	result := builder.String()
-	return result
-}
-
-// Sort the slice values
-func (s *Float32Slicer) Sort() {
-	sort.Slice(s.slice, func(i, j int) bool { return s.slice[i] < s.slice[j] })
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/float64.go","mode":420,"size":3048,"sha256":"9fb081d1b0e7e3619122c4d98316387ecaf97722e246ee239013ec066099500d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3048}
-// Package slicer contains utility classes for handling slices
-package slicer
-
-// Imports
-import "sort"
-import "fmt"
-import "strings"
-
-// Float64Slicer handles slices of float64
-type Float64Slicer struct {
-	slice []float64
-}
-
-// Float64 creates a new Float64Slicer
-func Float64(slice ...[]float64) *Float64Slicer {
-	if len(slice) > 0 {
-		return &Float64Slicer{slice: slice[0]}
-	}
-	return &Float64Slicer{}
-}
-
-// Add a float64 value to the slicer
-func (s *Float64Slicer) Add(value float64, additional ...float64) {
-	s.slice = append(s.slice, value)
-	s.slice = append(s.slice, additional...)
-}
-
-// AddUnique adds a float64 value to the slicer if it does not already exist
-func (s *Float64Slicer) AddUnique(value float64, additional ...float64) {
-
-	if !s.Contains(value) {
-		s.slice = append(s.slice, value)
-	}
-
-	// Add additional values
-	for _, value := range additional {
-		if !s.Contains(value) {
-			s.slice = append(s.slice, value)
-		}
-	}
-}
-
-// AddSlice adds a float64 slice to the slicer
-func (s *Float64Slicer) AddSlice(value []float64) {
-	s.slice = append(s.slice, value...)
-}
-
-// AsSlice returns the slice
-func (s *Float64Slicer) AsSlice() []float64 {
-	return s.slice
-}
-
-// AddSlicer appends a Float64Slicer to the slicer
-func (s *Float64Slicer) AddSlicer(value *Float64Slicer) {
-	s.slice = append(s.slice, value.AsSlice()...)
-}
-
-// Filter the slice based on the given function
-func (s *Float64Slicer) Filter(fn func(float64) bool) *Float64Slicer {
-	result := &Float64Slicer{}
-	for _, elem := range s.slice {
-		if fn(elem) {
-			result.Add(elem)
-		}
-	}
-	return result
-}
-
-// Each runs a function on every element of the slice
-func (s *Float64Slicer) Each(fn func(float64)) {
-	for _, elem := range s.slice {
-		fn(elem)
-	}
-}
-
-// Contains indicates if the given value is in the slice
-func (s *Float64Slicer) Contains(matcher float64) bool {
-	result := false
-	for _, elem := range s.slice {
-		if elem == matcher {
-			result = true
-		}
-	}
-	return result
-}
-
-// Length returns the number of elements in the slice
-func (s *Float64Slicer) Length() int {
-	return len(s.slice)
-}
-
-// Clear all elements in the slice
-func (s *Float64Slicer) Clear() {
-	s.slice = []float64{}
-}
-
-// Deduplicate removes duplicate values from the slice
-func (s *Float64Slicer) Deduplicate() {
-
-	result := &Float64Slicer{}
-
-	for _, elem := range s.slice {
-		if !result.Contains(elem) {
-			result.Add(elem)
-		}
-	}
-
-	s.slice = result.AsSlice()
-}
-
-// Join returns a string with the slicer elements separated by the given separator
-func (s *Float64Slicer) Join(separator string) string {
-	var builder strings.Builder
-
-	// Shortcut no elements
-	if len(s.slice) == 0 {
-		return ""
-	}
-
-	// Iterate over length - 1
-	index := 0
-	for index = 0; index < len(s.slice)-1; index++ {
-		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
-	}
-	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
-	result := builder.String()
-	return result
-}
-
-// Sort the slice values
-func (s *Float64Slicer) Sort() {
-	sort.Slice(s.slice, func(i, j int) bool { return s.slice[i] < s.slice[j] })
 }
 
 @@END

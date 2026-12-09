@@ -1,3 +1,950 @@
+@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/sys/windows/zerrors_windows.go","mode":420,"size":945502,"sha256":"fdf634bbd093494501a9aec0660aa53b434fdc2c2bb989e8d0925323e511358d","index":8,"count":20,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+ED                                                    Handle        = 0x8009002F
+	NTE_DEVICE_NOT_READY                                                      Handle        = 0x80090030
+	NTE_AUTHENTICATION_IGNORED                                                Handle        = 0x80090031
+	NTE_VALIDATION_FAILED                                                     Handle        = 0x80090032
+	NTE_INCORRECT_PASSWORD                                                    Handle        = 0x80090033
+	NTE_ENCRYPTION_FAILURE                                                    Handle        = 0x80090034
+	NTE_DEVICE_NOT_FOUND                                                      Handle        = 0x80090035
+	NTE_USER_CANCELLED                                                        Handle        = 0x80090036
+	NTE_PASSWORD_CHANGE_REQUIRED                                              Handle        = 0x80090037
+	NTE_NOT_ACTIVE_CONSOLE                                                    Handle        = 0x80090038
+	SEC_E_INSUFFICIENT_MEMORY                                                 Handle        = 0x80090300
+	SEC_E_INVALID_HANDLE                                                      Handle        = 0x80090301
+	SEC_E_UNSUPPORTED_FUNCTION                                                Handle        = 0x80090302
+	SEC_E_TARGET_UNKNOWN                                                      Handle        = 0x80090303
+	SEC_E_INTERNAL_ERROR                                                      Handle        = 0x80090304
+	SEC_E_SECPKG_NOT_FOUND                                                    Handle        = 0x80090305
+	SEC_E_NOT_OWNER                                                           Handle        = 0x80090306
+	SEC_E_CANNOT_INSTALL                                                      Handle        = 0x80090307
+	SEC_E_INVALID_TOKEN                                                       Handle        = 0x80090308
+	SEC_E_CANNOT_PACK                                                         Handle        = 0x80090309
+	SEC_E_QOP_NOT_SUPPORTED                                                   Handle        = 0x8009030A
+	SEC_E_NO_IMPERSONATION                                                    Handle        = 0x8009030B
+	SEC_E_LOGON_DENIED                                                        Handle        = 0x8009030C
+	SEC_E_UNKNOWN_CREDENTIALS                                                 Handle        = 0x8009030D
+	SEC_E_NO_CREDENTIALS                                                      Handle        = 0x8009030E
+	SEC_E_MESSAGE_ALTERED                                                     Handle        = 0x8009030F
+	SEC_E_OUT_OF_SEQUENCE                                                     Handle        = 0x80090310
+	SEC_E_NO_AUTHENTICATING_AUTHORITY                                         Handle        = 0x80090311
+	SEC_I_CONTINUE_NEEDED                                                     Handle        = 0x00090312
+	SEC_I_COMPLETE_NEEDED                                                     Handle        = 0x00090313
+	SEC_I_COMPLETE_AND_CONTINUE                                               Handle        = 0x00090314
+	SEC_I_LOCAL_LOGON                                                         Handle        = 0x00090315
+	SEC_I_GENERIC_EXTENSION_RECEIVED                                          Handle        = 0x00090316
+	SEC_E_BAD_PKGID                                                           Handle        = 0x80090316
+	SEC_E_CONTEXT_EXPIRED                                                     Handle        = 0x80090317
+	SEC_I_CONTEXT_EXPIRED                                                     Handle        = 0x00090317
+	SEC_E_INCOMPLETE_MESSAGE                                                  Handle        = 0x80090318
+	SEC_E_INCOMPLETE_CREDENTIALS                                              Handle        = 0x80090320
+	SEC_E_BUFFER_TOO_SMALL                                                    Handle        = 0x80090321
+	SEC_I_INCOMPLETE_CREDENTIALS                                              Handle        = 0x00090320
+	SEC_I_RENEGOTIATE                                                         Handle        = 0x00090321
+	SEC_E_WRONG_PRINCIPAL                                                     Handle        = 0x80090322
+	SEC_I_NO_LSA_CONTEXT                                                      Handle        = 0x00090323
+	SEC_E_TIME_SKEW                                                           Handle        = 0x80090324
+	SEC_E_UNTRUSTED_ROOT                                                      Handle        = 0x80090325
+	SEC_E_ILLEGAL_MESSAGE                                                     Handle        = 0x80090326
+	SEC_E_CERT_UNKNOWN                                                        Handle        = 0x80090327
+	SEC_E_CERT_EXPIRED                                                        Handle        = 0x80090328
+	SEC_E_ENCRYPT_FAILURE                                                     Handle        = 0x80090329
+	SEC_E_DECRYPT_FAILURE                                                     Handle        = 0x80090330
+	SEC_E_ALGORITHM_MISMATCH                                                  Handle        = 0x80090331
+	SEC_E_SECURITY_QOS_FAILED                                                 Handle        = 0x80090332
+	SEC_E_UNFINISHED_CONTEXT_DELETED                                          Handle        = 0x80090333
+	SEC_E_NO_TGT_REPLY                                                        Handle        = 0x80090334
+	SEC_E_NO_IP_ADDRESSES                                                     Handle        = 0x80090335
+	SEC_E_WRONG_CREDENTIAL_HANDLE                                             Handle        = 0x80090336
+	SEC_E_CRYPTO_SYSTEM_INVALID                                               Handle        = 0x80090337
+	SEC_E_MAX_REFERRALS_EXCEEDED                                              Handle        = 0x80090338
+	SEC_E_MUST_BE_KDC                                                         Handle        = 0x80090339
+	SEC_E_STRONG_CRYPTO_NOT_SUPPORTED                                         Handle        = 0x8009033A
+	SEC_E_TOO_MANY_PRINCIPALS                                                 Handle        = 0x8009033B
+	SEC_E_NO_PA_DATA                                                          Handle        = 0x8009033C
+	SEC_E_PKINIT_NAME_MISMATCH                                                Handle        = 0x8009033D
+	SEC_E_SMARTCARD_LOGON_REQUIRED                                            Handle        = 0x8009033E
+	SEC_E_SHUTDOWN_IN_PROGRESS                                                Handle        = 0x8009033F
+	SEC_E_KDC_INVALID_REQUEST                                                 Handle        = 0x80090340
+	SEC_E_KDC_UNABLE_TO_REFER                                                 Handle        = 0x80090341
+	SEC_E_KDC_UNKNOWN_ETYPE                                                   Handle        = 0x80090342
+	SEC_E_UNSUPPORTED_PREAUTH                                                 Handle        = 0x80090343
+	SEC_E_DELEGATION_REQUIRED                                                 Handle        = 0x80090345
+	SEC_E_BAD_BINDINGS                                                        Handle        = 0x80090346
+	SEC_E_MULTIPLE_ACCOUNTS                                                   Handle        = 0x80090347
+	SEC_E_NO_KERB_KEY                                                         Handle        = 0x80090348
+	SEC_E_CERT_WRONG_USAGE                                                    Handle        = 0x80090349
+	SEC_E_DOWNGRADE_DETECTED                                                  Handle        = 0x80090350
+	SEC_E_SMARTCARD_CERT_REVOKED                                              Handle        = 0x80090351
+	SEC_E_ISSUING_CA_UNTRUSTED                                                Handle        = 0x80090352
+	SEC_E_REVOCATION_OFFLINE_C                                                Handle        = 0x80090353
+	SEC_E_PKINIT_CLIENT_FAILURE                                               Handle        = 0x80090354
+	SEC_E_SMARTCARD_CERT_EXPIRED                                              Handle        = 0x80090355
+	SEC_E_NO_S4U_PROT_SUPPORT                                                 Handle        = 0x80090356
+	SEC_E_CROSSREALM_DELEGATION_FAILURE                                       Handle        = 0x80090357
+	SEC_E_REVOCATION_OFFLINE_KDC                                              Handle        = 0x80090358
+	SEC_E_ISSUING_CA_UNTRUSTED_KDC                                            Handle        = 0x80090359
+	SEC_E_KDC_CERT_EXPIRED                                                    Handle        = 0x8009035A
+	SEC_E_KDC_CERT_REVOKED                                                    Handle        = 0x8009035B
+	SEC_I_SIGNATURE_NEEDED                                                    Handle        = 0x0009035C
+	SEC_E_INVALID_PARAMETER                                                   Handle        = 0x8009035D
+	SEC_E_DELEGATION_POLICY                                                   Handle        = 0x8009035E
+	SEC_E_POLICY_NLTM_ONLY                                                    Handle        = 0x8009035F
+	SEC_I_NO_RENEGOTIATION                                                    Handle        = 0x00090360
+	SEC_E_NO_CONTEXT                                                          Handle        = 0x80090361
+	SEC_E_PKU2U_CERT_FAILURE                                                  Handle        = 0x80090362
+	SEC_E_MUTUAL_AUTH_FAILED                                                  Handle        = 0x80090363
+	SEC_I_MESSAGE_FRAGMENT                                                    Handle        = 0x00090364
+	SEC_E_ONLY_HTTPS_ALLOWED                                                  Handle        = 0x80090365
+	SEC_I_CONTINUE_NEEDED_MESSAGE_OK                                          Handle        = 0x00090366
+	SEC_E_APPLICATION_PROTOCOL_MISMATCH                                       Handle        = 0x80090367
+	SEC_I_ASYNC_CALL_PENDING                                                  Handle        = 0x00090368
+	SEC_E_INVALID_UPN_NAME                                                    Handle        = 0x80090369
+	SEC_E_EXT_BUFFER_TOO_SMALL                                                Handle        = 0x8009036A
+	SEC_E_INSUFFICIENT_BUFFERS                                                Handle        = 0x8009036B
+	SEC_E_NO_SPM                                                                            = SEC_E_INTERNAL_ERROR
+	SEC_E_NOT_SUPPORTED                                                                     = SEC_E_UNSUPPORTED_FUNCTION
+	CRYPT_E_MSG_ERROR                                                         Handle        = 0x80091001
+	CRYPT_E_UNKNOWN_ALGO                                                      Handle        = 0x80091002
+	CRYPT_E_OID_FORMAT                                                        Handle        = 0x80091003
+	CRYPT_E_INVALID_MSG_TYPE                                                  Handle        = 0x80091004
+	CRYPT_E_UNEXPECTED_ENCODING                                               Handle        = 0x80091005
+	CRYPT_E_AUTH_ATTR_MISSING                                                 Handle        = 0x80091006
+	CRYPT_E_HASH_VALUE                                                        Handle        = 0x80091007
+	CRYPT_E_INVALID_INDEX                                                     Handle        = 0x80091008
+	CRYPT_E_ALREADY_DECRYPTED                                                 Handle        = 0x80091009
+	CRYPT_E_NOT_DECRYPTED                                                     Handle        = 0x8009100A
+	CRYPT_E_RECIPIENT_NOT_FOUND                                               Handle        = 0x8009100B
+	CRYPT_E_CONTROL_TYPE                                                      Handle        = 0x8009100C
+	CRYPT_E_ISSUER_SERIALNUMBER                                               Handle        = 0x8009100D
+	CRYPT_E_SIGNER_NOT_FOUND                                                  Handle        = 0x8009100E
+	CRYPT_E_ATTRIBUTES_MISSING                                                Handle        = 0x8009100F
+	CRYPT_E_STREAM_MSG_NOT_READY                                              Handle        = 0x80091010
+	CRYPT_E_STREAM_INSUFFICIENT_DATA                                          Handle        = 0x80091011
+	CRYPT_I_NEW_PROTECTION_REQUIRED                                           Handle        = 0x00091012
+	CRYPT_E_BAD_LEN                                                           Handle        = 0x80092001
+	CRYPT_E_BAD_ENCODE                                                        Handle        = 0x80092002
+	CRYPT_E_FILE_ERROR                                                        Handle        = 0x80092003
+	CRYPT_E_NOT_FOUND                                                         Handle        = 0x80092004
+	CRYPT_E_EXISTS                                                            Handle        = 0x80092005
+	CRYPT_E_NO_PROVIDER                                                       Handle        = 0x80092006
+	CRYPT_E_SELF_SIGNED                                                       Handle        = 0x80092007
+	CRYPT_E_DELETED_PREV                                                      Handle        = 0x80092008
+	CRYPT_E_NO_MATCH                                                          Handle        = 0x80092009
+	CRYPT_E_UNEXPECTED_MSG_TYPE                                               Handle        = 0x8009200A
+	CRYPT_E_NO_KEY_PROPERTY                                                   Handle        = 0x8009200B
+	CRYPT_E_NO_DECRYPT_CERT                                                   Handle        = 0x8009200C
+	CRYPT_E_BAD_MSG                                                           Handle        = 0x8009200D
+	CRYPT_E_NO_SIGNER                                                         Handle        = 0x8009200E
+	CRYPT_E_PENDING_CLOSE                                                     Handle        = 0x8009200F
+	CRYPT_E_REVOKED                                                           Handle        = 0x80092010
+	CRYPT_E_NO_REVOCATION_DLL                                                 Handle        = 0x80092011
+	CRYPT_E_NO_REVOCATION_CHECK                                               Handle        = 0x80092012
+	CRYPT_E_REVOCATION_OFFLINE                                                Handle        = 0x80092013
+	CRYPT_E_NOT_IN_REVOCATION_DATABASE                                        Handle        = 0x80092014
+	CRYPT_E_INVALID_NUMERIC_STRING                                            Handle        = 0x80092020
+	CRYPT_E_INVALID_PRINTABLE_STRING                                          Handle        = 0x80092021
+	CRYPT_E_INVALID_IA5_STRING                                                Handle        = 0x80092022
+	CRYPT_E_INVALID_X500_STRING                                               Handle        = 0x80092023
+	CRYPT_E_NOT_CHAR_STRING                                                   Handle        = 0x80092024
+	CRYPT_E_FILERESIZED                                                       Handle        = 0x80092025
+	CRYPT_E_SECURITY_SETTINGS                                                 Handle        = 0x80092026
+	CRYPT_E_NO_VERIFY_USAGE_DLL                                               Handle        = 0x80092027
+	CRYPT_E_NO_VERIFY_USAGE_CHECK                                             Handle        = 0x80092028
+	CRYPT_E_VERIFY_USAGE_OFFLINE                                              Handle        = 0x80092029
+	CRYPT_E_NOT_IN_CTL                                                        Handle        = 0x8009202A
+	CRYPT_E_NO_TRUSTED_SIGNER                                                 Handle        = 0x8009202B
+	CRYPT_E_MISSING_PUBKEY_PARA                                               Handle        = 0x8009202C
+	CRYPT_E_OBJECT_LOCATOR_OBJECT_NOT_FOUND                                   Handle        = 0x8009202D
+	CRYPT_E_OSS_ERROR                                                         Handle        = 0x80093000
+	OSS_MORE_BUF                                                              Handle        = 0x80093001
+	OSS_NEGATIVE_UINTEGER                                                     Handle        = 0x80093002
+	OSS_PDU_RANGE                                                             Handle        = 0x80093003
+	OSS_MORE_INPUT                                                            Handle        = 0x80093004
+	OSS_DATA_ERROR                                                            Handle        = 0x80093005
+	OSS_BAD_ARG                                                               Handle        = 0x80093006
+	OSS_BAD_VERSION                                                           Handle        = 0x80093007
+	OSS_OUT_MEMORY                                                            Handle        = 0x80093008
+	OSS_PDU_MISMATCH                                                          Handle        = 0x80093009
+	OSS_LIMITED                                                               Handle        = 0x8009300A
+	OSS_BAD_PTR                                                               Handle        = 0x8009300B
+	OSS_BAD_TIME                                                              Handle        = 0x8009300C
+	OSS_INDEFINITE_NOT_SUPPORTED                                              Handle        = 0x8009300D
+	OSS_MEM_ERROR                                                             Handle        = 0x8009300E
+	OSS_BAD_TABLE                                                             Handle        = 0x8009300F
+	OSS_TOO_LONG                                                              Handle        = 0x80093010
+	OSS_CONSTRAINT_VIOLATED                                                   Handle        = 0x80093011
+	OSS_FATAL_ERROR                                                           Handle        = 0x80093012
+	OSS_ACCESS_SERIALIZATION_ERROR                                            Handle        = 0x80093013
+	OSS_NULL_TBL                                                              Handle        = 0x80093014
+	OSS_NULL_FCN                                                              Handle        = 0x80093015
+	OSS_BAD_ENCRULES                                                          Handle        = 0x80093016
+	OSS_UNAVAIL_ENCRULES                                                      Handle        = 0x80093017
+	OSS_CANT_OPEN_TRACE_WINDOW                                                Handle        = 0x80093018
+	OSS_UNIMPLEMENTED                                                         Handle        = 0x80093019
+	OSS_OID_DLL_NOT_LINKED                                                    Handle        = 0x8009301A
+	OSS_CANT_OPEN_TRACE_FILE                                                  Handle        = 0x8009301B
+	OSS_TRACE_FILE_ALREADY_OPEN                                               Handle        = 0x8009301C
+	OSS_TABLE_MISMATCH                                                        Handle        = 0x8009301D
+	OSS_TYPE_NOT_SUPPORTED                                                    Handle        = 0x8009301E
+	OSS_REAL_DLL_NOT_LINKED                                                   Handle        = 0x8009301F
+	OSS_REAL_CODE_NOT_LINKED                                                  Handle        = 0x80093020
+	OSS_OUT_OF_RANGE                                                          Handle        = 0x80093021
+	OSS_COPIER_DLL_NOT_LINKED                                                 Handle        = 0x80093022
+	OSS_CONSTRAINT_DLL_NOT_LINKED                                             Handle        = 0x80093023
+	OSS_COMPARATOR_DLL_NOT_LINKED                                             Handle        = 0x80093024
+	OSS_COMPARATOR_CODE_NOT_LINKED                                            Handle        = 0x80093025
+	OSS_MEM_MGR_DLL_NOT_LINKED                                                Handle        = 0x80093026
+	OSS_PDV_DLL_NOT_LINKED                                                    Handle        = 0x80093027
+	OSS_PDV_CODE_NOT_LINKED                                                   Handle        = 0x80093028
+	OSS_API_DLL_NOT_LINKED                                                    Handle        = 0x80093029
+	OSS_BERDER_DLL_NOT_LINKED                                                 Handle        = 0x8009302A
+	OSS_PER_DLL_NOT_LINKED                                                    Handle        = 0x8009302B
+	OSS_OPEN_TYPE_ERROR                                                       Handle        = 0x8009302C
+	OSS_MUTEX_NOT_CREATED                                                     Handle        = 0x8009302D
+	OSS_CANT_CLOSE_TRACE_FILE                                                 Handle        = 0x8009302E
+	CRYPT_E_ASN1_ERROR                                                        Handle        = 0x80093100
+	CRYPT_E_ASN1_INTERNAL                                                     Handle        = 0x80093101
+	CRYPT_E_ASN1_EOD                                                          Handle        = 0x80093102
+	CRYPT_E_ASN1_CORRUPT                                                      Handle        = 0x80093103
+	CRYPT_E_ASN1_LARGE                                                        Handle        = 0x80093104
+	CRYPT_E_ASN1_CONSTRAINT                                                   Handle        = 0x80093105
+	CRYPT_E_ASN1_MEMORY                                                       Handle        = 0x80093106
+	CRYPT_E_ASN1_OVERFLOW                                                     Handle        = 0x80093107
+	CRYPT_E_ASN1_BADPDU                                                       Handle        = 0x80093108
+	CRYPT_E_ASN1_BADARGS                                                      Handle        = 0x80093109
+	CRYPT_E_ASN1_BADREAL                                                      Handle        = 0x8009310A
+	CRYPT_E_ASN1_BADTAG                                                       Handle        = 0x8009310B
+	CRYPT_E_ASN1_CHOICE                                                       Handle        = 0x8009310C
+	CRYPT_E_ASN1_RULE                                                         Handle        = 0x8009310D
+	CRYPT_E_ASN1_UTF8                                                         Handle        = 0x8009310E
+	CRYPT_E_ASN1_PDU_TYPE                                                     Handle        = 0x80093133
+	CRYPT_E_ASN1_NYI                                                          Handle        = 0x80093134
+	CRYPT_E_ASN1_EXTENDED                                                     Handle        = 0x80093201
+	CRYPT_E_ASN1_NOEOD                                                        Handle        = 0x80093202
+	CERTSRV_E_BAD_REQUESTSUBJECT                                              Handle        = 0x80094001
+	CERTSRV_E_NO_REQUEST                                                      Handle        = 0x80094002
+	CERTSRV_E_BAD_REQUESTSTATUS                                               Handle        = 0x80094003
+	CERTSRV_E_PROPERTY_EMPTY                                                  Handle        = 0x80094004
+	CERTSRV_E_INVALID_CA_CERTIFICATE                                          Handle        = 0x80094005
+	CERTSRV_E_SERVER_SUSPENDED                                                Handle        = 0x80094006
+	CERTSRV_E_ENCODING_LENGTH                                                 Handle        = 0x80094007
+	CERTSRV_E_ROLECONFLICT                                                    Handle        = 0x80094008
+	CERTSRV_E_RESTRICTEDOFFICER                                               Handle        = 0x80094009
+	CERTSRV_E_KEY_ARCHIVAL_NOT_CONFIGURED                                     Handle        = 0x8009400A
+	CERTSRV_E_NO_VALID_KRA                                                    Handle        = 0x8009400B
+	CERTSRV_E_BAD_REQUEST_KEY_ARCHIVAL                                        Handle        = 0x8009400C
+	CERTSRV_E_NO_CAADMIN_DEFINED                                              Handle        = 0x8009400D
+	CERTSRV_E_BAD_RENEWAL_CERT_ATTRIBUTE                                      Handle        = 0x8009400E
+	CERTSRV_E_NO_DB_SESSIONS                                                  Handle        = 0x8009400F
+	CERTSRV_E_ALIGNMENT_FAULT                                                 Handle        = 0x80094010
+	CERTSRV_E_ENROLL_DENIED                                                   Handle        = 0x80094011
+	CERTSRV_E_TEMPLATE_DENIED                                                 Handle        = 0x80094012
+	CERTSRV_E_DOWNLEVEL_DC_SSL_OR_UPGRADE                                     Handle        = 0x80094013
+	CERTSRV_E_ADMIN_DENIED_REQUEST                                            Handle        = 0x80094014
+	CERTSRV_E_NO_POLICY_SERVER                                                Handle        = 0x80094015
+	CERTSRV_E_WEAK_SIGNATURE_OR_KEY                                           Handle        = 0x80094016
+	CERTSRV_E_KEY_ATTESTATION_NOT_SUPPORTED                                   Handle        = 0x80094017
+	CERTSRV_E_ENCRYPTION_CERT_REQUIRED                                        Handle        = 0x80094018
+	CERTSRV_E_UNSUPPORTED_CERT_TYPE                                           Handle        = 0x80094800
+	CERTSRV_E_NO_CERT_TYPE                                                    Handle        = 0x80094801
+	CERTSRV_E_TEMPLATE_CONFLICT                                               Handle        = 0x80094802
+	CERTSRV_E_SUBJECT_ALT_NAME_REQUIRED                                       Handle        = 0x80094803
+	CERTSRV_E_ARCHIVED_KEY_REQUIRED                                           Handle        = 0x80094804
+	CERTSRV_E_SMIME_REQUIRED                                                  Handle        = 0x80094805
+	CERTSRV_E_BAD_RENEWAL_SUBJECT                                             Handle        = 0x80094806
+	CERTSRV_E_BAD_TEMPLATE_VERSION                                            Handle        = 0x80094807
+	CERTSRV_E_TEMPLATE_POLICY_REQUIRED                                        Handle        = 0x80094808
+	CERTSRV_E_SIGNATURE_POLICY_REQUIRED                                       Handle        = 0x80094809
+	CERTSRV_E_SIGNATURE_COUNT                                                 Handle        = 0x8009480A
+	CERTSRV_E_SIGNATURE_REJECTED                                              Handle        = 0x8009480B
+	CERTSRV_E_ISSUANCE_POLICY_REQUIRED                                        Handle        = 0x8009480C
+	CERTSRV_E_SUBJECT_UPN_REQUIRED                                            Handle        = 0x8009480D
+	CERTSRV_E_SUBJECT_DIRECTORY_GUID_REQUIRED                                 Handle        = 0x8009480E
+	CERTSRV_E_SUBJECT_DNS_REQUIRED                                            Handle        = 0x8009480F
+	CERTSRV_E_ARCHIVED_KEY_UNEXPECTED                                         Handle        = 0x80094810
+	CERTSRV_E_KEY_LENGTH                                                      Handle        = 0x80094811
+	CERTSRV_E_SUBJECT_EMAIL_REQUIRED                                          Handle        = 0x80094812
+	CERTSRV_E_UNKNOWN_CERT_TYPE                                               Handle        = 0x80094813
+	CERTSRV_E_CERT_TYPE_OVERLAP                                               Handle        = 0x80094814
+	CERTSRV_E_TOO_MANY_SIGNATURES                                             Handle        = 0x80094815
+	CERTSRV_E_RENEWAL_BAD_PUBLIC_KEY                                          Handle        = 0x80094816
+	CERTSRV_E_INVALID_EK                                                      Handle        = 0x80094817
+	CERTSRV_E_INVALID_IDBINDING                                               Handle        = 0x80094818
+	CERTSRV_E_INVALID_ATTESTATION                                             Handle        = 0x80094819
+	CERTSRV_E_KEY_ATTESTATION                                                 Handle        = 0x8009481A
+	CERTSRV_E_CORRUPT_KEY_ATTESTATION                                         Handle        = 0x8009481B
+	CERTSRV_E_EXPIRED_CHALLENGE                                               Handle        = 0x8009481C
+	CERTSRV_E_INVALID_RESPONSE                                                Handle        = 0x8009481D
+	CERTSRV_E_INVALID_REQUESTID                                               Handle        = 0x8009481E
+	CERTSRV_E_REQUEST_PRECERTIFICATE_MISMATCH                                 Handle        = 0x8009481F
+	CERTSRV_E_PENDING_CLIENT_RESPONSE                                         Handle        = 0x80094820
+	XENROLL_E_KEY_NOT_EXPORTABLE                                              Handle        = 0x80095000
+	XENROLL_E_CANNOT_ADD_ROOT_CERT                                            Handle        = 0x80095001
+	XENROLL_E_RESPONSE_KA_HASH_NOT_FOUND                                      Handle        = 0x80095002
+	XENROLL_E_RESPONSE_UNEXPECTED_KA_HASH                                     Handle        = 0x80095003
+	XENROLL_E_RESPONSE_KA_HASH_MISMATCH                                       Handle        = 0x80095004
+	XENROLL_E_KEYSPEC_SMIME_MISMATCH                                          Handle        = 0x80095005
+	TRUST_E_SYSTEM_ERROR                                                      Handle        = 0x80096001
+	TRUST_E_NO_SIGNER_CERT                                                    Handle        = 0x80096002
+	TRUST_E_COUNTER_SIGNER                                                    Handle        = 0x80096003
+	TRUST_E_CERT_SIGNATURE                                                    Handle        = 0x80096004
+	TRUST_E_TIME_STAMP                                                        Handle        = 0x80096005
+	TRUST_E_BAD_DIGEST                                                        Handle        = 0x80096010
+	TRUST_E_MALFORMED_SIGNATURE                                               Handle        = 0x80096011
+	TRUST_E_BASIC_CONSTRAINTS                                                 Handle        = 0x80096019
+	TRUST_E_FINANCIAL_CRITERIA                                                Handle        = 0x8009601E
+	MSSIPOTF_E_OUTOFMEMRANGE                                                  Handle        = 0x80097001
+	MSSIPOTF_E_CANTGETOBJECT                                                  Handle        = 0x80097002
+	MSSIPOTF_E_NOHEADTABLE                                                    Handle        = 0x80097003
+	MSSIPOTF_E_BAD_MAGICNUMBER                                                Handle        = 0x80097004
+	MSSIPOTF_E_BAD_OFFSET_TABLE                                               Handle        = 0x80097005
+	MSSIPOTF_E_TABLE_TAGORDER                                                 Handle        = 0x80097006
+	MSSIPOTF_E_TABLE_LONGWORD                                                 Handle        = 0x80097007
+	MSSIPOTF_E_BAD_FIRST_TABLE_PLACEMENT                                      Handle        = 0x80097008
+	MSSIPOTF_E_TABLES_OVERLAP                                                 Handle        = 0x80097009
+	MSSIPOTF_E_TABLE_PADBYTES                                                 Handle        = 0x8009700A
+	MSSIPOTF_E_FILETOOSMALL                                                   Handle        = 0x8009700B
+	MSSIPOTF_E_TABLE_CHECKSUM                                                 Handle        = 0x8009700C
+	MSSIPOTF_E_FILE_CHECKSUM                                                  Handle        = 0x8009700D
+	MSSIPOTF_E_FAILED_POLICY                                                  Handle        = 0x80097010
+	MSSIPOTF_E_FAILED_HINTS_CHECK                                             Handle        = 0x80097011
+	MSSIPOTF_E_NOT_OPENTYPE                                                   Handle        = 0x80097012
+	MSSIPOTF_E_FILE                                                           Handle        = 0x80097013
+	MSSIPOTF_E_CRYPT                                                          Handle        = 0x80097014
+	MSSIPOTF_E_BADVERSION                                                     Handle        = 0x80097015
+	MSSIPOTF_E_DSIG_STRUCTURE                                                 Handle        = 0x80097016
+	MSSIPOTF_E_PCONST_CHECK                                                   Handle        = 0x80097017
+	MSSIPOTF_E_STRUCTURE                                                      Handle        = 0x80097018
+	ERROR_CRED_REQUIRES_CONFIRMATION                                          Handle        = 0x80097019
+	NTE_OP_OK                                                                 syscall.Errno = 0
+	TRUST_E_PROVIDER_UNKNOWN                                                  Handle        = 0x800B0001
+	TRUST_E_ACTION_UNKNOWN                                                    Handle        = 0x800B0002
+	TRUST_E_SUBJECT_FORM_UNKNOWN                                              Handle        = 0x800B0003
+	TRUST_E_SUBJECT_NOT_TRUSTED                                               Handle        = 0x800B0004
+	DIGSIG_E_ENCODE                                                           Handle        = 0x800B0005
+	DIGSIG_E_DECODE                                                           Handle        = 0x800B0006
+	DIGSIG_E_EXTENSIBILITY                                                    Handle        = 0x800B0007
+	DIGSIG_E_CRYPTO                                                           Handle        = 0x800B0008
+	PERSIST_E_SIZEDEFINITE                                                    Handle        = 0x800B0009
+	PERSIST_E_SIZEINDEFINITE                                                  Handle        = 0x800B000A
+	PERSIST_E_NOTSELFSIZING                                                   Handle        = 0x800B000B
+	TRUST_E_NOSIGNATURE                                                       Handle        = 0x800B0100
+	CERT_E_EXPIRED                                                            Handle        = 0x800B0101
+	CERT_E_VALIDITYPERIODNESTING                                              Handle        = 0x800B0102
+	CERT_E_ROLE                                                               Handle        = 0x800B0103
+	CERT_E_PATHLENCONST                                                       Handle        = 0x800B0104
+	CERT_E_CRITICAL                                                           Handle        = 0x800B0105
+	CERT_E_PURPOSE                                                            Handle        = 0x800B0106
+	CERT_E_ISSUERCHAINING                                                     Handle        = 0x800B0107
+	CERT_E_MALFORMED                                                          Handle        = 0x800B0108
+	CERT_E_UNTRUSTEDROOT                                                      Handle        = 0x800B0109
+	CERT_E_CHAINING                                                           Handle        = 0x800B010A
+	TRUST_E_FAIL                                                              Handle        = 0x800B010B
+	CERT_E_REVOKED                                                            Handle        = 0x800B010C
+	CERT_E_UNTRUSTEDTESTROOT                                                  Handle        = 0x800B010D
+	CERT_E_REVOCATION_FAILURE                                                 Handle        = 0x800B010E
+	CERT_E_CN_NO_MATCH                                                        Handle        = 0x800B010F
+	CERT_E_WRONG_USAGE                                                        Handle        = 0x800B0110
+	TRUST_E_EXPLICIT_DISTRUST                                                 Handle        = 0x800B0111
+	CERT_E_UNTRUSTEDCA                                                        Handle        = 0x800B0112
+	CERT_E_INVALID_POLICY                                                     Handle        = 0x800B0113
+	CERT_E_INVALID_NAME                                                       Handle        = 0x800B0114
+	SPAPI_E_EXPECTED_SECTION_NAME                                             Handle        = 0x800F0000
+	SPAPI_E_BAD_SECTION_NAME_LINE                                             Handle        = 0x800F0001
+	SPAPI_E_SECTION_NAME_TOO_LONG                                             Handle        = 0x800F0002
+	SPAPI_E_GENERAL_SYNTAX                                                    Handle        = 0x800F0003
+	SPAPI_E_WRONG_INF_STYLE                                                   Handle        = 0x800F0100
+	SPAPI_E_SECTION_NOT_FOUND                                                 Handle        = 0x800F0101
+	SPAPI_E_LINE_NOT_FOUND                                                    Handle        = 0x800F0102
+	SPAPI_E_NO_BACKUP                                                         Handle        = 0x800F0103
+	SPAPI_E_NO_ASSOCIATED_CLASS                                               Handle        = 0x800F0200
+	SPAPI_E_CLASS_MISMATCH                                                    Handle        = 0x800F0201
+	SPAPI_E_DUPLICATE_FOUND                                                   Handle        = 0x800F0202
+	SPAPI_E_NO_DRIVER_SELECTED                                                Handle        = 0x800F0203
+	SPAPI_E_KEY_DOES_NOT_EXIST                                                Handle        = 0x800F0204
+	SPAPI_E_INVALID_DEVINST_NAME                                              Handle        = 0x800F0205
+	SPAPI_E_INVALID_CLASS                                                     Handle        = 0x800F0206
+	SPAPI_E_DEVINST_ALREADY_EXISTS                                            Handle        = 0x800F0207
+	SPAPI_E_DEVINFO_NOT_REGISTERED                                            Handle        = 0x800F0208
+	SPAPI_E_INVALID_REG_PROPERTY                                              Handle        = 0x800F0209
+	SPAPI_E_NO_INF                                                            Handle        = 0x800F020A
+	SPAPI_E_NO_SUCH_DEVINST                                                   Handle        = 0x800F020B
+	SPAPI_E_CANT_LOAD_CLASS_ICON                                              Handle        = 0x800F020C
+	SPAPI_E_INVALID_CLASS_INSTALLER                                           Handle        = 0x800F020D
+	SPAPI_E_DI_DO_DEFAULT                                                     Handle        = 0x800F020E
+	SPAPI_E_DI_NOFILECOPY                                                     Handle        = 0x800F020F
+	SPAPI_E_INVALID_HWPROFILE                                                 Handle        = 0x800F0210
+	SPAPI_E_NO_DEVICE_SELECTED                                                Handle        = 0x800F0211
+	SPAPI_E_DEVINFO_LIST_LOCKED                                               Handle        = 0x800F0212
+	SPAPI_E_DEVINFO_DATA_LOCKED                                               Handle        = 0x800F0213
+	SPAPI_E_DI_BAD_PATH                                                       Handle        = 0x800F0214
+	SPAPI_E_NO_CLASSINSTALL_PARAMS                                            Handle        = 0x800F0215
+	SPAPI_E_FILEQUEUE_LOCKED                                                  Handle        = 0x800F0216
+	SPAPI_E_BAD_SERVICE_INSTALLSECT                                           Handle        = 0x800F0217
+	SPAPI_E_NO_CLASS_DRIVER_LIST                                              Handle        = 0x800F0218
+	SPAPI_E_NO_ASSOCIATED_SERVICE                                             Handle        = 0x800F0219
+	SPAPI_E_NO_DEFAULT_DEVICE_INTERFACE                                       Handle        = 0x800F021A
+	SPAPI_E_DEVICE_INTERFACE_ACTIVE                                           Handle        = 0x800F021B
+	SPAPI_E_DEVICE_INTERFACE_REMOVED                                          Handle        = 0x800F021C
+	SPAPI_E_BAD_INTERFACE_INSTALLSECT                                         Handle        = 0x800F021D
+	SPAPI_E_NO_SUCH_INTERFACE_CLASS                                           Handle        = 0x800F021E
+	SPAPI_E_INVALID_REFERENCE_STRING                                          Handle        = 0x800F021F
+	SPAPI_E_INVALID_MACHINENAME                                               Handle        = 0x800F0220
+	SPAPI_E_REMOTE_COMM_FAILURE                                               Handle        = 0x800F0221
+	SPAPI_E_MACHINE_UNAVAILABLE                                               Handle        = 0x800F0222
+	SPAPI_E_NO_CONFIGMGR_SERVICES                                             Handle        = 0x800F0223
+	SPAPI_E_INVALID_PROPPAGE_PROVIDER                                         Handle        = 0x800F0224
+	SPAPI_E_NO_SUCH_DEVICE_INTERFACE                                          Handle        = 0x800F0225
+	SPAPI_E_DI_POSTPROCESSING_REQUIRED                                        Handle        = 0x800F0226
+	SPAPI_E_INVALID_COINSTALLER                                               Handle        = 0x800F0227
+	SPAPI_E_NO_COMPAT_DRIVERS                                                 Handle        = 0x800F0228
+	SPAPI_E_NO_DEVICE_ICON                                                    Handle        = 0x800F0229
+	SPAPI_E_INVALID_INF_LOGCONFIG                                             Handle        = 0x800F022A
+	SPAPI_E_DI_DONT_INSTALL                                                   Handle        = 0x800F022B
+	SPAPI_E_INVALID_FILTER_DRIVER                                             Handle        = 0x800F022C
+	SPAPI_E_NON_WINDOWS_NT_DRIVER                                             Handle        = 0x800F022D
+	SPAPI_E_NON_WINDOWS_DRIVER                                                Handle        = 0x800F022E
+	SPAPI_E_NO_CATALOG_FOR_OEM_INF                                            Handle        = 0x800F022F
+	SPAPI_E_DEVINSTALL_QUEUE_NONNATIVE                                        Handle        = 0x800F0230
+	SPAPI_E_NOT_DISABLEABLE                                                   Handle        = 0x800F0231
+	SPAPI_E_CANT_REMOVE_DEVINST                                               Handle        = 0x800F0232
+	SPAPI_E_INVALID_TARGET                                                    Handle        = 0x800F0233
+	SPAPI_E_DRIVER_NONNATIVE                                                  Handle        = 0x800F0234
+	SPAPI_E_IN_WOW64                                                          Handle        = 0x800F0235
+	SPAPI_E_SET_SYSTEM_RESTORE_POINT                                          Handle        = 0x800F0236
+	SPAPI_E_INCORRECTLY_COPIED_INF                                            Handle        = 0x800F0237
+	SPAPI_E_SCE_DISABLED                                                      Handle        = 0x800F0238
+	SPAPI_E_UNKNOWN_EXCEPTION                                                 Handle        = 0x800F0239
+	SPAPI_E_PNP_REGISTRY_ERROR                                                Handle        = 0x800F023A
+	SPAPI_E_REMOTE_REQUEST_UNSUPPORTED                                        Handle        = 0x800F023B
+	SPAPI_E_NOT_AN_INSTALLED_OEM_INF                                          Handle        = 0x800F023C
+	SPAPI_E_INF_IN_USE_BY_DEVICES                                             Handle        = 0x800F023D
+	SPAPI_E_DI_FUNCTION_OBSOLETE                                              Handle        = 0x800F023E
+	SPAPI_E_NO_AUTHENTICODE_CATALOG                                           Handle        = 0x800F023F
+	SPAPI_E_AUTHENTICODE_DISALLOWED                                           Handle        = 0x800F0240
+	SPAPI_E_AUTHENTICODE_TRUSTED_PUBLISHER                                    Handle        = 0x800F0241
+	SPAPI_E_AUTHENTICODE_TRUST_NOT_ESTABLISHED                                Handle        = 0x800F0242
+	SPAPI_E_AUTHENTICODE_PUBLISHER_NOT_TRUSTED                                Handle        = 0x800F0243
+	SPAPI_E_SIGNATURE_OSATTRIBUTE_MISMATCH                                    Handle        = 0x800F0244
+	SPAPI_E_ONLY_VALIDATE_VIA_AUTHENTICODE                                    Handle        = 0x800F0245
+	SPAPI_E_DEVICE_INSTALLER_NOT_READY                                        Handle        = 0x800F0246
+	SPAPI_E_DRIVER_STORE_ADD_FAILED                                           Handle        = 0x800F0247
+	SPAPI_E_DEVICE_INSTALL_BLOCKED                                            Handle        = 0x800F0248
+	SPAPI_E_DRIVER_INSTALL_BLOCKED                                            Handle        = 0x800F0249
+	SPAPI_E_WRONG_INF_TYPE                                                    Handle        = 0x800F024A
+	SPAPI_E_FILE_HASH_NOT_IN_CATALOG                                          Handle        = 0x800F024B
+	SPAPI_E_DRIVER_STORE_DELETE_FAILED                                        Handle        = 0x800F024C
+	SPAPI_E_UNRECOVERABLE_STACK_OVERFLOW                                      Handle        = 0x800F0300
+	SPAPI_E_ERROR_NOT_INSTALLED                                               Handle        = 0x800F1000
+	SCARD_S_SUCCESS                                                                         = S_OK
+	SCARD_F_INTERNAL_ERROR                                                    Handle        = 0x80100001
+	SCARD_E_CANCELLED                                                         Handle        = 0x80100002
+	SCARD_E_INVALID_HANDLE                                                    Handle        = 0x80100003
+	SCARD_E_INVALID_PARAMETER                                                 Handle        = 0x80100004
+	SCARD_E_INVALID_TARGET                                                    Handle        = 0x80100005
+	SCARD_E_NO_MEMORY                                                         Handle        = 0x80100006
+	SCARD_F_WAITED_TOO_LONG                                                   Handle        = 0x80100007
+	SCARD_E_INSUFFICIENT_BUFFER                                               Handle        = 0x80100008
+	SCARD_E_UNKNOWN_READER                                                    Handle        = 0x80100009
+	SCARD_E_TIMEOUT                                                           Handle        = 0x8010000A
+	SCARD_E_SHARING_VIOLATION                                                 Handle        = 0x8010000B
+	SCARD_E_NO_SMARTCARD                                                      Handle        = 0x8010000C
+	SCARD_E_UNKNOWN_CARD                                                      Handle        = 0x8010000D
+	SCARD_E_CANT_DISPOSE                                                      Handle        = 0x8010000E
+	SCARD_E_PROTO_MISMATCH                                                    Handle        = 0x8010000F
+	SCARD_E_NOT_READY                                                         Handle        = 0x80100010
+	SCARD_E_INVALID_VALUE                                                     Handle        = 0x80100011
+	SCARD_E_SYSTEM_CANCELLED                                                  Handle        = 0x80100012
+	SCARD_F_COMM_ERROR                                                        Handle        = 0x80100013
+	SCARD_F_UNKNOWN_ERROR                                                     Handle        = 0x80100014
+	SCARD_E_INVALID_ATR                                                       Handle        = 0x80100015
+	SCARD_E_NOT_TRANSACTED                                                    Handle        = 0x80100016
+	SCARD_E_READER_UNAVAILABLE                                                Handle        = 0x80100017
+	SCARD_P_SHUTDOWN                                                          Handle        = 0x80100018
+	SCARD_E_PCI_TOO_SMALL                                                     Handle        = 0x80100019
+	SCARD_E_READER_UNSUPPORTED                                                Handle        = 0x8010001A
+	SCARD_E_DUPLICATE_READER                                                  Handle        = 0x8010001B
+	SCARD_E_CARD_UNSUPPORTED                                                  Handle        = 0x8010001C
+	SCARD_E_NO_SERVICE                                                        Handle        = 0x8010001D
+	SCARD_E_SERVICE_STOPPED                                                   Handle        = 0x8010001E
+	SCARD_E_UNEXPECTED                                                        Handle        = 0x8010001F
+	SCARD_E_ICC_INSTALLATION                                                  Handle        = 0x80100020
+	SCARD_E_ICC_CREATEORDER                                              
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/sys/windows/zerrors_windows.go","mode":420,"size":945502,"sha256":"fdf634bbd093494501a9aec0660aa53b434fdc2c2bb989e8d0925323e511358d","index":9,"count":20,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+     Handle        = 0x80100021
+	SCARD_E_UNSUPPORTED_FEATURE                                               Handle        = 0x80100022
+	SCARD_E_DIR_NOT_FOUND                                                     Handle        = 0x80100023
+	SCARD_E_FILE_NOT_FOUND                                                    Handle        = 0x80100024
+	SCARD_E_NO_DIR                                                            Handle        = 0x80100025
+	SCARD_E_NO_FILE                                                           Handle        = 0x80100026
+	SCARD_E_NO_ACCESS                                                         Handle        = 0x80100027
+	SCARD_E_WRITE_TOO_MANY                                                    Handle        = 0x80100028
+	SCARD_E_BAD_SEEK                                                          Handle        = 0x80100029
+	SCARD_E_INVALID_CHV                                                       Handle        = 0x8010002A
+	SCARD_E_UNKNOWN_RES_MNG                                                   Handle        = 0x8010002B
+	SCARD_E_NO_SUCH_CERTIFICATE                                               Handle        = 0x8010002C
+	SCARD_E_CERTIFICATE_UNAVAILABLE                                           Handle        = 0x8010002D
+	SCARD_E_NO_READERS_AVAILABLE                                              Handle        = 0x8010002E
+	SCARD_E_COMM_DATA_LOST                                                    Handle        = 0x8010002F
+	SCARD_E_NO_KEY_CONTAINER                                                  Handle        = 0x80100030
+	SCARD_E_SERVER_TOO_BUSY                                                   Handle        = 0x80100031
+	SCARD_E_PIN_CACHE_EXPIRED                                                 Handle        = 0x80100032
+	SCARD_E_NO_PIN_CACHE                                                      Handle        = 0x80100033
+	SCARD_E_READ_ONLY_CARD                                                    Handle        = 0x80100034
+	SCARD_W_UNSUPPORTED_CARD                                                  Handle        = 0x80100065
+	SCARD_W_UNRESPONSIVE_CARD                                                 Handle        = 0x80100066
+	SCARD_W_UNPOWERED_CARD                                                    Handle        = 0x80100067
+	SCARD_W_RESET_CARD                                                        Handle        = 0x80100068
+	SCARD_W_REMOVED_CARD                                                      Handle        = 0x80100069
+	SCARD_W_SECURITY_VIOLATION                                                Handle        = 0x8010006A
+	SCARD_W_WRONG_CHV                                                         Handle        = 0x8010006B
+	SCARD_W_CHV_BLOCKED                                                       Handle        = 0x8010006C
+	SCARD_W_EOF                                                               Handle        = 0x8010006D
+	SCARD_W_CANCELLED_BY_USER                                                 Handle        = 0x8010006E
+	SCARD_W_CARD_NOT_AUTHENTICATED                                            Handle        = 0x8010006F
+	SCARD_W_CACHE_ITEM_NOT_FOUND                                              Handle        = 0x80100070
+	SCARD_W_CACHE_ITEM_STALE                                                  Handle        = 0x80100071
+	SCARD_W_CACHE_ITEM_TOO_BIG                                                Handle        = 0x80100072
+	COMADMIN_E_OBJECTERRORS                                                   Handle        = 0x80110401
+	COMADMIN_E_OBJECTINVALID                                                  Handle        = 0x80110402
+	COMADMIN_E_KEYMISSING                                                     Handle        = 0x80110403
+	COMADMIN_E_ALREADYINSTALLED                                               Handle        = 0x80110404
+	COMADMIN_E_APP_FILE_WRITEFAIL                                             Handle        = 0x80110407
+	COMADMIN_E_APP_FILE_READFAIL                                              Handle        = 0x80110408
+	COMADMIN_E_APP_FILE_VERSION                                               Handle        = 0x80110409
+	COMADMIN_E_BADPATH                                                        Handle        = 0x8011040A
+	COMADMIN_E_APPLICATIONEXISTS                                              Handle        = 0x8011040B
+	COMADMIN_E_ROLEEXISTS                                                     Handle        = 0x8011040C
+	COMADMIN_E_CANTCOPYFILE                                                   Handle        = 0x8011040D
+	COMADMIN_E_NOUSER                                                         Handle        = 0x8011040F
+	COMADMIN_E_INVALIDUSERIDS                                                 Handle        = 0x80110410
+	COMADMIN_E_NOREGISTRYCLSID                                                Handle        = 0x80110411
+	COMADMIN_E_BADREGISTRYPROGID                                              Handle        = 0x80110412
+	COMADMIN_E_AUTHENTICATIONLEVEL                                            Handle        = 0x80110413
+	COMADMIN_E_USERPASSWDNOTVALID                                             Handle        = 0x80110414
+	COMADMIN_E_CLSIDORIIDMISMATCH                                             Handle        = 0x80110418
+	COMADMIN_E_REMOTEINTERFACE                                                Handle        = 0x80110419
+	COMADMIN_E_DLLREGISTERSERVER                                              Handle        = 0x8011041A
+	COMADMIN_E_NOSERVERSHARE                                                  Handle        = 0x8011041B
+	COMADMIN_E_DLLLOADFAILED                                                  Handle        = 0x8011041D
+	COMADMIN_E_BADREGISTRYLIBID                                               Handle        = 0x8011041E
+	COMADMIN_E_APPDIRNOTFOUND                                                 Handle        = 0x8011041F
+	COMADMIN_E_REGISTRARFAILED                                                Handle        = 0x80110423
+	COMADMIN_E_COMPFILE_DOESNOTEXIST                                          Handle        = 0x80110424
+	COMADMIN_E_COMPFILE_LOADDLLFAIL                                           Handle        = 0x80110425
+	COMADMIN_E_COMPFILE_GETCLASSOBJ                                           Handle        = 0x80110426
+	COMADMIN_E_COMPFILE_CLASSNOTAVAIL                                         Handle        = 0x80110427
+	COMADMIN_E_COMPFILE_BADTLB                                                Handle        = 0x80110428
+	COMADMIN_E_COMPFILE_NOTINSTALLABLE                                        Handle        = 0x80110429
+	COMADMIN_E_NOTCHANGEABLE                                                  Handle        = 0x8011042A
+	COMADMIN_E_NOTDELETEABLE                                                  Handle        = 0x8011042B
+	COMADMIN_E_SESSION                                                        Handle        = 0x8011042C
+	COMADMIN_E_COMP_MOVE_LOCKED                                               Handle        = 0x8011042D
+	COMADMIN_E_COMP_MOVE_BAD_DEST                                             Handle        = 0x8011042E
+	COMADMIN_E_REGISTERTLB                                                    Handle        = 0x80110430
+	COMADMIN_E_SYSTEMAPP                                                      Handle        = 0x80110433
+	COMADMIN_E_COMPFILE_NOREGISTRAR                                           Handle        = 0x80110434
+	COMADMIN_E_COREQCOMPINSTALLED                                             Handle        = 0x80110435
+	COMADMIN_E_SERVICENOTINSTALLED                                            Handle        = 0x80110436
+	COMADMIN_E_PROPERTYSAVEFAILED                                             Handle        = 0x80110437
+	COMADMIN_E_OBJECTEXISTS                                                   Handle        = 0x80110438
+	COMADMIN_E_COMPONENTEXISTS                                                Handle        = 0x80110439
+	COMADMIN_E_REGFILE_CORRUPT                                                Handle        = 0x8011043B
+	COMADMIN_E_PROPERTY_OVERFLOW                                              Handle        = 0x8011043C
+	COMADMIN_E_NOTINREGISTRY                                                  Handle        = 0x8011043E
+	COMADMIN_E_OBJECTNOTPOOLABLE                                              Handle        = 0x8011043F
+	COMADMIN_E_APPLID_MATCHES_CLSID                                           Handle        = 0x80110446
+	COMADMIN_E_ROLE_DOES_NOT_EXIST                                            Handle        = 0x80110447
+	COMADMIN_E_START_APP_NEEDS_COMPONENTS                                     Handle        = 0x80110448
+	COMADMIN_E_REQUIRES_DIFFERENT_PLATFORM                                    Handle        = 0x80110449
+	COMADMIN_E_CAN_NOT_EXPORT_APP_PROXY                                       Handle        = 0x8011044A
+	COMADMIN_E_CAN_NOT_START_APP                                              Handle        = 0x8011044B
+	COMADMIN_E_CAN_NOT_EXPORT_SYS_APP                                         Handle        = 0x8011044C
+	COMADMIN_E_CANT_SUBSCRIBE_TO_COMPONENT                                    Handle        = 0x8011044D
+	COMADMIN_E_EVENTCLASS_CANT_BE_SUBSCRIBER                                  Handle        = 0x8011044E
+	COMADMIN_E_LIB_APP_PROXY_INCOMPATIBLE                                     Handle        = 0x8011044F
+	COMADMIN_E_BASE_PARTITION_ONLY                                            Handle        = 0x80110450
+	COMADMIN_E_START_APP_DISABLED                                             Handle        = 0x80110451
+	COMADMIN_E_CAT_DUPLICATE_PARTITION_NAME                                   Handle        = 0x80110457
+	COMADMIN_E_CAT_INVALID_PARTITION_NAME                                     Handle        = 0x80110458
+	COMADMIN_E_CAT_PARTITION_IN_USE                                           Handle        = 0x80110459
+	COMADMIN_E_FILE_PARTITION_DUPLICATE_FILES                                 Handle        = 0x8011045A
+	COMADMIN_E_CAT_IMPORTED_COMPONENTS_NOT_ALLOWED                            Handle        = 0x8011045B
+	COMADMIN_E_AMBIGUOUS_APPLICATION_NAME                                     Handle        = 0x8011045C
+	COMADMIN_E_AMBIGUOUS_PARTITION_NAME                                       Handle        = 0x8011045D
+	COMADMIN_E_REGDB_NOTINITIALIZED                                           Handle        = 0x80110472
+	COMADMIN_E_REGDB_NOTOPEN                                                  Handle        = 0x80110473
+	COMADMIN_E_REGDB_SYSTEMERR                                                Handle        = 0x80110474
+	COMADMIN_E_REGDB_ALREADYRUNNING                                           Handle        = 0x80110475
+	COMADMIN_E_MIG_VERSIONNOTSUPPORTED                                        Handle        = 0x80110480
+	COMADMIN_E_MIG_SCHEMANOTFOUND                                             Handle        = 0x80110481
+	COMADMIN_E_CAT_BITNESSMISMATCH                                            Handle        = 0x80110482
+	COMADMIN_E_CAT_UNACCEPTABLEBITNESS                                        Handle        = 0x80110483
+	COMADMIN_E_CAT_WRONGAPPBITNESS                                            Handle        = 0x80110484
+	COMADMIN_E_CAT_PAUSE_RESUME_NOT_SUPPORTED                                 Handle        = 0x80110485
+	COMADMIN_E_CAT_SERVERFAULT                                                Handle        = 0x80110486
+	COMQC_E_APPLICATION_NOT_QUEUED                                            Handle        = 0x80110600
+	COMQC_E_NO_QUEUEABLE_INTERFACES                                           Handle        = 0x80110601
+	COMQC_E_QUEUING_SERVICE_NOT_AVAILABLE                                     Handle        = 0x80110602
+	COMQC_E_NO_IPERSISTSTREAM                                                 Handle        = 0x80110603
+	COMQC_E_BAD_MESSAGE                                                       Handle        = 0x80110604
+	COMQC_E_UNAUTHENTICATED                                                   Handle        = 0x80110605
+	COMQC_E_UNTRUSTED_ENQUEUER                                                Handle        = 0x80110606
+	MSDTC_E_DUPLICATE_RESOURCE                                                Handle        = 0x80110701
+	COMADMIN_E_OBJECT_PARENT_MISSING                                          Handle        = 0x80110808
+	COMADMIN_E_OBJECT_DOES_NOT_EXIST                                          Handle        = 0x80110809
+	COMADMIN_E_APP_NOT_RUNNING                                                Handle        = 0x8011080A
+	COMADMIN_E_INVALID_PARTITION                                              Handle        = 0x8011080B
+	COMADMIN_E_SVCAPP_NOT_POOLABLE_OR_RECYCLABLE                              Handle        = 0x8011080D
+	COMADMIN_E_USER_IN_SET                                                    Handle        = 0x8011080E
+	COMADMIN_E_CANTRECYCLELIBRARYAPPS                                         Handle        = 0x8011080F
+	COMADMIN_E_CANTRECYCLESERVICEAPPS                                         Handle        = 0x80110811
+	COMADMIN_E_PROCESSALREADYRECYCLED                                         Handle        = 0x80110812
+	COMADMIN_E_PAUSEDPROCESSMAYNOTBERECYCLED                                  Handle        = 0x80110813
+	COMADMIN_E_CANTMAKEINPROCSERVICE                                          Handle        = 0x80110814
+	COMADMIN_E_PROGIDINUSEBYCLSID                                             Handle        = 0x80110815
+	COMADMIN_E_DEFAULT_PARTITION_NOT_IN_SET                                   Handle        = 0x80110816
+	COMADMIN_E_RECYCLEDPROCESSMAYNOTBEPAUSED                                  Handle        = 0x80110817
+	COMADMIN_E_PARTITION_ACCESSDENIED                                         Handle        = 0x80110818
+	COMADMIN_E_PARTITION_MSI_ONLY                                             Handle        = 0x80110819
+	COMADMIN_E_LEGACYCOMPS_NOT_ALLOWED_IN_1_0_FORMAT                          Handle        = 0x8011081A
+	COMADMIN_E_LEGACYCOMPS_NOT_ALLOWED_IN_NONBASE_PARTITIONS                  Handle        = 0x8011081B
+	COMADMIN_E_COMP_MOVE_SOURCE                                               Handle        = 0x8011081C
+	COMADMIN_E_COMP_MOVE_DEST                                                 Handle        = 0x8011081D
+	COMADMIN_E_COMP_MOVE_PRIVATE                                              Handle        = 0x8011081E
+	COMADMIN_E_BASEPARTITION_REQUIRED_IN_SET                                  Handle        = 0x8011081F
+	COMADMIN_E_CANNOT_ALIAS_EVENTCLASS                                        Handle        = 0x80110820
+	COMADMIN_E_PRIVATE_ACCESSDENIED                                           Handle        = 0x80110821
+	COMADMIN_E_SAFERINVALID                                                   Handle        = 0x80110822
+	COMADMIN_E_REGISTRY_ACCESSDENIED                                          Handle        = 0x80110823
+	COMADMIN_E_PARTITIONS_DISABLED                                            Handle        = 0x80110824
+	WER_S_REPORT_DEBUG                                                        Handle        = 0x001B0000
+	WER_S_REPORT_UPLOADED                                                     Handle        = 0x001B0001
+	WER_S_REPORT_QUEUED                                                       Handle        = 0x001B0002
+	WER_S_DISABLED                                                            Handle        = 0x001B0003
+	WER_S_SUSPENDED_UPLOAD                                                    Handle        = 0x001B0004
+	WER_S_DISABLED_QUEUE                                                      Handle        = 0x001B0005
+	WER_S_DISABLED_ARCHIVE                                                    Handle        = 0x001B0006
+	WER_S_REPORT_ASYNC                                                        Handle        = 0x001B0007
+	WER_S_IGNORE_ASSERT_INSTANCE                                              Handle        = 0x001B0008
+	WER_S_IGNORE_ALL_ASSERTS                                                  Handle        = 0x001B0009
+	WER_S_ASSERT_CONTINUE                                                     Handle        = 0x001B000A
+	WER_S_THROTTLED                                                           Handle        = 0x001B000B
+	WER_S_REPORT_UPLOADED_CAB                                                 Handle        = 0x001B000C
+	WER_E_CRASH_FAILURE                                                       Handle        = 0x801B8000
+	WER_E_CANCELED                                                            Handle        = 0x801B8001
+	WER_E_NETWORK_FAILURE                                                     Handle        = 0x801B8002
+	WER_E_NOT_INITIALIZED                                                     Handle        = 0x801B8003
+	WER_E_ALREADY_REPORTING                                                   Handle        = 0x801B8004
+	WER_E_DUMP_THROTTLED                                                      Handle        = 0x801B8005
+	WER_E_INSUFFICIENT_CONSENT                                                Handle        = 0x801B8006
+	WER_E_TOO_HEAVY                                                           Handle        = 0x801B8007
+	ERROR_FLT_IO_COMPLETE                                                     Handle        = 0x001F0001
+	ERROR_FLT_NO_HANDLER_DEFINED                                              Handle        = 0x801F0001
+	ERROR_FLT_CONTEXT_ALREADY_DEFINED                                         Handle        = 0x801F0002
+	ERROR_FLT_INVALID_ASYNCHRONOUS_REQUEST                                    Handle        = 0x801F0003
+	ERROR_FLT_DISALLOW_FAST_IO                                                Handle        = 0x801F0004
+	ERROR_FLT_INVALID_NAME_REQUEST                                            Handle        = 0x801F0005
+	ERROR_FLT_NOT_SAFE_TO_POST_OPERATION                                      Handle        = 0x801F0006
+	ERROR_FLT_NOT_INITIALIZED                                                 Handle        = 0x801F0007
+	ERROR_FLT_FILTER_NOT_READY                                                Handle        = 0x801F0008
+	ERROR_FLT_POST_OPERATION_CLEANUP                                          Handle        = 0x801F0009
+	ERROR_FLT_INTERNAL_ERROR                                                  Handle        = 0x801F000A
+	ERROR_FLT_DELETING_OBJECT                                                 Handle        = 0x801F000B
+	ERROR_FLT_MUST_BE_NONPAGED_POOL                                           Handle        = 0x801F000C
+	ERROR_FLT_DUPLICATE_ENTRY                                                 Handle        = 0x801F000D
+	ERROR_FLT_CBDQ_DISABLED                                                   Handle        = 0x801F000E
+	ERROR_FLT_DO_NOT_ATTACH                                                   Handle        = 0x801F000F
+	ERROR_FLT_DO_NOT_DETACH                                                   Handle        = 0x801F0010
+	ERROR_FLT_INSTANCE_ALTITUDE_COLLISION                                     Handle        = 0x801F0011
+	ERROR_FLT_INSTANCE_NAME_COLLISION                                         Handle        = 0x801F0012
+	ERROR_FLT_FILTER_NOT_FOUND                                                Handle        = 0x801F0013
+	ERROR_FLT_VOLUME_NOT_FOUND                                                Handle        = 0x801F0014
+	ERROR_FLT_INSTANCE_NOT_FOUND                                              Handle        = 0x801F0015
+	ERROR_FLT_CONTEXT_ALLOCATION_NOT_FOUND                                    Handle        = 0x801F0016
+	ERROR_FLT_INVALID_CONTEXT_REGISTRATION                                    Handle        = 0x801F0017
+	ERROR_FLT_NAME_CACHE_MISS                                                 Handle        = 0x801F0018
+	ERROR_FLT_NO_DEVICE_OBJECT                                                Handle        = 0x801F0019
+	ERROR_FLT_VOLUME_ALREADY_MOUNTED                                          Handle        = 0x801F001A
+	ERROR_FLT_ALREADY_ENLISTED                                                Handle        = 0x801F001B
+	ERROR_FLT_CONTEXT_ALREADY_LINKED                                          Handle        = 0x801F001C
+	ERROR_FLT_NO_WAITER_FOR_REPLY                                             Handle        = 0x801F0020
+	ERROR_FLT_REGISTRATION_BUSY                                               Handle        = 0x801F0023
+	ERROR_HUNG_DISPLAY_DRIVER_THREAD                                          Handle        = 0x80260001
+	DWM_E_COMPOSITIONDISABLED                                                 Handle        = 0x80263001
+	DWM_E_REMOTING_NOT_SUPPORTED                                              Handle        = 0x80263002
+	DWM_E_NO_REDIRECTION_SURFACE_AVAILABLE                                    Handle        = 0x80263003
+	DWM_E_NOT_QUEUING_PRESENTS                                                Handle        = 0x80263004
+	DWM_E_ADAPTER_NOT_FOUND                                                   Handle        = 0x80263005
+	DWM_S_GDI_REDIRECTION_SURFACE                                             Handle        = 0x00263005
+	DWM_E_TEXTURE_TOO_LARGE                                                   Handle        = 0x80263007
+	DWM_S_GDI_REDIRECTION_SURFACE_BLT_VIA_GDI                                 Handle        = 0x00263008
+	ERROR_MONITOR_NO_DESCRIPTOR                                               Handle        = 0x00261001
+	ERROR_MONITOR_UNKNOWN_DESCRIPTOR_FORMAT                                   Handle        = 0x00261002
+	ERROR_MONITOR_INVALID_DESCRIPTOR_CHECKSUM                                 Handle        = 0xC0261003
+	ERROR_MONITOR_INVALID_STANDARD_TIMING_BLOCK                               Handle        = 0xC0261004
+	ERROR_MONITOR_WMI_DATABLOCK_REGISTRATION_FAILED                           Handle        = 0xC0261005
+	ERROR_MONITOR_INVALID_SERIAL_NUMBER_MONDSC_BLOCK                          Handle        = 0xC0261006
+	ERROR_MONITOR_INVALID_USER_FRIENDLY_MONDSC_BLOCK                          Handle        = 0xC0261007
+	ERROR_MONITOR_NO_MORE_DESCRIPTOR_DATA                                     Handle        = 0xC0261008
+	ERROR_MONITOR_INVALID_DETAILED_TIMING_BLOCK                               Handle        = 0xC0261009
+	ERROR_MONITOR_INVALID_MANUFACTURE_DATE                                    Handle        = 0xC026100A
+	ERROR_GRAPHICS_NOT_EXCLUSIVE_MODE_OWNER                                   Handle        = 0xC0262000
+	ERROR_GRAPHICS_INSUFFICIENT_DMA_BUFFER                                    Handle        = 0xC0262001
+	ERROR_GRAPHICS_INVALID_DISPLAY_ADAPTER                                    Handle        = 0xC0262002
+	ERROR_GRAPHICS_ADAPTER_WAS_RESET                                          Handle        = 0xC0262003
+	ERROR_GRAPHICS_INVALID_DRIVER_MODEL                                       Handle        = 0xC0262004
+	ERROR_GRAPHICS_PRESENT_MODE_CHANGED                                       Handle        = 0xC0262005
+	ERROR_GRAPHICS_PRESENT_OCCLUDED                                           Handle        = 0xC0262006
+	ERROR_GRAPHICS_PRESENT_DENIED                                             Handle        = 0xC0262007
+	ERROR_GRAPHICS_CANNOTCOLORCONVERT                                         Handle        = 0xC0262008
+	ERROR_GRAPHICS_DRIVER_MISMATCH                                            Handle        = 0xC0262009
+	ERROR_GRAPHICS_PARTIAL_DATA_POPULATED                                     Handle        = 0x4026200A
+	ERROR_GRAPHICS_PRESENT_REDIRECTION_DISABLED                               Handle        = 0xC026200B
+	ERROR_GRAPHICS_PRESENT_UNOCCLUDED                                         Handle        = 0xC026200C
+	ERROR_GRAPHICS_WINDOWDC_NOT_AVAILABLE                                     Handle        = 0xC026200D
+	ERROR_GRAPHICS_WINDOWLESS_PRESENT_DISABLED                                Handle        = 0xC026200E
+	ERROR_GRAPHICS_PRESENT_INVALID_WINDOW                                     Handle        = 0xC026200F
+	ERROR_GRAPHICS_PRESENT_BUFFER_NOT_BOUND                                   Handle        = 0xC0262010
+	ERROR_GRAPHICS_VAIL_STATE_CHANGED                                         Handle        = 0xC0262011
+	ERROR_GRAPHICS_INDIRECT_DISPLAY_ABANDON_SWAPCHAIN                         Handle        = 0xC0262012
+	ERROR_GRAPHICS_INDIRECT_DISPLAY_DEVICE_STOPPED                            Handle        = 0xC0262013
+	ERROR_GRAPHICS_NO_VIDEO_MEMORY                                            Handle        = 0xC0262100
+	ERROR_GRAPHICS_CANT_LOCK_MEMORY                                           Handle        = 0xC0262101
+	ERROR_GRAPHICS_ALLOCATION_BUSY                                            Handle        = 0xC0262102
+	ERROR_GRAPHICS_TOO_MANY_REFERENCES                                        Handle        = 0xC0262103
+	ERROR_GRAPHICS_TRY_AGAIN_LATER                                            Handle        = 0xC0262104
+	ERROR_GRAPHICS_TRY_AGAIN_NOW                                              Handle        = 0xC0262105
+	ERROR_GRAPHICS_ALLOCATION_INVALID                                         Handle        = 0xC0262106
+	ERROR_GRAPHICS_UNSWIZZLING_APERTURE_UNAVAILABLE                           Handle        = 0xC0262107
+	ERROR_GRAPHICS_UNSWIZZLING_APERTURE_UNSUPPORTED                           Handle        = 0xC0262108
+	ERROR_GRAPHICS_CANT_EVICT_PINNED_ALLOCATION                               Handle        = 0xC0262109
+	ERROR_GRAPHICS_INVALID_ALLOCATION_USAGE                                   Handle        = 0xC0262110
+	ERROR_GRAPHICS_CANT_RENDER_LOCKED_ALLOCATION                              Handle        = 0xC0262111
+	ERROR_GRAPHICS_ALLOCATION_CLOSED                                          Handle        = 0xC0262112
+	ERROR_GRAPHICS_INVALID_ALLOCATION_INSTANCE                                Handle        = 0xC0262113
+	ERROR_GRAPHICS_INVALID_ALLOCATION_HANDLE                                  Handle        = 0xC0262114
+	ERROR_GRAPHICS_WRONG_ALLOCATION_DEVICE                                    Handle        = 0xC0262115
+	ERROR_GRAPHICS_ALLOCATION_CONTENT_LOST                                    Handle        = 0xC0262116
+	ERROR_GRAPHICS_GPU_EXCEPTION_ON_DEVICE                                    Handle        = 0xC0262200
+	ERROR_GRAPHICS_SKIP_ALLOCATION_PREPARATION                                Handle        = 0x40262201
+	ERROR_GRAPHICS_INVALID_VIDPN_TOPOLOGY                                     Handle        = 0xC0262300
+	ERROR_GRAPHICS_VIDPN_TOPOLOGY_NOT_SUPPORTED                               Handle        = 0xC0262301
+	ERROR_GRAPHICS_VIDPN_TOPOLOGY_CURRENTLY_NOT_SUPPORTED                     Handle        = 0xC0262302
+	ERROR_GRAPHICS_INVALID_VIDPN                                              Handle        = 0xC0262303
+	ERROR_GRAPHICS_INVALID_VIDEO_PRESENT_SOURCE                               Handle        = 0xC0262304
+	ERROR_GRAPHICS_INVALID_VIDEO_PRESENT_TARGET                               Handle        = 0xC0262305
+	ERROR_GRAPHICS_VIDPN_MODALITY_NOT_SUPPORTED                               Handle        = 0xC0262306
+	ERROR_GRAPHICS_MODE_NOT_PINNED                                            Handle        = 0x00262307
+	ERROR_GRAPHICS_INVALID_VIDPN_SOURCEMODESET                                Handle        = 0xC0262308
+	ERROR_GRAPHICS_INVALID_VIDPN_TARGETMODESET                                Handle        = 0xC0262309
+	ERROR_GRAPHICS_INVALID_FREQUENCY                                          Handle        = 0xC026230A
+	ERROR_GRAPHICS_INVALID_ACTIVE_REGION                                      Handle        = 0xC026230B
+	ERROR_GRAPHICS_INVALID_TOTAL_REGION                                       Handle        = 0xC026230C
+	ERROR_GRAPHICS_INVALID_VIDEO_PRESENT_SOURCE_MODE                          Handle        = 0xC0262310
+	ERROR_GRAPHICS_INVALID_VIDEO_PRESENT_TARGET_MODE                          Handle        = 0xC0262311
+	ERROR_GRAPHICS_PINNED_MODE_MUST_REMAIN_IN_SET                             Handle        = 0xC0262312
+	ERROR_GRAPHICS_PATH_ALREADY_IN_TOPOLOGY                                   Handle        = 0xC0262313
+	ERROR_GRAPHICS_MODE_ALREADY_IN_MODESET                                    Handle        = 0xC0262314
+	ERROR_GRAPHICS_INVALID_VIDEOPRESENTSOURCESET                              Handle        = 0xC0262315
+	ERROR_GRAPHICS_INVALID_VIDEOPRESENTTARGETSET                              Handle        = 0xC0262316
+	ERROR_GRAPHICS_SOURCE_ALREADY_IN_SET                                      Handle        = 0xC0262317
+	ERROR_GRAPHICS_TARGET_ALREADY_IN_SET                                      Handle        = 0xC0262318
+	ERROR_GRAPHICS_INVALID_VIDPN_PRESENT_PATH                                 Handle        = 0xC0262319
+	ERROR_GRAPHICS_NO_RECOMMENDED_VIDPN_TOPOLOGY                              Handle        = 0xC026231A
+	ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGESET                          Handle        = 0xC026231B
+	ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGE                             Handle        = 0xC026231C
+	ERROR_GRAPHICS_FREQUENCYRANGE_NOT_IN_SET                                  Handle        = 0xC026231D
+	ERROR_GRAPHICS_NO_PREFERRED_MODE                                          Handle        = 0x0026231E
+	ERROR_GRAPHICS_FREQUENCYRANGE_ALREADY_IN_SET                              Handle        = 0xC026231F
+	ERROR_GRAPHICS_STALE_MODESET                                              Handle        = 0xC0262320
+	ERROR_GRAPHICS_INVALID_MONITOR_SOURCEMODESET                              Handle        = 0xC0262321
+	ERROR_GRAPHICS_INVALID_MONITOR_SOURCE_MODE                                Handle        = 0xC0262322
+	ERROR_GRAPHICS_NO_RECOMMENDED_FUNCTIONAL_VIDPN                            Handle        = 0xC0262323
+	ERROR_GRAPHICS_MODE_ID_MUST_BE_UNIQUE                                     Handle        = 0xC0262324
+	ERROR_GRAPHICS_EMPTY_ADAPTER_MONITOR_MODE_SUPPORT_INTERSECTION            Handle        = 0xC0262325
+	ERROR_GRAPHICS_VIDEO_PRESENT_TARGETS_LESS_THAN_SOURCES                    Handle        = 0xC0262326
+	ERROR_GRAPHICS_PATH_NOT_IN_TOPOLOGY                                       Handle        = 0xC0262327
+	ERROR_GRAPHICS_ADAPTER_MUST_HAVE_AT_LEAST_ONE_SOURCE                      Handle        = 0xC0262328
+	ERROR_GRAPHICS_ADAPTER_MUST_HAVE_AT_LEAST_ONE_TARGET                      Handle        = 0xC0262329
+	ERROR_GRAPHICS_INVALID_MONITORDESCRIPTORSET                               Handle        = 0xC026232A
+	ERROR_GRAPHICS_INVALID_MONITORDESCRIPTOR                                  Handle        = 0xC026232B
+	ERROR_GRAPHICS_MONITORDESCRIPTOR_NOT_IN_SET                               Handle        = 0xC026232C
+	ERROR_GRAPHICS_MONITORDESCRIPTOR_ALREADY_IN_SET                           Handle        = 0xC026232D
+	ERROR_GRAPHICS_MONITORDESCRIPTOR_ID_MUST_BE_UNIQUE                        Handle        = 0xC026232E
+	ERROR_GRAPHICS_INVALID_VIDPN_TARGET_SUBSET_TYPE                           Handle        = 0xC026232F
+	ERROR_GRAPHICS_RESOURCES_NOT_RELATED                                      Handle        = 0xC0262330
+	ERROR_GRAPHICS_SOURCE_ID_MUST_BE_UNIQUE                                   Handle        = 0xC0262331
+	ERROR_GRAPHICS_TARGET_ID_MUST_BE_UNIQUE                                   Handle        = 0xC0262332
+	ERROR_GRAPHICS_NO_AVAILABLE_VIDPN_TARGET                                  Handle        = 0xC0262333
+	ERROR_GRAPHICS_MONITOR_COULD_NOT_BE_ASSOCIATED_WITH_ADAPTER               Handle        = 0xC0262334
+	ERROR_GRAPHICS_NO_VIDPNMGR                                                Handle        = 0xC0262335
+	ERROR_GRAPHICS_NO_ACTIVE_VIDPN                                            Handle        = 0xC0262336
+	ERROR_GRAPHICS_STALE_VIDPN_TOPOLOGY                                       Handle        = 0xC0262337
+	ERROR_GRAPHICS_MONITOR_NOT_CONNECTED                                      Handle        = 0xC0262338
+	ERROR_GRAPHICS_SOURCE_NOT_IN_TOPOLOGY                                     Handle        = 0xC0262339
+	ERROR_GRAPHICS_INVALID_PRIMARYSURFACE_SIZE                                Handle        = 0xC026233A
+	ERROR_GRAPHICS_INVALID_VISIBLEREGION_SIZE                                 Handle        = 0xC026233B
+	ERROR_GRAPHICS_INVALID_STRIDE                                             Handle        = 0xC026233C
+	ERROR_GRAPHICS_INVALID_PIXELFORMAT                                        Handle        = 0xC026233D
+	ERROR_GRAPHICS_INVALID_COLORBASIS                                         Handle        = 0xC026233E
+	ERROR_GRAPHICS_INVALID_PIXELVALUEACCESSMODE                               Handle        = 0xC026233F
+	ERROR_GRAPHICS_TARGET_NOT_IN_TOPOLOGY                                     Handle        = 0xC0262340
+	ERROR_GRAPHICS_NO_DISPLAY_MODE_MANAGEMENT_SUPPORT                         Handle        = 0xC0262341
+	ERROR_GRAPHICS_VIDPN_SOURCE_IN_USE                                        Handle        = 0xC0262342
+	ERROR_GRAPHICS_CANT_ACCESS_ACTIVE_VIDPN                                   Handle        = 0xC0262343
+	ERROR_GRAPHICS_INVALID_PATH_IMPORTANCE_ORDINAL                            Handle        = 0xC0262344
+	ERROR_GRAPHICS_INVALID_PATH_CONTENT_GEOMETRY_TRANSFORMATION               Handle        = 0xC0262345
+	ERROR_GRAPHICS_PATH_CONTENT_GEOMETRY_TRANSFORMATION_NOT_SUPPORTED         Handle        = 0xC0262346
+	ERROR_GRAPHICS_INVALID_GAMMA_RAMP                                         Handle        = 0xC0262347
+	ERROR_GRAPHICS_GAMMA_RAMP_NOT_SUPPORTED                                   Handle        = 0xC0262348
+	ERROR_GRAPHICS_MULTISAMPLING_NOT_SUPPORTED                                Handle        = 0xC0262349
+	ERROR_GRAPHICS_MODE_NOT_IN_MODESET                                        Handle        = 0xC026234A
+	ERROR_GRAPHICS_DATASET_IS_EMPTY                                           Handle        = 0x0026234B
+	ERROR_GRAPHICS_NO_MORE_ELEMENTS_IN_DATASET                                Handle        = 0x0026234C
+	ERROR_GRAPHICS_INVALID_VIDPN_TOPOLOGY_RECOMMENDATION_REASON               Handle        = 0xC026234D
+	ERROR_GRAPHICS_INVALID_PATH_CONTENT_TYPE                                  Handle        = 0xC026234E
+	ERROR_GRAPHICS_INVALID_COPYPROTECTION_TYPE                                Handle        = 0xC026234F
+	ERROR_GRAPHICS_UNASSIGNED_MODESET_ALREADY_EXISTS                          Handle        = 0xC0262350
+	ERROR_GRAPHICS_PATH_CONTENT_GEOMETRY_TRANSFORMATION_NOT_PINNED            Handle        = 0x00262351
+	ERROR_GRAPHICS_INVALID_SCANLINE_ORDERING                                  Handle        = 0xC0262352
+	ERROR_GRAPHICS_TOPOLOGY_CHANGES_NOT_ALLOWED                               Handle        = 0xC0262353
+	ERROR_GRAPHICS_NO_AVAILABLE_IMPORTANCE_ORDINALS                           Handle        = 0xC0262354
+	ERROR_GRAPHICS_INCOMPATIBLE_PRIVATE_FORMAT                                Handle        = 0xC0262355
+	ERROR_GRAPHICS_INVALID_MODE_PRUNING_ALGORITHM                             Handle        = 0xC0262356
+	ERROR_GRAPHICS_INVALID_MONITOR_CAPABILITY_ORIGIN                          Handle        = 0xC0262357
+	ERROR_GRAPHICS_INVALID_MONITOR_FREQUENCYRANGE_CONSTRAINT                  Handle        = 0xC0262358
+	ERROR_GRAPHICS_MAX_NUM_PATHS_REACHED                                      Handle        = 0xC0262359
+	ERROR_GRAPHICS_CANCEL_VIDPN_TOPOLOGY_AUGMENTATION                         Handle        = 0xC026235A
+	ERROR_GRAPHICS_INVALID_CLIENT_TYPE                                        Handle        = 0xC026235B
+	ERROR_GRAPHICS_CLIENTVIDPN_NOT_SET                                        Handle        = 0xC026235C
+	ERROR_GRAPHICS_SPECIFIED_CHILD_ALREADY_CONNECTED                          Handle        = 0xC0262400
+	ERROR_GRAPHICS_CHILD_DESCRIPTOR_NOT_SUPPORTED                             Handle        = 0xC0262401
+	ERROR_GRAPHICS_UNKNOWN_CHILD_STATUS                                       Handle        = 0x4026242F
+	ERROR_GRAPHICS_NOT_A_LINKED_ADAPTER                                       Handle        = 0xC0262430
+	ERROR_GRAPHICS_LEADLINK_NOT_ENUMERATED                                    Handle        = 0xC0262431
+	ERROR_GRAPHICS_CHAINLINKS_NOT_ENUMERATED                                  Handle        = 0xC0262432
+	ERROR_GRAPHICS_ADAPTER_CHAIN_NOT_READY                                    Handle        = 0xC0262433
+	ERROR_GRAPHICS_CHAINLINKS_NOT_STARTED                                     Handle        = 0xC0262434
+	ERROR_GRAPHICS_CHAINLINKS_NOT_POWERED_ON                                  Handle        = 0xC0262435
+	ERROR_GRAPHICS_INCONSISTENT_DEVICE_LINK_STATE                             Handle        = 0xC0262436
+	ERROR_GRAPHICS_LEADLINK_START_DEFERRED                                    Handle        = 0x40262437
+	ERROR_GRAPHICS_NOT_POST_DEVICE_DRIVER                                     Handle        = 0xC0262438
+	ERROR_GRAPHICS_POLLING_TOO_FREQUENTLY                                     Handle        = 0x40262439
+	ERROR_GRAPHICS_START_DEFERRED                                             Handle        = 0x4026243A
+	ERROR_GRAPHICS_ADAPTER_ACCESS_NOT_EXCLUDED                                Handle        = 0xC026243B
+	ERROR_GRAPHICS_DEPENDABLE_CHILD_STATUS                                    Handle        = 0x4026243C
+	ERROR_GRAPHICS_OPM_NOT_SUPPORTED                                          Handle        = 0xC0262500
+	ERROR_GRAPHICS_COPP_NOT_SUPPORTED                                         Handle        = 0xC0262501
+	ERROR_GRAPHICS_UAB_NOT_SUPPORTED                                          Handle        = 0xC0262502
+	ERROR_GRAPHICS_OPM_INVALID_ENCRYPTED_PARAMETERS                           Handle        = 0xC0262503
+	ERROR_GRAPHICS_OPM_NO_VIDEO_OUTPUTS_EXIST                                 Handle        = 0xC0262505
+	ERROR_GRAPHICS_OPM_INTERNAL_ERROR                                         Handle        = 0xC026250B
+	ERROR_GRAPHICS_OPM_INVALID_HANDLE                                         Handle        = 0xC026250C
+	ERROR_GRAPHICS_PVP_INVALID_CERTIFICATE_LENGTH                             Handle        = 0xC026250E
+	ERROR_GRAPHICS_OPM_SPANNING_MODE_ENABLED                                  Handle        = 0xC026250F
+	ERROR_GRAPHICS_OPM_THEATER_MODE_ENABLED                                   Handle        = 0xC0262510
+	ERROR_GRAPHICS_PVP_HFS_FAILED                                             Handle        = 0xC0262511
+	ERROR_GRAPHICS_OPM_INVALID_SRM                                            Handle        = 0xC0262512
+	ERROR_GRAPHICS_OPM_OUTPUT_DOES_NOT_SUPPORT_HDCP                           Handle        = 0xC0262513
+	ERROR_GRAPHICS_OPM_OUTPUT_DOES_NOT_SUPPORT_ACP                            Handle        = 0xC0262514
+	ERROR_GRAPHICS_OPM_OUTPUT_DOES_NOT_SUPPORT_CGMSA                          Handle        = 0xC0262515
+	ERROR_GRAPHICS_OPM_HDCP_SRM_NEVER_SET                                     Handle        = 0xC0262516
+	ERROR_GRAPHICS_OPM_RESOLUTION_TOO_HIGH                                    Handle        = 0xC0262517
+	ERROR_GRAPHICS_OPM_ALL_HDCP_HARDWARE_ALREADY_IN_USE                       Handle        = 0xC0262518
+	ERROR_GRAPHICS_OPM_VIDEO_OUTPUT_NO_LONGER_EXISTS                          Handle        = 0xC026251A
+	ERROR_GRAPHICS_OPM_SESSION_TYPE_CHANGE_IN_PROGRESS                        Handle        = 0xC026251B
+	ERROR_GRAPHICS_OPM_VIDEO_OUTPUT_DOES_NOT_HAVE_COPP_SEMANTICS              Handle        = 0xC026251C
+	ERROR_GRAPHICS_OPM_INVALID_INFORMATION_REQUEST                            Handle        = 0xC026251D
+	ERROR_GRAPHICS_OPM_DRIVER_INTERNAL_ERROR                                  Handle        = 0xC026251E
+	ERROR_GRAPHICS_OPM_VIDEO_OUTPUT_DOES_NOT_HAVE_OPM_SEMANTICS               Handle        = 0xC026251F
+	ERROR_GRAPHICS_OPM_SIGNALING_NOT_SUPPORTED                                Handle        = 0xC0262520
+	ERROR_GRAPHICS_OPM_INVALID_CONFIGURATION_REQUEST                          Handle        = 0xC0262521
+	ERROR_GRAPHICS_I2C_NOT_SUPPORTED                                          Handle        = 0xC0262580
+	ERROR_GRAPHICS_I2C_DEVICE_DOES_NOT_EXIST                                  Handle        = 0xC0262581
+	ERROR_GRAPHICS_I2C_ERROR_TRANSMITTING_DATA                                Handle        = 0xC0262582
+	ERROR_GRAPHICS_I2C_ERROR_RECEIVING_DATA                                   Handle        = 0xC0262583
+	ERROR_GRAPHICS_DDCCI_VCP_NOT_SUPPORTED                                    Handle        = 0xC0262584
+	ERROR_GRAPHICS_DDCCI_INVALID_DATA                                         Handle        = 0xC0262585
+	ERROR_GRAPHICS_DDCCI_MONITOR_RETURNED_INVALID_TIMING_STATUS_BYTE          Handle        = 0xC0262586
+	ERROR_GRAPHICS_MCA_INVALID_CAPABILITIES_STRING                            Handle        = 0xC0262587
+	ERROR_GRAPHICS_MCA_INTERNAL_ERROR                                         Handle        = 0xC0262588
+	ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_COMMAND                              Handle        = 0xC0262589
+	ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_LENGTH                               Handle        = 0xC026258A
+	ERROR_GRAPHICS_DDCCI_INVALID_MESSAGE_CHECKSUM                             Handle        = 0xC026258B
+	ERROR_GRAPHICS_INVALID_PHYSICAL_MONITOR_HANDLE                            Handle        = 0xC026258C
+	ERROR_GRAPHICS_MONITOR_NO_LONGER_EXISTS                                   Handle        = 0xC026258D
+	ERROR_GRAPHICS_DDCCI_CURRENT_CURRENT_VALUE_GREATER_THAN_MAXIMUM_VALUE     Handle        = 0xC02625D8
+	ERROR_GRAPHICS_MCA_INVALID_VCP_VERSION                                    Handle        = 0xC02625D9
+	ERROR_GRAPHICS_MCA_MONITOR_VIOLATES_MCCS_SPECIFICATION                    Handle        = 0xC02625DA
+	ERROR_GRAPHICS_MCA_MCCS_VERSION_MISMATCH                                  Handle        = 0xC02625DB
+	ERROR_GRAPHICS_MCA_UNSUPPORTED_MCCS_VERSION                               Handle        = 0xC02625DC
+	ERROR_GRAPHICS_MCA_INVALID_TECHNOLOGY_TYPE_RETURNED                       Handle        = 0xC02625DE
+	ERROR_GRAPHICS_MCA_UNSUPPORTED_COLOR_TEMPERATURE                          Handle        = 0xC02625DF
+	ERROR_GRAPHICS_ONLY_CONSOLE_SESSION_SUPPORTED                             Handle        = 0xC02625E0
+	ERROR_GRAPHICS_NO_DISPLAY_DEVICE_CORRESPONDS_TO_NAME                      Handle        = 0xC02625E1
+	ERROR_GRAPHICS_DISPLAY_DEVICE_NOT_ATTACHED_TO_DESKTOP                     Handle        = 0xC02625E2
+	ERROR_GRAPHICS_MIRRORING_DEVICES_NOT_SUPPORTED                            Handle        = 0xC02625E3
+	ERROR_GRAPHICS_INVALID_POINTER                                            Handle        = 0xC02625E4
+	ERROR_GRAPHICS_NO_MONITORS_CORRESPOND_TO_DISPLAY_DEVICE                   Handle        = 0xC02625E5
+	ERROR_GRAPHICS_PARAMETER_ARRAY_TOO_SMALL                                  Handle        = 0xC02625E6
+	ERROR_GRAPHICS_INTERNAL_ERROR                                             Handle        = 0xC02625E7
+	ERROR_GRAPHICS_SESSION_TYPE_CHANGE_IN_PROGRESS                            Handle        = 0xC02605E8
+	NAP_E_INVALID_PACKET                                                      Handle        = 0x80270001
+	NAP_E_MISSING_SOH                                                         Handle        = 0x80270002
+	NAP_E_CONFLICTING_ID                                                      Handle        = 0x80270003
+	NAP_E_NO_CACHED_SOH                                                       Handle        = 0x80270004
+	NAP_E_STILL_BOUND                                                         Handle        = 0x80270005
+	NAP_E_NOT_REGISTERED                                                      Handle        = 0x80270006
+	NAP_E_NOT_INITIALIZED                                                     Handle        = 0x80270007
+	NAP_E_MISMATCHED_ID                                                       Handle        = 0x80270008
+	NAP_E_NOT_PENDING                                                         Handle        = 0x80270009
+	NAP_E_ID_NOT_FOUND                                                        Handle        = 0x8027000A
+	NAP_E_MAXSIZE_TOO_SMALL                                                   Handle        = 0x8027000B
+	NAP_E_SERVICE_NOT_RUNNING                                                 Handle        = 0x8027000C
+	NAP_S_CERT_ALREADY_PRESENT                                                Handle        = 0x0027000D
+	NAP_E_ENTITY_DISABLED                                                     Handle        = 0x8027000E
+	NAP_E_NETSH_GROUPPOLICY_ERROR                                             Handle        = 0x8027000F
+	NAP_E_TOO_MANY_CALLS                                                      Handle        = 0x80270010
+	NAP_E_SHV_CONFIG_EXISTED                                                  Handle        = 0x80270011
+	NAP_E_SHV_CONFIG_NOT_FOUND                                                Handle        = 0x80270012
+	NAP_E_SHV_TIMEOUT                                                         Handle        = 0x80270013
+	TPM_E_ERROR_MASK                                                          Handle        = 0x80280000
+	TPM_E_AUTHFAIL                                                            Handle        = 0x80280001
+	TPM_E_BADINDEX                                                            Handle        = 0x80280002
+	TPM_E_BAD_PARAMETER                                                       Handle        = 0x80280003
+	TPM_E_AUDITFAILURE                                                        Handle        = 0x80280004
+	TPM_E_CLEAR_DISABLED                                                      Handle        = 0x80280005
+	TPM_E_DEACTIVATED                                                         Handle        = 0x80280006
+	TPM_E_DISABLED                                                            Handle        = 0x80280007
+	TPM_E_DISABLED_CMD                                                        Handle        = 0x80280008
+	TPM_E_FAIL                                                                Handle        = 0x80280009
+	TPM_E_BAD_ORDINAL                                                         Handle        = 0x8028000A
+	TPM_E_INSTALL_DISABLED                                                    Handle        = 0x8028000B
+	TPM_E_INVALID_KEYHANDLE                                                   Handle        = 0x8028000C
+	TPM_E_KEYNOTFOUND                                                         Handle        = 0x8028000D
+	TPM_E_INAPPROPRIATE_ENC                                                   Handle        = 0x8028000E
+	TPM_E_MIGRATEFAIL                                                         Handle        = 0x8028000F
+	TPM_E_INVALID_PCR_INFO                                                    Handle        = 0x80280010
+	TPM_E_NOSPACE                                                             Handle        = 0x80280011
+	TPM_E_NOSRK                                                               Handle        = 0x80280012
+	TPM_E_NOTSEALED_BLOB                                                      Handle        = 0x80280013
+	TPM_E_OWNER_SET                                                           Handle        = 0x80280014
+	TPM_E_RESOURCES                                                           Handle        = 0x80280015
+	TPM_E_SHORTRANDOM                                                         Handle        = 0x80280016
+	TPM_E_SIZE                                                                Handle        = 0x80280017
+	TPM_E_WRONGPCRVAL                                                         Handle        = 0x80280018
+	TPM_E_BAD_PARAM_SIZE                                                      Handle        = 0x80280019
+	TPM_E_SHA_THREAD                                                          Handle        = 0x8028001A
+	TPM_E_SHA_ERROR                                                           Handle        = 0x8028001B
+	TPM_E_FAILEDSELFTEST                                                      Handle        = 0x8028001C
+	TPM_E_AUTH2FAIL                                                           Handle        = 0x8028001D
+	TPM_E_BADTAG                                                              Handle        = 0x8028001E
+	TPM_E_IOERROR                                                             Handle        = 0x8028001F
+	TPM_E_ENCRYPT_ERROR                                                       Handle        = 0x80280020
+	TPM_E_DECRYPT_ERROR        
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/sys/windows/zerrors_windows.go","mode":420,"size":945502,"sha256":"fdf634bbd093494501a9aec0660aa53b434fdc2c2bb989e8d0925323e511358d","index":10,"count":20,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
                                                Handle        = 0x80280021
 	TPM_E_INVALID_AUTHHANDLE                                                  Handle        = 0x80280022
@@ -121918,3058 +122865,6 @@ func (i *ScryptIdentity) unwrap(block *Stanza) ([]byte, error) {
 		return nil, fmt.Errorf("%w: incorrect passphrase", ErrIncorrectIdentity)
 	}
 	return fileKey, nil
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/age/x25519.go","mode":420,"size":6376,"sha256":"796cdf9cc507e334beb550f2241b1b9cf1b514517f0885c962e414607ed2decb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6376}
-// Copyright 2019 The age Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package age
-
-import (
-	"crypto/rand"
-	"crypto/sha256"
-	"errors"
-	"fmt"
-	"io"
-	"strings"
-
-	"filippo.io/age/internal/bech32"
-	"filippo.io/age/internal/format"
-	"golang.org/x/crypto/chacha20poly1305"
-	"golang.org/x/crypto/curve25519"
-	"golang.org/x/crypto/hkdf"
-)
-
-const x25519Label = "age-encryption.org/v1/X25519"
-
-// X25519Recipient is the standard age pre-quantum public key. Messages
-// encrypted to this recipient can be decrypted with the corresponding
-// [X25519Identity]. For post-quantum resistance, use [HybridRecipient].
-//
-// This recipient is anonymous, in the sense that an attacker can't tell from
-// the message alone if it is encrypted to a certain recipient.
-type X25519Recipient struct {
-	theirPublicKey []byte
-}
-
-var _ Recipient = &X25519Recipient{}
-
-// newX25519RecipientFromPoint returns a new X25519Recipient from a raw Curve25519 point.
-func newX25519RecipientFromPoint(publicKey []byte) (*X25519Recipient, error) {
-	if len(publicKey) != curve25519.PointSize {
-		return nil, errors.New("invalid X25519 public key")
-	}
-	r := &X25519Recipient{
-		theirPublicKey: make([]byte, curve25519.PointSize),
-	}
-	copy(r.theirPublicKey, publicKey)
-	return r, nil
-}
-
-// ParseX25519Recipient returns a new X25519Recipient from a Bech32 public key
-// encoding with the "age1" prefix.
-func ParseX25519Recipient(s string) (*X25519Recipient, error) {
-	t, k, err := bech32.Decode(s)
-	if err != nil {
-		return nil, fmt.Errorf("malformed recipient %q: %v", s, err)
-	}
-	if t != "age" {
-		return nil, fmt.Errorf("malformed recipient %q: invalid type %q", s, t)
-	}
-	r, err := newX25519RecipientFromPoint(k)
-	if err != nil {
-		return nil, fmt.Errorf("malformed recipient %q: %v", s, err)
-	}
-	return r, nil
-}
-
-func (r *X25519Recipient) Wrap(fileKey []byte) ([]*Stanza, error) {
-	ephemeral := make([]byte, curve25519.ScalarSize)
-	if _, err := rand.Read(ephemeral); err != nil {
-		return nil, err
-	}
-	ourPublicKey, err := curve25519.X25519(ephemeral, curve25519.Basepoint)
-	if err != nil {
-		return nil, err
-	}
-
-	sharedSecret, err := curve25519.X25519(ephemeral, r.theirPublicKey)
-	if err != nil {
-		return nil, err
-	}
-
-	l := &Stanza{
-		Type: "X25519",
-		Args: []string{format.EncodeToString(ourPublicKey)},
-	}
-
-	salt := make([]byte, 0, len(ourPublicKey)+len(r.theirPublicKey))
-	salt = append(salt, ourPublicKey...)
-	salt = append(salt, r.theirPublicKey...)
-	h := hkdf.New(sha256.New, sharedSecret, salt, []byte(x25519Label))
-	wrappingKey := make([]byte, chacha20poly1305.KeySize)
-	if _, err := io.ReadFull(h, wrappingKey); err != nil {
-		return nil, err
-	}
-
-	wrappedKey, err := aeadEncrypt(wrappingKey, fileKey)
-	if err != nil {
-		return nil, err
-	}
-	l.Body = wrappedKey
-
-	return []*Stanza{l}, nil
-}
-
-// String returns the Bech32 public key encoding of r.
-func (r *X25519Recipient) String() string {
-	s, _ := bech32.Encode("age", r.theirPublicKey)
-	return s
-}
-
-// X25519Identity is the standard pre-quantum age private key, which can decrypt
-// messages encrypted to the corresponding [X25519Recipient]. For post-quantum
-// resistance, use [HybridIdentity].
-type X25519Identity struct {
-	secretKey, ourPublicKey []byte
-}
-
-var _ Identity = &X25519Identity{}
-
-// newX25519IdentityFromScalar returns a new X25519Identity from a raw Curve25519 scalar.
-func newX25519IdentityFromScalar(secretKey []byte) (*X25519Identity, error) {
-	if len(secretKey) != curve25519.ScalarSize {
-		return nil, errors.New("invalid X25519 secret key")
-	}
-	i := &X25519Identity{
-		secretKey: make([]byte, curve25519.ScalarSize),
-	}
-	copy(i.secretKey, secretKey)
-	i.ourPublicKey, _ = curve25519.X25519(i.secretKey, curve25519.Basepoint)
-	return i, nil
-}
-
-// GenerateX25519Identity randomly generates a new X25519Identity.
-func GenerateX25519Identity() (*X25519Identity, error) {
-	secretKey := make([]byte, curve25519.ScalarSize)
-	if _, err := rand.Read(secretKey); err != nil {
-		return nil, fmt.Errorf("internal error: %v", err)
-	}
-	return newX25519IdentityFromScalar(secretKey)
-}
-
-// ParseX25519Identity returns a new X25519Identity from a Bech32 private key
-// encoding with the "AGE-SECRET-KEY-1" prefix.
-func ParseX25519Identity(s string) (*X25519Identity, error) {
-	t, k, err := bech32.Decode(s)
-	if err != nil {
-		return nil, fmt.Errorf("malformed secret key: %v", err)
-	}
-	if t != "AGE-SECRET-KEY-" {
-		return nil, fmt.Errorf("malformed secret key: unknown type %q", t)
-	}
-	r, err := newX25519IdentityFromScalar(k)
-	if err != nil {
-		return nil, fmt.Errorf("malformed secret key: %v", err)
-	}
-	return r, nil
-}
-
-func (i *X25519Identity) Unwrap(stanzas []*Stanza) ([]byte, error) {
-	return multiUnwrap(i.unwrap, stanzas)
-}
-
-func (i *X25519Identity) unwrap(block *Stanza) ([]byte, error) {
-	if block.Type != "X25519" {
-		return nil, ErrIncorrectIdentity
-	}
-	if len(block.Args) != 1 {
-		return nil, errors.New("invalid X25519 recipient block")
-	}
-	publicKey, err := format.DecodeString(block.Args[0])
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse X25519 recipient: %v", err)
-	}
-	if len(publicKey) != curve25519.PointSize {
-		return nil, errors.New("invalid X25519 recipient block")
-	}
-
-	sharedSecret, err := curve25519.X25519(i.secretKey, publicKey)
-	if err != nil {
-		return nil, fmt.Errorf("invalid X25519 recipient: %v", err)
-	}
-
-	salt := make([]byte, 0, len(publicKey)+len(i.ourPublicKey))
-	salt = append(salt, publicKey...)
-	salt = append(salt, i.ourPublicKey...)
-	h := hkdf.New(sha256.New, sharedSecret, salt, []byte(x25519Label))
-	wrappingKey := make([]byte, chacha20poly1305.KeySize)
-	if _, err := io.ReadFull(h, wrappingKey); err != nil {
-		return nil, err
-	}
-
-	fileKey, err := aeadDecrypt(wrappingKey, fileKeySize, block.Body)
-	if err == errIncorrectCiphertextSize {
-		return nil, errors.New("invalid X25519 recipient block: incorrect file key size")
-	} else if err != nil {
-		return nil, ErrIncorrectIdentity
-	}
-	return fileKey, nil
-}
-
-// Recipient returns the public X25519Recipient value corresponding to i.
-func (i *X25519Identity) Recipient() *X25519Recipient {
-	r := &X25519Recipient{}
-	r.theirPublicKey = i.ourPublicKey
-	return r
-}
-
-// String returns the Bech32 private key encoding of i.
-func (i *X25519Identity) String() string {
-	s, _ := bech32.Encode("AGE-SECRET-KEY-", i.secretKey)
-	return strings.ToUpper(s)
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/LICENSE","mode":420,"size":1453,"sha256":"911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1453}
-Copyright 2009 The Go Authors.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google LLC nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/aead.go","mode":420,"size":2794,"sha256":"3585308259375830a86f051e27123675ca865c53f596c5ecfc4ebfb90528ce99","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2794}
-// Copyright 2025 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package hpke
-
-import (
-	"crypto/aes"
-	"crypto/cipher"
-	"errors"
-	"fmt"
-
-	"golang.org/x/crypto/chacha20poly1305"
-)
-
-// The AEAD is one of the three components of an HPKE ciphersuite, implementing
-// symmetric encryption.
-type AEAD interface {
-	ID() uint16
-	keySize() int
-	nonceSize() int
-	aead(key []byte) (cipher.AEAD, error)
-}
-
-// NewAEAD returns the AEAD implementation for the given AEAD ID.
-//
-// Applications are encouraged to use specific implementations like [AES128GCM]
-// or [ChaCha20Poly1305] instead, unless runtime agility is required.
-func NewAEAD(id uint16) (AEAD, error) {
-	switch id {
-	case 0x0001: // AES-128-GCM
-		return AES128GCM(), nil
-	case 0x0002: // AES-256-GCM
-		return AES256GCM(), nil
-	case 0x0003: // ChaCha20Poly1305
-		return ChaCha20Poly1305(), nil
-	case 0xFFFF: // Export-only
-		return ExportOnly(), nil
-	default:
-		return nil, fmt.Errorf("unsupported AEAD %04x", id)
-	}
-}
-
-// AES128GCM returns an AES-128-GCM AEAD implementation.
-func AES128GCM() AEAD { return aes128GCM }
-
-// AES256GCM returns an AES-256-GCM AEAD implementation.
-func AES256GCM() AEAD { return aes256GCM }
-
-// ChaCha20Poly1305 returns a ChaCha20Poly1305 AEAD implementation.
-func ChaCha20Poly1305() AEAD { return chacha20poly1305AEAD }
-
-// ExportOnly returns a placeholder AEAD implementation that cannot encrypt or
-// decrypt, but only export secrets with [Sender.Export] or [Recipient.Export].
-//
-// When this is used, [Sender.Seal] and [Recipient.Open] return errors.
-func ExportOnly() AEAD { return exportOnlyAEAD{} }
-
-type aead struct {
-	nK  int
-	nN  int
-	new func([]byte) (cipher.AEAD, error)
-	id  uint16
-}
-
-var aes128GCM = &aead{
-	nK:  128 / 8,
-	nN:  96 / 8,
-	new: newAESGCM,
-	id:  0x0001,
-}
-
-var aes256GCM = &aead{
-	nK:  256 / 8,
-	nN:  96 / 8,
-	new: newAESGCM,
-	id:  0x0002,
-}
-
-var chacha20poly1305AEAD = &aead{
-	nK:  chacha20poly1305.KeySize,
-	nN:  chacha20poly1305.NonceSize,
-	new: chacha20poly1305.New,
-	id:  0x0003,
-}
-
-func newAESGCM(key []byte) (cipher.AEAD, error) {
-	b, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	return cipher.NewGCM(b)
-}
-
-func (a *aead) ID() uint16 {
-	return a.id
-}
-
-func (a *aead) aead(key []byte) (cipher.AEAD, error) {
-	if len(key) != a.nK {
-		return nil, errors.New("invalid key size")
-	}
-	return a.new(key)
-}
-
-func (a *aead) keySize() int {
-	return a.nK
-}
-
-func (a *aead) nonceSize() int {
-	return a.nN
-}
-
-type exportOnlyAEAD struct{}
-
-func (exportOnlyAEAD) ID() uint16 {
-	return 0xFFFF
-}
-
-func (exportOnlyAEAD) aead(key []byte) (cipher.AEAD, error) {
-	return nil, nil
-}
-
-func (exportOnlyAEAD) keySize() int {
-	return 0
-}
-
-func (exportOnlyAEAD) nonceSize() int {
-	return 0
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/crypto/ecdh/interfaces.go","mode":420,"size":471,"sha256":"6c8f193a1f8b1687d923f2f4ac83b61afbd3aba0ad424ed52169899f8778d128","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":471}
-// Package ecdh defines an additional interface that will be added to the
-// crypto/ecdh package in Go 1.26+.
-package ecdh
-
-import "crypto/ecdh"
-
-// KeyExchanger is an interface for an opaque private key that can be used for
-// key exchange operations. For example, an ECDH key kept in a hardware module.
-//
-// It is implemented by [ecdh.PrivateKey].
-type KeyExchanger interface {
-	PublicKey() *ecdh.PublicKey
-	Curve() ecdh.Curve
-	ECDH(*ecdh.PublicKey) ([]byte, error)
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/crypto/ecdh/stubs.go","mode":420,"size":416,"sha256":"c33e405aa0d9bd038d1ab9cef91099bdd939ed29362005caec52731f0c1b142f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":416}
-package ecdh
-
-import "crypto/ecdh"
-
-// This file contains stubs to allow importing only this package instead of
-// crypto/ecdh, to minimize the diff.
-
-type Curve = ecdh.Curve
-type PrivateKey = ecdh.PrivateKey
-type PublicKey = ecdh.PublicKey
-
-func X25519() Curve { return ecdh.X25519() }
-func P256() Curve   { return ecdh.P256() }
-func P384() Curve   { return ecdh.P384() }
-func P521() Curve   { return ecdh.P521() }
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/crypto/interfaces.go","mode":420,"size":2190,"sha256":"e7e68c58e3bbd5b3daa30551bcc9e67e162c66e0588110c88d14bad2b26bfd74","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2190}
-// Package crypto defines additional interfaces that will be added to the
-// crypto package in Go 1.26+.
-package crypto
-
-import (
-	"crypto/ecdh"
-	"crypto/mlkem"
-)
-
-// KeyExchanger is an interface for an opaque private key that can be used for
-// key exchange operations. For example, an ECDH key kept in a hardware module.
-//
-// It is implemented by [ecdh.PrivateKey].
-type KeyExchanger interface {
-	PublicKey() *ecdh.PublicKey
-	Curve() ecdh.Curve
-	ECDH(*ecdh.PublicKey) ([]byte, error)
-}
-
-// Encapsulator is an interface for a public KEM key that can be used for
-// encapsulation operations.
-//
-// It is implemented, for example, by [crypto/mlkem.EncapsulationKey768].
-type Encapsulator interface {
-	Bytes() []byte
-	Encapsulate() (sharedKey, ciphertext []byte)
-}
-
-// Decapsulator is an interface for an opaque private KEM key that can be used for
-// decapsulation operations. For example, an ML-KEM key kept in a hardware module.
-//
-// It will be implemented by [crypto/mlkem.DecapsulationKey768] in Go 1.26+.
-// In the meantime, use [DecapsulatorFromDecapsulationKey768] and
-// [DecapsulatorFromDecapsulationKey1024].
-type Decapsulator interface {
-	Encapsulator() Encapsulator
-	Decapsulate(ciphertext []byte) (sharedKey []byte, err error)
-}
-
-// DecapsulatorFromDecapsulationKey768 wraps an ML-KEM-768 decapsulation key
-// into a [Decapsulator], until Go 1.26+ where [crypto/mlkem.DecapsulationKey768]
-// implements it natively.
-func DecapsulatorFromDecapsulationKey768(dk *mlkem.DecapsulationKey768) Decapsulator {
-	return &mlkem768Decapsulator{dk}
-}
-
-type mlkem768Decapsulator struct {
-	*mlkem.DecapsulationKey768
-}
-
-func (d *mlkem768Decapsulator) Encapsulator() Encapsulator {
-	return d.EncapsulationKey()
-}
-
-// DecapsulatorFromDecapsulationKey1024 wraps an ML-KEM-1024 decapsulation key
-// into a [Decapsulator], until Go 1.26+ where [crypto/mlkem.DecapsulationKey1024]
-// implements it natively.
-func DecapsulatorFromDecapsulationKey1024(dk *mlkem.DecapsulationKey1024) Decapsulator {
-	return &mlkem1024Decapsulator{dk}
-}
-
-type mlkem1024Decapsulator struct {
-	*mlkem.DecapsulationKey1024
-}
-
-func (d *mlkem1024Decapsulator) Encapsulator() Encapsulator {
-	return d.EncapsulationKey()
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/hpke-pq.md","mode":420,"size":9478,"sha256":"01f0fdcee866349a3045a4ea45faab6be320aeb63c9963553e7e9e1f94a40822","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9478}
-# HPKE Hybrid KEMs
-
-[filippo.io/hpke-pq](https://filippo.io/hpke-pq)
-
-This document is a simplified and self-contained implementation reference for
-the MLKEM768-X25519, MLKEM768-P256, and MLKEM1024-P384 hybrid HPKE KEMs,
-specified in [draft-ietf-hpke-pq-03][], [draft-irtf-cfrg-hybrid-kems-07][],
-[draft-irtf-cfrg-concrete-hybrid-kems-02][], and [draft-ietf-hpke-hpke-02].
-
-It compensates for the need to cross-reference four documents, with different
-nomenclature (including functions and components with the same name but
-different behavior), alternative irrelevant definitions (the UG, UK, and CK
-frameworks), and multiple KEM abstraction layers.
-
-## Conventions used in this document
-
-`||` denotes concatenation. `[N:M]` denotes the byte slice from index N (inclusive)
-to index M (exclusive). Strings quoted with `""` are encoded as ASCII. Values in
-code blocks are hex encoded byte strings. `random(N)` denotes N bytes of CSPRNG
-output. All lengths are in bytes.
-
-ML-KEM.KeyGen_internal, ML-KEM.Encaps, and ML-KEM.Decaps are defined in
-[FIPS 203][]. `SHAKE256(s, L)` is an invocation of `SHAKE256(s, 8*L)` defined in
-[FIPS 202][]. SHA3-256 is defined in [FIPS 202][].
-
-## KEM definitions
-
-| Parameter         | MLKEM768-X25519    | MLKEM768-P256      | MLKEM1024-P384     |
-| ----------------- | ------------------ | ------------------ | ------------------ |
-| ML-KEM parameters | ML-KEM-768         | ML-KEM-768         | ML-KEM-1024        |
-| Group             | Curve25519         | P-256              | P-384              |
-| KEM identifier    | 0x647a             | 0x0050             | 0x0051             |
-| Nsecret           | 32                 | 32                 | 32                 |
-| Nenc              | 1120               | 1153               | 1665               |
-| Npk               | 1216               | 1249               | 1665               |
-| Nsk               | 32                 | 32                 | 32                 |
-| Label             | `"\.//^\"`         | `"MLKEM768-P256"`  | `"MLKEM1024-P384"` |
-| KEM.Nct           | 1088               | 1088               | 1568               |
-| KEM.Nek           | 1184               | 1184               | 1568               |    
-| KEM.Nseed         | 64                 | 64                 | 64                 |
-| Group.Nelem       | 32                 | 65                 | 97                 |
-| Group.Nseed       | 32                 | 128                | 48                 |
-| Group.Nscalar     | N/A                | 32                 | 48                 |
-
-The MLKEM768-X25519 Label is alternatively encoded as
-
-    5c2e2f2f5e5c
-
-## KEM functions
-
-```
-def GenerateKeyPair():
-    seed = random(32)
-
-    ek_PQ, ek_T, _, _ = expandKey(seed)
-    ek = ek_PQ || ek_T
-
-    return (seed, ek)
-
-def DeriveKeyPair(ikm):
-    # SHAKE256.LabeledDerive is part of the single-stage KDF described in
-    # draft-ietf-hpke-hpke-02 and defined in draft-ietf-hpke-pq-03, but is
-    # reproduced below for convenience.
-    seed = SHAKE256.LabeledDerive(ikm, "DeriveKeyPair", "", 32)
-
-    ek_PQ, ek_T, _, _ = expandKey(seed)
-    ek = ek_PQ || ek_T
-
-    return (seed, ek)
-
-def Encaps(ek):
-    ek_PQ = ek[0 : KEM.Nek]
-    ek_T = ek[KEM.Nek : KEM.Nek + Group.Nelem]
-
-    ss_PQ, ct_PQ = ML-KEM.Encaps(ek_PQ)
-
-    sk_E = Group.RandomScalar(random(Group.Nseed))
-    ct_T = Group.Exp(Group.G, sk_E)
-    ss_T = Group.ElementToSharedSecret(Group.Exp(ek_T, sk_E))
-
-    ss = SHA3-256(ss_PQ || ss_T || ct_T || ek_T || Label)
-    ct = ct_PQ || ct_T
-
-    return (ss, ct)
-
-def Decaps(seed, ct):
-    ct_PQ = ct[0 : KEM.Nct]
-    ct_T = ct[KEM.Nct : KEM.Nct + Group.Nelem]
-
-    ek_PQ, ek_T, dk_PQ, dk_T = expandKey(seed)
-
-    ss_PQ = ML-KEM.Decaps(dk_PQ, ct_PQ)
-    ss_T = Group.ElementToSharedSecret(Group.Exp(ct_T, dk_T))
-
-    ss = SHA3-256(ss_PQ || ss_T || ct_T || ek_T || Label)
-
-    return ss
-
-def expandKey(seed):
-    seed_full = SHAKE256(seed, KEM.Nseed + Group.Nseed)
-    seed_PQ = seed_full[0 : KEM.Nseed]
-    seed_T = seed_full[KEM.Nseed : KEM.Nseed + Group.Nseed]
-
-    # Note that even if expandKey returns the semi-expanded ML-KEM decapsulation
-    # key dk_PQ to use FIPS 203 definitions, that format should be avoided and
-    # instead seed_PQ should be expanded directly into the implementation's
-    # internal ML-KEM private representation.
-    (ek_PQ, dk_PQ) = ML-KEM.KeyGen_internal(seed_PQ)
-    dk_T = Group.RandomScalar(seed_T)
-    ek_T = Group.Exp(Group.G, dk_T)
-
-    return (ek_PQ, ek_T, dk_PQ, dk_T)
-```
-
-There is no distinction between a private/public key and its serialization:
-there is no abstract key format, only byte strings. In practice, implementations
-will probably want to load keys into pairs of internal representations, and
-serialize them back to their byte string format when needed.
-
-The IETF/IRTF documents lack a specified way to turn a private key into public
-key, although it can be inferred from the key generation process. We define such
-a process here as `PrivateKeyToPublicKey`.
-
-```
-def PrivateKeyToPublicKey(seed):
-    ek_PQ, ek_T, _, _ = expandKey(seed)
-    ek = ek_PQ || ek_T
-
-    return ek
-```
-
-## Group definitions
-
-### Curve25519
-
-Group.Exp is the X25519 function defined in [RFC 7748][].
-
-Group.G is the canonical generator, which encodes to
-
-    0900000000000000000000000000000000000000000000000000000000000000
-
-consistently with [RFC 7748, Section 4.1][] and [RFC 7748, Section 6.1][].
-
-Group.RandomScalar and Group.ElementToSharedSecret are the identity.
-
-### P-256 and P-384
-
-The NIST P-256 and P-384 elliptic curves are defined in [SP800-186][].
-
-`Group.Exp(p, x)` computes scalar multiplication between the input element p and
-the scalar x. The input element p and the output element have length Group.Nelem
-and are encoded in uncompressed representation using the
-Elliptic-Curve-Point-to-Octet-String and Octet-String-to-Elliptic-Curve-Point
-functions defined in [SEC 1, Version 2.0][]. The input scalar x has length
-Group.Nscalar and is encoded in big-endian representation using the I2OSP and
-OS2IP functions defined in [RFC 8017][].
-
-Group.G is the canonical generator, which encodes to
-
-    046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c29
-    64fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5
-
-for P-256, and to
-
-    04aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab
-    73617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f
-
-for P-384, consistently with [SP800-186][], Section 3.2.1.
-
-```
-def RandomScalar(seed):
-    start = 0
-    end = Nscalar
-    sk = seed[start : end]
-    while OS2IP(sk) == 0 || OS2IP(sk) >= OS2IP(Group.N):
-        start = end
-        end = end + Nscalar
-        if end > len(seed):
-            # This happens with cryptographically negligible probability.
-            # The chance of a single rejection is < 2^-32 for P-256 and
-            # < 2^-192 for P-384. The chance of reaching this is thus
-            # < 2^-128 for P-256 and < 2^-192 for P-384.
-            raise Exception("Rejection sampling failed")
-        sk = seed[start : end]
-    return sk
-```
-
-Group.N is the order of the curve's group, which encodes to
-
-    ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
-
-for P-256, and to
-
-    ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973
-
-for P-384, consistently with [SP800-186][], Section 3.2.1.
-
-Group.ElementToSharedSecret encodes the input element as an X coordinate using
-the Field-Element-to-Octet-String function in [SEC 1, Version 2.0][].
-
-> Note that since the scalar x is always derived uniformly at random, the chance
-> of it being zero are cryptographically negligible. Moreover,
-> Octet-String-to-Elliptic-Curve-Point never decodes the point at infinity from
-> a string of Group.Nelem bytes. Since NIST P curves have prime order, this
-> means that the output of Group.Exp and input to Group.ElementToSharedSecret is
-> also never the point at infinity.
-
-## SHAKE256.LabeledDerive
-
-SHAKE256.LabeledDerive is used by DeriveKeyPair, and is part of the single-stage
-KDF specified across [draft-ietf-hpke-hpke-02][] and [draft-ietf-hpke-pq-03][],
-but is reproduced below for convenience.
-
-```
-def SHAKE256.LabeledDerive(ikm, label, context, L):
-    suite_id = concat("KEM", I2OSP(kem_id, 2))
-    prefixed_label = I2OSP(len(label), 2) || label
-    labeled_ikm = ikm || "HPKE-v1" || suite_id || prefixed_label || I2OSP(L, 2) || context
-    return SHAKE256(labeled_ikm, L)
-```
-
-I2OSP is defined in [RFC 8017][], and `kem_id` is the KEM identifier.
-
-[draft-ietf-hpke-hpke-02]: https://datatracker.ietf.org/doc/html/draft-ietf-hpke-hpke-02
-[draft-ietf-hpke-pq-03]: https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-03
-[draft-irtf-cfrg-hybrid-kems-07]: https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-hybrid-kems-07
-[draft-irtf-cfrg-concrete-hybrid-kems-02]: https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-concrete-hybrid-kems-02
-[RFC 7748]: https://rfc-editor.org/rfc/rfc7748.html
-[RFC 7748, Section 4.1]: https://rfc-editor.org/rfc/rfc7748.html#section-4.1
-[RFC 7748, Section 6.1]: https://rfc-editor.org/rfc/rfc7748.html#section-6.1
-[RFC 8017]: https://datatracker.ietf.org/doc/html/rfc8017
-[FIPS 202]: https://doi.org/10.6028/NIST.FIPS.202
-[FIPS 203]: https://doi.org/10.6028/NIST.FIPS.203
-[SP800-186]: https://doi.org/10.6028/NIST.SP.800-186
-[SEC 1, Version 2.0]: https://www.secg.org/sec1-v2.pdf
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/hpke.go","mode":420,"size":8632,"sha256":"7d17356d0cc058ce7343bc98ead792cf7ae8444f9eb8d32ddfeea02aa770e7de","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8632}
-// Copyright 2024 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-// Package hpke implements Hybrid Public Key Encryption (HPKE) as defined in
-// [RFC 9180].
-//
-// [RFC 9180]: https://www.rfc-editor.org/rfc/rfc9180.html
-package hpke
-
-import (
-	"crypto/cipher"
-	"errors"
-
-	"filippo.io/hpke/internal/byteorder"
-)
-
-type context struct {
-	suiteID []byte
-
-	export func(string, uint16) ([]byte, error)
-
-	aead      cipher.AEAD
-	baseNonce []byte
-	// seqNum starts at zero and is incremented for each Seal/Open call.
-	// 64 bits are enough not to overflow for 500 years at 1ns per operation.
-	seqNum uint64
-}
-
-// Sender is a sending HPKE context. It is instantiated with a specific KEM
-// encapsulation key (i.e. the public key), and it is stateful, incrementing the
-// nonce counter for each [Sender.Seal] call.
-type Sender struct {
-	*context
-}
-
-// Recipient is a receiving HPKE context. It is instantiated with a specific KEM
-// decapsulation key (i.e. the secret key), and it is stateful, incrementing the
-// nonce counter for each successful [Recipient.Open] call.
-type Recipient struct {
-	*context
-}
-
-func newContext(sharedSecret []byte, kemID uint16, kdf KDF, aead AEAD, info []byte) (*context, error) {
-	sid := suiteID(kemID, kdf.ID(), aead.ID())
-
-	if kdf.oneStage() {
-		secrets := make([]byte, 0, 2+2+len(sharedSecret))
-		secrets = byteorder.BEAppendUint16(secrets, 0) // empty psk
-		secrets = byteorder.BEAppendUint16(secrets, uint16(len(sharedSecret)))
-		secrets = append(secrets, sharedSecret...)
-
-		ksContext := make([]byte, 0, 1+2+2+len(info))
-		ksContext = append(ksContext, 0)                   // mode 0
-		ksContext = byteorder.BEAppendUint16(ksContext, 0) // empty psk_id
-		ksContext = byteorder.BEAppendUint16(ksContext, uint16(len(info)))
-		ksContext = append(ksContext, info...)
-
-		secret, err := kdf.labeledDerive(sid, secrets, "secret", ksContext,
-			uint16(aead.keySize()+aead.nonceSize()+kdf.size()))
-		if err != nil {
-			return nil, err
-		}
-		key := secret[:aead.keySize()]
-		baseNonce := secret[aead.keySize() : aead.keySize()+aead.nonceSize()]
-		expSecret := secret[aead.keySize()+aead.nonceSize():]
-
-		a, err := aead.aead(key)
-		if err != nil {
-			return nil, err
-		}
-		export := func(exporterContext string, length uint16) ([]byte, error) {
-			return kdf.labeledDerive(sid, expSecret, "sec", []byte(exporterContext), length)
-		}
-
-		return &context{
-			aead:      a,
-			suiteID:   sid,
-			export:    export,
-			baseNonce: baseNonce,
-		}, nil
-	}
-
-	pskIDHash, err := kdf.labeledExtract(sid, nil, "psk_id_hash", nil)
-	if err != nil {
-		return nil, err
-	}
-	infoHash, err := kdf.labeledExtract(sid, nil, "info_hash", info)
-	if err != nil {
-		return nil, err
-	}
-	ksContext := append([]byte{0}, pskIDHash...)
-	ksContext = append(ksContext, infoHash...)
-
-	secret, err := kdf.labeledExtract(sid, sharedSecret, "secret", nil)
-	if err != nil {
-		return nil, err
-	}
-	key, err := kdf.labeledExpand(sid, secret, "key", ksContext, uint16(aead.keySize()))
-	if err != nil {
-		return nil, err
-	}
-	a, err := aead.aead(key)
-	if err != nil {
-		return nil, err
-	}
-	baseNonce, err := kdf.labeledExpand(sid, secret, "base_nonce", ksContext, uint16(aead.nonceSize()))
-	if err != nil {
-		return nil, err
-	}
-	expSecret, err := kdf.labeledExpand(sid, secret, "exp", ksContext, uint16(kdf.size()))
-	if err != nil {
-		return nil, err
-	}
-	export := func(exporterContext string, length uint16) ([]byte, error) {
-		return kdf.labeledExpand(sid, expSecret, "sec", []byte(exporterContext), length)
-	}
-
-	return &context{
-		aead:      a,
-		suiteID:   sid,
-		export:    export,
-		baseNonce: baseNonce,
-	}, nil
-}
-
-// NewSender returns a sending HPKE context for the provided KEM encapsulation
-// key (i.e. the public key), and using the ciphersuite defined by the
-// combination of KEM, KDF, and AEAD.
-//
-// The info parameter is additional public information that must match between
-// sender and recipient.
-//
-// The returned enc ciphertext can be used to instantiate a matching receiving
-// HPKE context with the corresponding KEM decapsulation key.
-func NewSender(pk PublicKey, kdf KDF, aead AEAD, info []byte) (enc []byte, s *Sender, err error) {
-	sharedSecret, encapsulatedKey, err := pk.encap()
-	if err != nil {
-		return nil, nil, err
-	}
-	context, err := newContext(sharedSecret, pk.KEM().ID(), kdf, aead, info)
-	if err != nil {
-		return nil, nil, err
-	}
-	return encapsulatedKey, &Sender{context}, nil
-}
-
-// NewRecipient returns a receiving HPKE context for the provided KEM
-// decapsulation key (i.e. the secret key), and using the ciphersuite defined by
-// the combination of KEM, KDF, and AEAD.
-//
-// The enc parameter must have been produced by a matching sending HPKE context
-// with the corresponding KEM encapsulation key. The info parameter is
-// additional public information that must match between sender and recipient.
-func NewRecipient(enc []byte, k PrivateKey, kdf KDF, aead AEAD, info []byte) (*Recipient, error) {
-	sharedSecret, err := k.decap(enc)
-	if err != nil {
-		return nil, err
-	}
-	context, err := newContext(sharedSecret, k.KEM().ID(), kdf, aead, info)
-	if err != nil {
-		return nil, err
-	}
-	return &Recipient{context}, nil
-}
-
-// Seal encrypts the provided plaintext, optionally binding to the additional
-// public data aad.
-//
-// Seal uses incrementing counters for each call, and Open on the receiving side
-// must be called in the same order as Seal.
-func (s *Sender) Seal(aad, plaintext []byte) ([]byte, error) {
-	if s.aead == nil {
-		return nil, errors.New("export-only instantiation")
-	}
-	ciphertext := s.aead.Seal(nil, s.nextNonce(), plaintext, aad)
-	s.seqNum++
-	return ciphertext, nil
-}
-
-// Seal instantiates a single-use HPKE sending HPKE context like [NewSender],
-// and then encrypts the provided plaintext like [Sender.Seal] (with no aad).
-// Seal returns the concatenation of the encapsulated key and the ciphertext.
-func Seal(pk PublicKey, kdf KDF, aead AEAD, info, plaintext []byte) ([]byte, error) {
-	enc, s, err := NewSender(pk, kdf, aead, info)
-	if err != nil {
-		return nil, err
-	}
-	ct, err := s.Seal(nil, plaintext)
-	if err != nil {
-		return nil, err
-	}
-	return append(enc, ct...), nil
-}
-
-// Export produces a secret value derived from the shared key between sender and
-// recipient. length must be at most 65,535.
-func (s *Sender) Export(exporterContext string, length int) ([]byte, error) {
-	if length < 0 || length > 0xFFFF {
-		return nil, errors.New("invalid length")
-	}
-	return s.export(exporterContext, uint16(length))
-}
-
-// Open decrypts the provided ciphertext, optionally binding to the additional
-// public data aad, or returns an error if decryption fails.
-//
-// Open uses incrementing counters for each successful call, and must be called
-// in the same order as Seal on the sending side.
-func (r *Recipient) Open(aad, ciphertext []byte) ([]byte, error) {
-	if r.aead == nil {
-		return nil, errors.New("export-only instantiation")
-	}
-	plaintext, err := r.aead.Open(nil, r.nextNonce(), ciphertext, aad)
-	if err != nil {
-		return nil, err
-	}
-	r.seqNum++
-	return plaintext, nil
-}
-
-// Open instantiates a single-use HPKE receiving HPKE context like [NewRecipient],
-// and then decrypts the provided ciphertext like [Recipient.Open] (with no aad).
-// ciphertext must be the concatenation of the encapsulated key and the actual ciphertext.
-func Open(k PrivateKey, kdf KDF, aead AEAD, info, ciphertext []byte) ([]byte, error) {
-	encSize := k.KEM().encSize()
-	if len(ciphertext) < encSize {
-		return nil, errors.New("ciphertext too short")
-	}
-	enc, ciphertext := ciphertext[:encSize], ciphertext[encSize:]
-	r, err := NewRecipient(enc, k, kdf, aead, info)
-	if err != nil {
-		return nil, err
-	}
-	return r.Open(nil, ciphertext)
-}
-
-// Export produces a secret value derived from the shared key between sender and
-// recipient. length must be at most 65,535.
-func (r *Recipient) Export(exporterContext string, length int) ([]byte, error) {
-	if length < 0 || length > 0xFFFF {
-		return nil, errors.New("invalid length")
-	}
-	return r.export(exporterContext, uint16(length))
-}
-
-func (ctx *context) nextNonce() []byte {
-	nonce := make([]byte, ctx.aead.NonceSize())
-	byteorder.BEPutUint64(nonce[len(nonce)-8:], ctx.seqNum)
-	for i := range ctx.baseNonce {
-		nonce[i] ^= ctx.baseNonce[i]
-	}
-	return nonce
-}
-
-func suiteID(kemID, kdfID, aeadID uint16) []byte {
-	suiteID := make([]byte, 0, 4+2+2+2)
-	suiteID = append(suiteID, []byte("HPKE")...)
-	suiteID = byteorder.BEAppendUint16(suiteID, kemID)
-	suiteID = byteorder.BEAppendUint16(suiteID, kdfID)
-	suiteID = byteorder.BEAppendUint16(suiteID, aeadID)
-	return suiteID
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/internal/byteorder/byteorder.go","mode":420,"size":3550,"sha256":"c31dade373ba9a6970fdec0943cdf95b2a8ae1f0e057fdd581e50165aca26fbb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3550}
-// Copyright 2024 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-// Package byteorder provides functions for decoding and encoding
-// little and big endian integer types from/to byte slices.
-package byteorder
-
-func LEUint16(b []byte) uint16 {
-	_ = b[1] // bounds check hint to compiler; see golang.org/issue/14808
-	return uint16(b[0]) | uint16(b[1])<<8
-}
-
-func LEPutUint16(b []byte, v uint16) {
-	_ = b[1] // early bounds check to guarantee safety of writes below
-	b[0] = byte(v)
-	b[1] = byte(v >> 8)
-}
-
-func LEAppendUint16(b []byte, v uint16) []byte {
-	return append(b,
-		byte(v),
-		byte(v>>8),
-	)
-}
-
-func LEUint32(b []byte) uint32 {
-	_ = b[3] // bounds check hint to compiler; see golang.org/issue/14808
-	return uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 | uint32(b[3])<<24
-}
-
-func LEPutUint32(b []byte, v uint32) {
-	_ = b[3] // early bounds check to guarantee safety of writes below
-	b[0] = byte(v)
-	b[1] = byte(v >> 8)
-	b[2] = byte(v >> 16)
-	b[3] = byte(v >> 24)
-}
-
-func LEAppendUint32(b []byte, v uint32) []byte {
-	return append(b,
-		byte(v),
-		byte(v>>8),
-		byte(v>>16),
-		byte(v>>24),
-	)
-}
-
-func LEUint64(b []byte) uint64 {
-	_ = b[7] // bounds check hint to compiler; see golang.org/issue/14808
-	return uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 |
-		uint64(b[4])<<32 | uint64(b[5])<<40 | uint64(b[6])<<48 | uint64(b[7])<<56
-}
-
-func LEPutUint64(b []byte, v uint64) {
-	_ = b[7] // early bounds check to guarantee safety of writes below
-	b[0] = byte(v)
-	b[1] = byte(v >> 8)
-	b[2] = byte(v >> 16)
-	b[3] = byte(v >> 24)
-	b[4] = byte(v >> 32)
-	b[5] = byte(v >> 40)
-	b[6] = byte(v >> 48)
-	b[7] = byte(v >> 56)
-}
-
-func LEAppendUint64(b []byte, v uint64) []byte {
-	return append(b,
-		byte(v),
-		byte(v>>8),
-		byte(v>>16),
-		byte(v>>24),
-		byte(v>>32),
-		byte(v>>40),
-		byte(v>>48),
-		byte(v>>56),
-	)
-}
-
-func BEUint16(b []byte) uint16 {
-	_ = b[1] // bounds check hint to compiler; see golang.org/issue/14808
-	return uint16(b[1]) | uint16(b[0])<<8
-}
-
-func BEPutUint16(b []byte, v uint16) {
-	_ = b[1] // early bounds check to guarantee safety of writes below
-	b[0] = byte(v >> 8)
-	b[1] = byte(v)
-}
-
-func BEAppendUint16(b []byte, v uint16) []byte {
-	return append(b,
-		byte(v>>8),
-		byte(v),
-	)
-}
-
-func BEUint32(b []byte) uint32 {
-	_ = b[3] // bounds check hint to compiler; see golang.org/issue/14808
-	return uint32(b[3]) | uint32(b[2])<<8 | uint32(b[1])<<16 | uint32(b[0])<<24
-}
-
-func BEPutUint32(b []byte, v uint32) {
-	_ = b[3] // early bounds check to guarantee safety of writes below
-	b[0] = byte(v >> 24)
-	b[1] = byte(v >> 16)
-	b[2] = byte(v >> 8)
-	b[3] = byte(v)
-}
-
-func BEAppendUint32(b []byte, v uint32) []byte {
-	return append(b,
-		byte(v>>24),
-		byte(v>>16),
-		byte(v>>8),
-		byte(v),
-	)
-}
-
-func BEUint64(b []byte) uint64 {
-	_ = b[7] // bounds check hint to compiler; see golang.org/issue/14808
-	return uint64(b[7]) | uint64(b[6])<<8 | uint64(b[5])<<16 | uint64(b[4])<<24 |
-		uint64(b[3])<<32 | uint64(b[2])<<40 | uint64(b[1])<<48 | uint64(b[0])<<56
-}
-
-func BEPutUint64(b []byte, v uint64) {
-	_ = b[7] // early bounds check to guarantee safety of writes below
-	b[0] = byte(v >> 56)
-	b[1] = byte(v >> 48)
-	b[2] = byte(v >> 40)
-	b[3] = byte(v >> 32)
-	b[4] = byte(v >> 24)
-	b[5] = byte(v >> 16)
-	b[6] = byte(v >> 8)
-	b[7] = byte(v)
-}
-
-func BEAppendUint64(b []byte, v uint64) []byte {
-	return append(b,
-		byte(v>>56),
-		byte(v>>48),
-		byte(v>>40),
-		byte(v>>32),
-		byte(v>>24),
-		byte(v>>16),
-		byte(v>>8),
-		byte(v),
-	)
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/kdf.go","mode":420,"size":4611,"sha256":"2ef7fa904ba282ae975eec62fb0ae9308147dd2cfba359be19e271944498d125","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4611}
-// Copyright 2025 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package hpke
-
-import (
-	"crypto/hkdf"
-	"crypto/sha256"
-	"crypto/sha3"
-	"crypto/sha512"
-	"errors"
-	"fmt"
-	"hash"
-
-	"filippo.io/hpke/internal/byteorder"
-)
-
-// The KDF is one of the three components of an HPKE ciphersuite, implementing
-// key derivation.
-type KDF interface {
-	ID() uint16
-	oneStage() bool
-	size() int // Nh
-	labeledDerive(suiteID, inputKey []byte, label string, context []byte, length uint16) ([]byte, error)
-	labeledExtract(suiteID, salt []byte, label string, inputKey []byte) ([]byte, error)
-	labeledExpand(suiteID, randomKey []byte, label string, info []byte, length uint16) ([]byte, error)
-}
-
-// NewKDF returns the KDF implementation for the given KDF ID.
-//
-// Applications are encouraged to use specific implementations like [HKDFSHA256]
-// instead, unless runtime agility is required.
-func NewKDF(id uint16) (KDF, error) {
-	switch id {
-	case 0x0001: // HKDF-SHA256
-		return HKDFSHA256(), nil
-	case 0x0002: // HKDF-SHA384
-		return HKDFSHA384(), nil
-	case 0x0003: // HKDF-SHA512
-		return HKDFSHA512(), nil
-	case 0x0010: // SHAKE128
-		return SHAKE128(), nil
-	case 0x0011: // SHAKE256
-		return SHAKE256(), nil
-	default:
-		return nil, fmt.Errorf("unsupported KDF %04x", id)
-	}
-}
-
-// HKDFSHA256 returns an HKDF-SHA256 KDF implementation.
-func HKDFSHA256() KDF { return hkdfSHA256 }
-
-// HKDFSHA384 returns an HKDF-SHA384 KDF implementation.
-func HKDFSHA384() KDF { return hkdfSHA384 }
-
-// HKDFSHA512 returns an HKDF-SHA512 KDF implementation.
-func HKDFSHA512() KDF { return hkdfSHA512 }
-
-type hkdfKDF struct {
-	hash func() hash.Hash
-	id   uint16
-	nH   int
-}
-
-var hkdfSHA256 = &hkdfKDF{hash: sha256.New, id: 0x0001, nH: sha256.Size}
-var hkdfSHA384 = &hkdfKDF{hash: sha512.New384, id: 0x0002, nH: sha512.Size384}
-var hkdfSHA512 = &hkdfKDF{hash: sha512.New, id: 0x0003, nH: sha512.Size}
-
-func (kdf *hkdfKDF) ID() uint16 {
-	return kdf.id
-}
-
-func (kdf *hkdfKDF) size() int {
-	return kdf.nH
-}
-
-func (kdf *hkdfKDF) oneStage() bool {
-	return false
-}
-
-func (kdf *hkdfKDF) labeledDerive(_, _ []byte, _ string, _ []byte, _ uint16) ([]byte, error) {
-	return nil, errors.New("hpke: internal error: labeledDerive called on two-stage KDF")
-}
-
-func (kdf *hkdfKDF) labeledExtract(suiteID []byte, salt []byte, label string, inputKey []byte) ([]byte, error) {
-	labeledIKM := make([]byte, 0, 7+len(suiteID)+len(label)+len(inputKey))
-	labeledIKM = append(labeledIKM, []byte("HPKE-v1")...)
-	labeledIKM = append(labeledIKM, suiteID...)
-	labeledIKM = append(labeledIKM, label...)
-	labeledIKM = append(labeledIKM, inputKey...)
-	return hkdf.Extract(kdf.hash, labeledIKM, salt)
-}
-
-func (kdf *hkdfKDF) labeledExpand(suiteID []byte, randomKey []byte, label string, info []byte, length uint16) ([]byte, error) {
-	labeledInfo := make([]byte, 0, 2+7+len(suiteID)+len(label)+len(info))
-	labeledInfo = byteorder.BEAppendUint16(labeledInfo, length)
-	labeledInfo = append(labeledInfo, []byte("HPKE-v1")...)
-	labeledInfo = append(labeledInfo, suiteID...)
-	labeledInfo = append(labeledInfo, label...)
-	labeledInfo = append(labeledInfo, info...)
-	return hkdf.Expand(kdf.hash, randomKey, string(labeledInfo), int(length))
-}
-
-// SHAKE128 returns a SHAKE128 KDF implementation.
-func SHAKE128() KDF {
-	return shake128KDF
-}
-
-// SHAKE256 returns a SHAKE256 KDF implementation.
-func SHAKE256() KDF {
-	return shake256KDF
-}
-
-type shakeKDF struct {
-	hash func() *sha3.SHAKE
-	id   uint16
-	nH   int
-}
-
-var shake128KDF = &shakeKDF{hash: sha3.NewSHAKE128, id: 0x0010, nH: 32}
-var shake256KDF = &shakeKDF{hash: sha3.NewSHAKE256, id: 0x0011, nH: 64}
-
-func (kdf *shakeKDF) ID() uint16 {
-	return kdf.id
-}
-
-func (kdf *shakeKDF) size() int {
-	return kdf.nH
-}
-
-func (kdf *shakeKDF) oneStage() bool {
-	return true
-}
-
-func (kdf *shakeKDF) labeledDerive(suiteID, inputKey []byte, label string, context []byte, length uint16) ([]byte, error) {
-	H := kdf.hash()
-	H.Write(inputKey)
-	H.Write([]byte("HPKE-v1"))
-	H.Write(suiteID)
-	H.Write([]byte{byte(len(label) >> 8), byte(len(label))})
-	H.Write([]byte(label))
-	H.Write([]byte{byte(length >> 8), byte(length)})
-	H.Write(context)
-	out := make([]byte, length)
-	H.Read(out)
-	return out, nil
-}
-
-func (kdf *shakeKDF) labeledExtract(_, _ []byte, _ string, _ []byte) ([]byte, error) {
-	return nil, errors.New("hpke: internal error: labeledExtract called on one-stage KDF")
-}
-
-func (kdf *shakeKDF) labeledExpand(_, _ []byte, _ string, _ []byte, _ uint16) ([]byte, error) {
-	return nil, errors.New("hpke: internal error: labeledExpand called on one-stage KDF")
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/kem.go","mode":420,"size":10603,"sha256":"d70c2662721ed90e1255b8bcf7f98bc3f38577bfecac1aecfc5d8585db09e3b4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10603}
-// Copyright 2025 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package hpke
-
-import (
-	"crypto/rand"
-	"errors"
-
-	"filippo.io/hpke/crypto/ecdh"
-	"filippo.io/hpke/internal/byteorder"
-)
-
-// A KEM is a Key Encapsulation Mechanism, one of the three components of an
-// HPKE ciphersuite.
-type KEM interface {
-	// ID returns the HPKE KEM identifier.
-	ID() uint16
-
-	// GenerateKey generates a new key pair.
-	GenerateKey() (PrivateKey, error)
-
-	// NewPublicKey deserializes a public key from bytes.
-	//
-	// It implements DeserializePublicKey, as defined in RFC 9180.
-	NewPublicKey([]byte) (PublicKey, error)
-
-	// NewPrivateKey deserializes a private key from bytes.
-	//
-	// It implements DeserializePrivateKey, as defined in RFC 9180.
-	NewPrivateKey([]byte) (PrivateKey, error)
-
-	// DeriveKeyPair derives a key pair from the given input keying material.
-	//
-	// It implements DeriveKeyPair, as defined in RFC 9180.
-	DeriveKeyPair(ikm []byte) (PrivateKey, error)
-
-	encSize() int
-}
-
-// NewKEM returns the KEM implementation for the given KEM ID.
-//
-// Applications are encouraged to use specific implementations like [DHKEM] or
-// [MLKEM768X25519] instead, unless runtime agility is required.
-func NewKEM(id uint16) (KEM, error) {
-	switch id {
-	case 0x0010: // DHKEM(P-256, HKDF-SHA256)
-		return DHKEM(ecdh.P256()), nil
-	case 0x0011: // DHKEM(P-384, HKDF-SHA384)
-		return DHKEM(ecdh.P384()), nil
-	case 0x0012: // DHKEM(P-521, HKDF-SHA512)
-		return DHKEM(ecdh.P521()), nil
-	case 0x0020: // DHKEM(X25519, HKDF-SHA256)
-		return DHKEM(ecdh.X25519()), nil
-	case 0x0041: // ML-KEM-768
-		return MLKEM768(), nil
-	case 0x0042: // ML-KEM-1024
-		return MLKEM1024(), nil
-	case 0x647a: // MLKEM768-X25519
-		return MLKEM768X25519(), nil
-	case 0x0050: // MLKEM768-P256
-		return MLKEM768P256(), nil
-	case 0x0051: // MLKEM1024-P384
-		return MLKEM1024P384(), nil
-	default:
-		return nil, errors.New("unsupported KEM")
-	}
-}
-
-// A PublicKey is an instantiation of a KEM (one of the three components of an
-// HPKE ciphersuite) with an encapsulation key (i.e. the public key).
-//
-// A PublicKey is usually obtained from a method of the corresponding [KEM] or
-// [PrivateKey], such as [KEM.NewPublicKey] or [PrivateKey.PublicKey].
-type PublicKey interface {
-	// KEM returns the instantiated KEM.
-	KEM() KEM
-
-	// Bytes returns the public key as the output of SerializePublicKey.
-	Bytes() []byte
-
-	encap() (sharedSecret, enc []byte, err error)
-}
-
-// A PrivateKey is an instantiation of a KEM (one of the three components of
-// an HPKE ciphersuite) with a decapsulation key (i.e. the secret key).
-//
-// A PrivateKey is usually obtained from a method of the corresponding [KEM],
-// such as [KEM.GenerateKey] or [KEM.NewPrivateKey].
-type PrivateKey interface {
-	// KEM returns the instantiated KEM.
-	KEM() KEM
-
-	// Bytes returns the private key as the output of SerializePrivateKey, as
-	// defined in RFC 9180.
-	//
-	// Note that for X25519 this might not match the input to NewPrivateKey.
-	// This is a requirement of RFC 9180, Section 7.1.2.
-	Bytes() ([]byte, error)
-
-	// PublicKey returns the corresponding PublicKey.
-	PublicKey() PublicKey
-
-	decap(enc []byte) (sharedSecret []byte, err error)
-}
-
-type dhKEM struct {
-	kdf     KDF
-	id      uint16
-	curve   ecdh.Curve
-	Nsecret uint16
-	Nsk     uint16
-	Nenc    int
-}
-
-func (kem *dhKEM) extractAndExpand(dhKey, kemContext []byte) ([]byte, error) {
-	suiteID := byteorder.BEAppendUint16([]byte("KEM"), kem.id)
-	eaePRK, err := kem.kdf.labeledExtract(suiteID, nil, "eae_prk", dhKey)
-	if err != nil {
-		return nil, err
-	}
-	return kem.kdf.labeledExpand(suiteID, eaePRK, "shared_secret", kemContext, kem.Nsecret)
-}
-
-func (kem *dhKEM) ID() uint16 {
-	return kem.id
-}
-
-func (kem *dhKEM) encSize() int {
-	return kem.Nenc
-}
-
-var dhKEMP256 = &dhKEM{HKDFSHA256(), 0x0010, ecdh.P256(), 32, 32, 65}
-var dhKEMP384 = &dhKEM{HKDFSHA384(), 0x0011, ecdh.P384(), 48, 48, 97}
-var dhKEMP521 = &dhKEM{HKDFSHA512(), 0x0012, ecdh.P521(), 64, 66, 133}
-var dhKEMX25519 = &dhKEM{HKDFSHA256(), 0x0020, ecdh.X25519(), 32, 32, 32}
-
-// DHKEM returns a KEM implementing one of
-//
-//   - DHKEM(P-256, HKDF-SHA256)
-//   - DHKEM(P-384, HKDF-SHA384)
-//   - DHKEM(P-521, HKDF-SHA512)
-//   - DHKEM(X25519, HKDF-SHA256)
-//
-// depending on curve.
-func DHKEM(curve ecdh.Curve) KEM {
-	switch curve {
-	case ecdh.P256():
-		return dhKEMP256
-	case ecdh.P384():
-		return dhKEMP384
-	case ecdh.P521():
-		return dhKEMP521
-	case ecdh.X25519():
-		return dhKEMX25519
-	default:
-		// The set of ecdh.Curve implementations is closed, because the
-		// interface has unexported methods. Therefore, this default case is
-		// only hit if a new curve is added that DHKEM doesn't support.
-		return unsupportedCurveKEM{}
-	}
-}
-
-type unsupportedCurveKEM struct{}
-
-func (unsupportedCurveKEM) ID() uint16 {
-	return 0
-}
-func (unsupportedCurveKEM) GenerateKey() (PrivateKey, error) {
-	return nil, errors.New("unsupported curve")
-}
-func (unsupportedCurveKEM) NewPublicKey([]byte) (PublicKey, error) {
-	return nil, errors.New("unsupported curve")
-}
-func (unsupportedCurveKEM) NewPrivateKey([]byte) (PrivateKey, error) {
-	return nil, errors.New("unsupported curve")
-}
-func (unsupportedCurveKEM) DeriveKeyPair([]byte) (PrivateKey, error) {
-	return nil, errors.New("unsupported curve")
-}
-func (unsupportedCurveKEM) encSize() int {
-	return 0
-}
-
-type dhKEMPublicKey struct {
-	kem *dhKEM
-	pub *ecdh.PublicKey
-}
-
-// NewDHKEMPublicKey returns a PublicKey implementing
-//
-//   - DHKEM(P-256, HKDF-SHA256)
-//   - DHKEM(P-384, HKDF-SHA384)
-//   - DHKEM(P-521, HKDF-SHA512)
-//   - DHKEM(X25519, HKDF-SHA256)
-//
-// depending on the underlying curve of pub ([ecdh.X25519], [ecdh.P256],
-// [ecdh.P384], or [ecdh.P521]).
-//
-// This function is meant for applications that already have an instantiated
-// crypto/ecdh public key. Otherwise, applications should use the
-// [KEM.NewPublicKey] method of [DHKEM].
-func NewDHKEMPublicKey(pub *ecdh.PublicKey) (PublicKey, error) {
-	kem, ok := DHKEM(pub.Curve()).(*dhKEM)
-	if !ok {
-		return nil, errors.New("unsupported curve")
-	}
-	return &dhKEMPublicKey{
-		kem: kem,
-		pub: pub,
-	}, nil
-}
-
-func (kem *dhKEM) NewPublicKey(data []byte) (PublicKey, error) {
-	pub, err := kem.curve.NewPublicKey(data)
-	if err != nil {
-		return nil, err
-	}
-	return NewDHKEMPublicKey(pub)
-}
-
-func (pk *dhKEMPublicKey) KEM() KEM {
-	return pk.kem
-}
-
-func (pk *dhKEMPublicKey) Bytes() []byte {
-	return pk.pub.Bytes()
-}
-
-// testingOnlyGenerateKey is only used during testing, to provide
-// a fixed test key to use when checking the RFC 9180 vectors.
-var testingOnlyGenerateKey func() *ecdh.PrivateKey
-
-func (pk *dhKEMPublicKey) encap() (sharedSecret []byte, encapPub []byte, err error) {
-	privEph, err := pk.pub.Curve().GenerateKey(rand.Reader)
-	if err != nil {
-		return nil, nil, err
-	}
-	if testingOnlyGenerateKey != nil {
-		privEph = testingOnlyGenerateKey()
-	}
-	dhVal, err := privEph.ECDH(pk.pub)
-	if err != nil {
-		return nil, nil, err
-	}
-	encPubEph := privEph.PublicKey().Bytes()
-
-	encPubRecip := pk.pub.Bytes()
-	kemContext := append(encPubEph, encPubRecip...)
-	sharedSecret, err = pk.kem.extractAndExpand(dhVal, kemContext)
-	if err != nil {
-		return nil, nil, err
-	}
-	return sharedSecret, encPubEph, nil
-}
-
-type dhKEMPrivateKey struct {
-	kem  *dhKEM
-	priv ecdh.KeyExchanger
-}
-
-// NewDHKEMPrivateKey returns a PrivateKey implementing
-//
-//   - DHKEM(P-256, HKDF-SHA256)
-//   - DHKEM(P-384, HKDF-SHA384)
-//   - DHKEM(P-521, HKDF-SHA512)
-//   - DHKEM(X25519, HKDF-SHA256)
-//
-// depending on the underlying curve of priv ([ecdh.X25519], [ecdh.P256],
-// [ecdh.P384], or [ecdh.P521]).
-//
-// This function is meant for applications that already have an instantiated
-// crypto/ecdh private key, or another implementation of a [ecdh.KeyExchanger]
-// (e.g. a hardware key). Otherwise, applications should use the
-// [KEM.NewPrivateKey] method of [DHKEM].
-func NewDHKEMPrivateKey(priv ecdh.KeyExchanger) (PrivateKey, error) {
-	kem, ok := DHKEM(priv.Curve()).(*dhKEM)
-	if !ok {
-		return nil, errors.New("unsupported curve")
-	}
-	return &dhKEMPrivateKey{
-		kem:  kem,
-		priv: priv,
-	}, nil
-}
-
-func (kem *dhKEM) GenerateKey() (PrivateKey, error) {
-	priv, err := kem.curve.GenerateKey(rand.Reader)
-	if err != nil {
-		return nil, err
-	}
-	return NewDHKEMPrivateKey(priv)
-}
-
-func (kem *dhKEM) NewPrivateKey(ikm []byte) (PrivateKey, error) {
-	priv, err := kem.curve.NewPrivateKey(ikm)
-	if err != nil {
-		return nil, err
-	}
-	return NewDHKEMPrivateKey(priv)
-}
-
-func (kem *dhKEM) DeriveKeyPair(ikm []byte) (PrivateKey, error) {
-	// DeriveKeyPair from RFC 9180 Section 7.1.3.
-	suiteID := byteorder.BEAppendUint16([]byte("KEM"), kem.id)
-	prk, err := kem.kdf.labeledExtract(suiteID, nil, "dkp_prk", ikm)
-	if err != nil {
-		return nil, err
-	}
-	if kem == dhKEMX25519 {
-		s, err := kem.kdf.labeledExpand(suiteID, prk, "sk", nil, kem.Nsk)
-		if err != nil {
-			return nil, err
-		}
-		return kem.NewPrivateKey(s)
-	}
-	var counter uint8
-	for counter < 4 {
-		s, err := kem.kdf.labeledExpand(suiteID, prk, "candidate", []byte{counter}, kem.Nsk)
-		if err != nil {
-			return nil, err
-		}
-		if kem == dhKEMP521 {
-			s[0] &= 0x01
-		}
-		r, err := kem.NewPrivateKey(s)
-		if err != nil {
-			counter++
-			continue
-		}
-		return r, nil
-	}
-	panic("chance of four rejections is < 2^-128")
-}
-
-func (k *dhKEMPrivateKey) KEM() KEM {
-	return k.kem
-}
-
-func (k *dhKEMPrivateKey) Bytes() ([]byte, error) {
-	// Bizarrely, RFC 9180, Section 7.1.2 says SerializePrivateKey MUST clamp
-	// the output, which I thought we all agreed to instead do as part of the DH
-	// function, letting private keys be random bytes.
-	//
-	// At the same time, it says DeserializePrivateKey MUST also clamp, implying
-	// that the input doesn't have to be clamped, so Bytes by spec doesn't
-	// necessarily match the NewPrivateKey input.
-	//
-	// I'm sure this will not lead to any unexpected behavior or interop issue.
-	priv, ok := k.priv.(*ecdh.PrivateKey)
-	if !ok {
-		return nil, errors.New("ecdh: private key does not support Bytes")
-	}
-	if k.kem == dhKEMX25519 {
-		b := priv.Bytes()
-		b[0] &= 248
-		b[31] &= 127
-		b[31] |= 64
-		return b, nil
-	}
-	return priv.Bytes(), nil
-}
-
-func (k *dhKEMPrivateKey) PublicKey() PublicKey {
-	return &dhKEMPublicKey{
-		kem: k.kem,
-		pub: k.priv.PublicKey(),
-	}
-}
-
-func (k *dhKEMPrivateKey) decap(encPubEph []byte) ([]byte, error) {
-	pubEph, err := k.priv.Curve().NewPublicKey(encPubEph)
-	if err != nil {
-		return nil, err
-	}
-	dhVal, err := k.priv.ECDH(pubEph)
-	if err != nil {
-		return nil, err
-	}
-	kemContext := append(encPubEph, k.priv.PublicKey().Bytes()...)
-	return k.kem.extractAndExpand(dhVal, kemContext)
-}
-
-@@END
-@@PORTABLE {"path":"vendor/filippo.io/hpke/pq.go","mode":420,"size":14400,"sha256":"4374d21225817aac3a91343c83efa1348051e79e20a231fef4f9519418256836","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14400}
-// Copyright 2025 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package hpke
-
-import (
-	"bytes"
-	"crypto/mlkem"
-	"crypto/rand"
-	"crypto/sha3"
-	"errors"
-
-	"filippo.io/hpke/crypto"
-	"filippo.io/hpke/crypto/ecdh"
-	"filippo.io/hpke/internal/byteorder"
-)
-
-var mlkem768X25519 = &hybridKEM{
-	id: 0x647a,
-	label: /**/ `\./` +
-		/*   */ `/^\`,
-	curve: ecdh.X25519(),
-
-	curveSeedSize:    32,
-	curvePointSize:   32,
-	pqEncapsKeySize:  mlkem.EncapsulationKeySize768,
-	pqCiphertextSize: mlkem.CiphertextSize768,
-
-	pqNewPublicKey: func(data []byte) (crypto.Encapsulator, error) {
-		return mlkem.NewEncapsulationKey768(data)
-	},
-	pqNewPrivateKey: func(data []byte) (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.NewDecapsulationKey768(data))
-	},
-}
-
-// MLKEM768X25519 returns a KEM implementing MLKEM768-X25519 (a.k.a. X-Wing)
-// from draft-ietf-hpke-pq.
-func MLKEM768X25519() KEM {
-	return mlkem768X25519
-}
-
-var mlkem768P256 = &hybridKEM{
-	id:    0x0050,
-	label: "MLKEM768-P256",
-	curve: ecdh.P256(),
-
-	curveSeedSize:    32,
-	curvePointSize:   65,
-	pqEncapsKeySize:  mlkem.EncapsulationKeySize768,
-	pqCiphertextSize: mlkem.CiphertextSize768,
-
-	pqNewPublicKey: func(data []byte) (crypto.Encapsulator, error) {
-		return mlkem.NewEncapsulationKey768(data)
-	},
-	pqNewPrivateKey: func(data []byte) (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.NewDecapsulationKey768(data))
-	},
-}
-
-// MLKEM768P256 returns a KEM implementing MLKEM768-P256 from draft-ietf-hpke-pq.
-func MLKEM768P256() KEM {
-	return mlkem768P256
-}
-
-var mlkem1024P384 = &hybridKEM{
-	id:    0x0051,
-	label: "MLKEM1024-P384",
-	curve: ecdh.P384(),
-
-	curveSeedSize:    48,
-	curvePointSize:   97,
-	pqEncapsKeySize:  mlkem.EncapsulationKeySize1024,
-	pqCiphertextSize: mlkem.CiphertextSize1024,
-
-	pqNewPublicKey: func(data []byte) (crypto.Encapsulator, error) {
-		return mlkem.NewEncapsulationKey1024(data)
-	},
-	pqNewPrivateKey: func(data []byte) (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.NewDecapsulationKey1024(data))
-	},
-}
-
-// MLKEM1024P384 returns a KEM implementing MLKEM1024-P384 from draft-ietf-hpke-pq.
-func MLKEM1024P384() KEM {
-	return mlkem1024P384
-}
-
-type hybridKEM struct {
-	id    uint16
-	label string
-	curve ecdh.Curve
-
-	curveSeedSize    int
-	curvePointSize   int
-	pqEncapsKeySize  int
-	pqCiphertextSize int
-
-	pqNewPublicKey  func(data []byte) (crypto.Encapsulator, error)
-	pqNewPrivateKey func(data []byte) (crypto.Decapsulator, error)
-}
-
-func (kem *hybridKEM) ID() uint16 {
-	return kem.id
-}
-
-func (kem *hybridKEM) encSize() int {
-	return kem.pqCiphertextSize + kem.curvePointSize
-}
-
-func (kem *hybridKEM) sharedSecret(ssPQ, ssT, ctT, ekT []byte) []byte {
-	h := sha3.New256()
-	h.Write(ssPQ)
-	h.Write(ssT)
-	h.Write(ctT)
-	h.Write(ekT)
-	h.Write([]byte(kem.label))
-	return h.Sum(nil)
-}
-
-type hybridPublicKey struct {
-	kem *hybridKEM
-	t   *ecdh.PublicKey
-	pq  crypto.Encapsulator
-}
-
-// NewHybridPublicKey returns a PublicKey implementing one of
-//
-//   - MLKEM768-X25519 (a.k.a. X-Wing)
-//   - MLKEM768-P256
-//   - MLKEM1024-P384
-//
-// from draft-ietf-hpke-pq, depending on the underlying curve of t
-// ([ecdh.X25519], [ecdh.P256], or [ecdh.P384]) and the type of pq (either
-// *[mlkem.EncapsulationKey768] or *[mlkem.EncapsulationKey1024]).
-//
-// This function is meant for applications that already have instantiated
-// crypto/ecdh and crypto/mlkem public keys. Otherwise, applications should use
-// the [KEM.NewPublicKey] method of e.g. [MLKEM768X25519].
-func NewHybridPublicKey(pq crypto.Encapsulator, t *ecdh.PublicKey) (PublicKey, error) {
-	switch t.Curve() {
-	case ecdh.X25519():
-		if _, ok := pq.(*mlkem.EncapsulationKey768); !ok {
-			return nil, errors.New("invalid PQ KEM for X25519 hybrid")
-		}
-		return &hybridPublicKey{mlkem768X25519, t, pq}, nil
-	case ecdh.P256():
-		if _, ok := pq.(*mlkem.EncapsulationKey768); !ok {
-			return nil, errors.New("invalid PQ KEM for P-256 hybrid")
-		}
-		return &hybridPublicKey{mlkem768P256, t, pq}, nil
-	case ecdh.P384():
-		if _, ok := pq.(*mlkem.EncapsulationKey1024); !ok {
-			return nil, errors.New("invalid PQ KEM for P-384 hybrid")
-		}
-		return &hybridPublicKey{mlkem1024P384, t, pq}, nil
-	default:
-		return nil, errors.New("unsupported curve")
-	}
-}
-
-func (kem *hybridKEM) NewPublicKey(data []byte) (PublicKey, error) {
-	if len(data) != kem.pqEncapsKeySize+kem.curvePointSize {
-		return nil, errors.New("invalid public key size")
-	}
-	pq, err := kem.pqNewPublicKey(data[:kem.pqEncapsKeySize])
-	if err != nil {
-		return nil, err
-	}
-	k, err := kem.curve.NewPublicKey(data[kem.pqEncapsKeySize:])
-	if err != nil {
-		return nil, err
-	}
-	return NewHybridPublicKey(pq, k)
-}
-
-func (pk *hybridPublicKey) KEM() KEM {
-	return pk.kem
-}
-
-func (pk *hybridPublicKey) Bytes() []byte {
-	return append(pk.pq.Bytes(), pk.t.Bytes()...)
-}
-
-var testingOnlyEncapsulate func() (ss, ct []byte)
-
-func (pk *hybridPublicKey) encap() (sharedSecret []byte, encapPub []byte, err error) {
-	skE, err := pk.t.Curve().GenerateKey(rand.Reader)
-	if err != nil {
-		return nil, nil, err
-	}
-	if testingOnlyGenerateKey != nil {
-		skE = testingOnlyGenerateKey()
-	}
-	ssT, err := skE.ECDH(pk.t)
-	if err != nil {
-		return nil, nil, err
-	}
-	ctT := skE.PublicKey().Bytes()
-
-	ssPQ, ctPQ := pk.pq.Encapsulate()
-	if testingOnlyEncapsulate != nil {
-		ssPQ, ctPQ = testingOnlyEncapsulate()
-	}
-
-	ss := pk.kem.sharedSecret(ssPQ, ssT, ctT, pk.t.Bytes())
-	ct := append(ctPQ, ctT...)
-	return ss, ct, nil
-}
-
-type hybridPrivateKey struct {
-	kem  *hybridKEM
-	seed []byte // can be nil
-	t    ecdh.KeyExchanger
-	pq   crypto.Decapsulator
-}
-
-// NewHybridPrivateKey returns a PrivateKey implementing
-//
-//   - MLKEM768-X25519 (a.k.a. X-Wing)
-//   - MLKEM768-P256
-//   - MLKEM1024-P384
-//
-// from draft-ietf-hpke-pq, depending on the underlying curve of t
-// ([ecdh.X25519], [ecdh.P256], or [ecdh.P384]) and the type of pq.Encapsulator()
-// (either *[mlkem.EncapsulationKey768] or *[mlkem.EncapsulationKey1024]).
-//
-// This function is meant for applications that already have instantiated
-// crypto/ecdh and crypto/mlkem private keys, or another implementation of a
-// [ecdh.KeyExchanger] and [crypto.Decapsulator] (e.g. a hardware key).
-// Otherwise, applications should use the [KEM.NewPrivateKey] method of e.g.
-// [MLKEM768X25519].
-func NewHybridPrivateKey(pq crypto.Decapsulator, t ecdh.KeyExchanger) (PrivateKey, error) {
-	return newHybridPrivateKey(pq, t, nil)
-}
-
-func (kem *hybridKEM) GenerateKey() (PrivateKey, error) {
-	seed := make([]byte, 32)
-	rand.Read(seed)
-	return kem.NewPrivateKey(seed)
-}
-
-func (kem *hybridKEM) NewPrivateKey(priv []byte) (PrivateKey, error) {
-	if len(priv) != 32 {
-		return nil, errors.New("hpke: invalid hybrid KEM secret length")
-	}
-
-	s := sha3.NewSHAKE256()
-	s.Write(priv)
-
-	seedPQ := make([]byte, mlkem.SeedSize)
-	s.Read(seedPQ)
-	pq, err := kem.pqNewPrivateKey(seedPQ)
-	if err != nil {
-		return nil, err
-	}
-
-	seedT := make([]byte, kem.curveSeedSize)
-	for {
-		s.Read(seedT)
-		k, err := kem.curve.NewPrivateKey(seedT)
-		if err != nil {
-			continue
-		}
-		return newHybridPrivateKey(pq, k, priv)
-	}
-}
-
-func newHybridPrivateKey(pq crypto.Decapsulator, t ecdh.KeyExchanger, seed []byte) (PrivateKey, error) {
-	switch t.Curve() {
-	case ecdh.X25519():
-		if _, ok := pq.Encapsulator().(*mlkem.EncapsulationKey768); !ok {
-			return nil, errors.New("invalid PQ KEM for X25519 hybrid")
-		}
-		return &hybridPrivateKey{mlkem768X25519, bytes.Clone(seed), t, pq}, nil
-	case ecdh.P256():
-		if _, ok := pq.Encapsulator().(*mlkem.EncapsulationKey768); !ok {
-			return nil, errors.New("invalid PQ KEM for P-256 hybrid")
-		}
-		return &hybridPrivateKey{mlkem768P256, bytes.Clone(seed), t, pq}, nil
-	case ecdh.P384():
-		if _, ok := pq.Encapsulator().(*mlkem.EncapsulationKey1024); !ok {
-			return nil, errors.New("invalid PQ KEM for P-384 hybrid")
-		}
-		return &hybridPrivateKey{mlkem1024P384, bytes.Clone(seed), t, pq}, nil
-	default:
-		return nil, errors.New("unsupported curve")
-	}
-}
-
-func (kem *hybridKEM) DeriveKeyPair(ikm []byte) (PrivateKey, error) {
-	suiteID := byteorder.BEAppendUint16([]byte("KEM"), kem.id)
-	dk, err := SHAKE256().labeledDerive(suiteID, ikm, "DeriveKeyPair", nil, 32)
-	if err != nil {
-		return nil, err
-	}
-	return kem.NewPrivateKey(dk)
-}
-
-func (k *hybridPrivateKey) KEM() KEM {
-	return k.kem
-}
-
-func (k *hybridPrivateKey) Bytes() ([]byte, error) {
-	if k.seed == nil {
-		return nil, errors.New("private key seed not available")
-	}
-	return k.seed, nil
-}
-
-func (k *hybridPrivateKey) PublicKey() PublicKey {
-	return &hybridPublicKey{
-		kem: k.kem,
-		t:   k.t.PublicKey(),
-		pq:  k.pq.Encapsulator(),
-	}
-}
-
-func (k *hybridPrivateKey) decap(enc []byte) ([]byte, error) {
-	if len(enc) != k.kem.pqCiphertextSize+k.kem.curvePointSize {
-		return nil, errors.New("invalid encapsulated key size")
-	}
-	ctPQ, ctT := enc[:k.kem.pqCiphertextSize], enc[k.kem.pqCiphertextSize:]
-	ssPQ, err := k.pq.Decapsulate(ctPQ)
-	if err != nil {
-		return nil, err
-	}
-	pub, err := k.t.Curve().NewPublicKey(ctT)
-	if err != nil {
-		return nil, err
-	}
-	ssT, err := k.t.ECDH(pub)
-	if err != nil {
-		return nil, err
-	}
-	ss := k.kem.sharedSecret(ssPQ, ssT, ctT, k.t.PublicKey().Bytes())
-	return ss, nil
-}
-
-var mlkem768 = &mlkemKEM{
-	id:             0x0041,
-	ciphertextSize: mlkem.CiphertextSize768,
-	newPublicKey: func(data []byte) (crypto.Encapsulator, error) {
-		return mlkem.NewEncapsulationKey768(data)
-	},
-	newPrivateKey: func(data []byte) (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.NewDecapsulationKey768(data))
-	},
-	generateKey: func() (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.GenerateKey768())
-	},
-}
-
-// MLKEM768 returns a KEM implementing ML-KEM-768 from draft-ietf-hpke-pq.
-func MLKEM768() KEM {
-	return mlkem768
-}
-
-var mlkem1024 = &mlkemKEM{
-	id:             0x0042,
-	ciphertextSize: mlkem.CiphertextSize1024,
-	newPublicKey: func(data []byte) (crypto.Encapsulator, error) {
-		return mlkem.NewEncapsulationKey1024(data)
-	},
-	newPrivateKey: func(data []byte) (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.NewDecapsulationKey1024(data))
-	},
-	generateKey: func() (crypto.Decapsulator, error) {
-		return wrapDecapsulator(mlkem.GenerateKey1024())
-	},
-}
-
-// MLKEM1024 returns a KEM implementing ML-KEM-1024 from draft-ietf-hpke-pq.
-func MLKEM1024() KEM {
-	return mlkem1024
-}
-
-type mlkemKEM struct {
-	id             uint16
-	ciphertextSize int
-	newPublicKey   func(data []byte) (crypto.Encapsulator, error)
-	newPrivateKey  func(data []byte) (crypto.Decapsulator, error)
-	generateKey    func() (crypto.Decapsulator, error)
-}
-
-func (kem *mlkemKEM) ID() uint16 {
-	return kem.id
-}
-
-func (kem *mlkemKEM) encSize() int {
-	return kem.ciphertextSize
-}
-
-type mlkemPublicKey struct {
-	kem *mlkemKEM
-	pq  crypto.Encapsulator
-}
-
-// NewMLKEMPublicKey returns a KEMPublicKey implementing
-//
-//   - ML-KEM-768
-//   - ML-KEM-1024
-//
-// from draft-ietf-hpke-pq, depending on the type of pub
-// (*[mlkem.EncapsulationKey768] or *[mlkem.EncapsulationKey1024]).
-//
-// This function is meant for applications that already have an instantiated
-// crypto/mlkem public key. Otherwise, applications should use the
-// [KEM.NewPublicKey] method of e.g. [MLKEM768].
-func NewMLKEMPublicKey(pub crypto.Encapsulator) (PublicKey, error) {
-	switch pub.(type) {
-	case *mlkem.EncapsulationKey768:
-		return &mlkemPublicKey{mlkem768, pub}, nil
-	case *mlkem.EncapsulationKey1024:
-		return &mlkemPublicKey{mlkem1024, pub}, nil
-	default:
-		return nil, errors.New("unsupported public key type")
-	}
-}
-
-func (kem *mlkemKEM) NewPublicKey(data []byte) (PublicKey, error) {
-	pq, err := kem.newPublicKey(data)
-	if err != nil {
-		return nil, err
-	}
-	return NewMLKEMPublicKey(pq)
-}
-
-func (pk *mlkemPublicKey) KEM() KEM {
-	return pk.kem
-}
-
-func (pk *mlkemPublicKey) Bytes() []byte {
-	return pk.pq.Bytes()
-}
-
-func (pk *mlkemPublicKey) encap() (sharedSecret []byte, encapPub []byte, err error) {
-	ss, ct := pk.pq.Encapsulate()
-	if testingOnlyEncapsulate != nil {
-		ss, ct = testingOnlyEncapsulate()
-	}
-	return ss, ct, nil
-}
-
-type mlkemPrivateKey struct {
-	kem *mlkemKEM
-	pq  crypto.Decapsulator
-}
-
-// NewMLKEMPrivateKey returns a KEMPrivateKey implementing
-//
-//   - ML-KEM-768
-//   - ML-KEM-1024
-//
-// from draft-ietf-hpke-pq, depending on the type of priv.Encapsulator()
-// (either *[mlkem.EncapsulationKey768] or *[mlkem.EncapsulationKey1024]).
-//
-// This function is meant for applications that already have an instantiated
-// crypto/mlkem private key. Otherwise, applications should use the
-// [KEM.NewPrivateKey] method of e.g. [MLKEM768].
-func NewMLKEMPrivateKey(priv crypto.Decapsulator) (PrivateKey, error) {
-	switch priv.Encapsulator().(type) {
-	case *mlkem.EncapsulationKey768:
-		return &mlkemPrivateKey{mlkem768, priv}, nil
-	case *mlkem.EncapsulationKey1024:
-		return &mlkemPrivateKey{mlkem1024, priv}, nil
-	default:
-		return nil, errors.New("unsupported public key type")
-	}
-}
-
-func (kem *mlkemKEM) GenerateKey() (PrivateKey, error) {
-	pq, err := kem.generateKey()
-	if err != nil {
-		return nil, err
-	}
-	return NewMLKEMPrivateKey(pq)
-}
-
-func (kem *mlkemKEM) NewPrivateKey(priv []byte) (PrivateKey, error) {
-	pq, err := kem.newPrivateKey(priv)
-	if err != nil {
-		return nil, err
-	}
-	return NewMLKEMPrivateKey(pq)
-}
-
-func (kem *mlkemKEM) DeriveKeyPair(ikm []byte) (PrivateKey, error) {
-	suiteID := byteorder.BEAppendUint16([]byte("KEM"), kem.id)
-	dk, err := SHAKE256().labeledDerive(suiteID, ikm, "DeriveKeyPair", nil, 64)
-	if err != nil {
-		return nil, err
-	}
-	return kem.NewPrivateKey(dk)
-}
-
-func (k *mlkemPrivateKey) KEM() KEM {
-	return k.kem
-}
-
-func (k *mlkemPrivateKey) Bytes() ([]byte, error) {
-	pq, ok := k.pq.(interface {
-		Bytes() []byte
-	})
-	if !ok {
-		return nil, errors.New("private key seed not available")
-	}
-	return pq.Bytes(), nil
-}
-
-func (k *mlkemPrivateKey) PublicKey() PublicKey {
-	return &mlkemPublicKey{
-		kem: k.kem,
-		pq:  k.pq.Encapsulator(),
-	}
-}
-
-func (k *mlkemPrivateKey) decap(enc []byte) ([]byte, error) {
-	return k.pq.Decapsulate(enc)
-}
-
-func wrapDecapsulator(dk any, err error) (crypto.Decapsulator, error) {
-	if err != nil {
-		return nil, err
-	}
-	switch key := dk.(type) {
-	case *mlkem.DecapsulationKey768:
-		return crypto.DecapsulatorFromDecapsulationKey768(key), nil
-	case *mlkem.DecapsulationKey1024:
-		return crypto.DecapsulatorFromDecapsulationKey1024(key), nil
-	default:
-		return nil, errors.New("hpke: internal error: unknown decapsulation key type")
-	}
-}
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/.gitignore","mode":420,"size":5,"sha256":"53e77a92a134f705efa4c63617cc9584b2b1ed42bc3feaedb300e1be0473de94","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5}
-*.exe
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/ARCHITECTURE.md","mode":420,"size":8918,"sha256":"5e120d6e99d5e577fca321bb01dd4b20057ded51db4dbb9d604a68607b409c37","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8918}
-# Architecture
-
-This document will attempt to explain how this code works. 
-
-## Windows COM 
-
-Windows makes heavy use of it's [COM api](https://en.wikipedia.org/wiki/Component_Object_Model), 
-(Component Object Model) which is a binary interface - allowing programs that agree on a memory 
-layout in order to communicate. 
-
-COM apis are typically Object Oriented, and based on interfaces. This should be familiar to Go
-programmers, since Go includes interfaces as a core part of its language design and type system.  
-
-The difference being that in COM we don't get any runtime help, nice syntax or type safety. We
-get raw [VTables](https://en.wikipedia.org/wiki/Virtual_method_table) and deal with raw memory. 
-
-You can think of COM as like working with a Go api that uses `any` (empty interface) _everywhere_
-and typeswitching is required to access methods `file, ok := obj.(File)`.  
-
-Some languages like C++ have extensions that support COM and provide convenient wrappers for
-generating and using COM apis. Go does not. C also, does not. 
-
-However there is a package `go-ole` that allows us to _call_ COM apis with some level of 
-convenience - which we will use where possible. What go-ole does not expose is a way to 
-implement a COM object in Go. 
-
-## Interacting with COM objects in pure Go
-
-In order to interact with COM objects we need to:
-
-1. locate headers containing the VTable definitions
-2. define vtables in Go that are compatable with those definitions
-3. invoke the appropriate COM objects using our vtables and the syscall package  
-
-### 1. locate headers 
-
-Download Windows SDK via the [Visual Studio installer](https://visualstudio.microsoft.com/downloads). 
-You will need to check "Desktop development with C++".
-
-Once complete you can navigate to the SDK include directory.
-
-In our case we needed `Windows.ui.notifications.h`, which contains the definitions of
-the types we want to call, and `NotificationActivationCallback.h` which contains the definition of
-`INotificationActivationCallback` which is the interface we need to _implement_.
-
-### 2. define vtables in Go
-
-The VTables are defined in C (mired in macros). We need to define compatible vtables in Go syntax
-so we can call the ones defined in the header. 
-
-COM objects are structured in a such a way that we want a parent struct who's first field is a pointer
-to the vtable struct. A full example is provided later, for now it we need something like this:
-
-```go
-type Object struct {
-  lpvtbl *ObjectVtbl
-}
-type ObjectVtbl struct {
-  MethodOne uintptr
-  MethdoTwo uintptr
-  //...
-}
-```
-
-### 3. invoke methods in Go 
-
-Using package `syscall` we can invoke these methods (provided the uintptr are valid) using
-`syscal.SyscallN`. Paramters and return values are defined in the C headers. 
-
-```go
-func (v *Object) One() error {
-  hr, _, _ := syscall.SyscallN(uintptr(v))
-  if hr != ole.S_OK {
-    return ole.NewError(hr)
-  }
-  return nil
-}
-```
-
-With that we can inoke methods on a COM object. This is how `go-ole` works. 
-
-## Implementing a COM object in pure Go (no cgo!)
-
-To do this we will need to allocate raw memory for the VTables (so that Go garbage collector
-doesn't interfere) and write our function pointers to the VTables. 
-
-Since these are not safe Go capabilities we will need the help of package `syscall` (on Windows). 
-
-Package `syscall` provides two very important functions:
-
-1. `NewProc` - which loads a function from a DLL 
-2. `NewCallback` - which allocates a C-callable function pointer from a Go function
-
-For the first part, we can load the Windows kernel api via `kernel32.dll` system dll, and
-pull out `GlobalAlloc` and `GlobalFree` using `syscall.NewProc`. 
-
-For the second part, we can use `syscall.NewCallback` to build a C-callable function pointer 
-from a Go function and instantiate the VtTables with it. Caveat emptor: memory allocated by
-`NewCallback` is never released, and only 1024 callbacks are guaranteed to be allowed. This
-is why we only allocate the callbacks once on init.
-
-Thus we can implement a COM object (invokable from C) like this:
-
-```go
-
-// Initialize our kernel functions. 
-var (
-  kernel32   = windows.NewLazySystemDLL("kernel32.dll")
-  procMalloc = kernel32.NewProc("GlobalAlloc")
-  procFree   = kernel32.NewProc("GlobalFree")
-)
-
-// malloc allocates raw memory using the Windows kernel.
-// In case of out of memory, the returned pointer will be nil.
-// The memory is zeroed out to make sure we don't get garbage that looks like
-// valid Go data types.
-func malloc(size uintptr) unsafe.Pointer {
-	hr, _, _ := procMalloc.Call(uintptr(GMEM_FIXED|GMEM_ZEROINIT), uintptr(size))
-	if hr == 0 {
-		return nil
-	}
-	return unsafe.Pointer(hr)
-}
-
-// free deallocates raw memory allocated by malloc.
-func free(object unsafe.Pointer) {
-	procFree.Call(uintptr(object))
-}
-
-// Object defines our object. 
-// This is how COM objects are laid out in memory, where the first field is a pointer
-// to a vtable, and the vtable's fields are pointers to functions. 
-type Object struct {
-  lpvtbl *ObjectVtbl // lpvtbl is a COM conventional name for this field. 
-}
-
-// ObjectVtbl defines the Vtable of our object. 
-type ObjectVtbl struct {
-  MethodOne   uintptr
-  MethodTwo   uintptr
-  MethodThree uintptr
-}
-
-// These methods are allocated once as package globals because Go will never reclaim the
-// memory allocated for such callbacks. 
-// 
-// All arguments must be uintptr sized, and the return must be a uintptr as well. 
-// 
-// By convention, the first parameter is a pointer to the parent object. 
-var (
-  methodOne = syscall.NewCallback(func(this *Object) uintptr {
-    fmt.Printf("methodOne invoked\n")
-    return uintptr(0)
-  })
-  
-  methodTwo = syscall.NewCallback(func(this *Object) uintptr {
-    fmt.Printf("methodTwo invoked\n")
-    return uintptr(0)
-  })
-  
-  methodThree = syscall.NewCallback(func(this *Object) uintptr {
-    fmt.Printf("methodThree invoked\n")
-    return uintptr(0)
-  })
-)
-
-
-func NewObject() *Object {
-  // Allocate the parent object and the vtable. 
-  obj := (*Object)(malloc(unsafe.Sizeof(Object{})))
-  vtbl := (*ObjectVtbl)(malloc(unsafe.Sizeof(ObjectVtbl{})))
-
-  // Initialize the vtable with our static callback implementations. 
-  vtbl.MethodOne = methodOne
-  vtbl.MethodTwo = methodTwo
-  vtbl.MethodThree = methodThree
-  
-  // The returned object must be freed by GlobalFree. 
-  object.lpvtbl = vtbl
-  return obj
-}
-```
-
-## WinRT and Toast Notifications
-
-For this package the vtables we need are located in various headers `Windows.ui.notifications.h` and
-`NotificationActivationCallback.h` and `combase.h`.
-
-With all of the vtables replicated in Go as explained above we now need to interact with the Windows
-Runtime. 
-
-First we need to initialize the Windows Runtime with `RoInitialize`. 
-
-```go
-ole.RoInitialize(0)
-```
-
-Traditional COM uses GUIDs to identify objects and interfaces. WinRT uses strings (mapped to GUIDS 
-at runtime).
-
-To instantiate a WinRT COM object we invoke `RoGetActivationFactory` with the class string along with
-the interface GUID we expect to use. 
-
-
-```go
-CLSID_ToastNotification := "Windows.UI.Notifications.ToastNotification"
-IID_IToastNotificationFactory := ole.NewGUID("{50AC103F-D235-4598-BBEF-98FE4D1A3AD4}")
-
-factoryObject, err := ole.RoGetActivationFactory(CLSID_ToastNotification, IID_ToastNotificationFactory)
-if err != nil {
-	return nil, fmt.Errorf("getting activation factory: %w", err)
-}
-```
-
-From there we can unsafe cast to our callback definition (ole doesn't provide direct access to the methods).
-
-```go
-factory := (*IToastNotificationFactory)(unsafe.Pointer(factoryObject))
-notification, err := factory.CreateToastNotification(xml)
-```
-
-Repeat this process per object we need to instantiate. 
-
-To generate a toast notification from XML with a callback we need to instantiate several COM objects:
-
-1. `INotificationActivationCallback` our implementation to be invoked by the runtime 
-1. `ClassFactory` which can instantiate our `INotificationActivationCallback` implementation
-1. `XmlDocument` to contain the xml content of the notification
-1. `XmlDocumentIO` to provide an IO interface to the xml document (so we can write the xml to it)
-1. `Notification` specifying the content of the notification
-1. `Notifier` for showing notifications
-
-Finally we register our class factory using `CoRegisterClassObject` so the runtime can call us back
-and then we invoke `Notifier.Show` passing in the `Notification` object to display the notification. 
-
-In addition to calling and implementing COM objects we need to manipulate registry state to tell the 
-Windows Runtime metadata about our application. 
-
-1. register a CLSID (GUID) for our INotificationActivationCallback; this is how the runtime knows
-what object to ask for
-2. optionally provide an icon and an activation executable to be invoked when our application is not running
-
-
-With all of that correctly configured we can generate toast notifications on Windows in pure Go! 
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/LICENSE","mode":420,"size":2561,"sha256":"1b57eeb121b97d5920085fddd4cf395e71b8b027051a367bec8228688d68292f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2561}
-This project is dual-licensed under the UNLICENSE or
-the MIT license with the SPDX identifier:
-
-SPDX-License-Identifier: Unlicense OR MIT
-
-You may use the project under the terms of either license.
-
-Both licenses are reproduced below.
-
-----
-The MIT License (MIT)
-
-Copyright (c) 2023 Jack Mordaunt
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
----
-
----
-The UNLICENSE
-
-This is free and unencumbered software released into the public domain.
-
-Anyone is free to copy, modify, publish, use, compile, sell, or
-distribute this software, either in source code form or as a compiled
-binary, for any purpose, commercial or non-commercial, and by any
-means.
-
-In jurisdictions that recognize copyright laws, the author or authors
-of this software dedicate any and all copyright interest in the
-software to the public domain. We make this dedication for the benefit
-of the public at large and to the detriment of our heirs and
-successors. We intend this dedication to be an overt act of
-relinquishment in perpetuity of all present and future rights to this
-software under copyright law.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
-OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
-
-For more information, please refer to <https://unlicense.org/>
----
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/README.md","mode":420,"size":1905,"sha256":"2022c058d8fe18625a6e1f5c8ba9f3975299e30c076ade92bbcb753707bb5e20","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1905}
-# go-toast
-
-This package implements Windows toast notifications using the Windows Runtime COM API. 
-
-The XML schema used to describe such notifications is here: 
-
-https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/adaptive-interactive-toasts
-
-Package `wintoast` offers a lower-level api.
-Package `toast` offers a higher-level wrapper. 
-
-`wintoast` uses build tags to guard Windows only code. It will still compile on 
-non-Windows platforms, however the functions are stubbed out and will do nothing 
-when invoked. 
-
-## Usage
-
-### Basic
-
-```go
-noti := toast.Notification{
-    AppID: "My cool app",
-    Title: "Title",
-    Body: "Body",
-}
-
-err := noti.Push()
-```
-
-### Actions / Inputs with Callback
-
-Additionally, we can respond to notification activation with a callback. 
-
-```go
-// Set the callback that receives the data from the notification.
-// Any data from actions or inputs will be accessible here. 
-toast.SetActivationCallback(func(args string, data []UserData) {
-    fmt.Printf("args: %q, data: %v\n", args, data)
-})
-
-n := toast.Notification{
-    AppID: "My cool app",
-    Title: "Title",
-    Body: "Body", 
-}
-
-n.Inputs = append(n.Inputs, toast.Input{
-	ID:          "reply-to:john-doe",
-	Title:       "Reply",
-	Placeholder: "Reply to John Doe",
-})
-
-n.Inputs = append(n.Inputs, toast.Input{
-	ID:          "select-action",
-	Title:       "Selection Action",
-	Placeholder: "Pick an action to perform",
-	Selections: []toast.InputSelection{
-		{
-			ID:      "1",
-			Content: "do thing one",
-		},
-		{
-			ID:      "2",
-			Content: "do thing two",
-		},
-		{
-			ID:      "3",
-			Content: "do thing three",
-		},
-	},
-})
-
-n.Actions = append(n.Actions, toast.Action{
-	Type:      toast.Foreground,
-	Content:   "Send",
-	Arguments: "send",
-})
-
-n.Actions = append(n.Actions, toast.Action{
-	Type:      toast.Foreground,
-	Content:   "Close",
-	Arguments: "close",
-})
-
-err := n.Push()
-```
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/constants.go","mode":420,"size":3153,"sha256":"2c7f977967064109fac48792e67e8bbda2e37041d6da2c1ef0a6c3ce4148bf11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3153}
-package toast
-
-import "errors"
-
-var (
-	ErrorInvalidAudio    error = errors.New("toast: invalid audio")
-	ErrorInvalidDuration       = errors.New("toast: invalid duration")
-)
-
-// toastAudio identifies audio that Windows can play.
-type toastAudio = string
-
-const (
-	Default        toastAudio = "ms-winsoundevent:Notification.Default"
-	IM             toastAudio = "ms-winsoundevent:Notification.IM"
-	Mail           toastAudio = "ms-winsoundevent:Notification.Mail"
-	Reminder       toastAudio = "ms-winsoundevent:Notification.Reminder"
-	SMS            toastAudio = "ms-winsoundevent:Notification.SMS"
-	LoopingAlarm   toastAudio = "ms-winsoundevent:Notification.Looping.Alarm"
-	LoopingAlarm2  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm2"
-	LoopingAlarm3  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm3"
-	LoopingAlarm4  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm4"
-	LoopingAlarm5  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm5"
-	LoopingAlarm6  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm6"
-	LoopingAlarm7  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm7"
-	LoopingAlarm8  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm8"
-	LoopingAlarm9  toastAudio = "ms-winsoundevent:Notification.Looping.Alarm9"
-	LoopingAlarm10 toastAudio = "ms-winsoundevent:Notification.Looping.Alarm10"
-	LoopingCall    toastAudio = "ms-winsoundevent:Notification.Looping.Call"
-	LoopingCall2   toastAudio = "ms-winsoundevent:Notification.Looping.Call2"
-	LoopingCall3   toastAudio = "ms-winsoundevent:Notification.Looping.Call3"
-	LoopingCall4   toastAudio = "ms-winsoundevent:Notification.Looping.Call4"
-	LoopingCall5   toastAudio = "ms-winsoundevent:Notification.Looping.Call5"
-	LoopingCall6   toastAudio = "ms-winsoundevent:Notification.Looping.Call6"
-	LoopingCall7   toastAudio = "ms-winsoundevent:Notification.Looping.Call7"
-	LoopingCall8   toastAudio = "ms-winsoundevent:Notification.Looping.Call8"
-	LoopingCall9   toastAudio = "ms-winsoundevent:Notification.Looping.Call9"
-	LoopingCall10  toastAudio = "ms-winsoundevent:Notification.Looping.Call10"
-	Silent         toastAudio = "silent"
-)
-
-// toastduration identifies toast duration for audio playback.
-type toastDuration = string
-
-const (
-	Short toastDuration = "short"
-	Long  toastDuration = "long"
-)
-
-// ActivationType identifies the method that Windows Runtime will use to handle
-// notification interactions.
-//
-// See https://learn.microsoft.com/en-us/dotnet/api/microsoft.toolkit.uwp.notifications.toastactivationtype
-type ActivationType = string
-
-const (
-	// Protocol is for launching third-party applications using a protocol uri, like https or mailto.
-	Protocol ActivationType = "protocol"
-	// Foreground is for launching your foreground application. This is required to enable the activation
-	// callback. There is a third option: Background, however for Desktop applications Foreground and
-	// Background behave identically.
-	//
-	// See https://learn.microsoft.com/en-us/windows/apps/design/shell/tiles-and-notifications/send-local-toast-desktop-cpp-wrl#foreground-vs-background-activation
-	Foreground ActivationType = "foreground"
-)
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/internal/winrt/data/xml/dom/xmldocument.go","mode":420,"size":1541,"sha256":"c52db7741d528253e14a85947f30ee50df4652e1b68b091e646187a44765db3f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1541}
-// Code generated by winrt-go-gen. DO NOT EDIT.
-
-//go:build windows
-
-//nolint:all
-package dom
-
-import (
-	"syscall"
-	"unsafe"
-
-	"github.com/go-ole/go-ole"
-)
-
-const SignatureXmlDocument string = "rc(Windows.Data.Xml.Dom.XmlDocument;{f7f3a506-1e87-42d6-bcfb-b8c809fa5494})"
-
-type XmlDocument struct {
-	ole.IUnknown
-}
-
-func NewXmlDocument() (*XmlDocument, error) {
-	inspectable, err := ole.RoActivateInstance("Windows.Data.Xml.Dom.XmlDocument")
-	if err != nil {
-		return nil, err
-	}
-	return (*XmlDocument)(unsafe.Pointer(inspectable)), nil
-}
-
-func (impl *XmlDocument) LoadXml(xml string) error {
-	itf := impl.MustQueryInterface(ole.NewGUID(GUIDiXmlDocumentIO))
-	defer itf.Release()
-	v := (*iXmlDocumentIO)(unsafe.Pointer(itf))
-	return v.LoadXml(xml)
-}
-
-const (
-	GUIDiXmlDocumentIO      string = "6cd0e74e-ee65-4489-9ebf-ca43e87ba637"
-	SignatureiXmlDocumentIO string = "{6cd0e74e-ee65-4489-9ebf-ca43e87ba637}"
-)
-
-type iXmlDocumentIO struct {
-	ole.IInspectable
-}
-
-type iXmlDocumentIOVtbl struct {
-	ole.IInspectableVtbl
-
-	LoadXml             uintptr
-	LoadXmlWithSettings uintptr
-	SaveToFileAsync     uintptr
-}
-
-func (v *iXmlDocumentIO) VTable() *iXmlDocumentIOVtbl {
-	return (*iXmlDocumentIOVtbl)(unsafe.Pointer(v.RawVTable))
-}
-
-func (v *iXmlDocumentIO) LoadXml(xml string) error {
-	xmlHStr, err := ole.NewHString(xml)
-	if err != nil {
-		return err
-	}
-	hr, _, _ := syscall.SyscallN(
-		v.VTable().LoadXml,
-		uintptr(unsafe.Pointer(v)), // this
-		uintptr(xmlHStr),           // in string
-	)
-
-	if hr != 0 {
-		return ole.NewError(hr)
-	}
-
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/internal/winrt/ui/notifications/toastnotification.go","mode":420,"size":2262,"sha256":"d09dbd8385cf75bf4c10d23040256bd76362722a70c94b8801d2c1a327a4ac12","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2262}
-// Code generated by winrt-go-gen. DO NOT EDIT.
-
-//go:build windows
-
-//nolint:all
-package notifications
-
-import (
-	"syscall"
-	"unsafe"
-
-	"git.sr.ht/~jackmordaunt/go-toast/v2/internal/winrt/data/xml/dom"
-	"github.com/go-ole/go-ole"
-)
-
-const SignatureToastNotification string = "rc(Windows.UI.Notifications.ToastNotification;{997e2675-059e-4e60-8b06-1760917c8b80})"
-
-func CreateToastNotification(content *dom.XmlDocument) (*ToastNotification, error) {
-	inspectable, err := ole.RoGetActivationFactory("Windows.UI.Notifications.ToastNotification", ole.NewGUID(GUIDiToastNotificationFactory))
-	if err != nil {
-		return nil, err
-	}
-	v := (*iToastNotificationFactory)(unsafe.Pointer(inspectable))
-
-	var out *ToastNotification
-	hr, _, _ := syscall.SyscallN(
-		v.VTable().CreateToastNotification,
-		0,                                // this is a static func, so there's no this
-		uintptr(unsafe.Pointer(content)), // in dom.XmlDocument
-		uintptr(unsafe.Pointer(&out)),    // out ToastNotification
-	)
-
-	if hr != 0 {
-		return nil, ole.NewError(hr)
-	}
-
-	return out, nil
-}
-
-type ToastNotification struct {
-	ole.IUnknown
-}
-
-const (
-	GUIDiToastNotification      string = "997e2675-059e-4e60-8b06-1760917c8b80"
-	SignatureiToastNotification string = "{997e2675-059e-4e60-8b06-1760917c8b80}"
-)
-
-type iToastNotification struct {
-	ole.IInspectable
-}
-
-type iToastNotificationVtbl struct {
-	ole.IInspectableVtbl
-
-	GetContent        uintptr
-	SetExpirationTime uintptr
-	GetExpirationTime uintptr
-	AddDismissed      uintptr
-	RemoveDismissed   uintptr
-	AddActivated      uintptr
-	RemoveActivated   uintptr
-	AddFailed         uintptr
-	RemoveFailed      uintptr
-}
-
-func (v *iToastNotification) VTable() *iToastNotificationVtbl {
-	return (*iToastNotificationVtbl)(unsafe.Pointer(v.RawVTable))
-}
-
-const (
-	GUIDiToastNotificationFactory      string = "04124b20-82c6-4229-b109-fd9ed4662b53"
-	SignatureiToastNotificationFactory string = "{04124b20-82c6-4229-b109-fd9ed4662b53}"
-)
-
-type iToastNotificationFactory struct {
-	ole.IInspectable
-}
-
-type iToastNotificationFactoryVtbl struct {
-	ole.IInspectableVtbl
-
-	CreateToastNotification uintptr
-}
-
-func (v *iToastNotificationFactory) VTable() *iToastNotificationFactoryVtbl {
-	return (*iToastNotificationFactoryVtbl)(unsafe.Pointer(v.RawVTable))
-}
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/internal/winrt/ui/notifications/toastnotificationmanager.go","mode":420,"size":1352,"sha256":"534c1c24af56081a99a3b5382ba7b2b20f04bb70b0f13df96a5e83cd0ab96b02","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1352}
-// Code generated by winrt-go-gen. DO NOT EDIT.
-
-//go:build windows
-
-//nolint:all
-package notifications
-
-import (
-	"syscall"
-	"unsafe"
-
-	"github.com/go-ole/go-ole"
-)
-
-const (
-	GUIDiToastNotificationManagerStatics5      string = "d6f5f569-d40d-407c-8989-88cab42cfd14"
-	SignatureiToastNotificationManagerStatics5 string = "{d6f5f569-d40d-407c-8989-88cab42cfd14}"
-)
-
-type iToastNotificationManagerStatics5 struct {
-	ole.IInspectable
-}
-
-type iToastNotificationManagerStatics5Vtbl struct {
-	ole.IInspectableVtbl
-
-	GetDefault uintptr
-}
-
-func (v *iToastNotificationManagerStatics5) VTable() *iToastNotificationManagerStatics5Vtbl {
-	return (*iToastNotificationManagerStatics5Vtbl)(unsafe.Pointer(v.RawVTable))
-}
-
-func GetDefault() (*ToastNotificationManagerForUser, error) {
-	inspectable, err := ole.RoGetActivationFactory("Windows.UI.Notifications.ToastNotificationManager", ole.NewGUID(GUIDiToastNotificationManagerStatics5))
-	if err != nil {
-		return nil, err
-	}
-	v := (*iToastNotificationManagerStatics5)(unsafe.Pointer(inspectable))
-
-	var out *ToastNotificationManagerForUser
-	hr, _, _ := syscall.SyscallN(
-		v.VTable().GetDefault,
-		0,                             // this is a static func, so there's no this
-		uintptr(unsafe.Pointer(&out)), // out ToastNotificationManagerForUser
-	)
-
-	if hr != 0 {
-		return nil, ole.NewError(hr)
-	}
-
-	return out, nil
-}
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/internal/winrt/ui/notifications/toastnotificationmanagerforuser.go","mode":420,"size":1901,"sha256":"506d2bf5013dabe11dcafcd446ae14b0164feb69719f1b04188e66fc6c7c86a9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1901}
-// Code generated by winrt-go-gen. DO NOT EDIT.
-
-//go:build windows
-
-//nolint:all
-package notifications
-
-import (
-	"syscall"
-	"unsafe"
-
-	"github.com/go-ole/go-ole"
-)
-
-const SignatureToastNotificationManagerForUser string = "rc(Windows.UI.Notifications.ToastNotificationManagerForUser;{79ab57f6-43fe-487b-8a7f-99567200ae94})"
-
-type ToastNotificationManagerForUser struct {
-	ole.IUnknown
-}
-
-func (impl *ToastNotificationManagerForUser) CreateToastNotifierWithId(applicationId string) (*ToastNotifier, error) {
-	itf := impl.MustQueryInterface(ole.NewGUID(GUIDiToastNotificationManagerForUser))
-	defer itf.Release()
-	v := (*iToastNotificationManagerForUser)(unsafe.Pointer(itf))
-	return v.CreateToastNotifierWithId(applicationId)
-}
-
-const (
-	GUIDiToastNotificationManagerForUser      string = "79ab57f6-43fe-487b-8a7f-99567200ae94"
-	SignatureiToastNotificationManagerForUser string = "{79ab57f6-43fe-487b-8a7f-99567200ae94}"
-)
-
-type iToastNotificationManagerForUser struct {
-	ole.IInspectable
-}
-
-type iToastNotificationManagerForUserVtbl struct {
-	ole.IInspectableVtbl
-
-	CreateToastNotifier       uintptr
-	CreateToastNotifierWithId uintptr
-	GetHistory                uintptr
-	GetUser                   uintptr
-}
-
-func (v *iToastNotificationManagerForUser) VTable() *iToastNotificationManagerForUserVtbl {
-	return (*iToastNotificationManagerForUserVtbl)(unsafe.Pointer(v.RawVTable))
-}
-
-func (v *iToastNotificationManagerForUser) CreateToastNotifierWithId(applicationId string) (*ToastNotifier, error) {
-	var out *ToastNotifier
-	applicationIdHStr, err := ole.NewHString(applicationId)
-	if err != nil {
-		return nil, err
-	}
-	hr, _, _ := syscall.SyscallN(
-		v.VTable().CreateToastNotifierWithId,
-		uintptr(unsafe.Pointer(v)),    // this
-		uintptr(applicationIdHStr),    // in string
-		uintptr(unsafe.Pointer(&out)), // out ToastNotifier
-	)
-
-	if hr != 0 {
-		return nil, ole.NewError(hr)
-	}
-
-	return out, nil
-}
-
-@@END
-@@PORTABLE {"path":"vendor/git.sr.ht/~jackmordaunt/go-toast/v2/internal/winrt/ui/notifications/toastnotifier.go","mode":420,"size":1494,"sha256":"c64f6e6c784e0f566568a4e7ed5c959f975b0af5dece583f9e8e58eb8cec11ad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1494}
-// Code generated by winrt-go-gen. DO NOT EDIT.
-
-//go:build windows
-
-//nolint:all
-package notifications
-
-import (
-	"syscall"
-	"unsafe"
-
-	"github.com/go-ole/go-ole"
-)
-
-const SignatureToastNotifier string = "rc(Windows.UI.Notifications.ToastNotifier;{75927b93-03f3-41ec-91d3-6e5bac1b38e7})"
-
-type ToastNotifier struct {
-	ole.IUnknown
-}
-
-func (impl *ToastNotifier) Show(notification *ToastNotification) error {
-	itf := impl.MustQueryInterface(ole.NewGUID(GUIDiToastNotifier))
-	defer itf.Release()
-	v := (*iToastNotifier)(unsafe.Pointer(itf))
-	return v.Show(notification)
-}
-
-const (
-	GUIDiToastNotifier      string = "75927b93-03f3-41ec-91d3-6e5bac1b38e7"
-	SignatureiToastNotifier string = "{75927b93-03f3-41ec-91d3-6e5bac1b38e7}"
-)
-
-type iToastNotifier struct {
-	ole.IInspectable
-}
-
-type iToastNotifierVtbl struct {
-	ole.IInspectableVtbl
-
-	Show                           uintptr
-	Hide                           uintptr
-	GetSetting                     uintptr
-	AddToSchedule                  uintptr
-	RemoveFromSchedule             uintptr
-	GetScheduledToastNotifications uintptr
-}
-
-func (v *iToastNotifier) VTable() *iToastNotifierVtbl {
-	return (*iToastNotifierVtbl)(unsafe.Pointer(v.RawVTable))
-}
-
-func (v *iToastNotifier) Show(notification *ToastNotification) error {
-	hr, _, _ := syscall.SyscallN(
-		v.VTable().Show,
-		uintptr(unsafe.Pointer(v)),            // this
-		uintptr(unsafe.Pointer(notification)), // in ToastNotification
-	)
-
-	if hr != 0 {
-		return ole.NewError(hr)
-	}
-
-	return nil
 }
 
 @@END

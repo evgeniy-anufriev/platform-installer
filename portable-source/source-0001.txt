@@ -98585,7 +98585,7 @@ catalogLock:
 </svg>
 
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140251,"sha256":"6c5d223f8951d0eac91ab15a083a9b87cc61505819c06b684a8db111fb65738f","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49805}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140299,"sha256":"21b8aeef273d71d7663977f32a524709a02c8ae2cbb2b5d70b80250c431e02d4","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49805}
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
@@ -99912,7 +99912,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         installationSubscriptionRef.current = subscription.subscriptionId || "";
         setInstallationSubscription(
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140251,"sha256":"6c5d223f8951d0eac91ab15a083a9b87cc61505819c06b684a8db111fb65738f","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140299,"sha256":"21b8aeef273d71d7663977f32a524709a02c8ae2cbb2b5d70b80250c431e02d4","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
 installationSubscriptionRef.current);
       }
       await refreshInstallationState();
@@ -101283,7 +101283,7 @@ installationSubscriptionRef.current);
               }
               onSelectExecutionNode={selectExecutio
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140251,"sha256":"6c5d223f8951d0eac91ab15a083a9b87cc61505819c06b684a8db111fb65738f","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":40811}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140299,"sha256":"21b8aeef273d71d7663977f32a524709a02c8ae2cbb2b5d70b80250c431e02d4","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":40859}
 nNode}
               onCheckExecutionNode={checkExecutionNode}
               onProbeExecutionNodeHostKey={probeExecutionNodeHostKey}
@@ -101569,6 +101569,7 @@ nNode}
               structuralDisabled={refreshRequired}
               commandCount={commandCount}
               sourceOptions={certificateSources}
+              backendError={editError?.message}
               verification={verification}
               verifiedPKI={verifiedPKI}
               credentialStatus={credentialStatus}
