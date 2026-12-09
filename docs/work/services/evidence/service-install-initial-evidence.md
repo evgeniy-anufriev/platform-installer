@@ -109,3 +109,7 @@ SERVICE-INSTALL-05 (три target).
 - RED OS Core suite passed (284 tests, 4 expected skips), HAProxy syntax check
   passed, and fixture catalog plus service configuration schemas remained
   reproducible.
+
+## Catalog-defined host placement priority, 2026-12-09
+
+The React topology form exercised the Wails Go bindings with the verified QA bundle `sha256:fa2033257e93a906681d1fa4be85576144ba9d1268de43c8ff99cf94183f3a30`. The seeded project revision was `sha256:71a0588b58d8af61c829820c03b822eac39a610f891338f453daad235f035504`. The form required a priority for Keepalived and accepted a HAProxy placement on the same host without a priority field. Review, local Save and reopen produced revision `sha256:ff409ecb1571c16dafca4ba442b2bc6fb94f86dc5f4e230390dd035d8cfec39e`. The managed host document contained `haproxy-test: {}` and Keepalived priority 147. After reopening a legacy fixture containing HAProxy priority 99, editing its placement and saving restored the same revision and preserved Keepalived priority 147. This flow exercised local project editing only.

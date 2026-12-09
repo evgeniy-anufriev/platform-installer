@@ -1,5 +1,7 @@
 # Published contracts
 
+`project-edit/v1alpha13` adds catalog-defined priority for host placement. Each host-scoped service mode declares `placement.requiresHostPriority`. When true, every host requires an integer from 1 through 254. When false, the command omits priority and reconciliation removes any previous priority for that deployment on the edited hosts. An older catalog without the declaration must be updated before editing nonempty host placement.
+
 `project-edit/v1alpha11` adds fixed local application-library commands while
 retaining v1alpha10 payloads unchanged. See the
 [B2 writer contract](../docs/contracts/application-library-writer.md).

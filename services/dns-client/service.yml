@@ -11,7 +11,7 @@ modes:
     displayName: Host resolver
     description: Inventory hosts consume one derived authoritative DNS deployment through a safe local resolver adapter
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: false}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: false}
     x-maturity: implemented-net-03-1
 capabilities: [service.dns-client.split-dns]
 dependencies: []

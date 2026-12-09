@@ -9,14 +9,14 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
   services:
     haproxy:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:fbb7260777f57459fb77adaa0d4afb4efe88af8bd76774e483d490afdb42984e
+      digest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     postgresql:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+      digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd

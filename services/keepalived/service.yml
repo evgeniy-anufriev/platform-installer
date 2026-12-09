@@ -11,7 +11,7 @@ modes:
     displayName: Unicast VRRP
     description: Two or more inventory hosts participate in one deployment-owned VRRP election domain
     memberRoles: []
-    placement: {explicit: true, hostScoped: true, minMembers: 2, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: true, minMembers: 2, distinctHosts: true}
     x-maturity: implemented-net-02
 capabilities: [service.keepalived.vip]
 endpointProvider: {}

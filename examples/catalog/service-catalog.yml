@@ -365,6 +365,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-requiredRuntimeSecretSettings:
@@ -376,6 +377,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-requiredRuntimeSecretSettings:
@@ -387,6 +389,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-requiredRuntimeSecretSettings:
@@ -545,7 +548,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/docker/compatibility.yml
-    x-definitionDigest: sha256:41f9d9661c227c26efe5aa58f9c7ca8089c407b9713dc94335df5d2b9eb32205
+    x-definitionDigest: sha256:de2150af3c9f0ca8684f454dbb1ce5879dd767600b9b0e618b70ad5b168ecb47
     x-sourceManifest: services/docker/service.yml
   kafka:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1672,6 +1675,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: true
           minMembers: 2
           distinctHosts: true
         x-maturity: implemented-net-02
@@ -1807,7 +1811,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/keepalived/compatibility.yml
-    x-definitionDigest: sha256:5b721ee5a5f5667f9cb6ccd1b40b3afe00693890aec3f2500e5a8fc9f5dad444
+    x-definitionDigest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
     x-sourceManifest: services/keepalived/service.yml
   bind:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1830,6 +1834,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-maturity: implemented-net-03
@@ -1912,7 +1917,7 @@ definitions:
         variablesPrefix: platform_bind_
     artifacts: []
     compatibilityRef: ../../services/bind/compatibility.yml
-    x-definitionDigest: sha256:bc994da16bf24fc347607d58f03c286af9c9885f4f55fdfb02674e98e221bc94
+    x-definitionDigest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
     x-sourceManifest: services/bind/service.yml
   dns-client:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1932,6 +1937,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: false
         x-maturity: implemented-net-03-1
@@ -1965,7 +1971,7 @@ definitions:
         variablesPrefix: platform_dns_client_
     artifacts: []
     compatibilityRef: ../../services/dns-client/compatibility.yml
-    x-definitionDigest: sha256:716d24621f57a17be8658cf4b7b846706dcfa2115b1b9393837e14e2c680b162
+    x-definitionDigest: sha256:f09810de24bfa152f65054265769df876a2797ba8f0beebf83ab64f728333aca
     x-sourceManifest: services/dns-client/service.yml
   haproxy:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1984,6 +1990,7 @@ definitions:
         placement:
           explicit: true
           hostScoped: true
+          requiresHostPriority: false
           minMembers: 1
           distinctHosts: true
         x-maturity: implemented-net-04
@@ -2049,7 +2056,7 @@ definitions:
         variablesPrefix: platform_haproxy_
     artifacts: []
     compatibilityRef: ../../services/haproxy/compatibility.yml
-    x-definitionDigest: sha256:fbb7260777f57459fb77adaa0d4afb4efe88af8bd76774e483d490afdb42984e
+    x-definitionDigest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     x-sourceManifest: services/haproxy/service.yml
   etcd:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2091,4 +2098,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:9cac14d787636ba2cc59ecc754c7738be82572f7034755070b7a58f27b2cb291
+digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786

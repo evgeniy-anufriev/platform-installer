@@ -11,7 +11,7 @@ modes:
     displayName: Authoritative primary-secondary
     description: One primary and zero or more secondary BIND participants placed directly on inventory hosts
     memberRoles: [primary, secondary]
-    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+    placement: {explicit: true, hostScoped: true, requiresHostPriority: false, minMembers: 1, distinctHosts: true}
     x-maturity: implemented-net-03
 capabilities: [service.bind.authoritative-dns]
 dependencies: []

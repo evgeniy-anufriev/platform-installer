@@ -3672,6 +3672,7 @@ export namespace projectlifecycle {
     id: string;
     displayName: string;
     description?: string;
+    requiresHostPriority?: boolean;
     placementKind: string;
     roles: string[];
     requiredRuntimeSecretSettings?: string[];
@@ -3686,6 +3687,7 @@ export namespace projectlifecycle {
       this.id = source["id"];
       this.displayName = source["displayName"];
       this.description = source["description"];
+      this.requiresHostPriority = source["requiresHostPriority"];
       this.placementKind = source["placementKind"];
       this.roles = source["roles"];
       this.requiredRuntimeSecretSettings =

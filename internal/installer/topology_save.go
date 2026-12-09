@@ -589,6 +589,14 @@ func (candidate *structuralCandidate) reconcilePlacement(command EditCommand, de
 			}
 		}
 		for _, host := range command.Hosts {
+			if command.APIVersion == EditCommandAPIVersionV13 {
+				if mode.RequiresHostPriority == nil {
+					return blocked("CATALOG_VALUE_UNKNOWN", "Обновите каталог проекта: для режима не указано требование к приоритету.", "command.hosts.priority")
+				}
+				if *mode.RequiresHostPriority != (host.Priority != 0) {
+					return blocked("PLACEMENT_PRIORITY_MISMATCH", "Приоритет размещения не соответствует описанию режима сервиса.", "command.hosts.priority")
+				}
+			}
 			for _, role := range host.Roles {
 				if !roles[role] {
 					return blocked("CATALOG_VALUE_UNKNOWN", "Placement role is not declared by the catalog mode", "command.hosts.roles")
@@ -678,6 +686,12 @@ func (candidate *structuralCandidate) reconcilePlacement(command EditCommand, de
 			// placement entry. Earlier immutable contracts retain their existing
 			// preservation behavior for fields they cannot express.
 			value["priority"] = host.Priority
+		} else if command.APIVersion == EditCommandAPIVersionV13 {
+			if host.Priority == 0 {
+				delete(value, "priority")
+			} else {
+				value["priority"] = host.Priority
+			}
 		}
 		placements[command.DeploymentID] = value
 		candidate.dirty[managedHostDocument(host.HostID)] = true

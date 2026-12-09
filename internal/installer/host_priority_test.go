@@ -88,3 +88,59 @@ func TestManagedHostPlacementRejectsMalformedPriority(t *testing.T) {
 		t.Fatal("malformed persisted priority accepted")
 	}
 }
+func TestCatalogHostPrioritySaveAndReopen(t *testing.T) {
+	root, revision := emptyManagedProject(t)
+	catalog := f2Catalog()
+	required, unused := true, false
+	proxy := &catalog.Services[1].Modes[0]
+	proxy.RequiresHostPriority = &unused
+	catalog.Services[2].Modes[0].RequiresHostPriority = &required
+	backend := f2Backend(catalog)
+	legacy := v9HostPriorityCommand(revision, 123)
+	legacy.DeploymentID = "edge"
+	vip := v9HostPriorityCommand(revision, 150)
+	vip.APIVersion = EditCommandAPIVersionV13
+	commands := []EditCommand{
+		{APIVersion: EditCommandAPIVersionV10, Kind: "EditCommand", BaseProjectRevision: revision, Operation: "CreateServer", HostID: "node1", Address: "192.0.2.10", DesiredHostname: "node1.example.test", ServerType: "infra"},
+		{APIVersion: EditCommandAPIVersionV10, Kind: "EditCommand", BaseProjectRevision: revision, Operation: "CreateServiceDeployment", DeploymentID: "edge", ServiceType: "haproxy", Mode: "edge"},
+		{APIVersion: EditCommandAPIVersionV10, Kind: "EditCommand", BaseProjectRevision: revision, Operation: "CreateServiceDeployment", DeploymentID: "keepalived-main", ServiceType: "keepalived", Mode: "vrrp"},
+		legacy, vip,
+	}
+	saved := commitStructuralForTest(t, backend, root, projectlifecycle.ClassificationEmpty, revision, commands)
+	edit := legacy
+	edit.APIVersion, edit.BaseProjectRevision = EditCommandAPIVersionV13, saved.NewProjectRevision
+	reject := func(command EditCommand, code string) {
+		t.Helper()
+		plan, err := backend.PlanStructuralSave(t.Context(), root, projectlifecycle.ClassificationManaged, saved.NewProjectRevision, []EditCommand{command})
+		if err != nil || plan == nil || plan.Finding == nil || plan.Finding.Code != code {
+			t.Fatalf("expected %s, plan=%#v err=%v", code, plan, err)
+		}
+	}
+	reject(edit, "PLACEMENT_PRIORITY_MISMATCH")
+	edit.Hosts = []PlacementHost{{HostID: "node1"}}
+	vip.BaseProjectRevision, vip.Hosts = saved.NewProjectRevision, edit.Hosts
+	reject(vip, "PLACEMENT_PRIORITY_MISMATCH")
+	proxy.RequiresHostPriority = nil
+	reject(edit, "CATALOG_VALUE_UNKNOWN")
+	proxy.RequiresHostPriority = &unused
+	commitStructuralForTest(t, backend, root, projectlifecycle.ClassificationManaged, saved.NewProjectRevision, []EditCommand{edit})
+	reopened, err := ReadManagedProjectView(root)
+	if err != nil || len(reopened.HostPlacements) != 2 {
+		t.Fatalf("reopen: %v", err)
+	}
+	for _, host := range reopened.HostPlacements {
+		if host.DeploymentID == "edge" && host.Priority != nil || host.DeploymentID == "keepalived-main" && (host.Priority == nil || *host.Priority != 150) {
+			t.Fatalf("unexpected placement: %#v", host)
+		}
+	}
+}
+
+func TestCatalogHostPriorityRejectsExplicitInvalidValues(t *testing.T) {
+	for _, raw := range []string{"0", "null", "255", "-1", "1.5"} {
+		cmd := v9HostPriorityCommand("sha256:"+strings.Repeat("a", 64), 1)
+		cmd.APIVersion = EditCommandAPIVersionV13
+		if err := json.Unmarshal([]byte(`{"hostId":"node1","priority":`+raw+"}"), &cmd.Hosts[0]); err == nil && validateCommand(cmd) == nil {
+			t.Errorf("accepted priority %s", raw)
+		}
+	}
+}

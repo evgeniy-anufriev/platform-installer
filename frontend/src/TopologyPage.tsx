@@ -31,7 +31,7 @@ export type PlacementIntent =
   | {
       operation: "ReconcileHostScopedDeploymentPlacement";
       deploymentId: string;
-      hosts: Array<{ hostId: string; roles?: string[]; priority: number }>;
+      hosts: Array<{ hostId: string; roles?: string[]; priority?: number }>;
     };
 export type TopologyIntent =
   DeploymentIntent | PlacementIntent | EndpointIntent | ProviderIntent;
@@ -85,7 +85,7 @@ function deploymentRows(
 
 type ServerRow = { hostId: string; label: string; state?: "new" | "deleting" };
 type MemberRow = { memberId: string; hostId: string; roles: string[] };
-type HostRow = { hostId: string; roles: string[]; priority: number };
+type HostRow = { hostId: string; roles: string[]; priority?: number };
 type Placement =
   | { kind: "MEMBER_SCOPED"; members: MemberRow[] }
   | { kind: "HOST_SCOPED"; hosts: HostRow[] };
@@ -146,9 +146,7 @@ function finalPlacements(
         {
           hostId: item.hostId,
           roles: item.roles || [],
-          // A legacy project has no host priority.  Keep that absence visible
-          // as an invalid form field: v1alpha9 requires an explicit choice.
-          priority: item.priority ?? 0,
+          priority: item.priority,
         },
       ],
     });
@@ -578,7 +576,7 @@ export function TopologyPage({
                       <article className="topology-assignment" key={host.hostId}>
                         <span className="topology-assignment-host">
                           <b>{host.hostId}</b>
-                          <small>Приоритет: {host.priority}</small>
+                          {selectedMode?.requiresHostPriority && <small>Приоритет: {host.priority ?? "не задан"}</small>}
                         </span>
                         <span className="topology-role-chip">
                           {host.roles.join(", ") || "Без роли"}
@@ -1029,15 +1027,13 @@ function PlacementDialog({
       hosts.some(
         (host) =>
           !host.hostId ||
-          !Number.isInteger(host.priority) ||
-          host.priority < 1 ||
-          host.priority > 254 ||
+          (mode?.requiresHostPriority && (host.priority === undefined || !Number.isInteger(host.priority) || host.priority < 1 || host.priority > 254)) ||
           seen.has(host.hostId) ||
           (seen.add(host.hostId), false),
       )
     ) {
       setError(
-        "Укажите уникальные серверы и приоритет каждого от 1 до 254.",
+        mode?.requiresHostPriority ? "Укажите уникальные серверы и приоритет каждого от 1 до 254." : "Укажите уникальные серверы.",
       );
       return;
     }
@@ -1045,17 +1041,17 @@ function PlacementDialog({
       !(await onAppend({
         operation: "ReconcileHostScopedDeploymentPlacement",
         deploymentId: row.deploymentId,
-        hosts,
+        hosts: mode?.requiresHostPriority ? hosts : hosts.map(({ hostId, roles }) => ({ hostId, roles })),
       }))
     )
       setError("Размещение не добавлено в общий черновик.");
   };
-  if (!kind)
+  if (!kind || (kind === "HOST_SCOPED" && mode?.requiresHostPriority == null))
     return (
       <div className="modal">
         <section className="card dialog">
           <h1>Размещение недоступно</h1>
-          <p>Для нового размещения требуется READY catalog.</p>
+          <p>{kind ? "Обновите каталог проекта: для режима не указано требование к приоритету." : "Для нового размещения требуется READY catalog."}</p>
           {placement && (
             <button
               onClick={async () => {
@@ -1209,23 +1205,23 @@ function PlacementDialog({
                       )
                     }
                   />
-                  <input
+                  {mode?.requiresHostPriority && <input
                     aria-label={`Приоритет ${index + 1}`}
                     type="number"
                     min={1}
                     max={254}
                     required
-                    value={host.priority}
+                    value={host.priority ?? ""}
                     onChange={(event) =>
                       setHosts((current) =>
                         current.map((value, i) =>
                           i === index
-                            ? { ...value, priority: Number(event.target.value) }
+                            ? { ...value, priority: event.target.value === "" ? undefined : Number(event.target.value) }
                             : value,
                         ),
                       )
                     }
-                  />
+                  />}
                   <button
                     type="button"
                     className="outline"
@@ -1249,7 +1245,6 @@ function PlacementDialog({
                   {
                     hostId: preferredHostId || selectable[0]?.hostId || "",
                     roles: [],
-                    priority: 0,
                   },
                 ])
               }

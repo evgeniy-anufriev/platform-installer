@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platform-installer.local/contracts/project-edit/v1alpha13/schema.json",
+  "title": "Catalog-defined host placement priority",
+  "oneOf": [
+    {
+      "$ref": "../v1alpha12/schema.json"
+    },
+    {
+      "$ref": "#/$defs/hostPlacementReconcile"
+    }
+  ],
+  "$defs": {
+    "commandBase": {
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "kind",
+        "baseProjectRevision",
+        "operation"
+      ],
+      "properties": {
+        "apiVersion": {
+          "const": "platform.installer/edit-command/v1alpha13"
+        },
+        "kind": {
+          "const": "EditCommand"
+        },
+        "baseProjectRevision": {
+          "$ref": "../v1alpha10/schema.json#/$defs/digest"
+        },
+        "operation": {
+          "type": "string"
+        }
+      }
+    },
+    "hostPlacementReconcile": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/commandBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "deploymentId",
+            "hosts"
+          ],
+          "properties": {
+            "operation": {
+              "const": "ReconcileHostScopedDeploymentPlacement"
+            },
+            "deploymentId": {
+              "$ref": "../v1alpha10/schema.json#/$defs/id"
+            },
+            "hosts": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/placementHost"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "placementHost": {
+      "type": "object",
+      "required": [
+        "hostId"
+      ],
+      "properties": {
+        "hostId": {
+          "$ref": "../v1alpha10/schema.json#/$defs/id"
+        },
+        "roles": {
+          "$ref": "../v1alpha10/schema.json#/$defs/roles"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 254
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

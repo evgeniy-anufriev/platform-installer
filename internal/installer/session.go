@@ -117,7 +117,9 @@ func (s *EditSessionStore) Append(sessionID string, command EditCommand, backend
 		return EditSession{}, blocked("EDIT_SESSION_BUSY", "Edit session review is in progress", "sessionId")
 	}
 	command.APIVersion = EditCommandAPIVersionV10
-	if applicationEditOperation(command.Operation) {
+	if command.Operation == "ReconcileHostScopedDeploymentPlacement" {
+		command.APIVersion = EditCommandAPIVersionV13
+	} else if applicationEditOperation(command.Operation) {
 		command.APIVersion = applicationCommandVersion(command.Operation)
 	}
 	command.Kind = "EditCommand"

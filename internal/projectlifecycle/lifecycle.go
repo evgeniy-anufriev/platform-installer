@@ -159,6 +159,7 @@ type ProjectCatalogMode struct {
 	ID                            string                     `json:"id"`
 	DisplayName                   string                     `json:"displayName"`
 	Description                   string                     `json:"description,omitempty"`
+	RequiresHostPriority          *bool                      `json:"requiresHostPriority,omitempty"`
 	PlacementKind                 string                     `json:"placementKind"`
 	Roles                         []string                   `json:"roles"`
 	RequiredRuntimeSecretSettings []string                   `json:"requiredRuntimeSecretSettings,omitempty"`
@@ -441,11 +442,12 @@ type catalogMode struct {
 	MemberRoles                    []string `yaml:"memberRoles"`
 	XRequiredRuntimeSecretSettings []string `yaml:"x-requiredRuntimeSecretSettings"`
 	Placement                      struct {
-		HostScoped      bool                       `yaml:"hostScoped"`
-		MinMembers      int                        `yaml:"minMembers"`
-		MaxMembers      *int                       `yaml:"maxMembers"`
-		DistinctHosts   bool                       `yaml:"distinctHosts"`
-		RoleCardinality map[string]roleCardinality `yaml:"roleCardinality"`
+		RequiresHostPriority *bool                      `yaml:"requiresHostPriority"`
+		HostScoped           bool                       `yaml:"hostScoped"`
+		MinMembers           int                        `yaml:"minMembers"`
+		MaxMembers           *int                       `yaml:"maxMembers"`
+		DistinctHosts        bool                       `yaml:"distinctHosts"`
+		RoleCardinality      map[string]roleCardinality `yaml:"roleCardinality"`
 	} `yaml:"placement"`
 }
 
@@ -799,7 +801,7 @@ func (value catalog) view(verified executionbundle.Verified) *ProjectCatalogView
 			sort.Slice(cardinality, func(left, right int) bool { return cardinality[left].Role < cardinality[right].Role })
 			requiredSecrets := append([]string(nil), mode.XRequiredRuntimeSecretSettings...)
 			sort.Strings(requiredSecrets)
-			modes = append(modes, ProjectCatalogMode{ID: modeID, DisplayName: mode.DisplayName, Description: mode.Description, Roles: roles, PlacementKind: kind, RequiredRuntimeSecretSettings: requiredSecrets, Guidance: ProjectCatalogModeGuidance{MinParticipants: mode.Placement.MinMembers, MaxParticipants: mode.Placement.MaxMembers, DistinctHosts: mode.Placement.DistinctHosts, RoleCardinality: cardinality}})
+			modes = append(modes, ProjectCatalogMode{ID: modeID, DisplayName: mode.DisplayName, Description: mode.Description, Roles: roles, PlacementKind: kind, RequiresHostPriority: mode.Placement.RequiresHostPriority, RequiredRuntimeSecretSettings: requiredSecrets, Guidance: ProjectCatalogModeGuidance{MinParticipants: mode.Placement.MinMembers, MaxParticipants: mode.Placement.MaxMembers, DistinctHosts: mode.Placement.DistinctHosts, RoleCardinality: cardinality}})
 		}
 		sort.Slice(modes, func(left, right int) bool {
 			return catalogOrderLess(nil, modes[left].DisplayName, modes[left].ID, nil, modes[right].DisplayName, modes[right].ID)

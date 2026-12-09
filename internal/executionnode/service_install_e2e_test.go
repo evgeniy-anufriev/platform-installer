@@ -973,7 +973,7 @@ func configureBindProjectThroughGo(t *testing.T, repository string, bundle execu
 	}
 	commands := []installer.EditCommand{
 		{Operation: "CreateServiceDeployment", DeploymentID: "service-install-02-bind", ServiceType: "bind", Mode: "authoritative-primary-secondary"},
-		{Operation: "ReconcileHostScopedDeploymentPlacement", DeploymentID: "service-install-02-bind", Hosts: []installer.PlacementHost{{HostID: "node1", Roles: []string{"primary"}, Priority: 150}, {HostID: "node2", Roles: []string{"secondary"}, Priority: 120}, {HostID: "node3", Roles: []string{"secondary"}, Priority: 100}}},
+		{Operation: "ReconcileHostScopedDeploymentPlacement", DeploymentID: "service-install-02-bind", Hosts: []installer.PlacementHost{{HostID: "node1", Roles: []string{"primary"}}, {HostID: "node2", Roles: []string{"secondary"}}, {HostID: "node3", Roles: []string{"secondary"}}}},
 		{Operation: "SetServiceConfigurationValue", DeploymentID: "service-install-02-bind", Scope: "DEPLOYMENT", Setting: "zone", Value: "scada.local"},
 		{Operation: "SetServiceConfigurationValue", DeploymentID: "service-install-02-bind", Scope: "DEPLOYMENT", Setting: "defaultTtl", Value: 300},
 	}
@@ -1055,7 +1055,7 @@ func configureDNSClientProjectThroughGo(t *testing.T, repository string, bundle 
 	}
 	commands := []installer.EditCommand{
 		{Operation: "CreateServiceDeployment", DeploymentID: "service-install-03-dns-client", ServiceType: "dns-client", Mode: "host-resolver"},
-		{Operation: "ReconcileHostScopedDeploymentPlacement", DeploymentID: "service-install-03-dns-client", Hosts: []installer.PlacementHost{{HostID: "node1", Priority: 150}, {HostID: "node2", Priority: 120}, {HostID: "node3", Priority: 100}}},
+		{Operation: "ReconcileHostScopedDeploymentPlacement", DeploymentID: "service-install-03-dns-client", Hosts: []installer.PlacementHost{{HostID: "node1"}, {HostID: "node2"}, {HostID: "node3"}}},
 		{Operation: "SetServiceConfigurationValue", DeploymentID: "service-install-03-dns-client", Scope: "DEPLOYMENT", Setting: "dnsServerRef", Value: "service-install-02-bind"},
 	}
 	for _, command := range commands {
@@ -1141,7 +1141,7 @@ func configureHAProxyProjectThroughGo(t *testing.T, repository string, bundle ex
 		{Operation: "CreateTLSProfile", EntityID: "service-install-haproxy-tls", Entity: map[string]any{"certificateProfileRef": "service-install-server", "scope": "DEPLOYMENT", "storePasswordSecretRef": "runtime:pki-store-password"}},
 		{Operation: "CreateCertificateScope", EntityID: "service-install-haproxy-scope", Entity: map[string]any{"displayName": "Service Install HAProxy", "profile": "service-install-server", "scope": "DEPLOYMENT", "sources": map[string]any{"hosts": []any{"node1", "node2", "node3"}}}},
 		{Operation: "CreateServiceDeployment", DeploymentID: "service-install-04-haproxy", ServiceType: "haproxy", Mode: "https-host-routing"},
-		{Operation: "ReconcileHostScopedDeploymentPlacement", DeploymentID: "service-install-04-haproxy", Hosts: []installer.PlacementHost{{HostID: "node1", Priority: 150}, {HostID: "node2", Priority: 120}, {HostID: "node3", Priority: 100}}},
+		{Operation: "ReconcileHostScopedDeploymentPlacement", DeploymentID: "service-install-04-haproxy", Hosts: []installer.PlacementHost{{HostID: "node1"}, {HostID: "node2"}, {HostID: "node3"}}},
 		{Operation: "SetServiceConfigurationValue", DeploymentID: "service-install-04-haproxy", Scope: "DEPLOYMENT", Setting: "tlsProfile", Value: "service-install-haproxy-tls"},
 	}
 	for _, command := range commands {

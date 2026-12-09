@@ -132,14 +132,14 @@ func validateCommand(command EditCommand) error {
 }
 
 func isEditCommandV2OrLater(version string) bool {
-	if version == EditCommandAPIVersionV11 || version == EditCommandAPIVersionV12 {
+	if version == EditCommandAPIVersionV13 || version == EditCommandAPIVersionV11 || version == EditCommandAPIVersionV12 {
 		return true
 	}
 	return version == EditCommandAPIVersionV2 || version == EditCommandAPIVersionV3 || version == EditCommandAPIVersionV4 || version == EditCommandAPIVersionV5 || version == EditCommandAPIVersionV6 || version == EditCommandAPIVersionV7 || version == EditCommandAPIVersionV8 || version == EditCommandAPIVersionV9 || version == EditCommandAPIVersionV10
 }
 
 func isEditCommandV5OrLater(version string) bool {
-	return version == EditCommandAPIVersionV5 || version == EditCommandAPIVersionV6 || version == EditCommandAPIVersionV7 || version == EditCommandAPIVersionV8 || version == EditCommandAPIVersionV9 || version == EditCommandAPIVersionV10
+	return version == EditCommandAPIVersionV13 || version == EditCommandAPIVersionV5 || version == EditCommandAPIVersionV6 || version == EditCommandAPIVersionV7 || version == EditCommandAPIVersionV8 || version == EditCommandAPIVersionV9 || version == EditCommandAPIVersionV10
 }
 
 func validateCommandWithInternalBatch(command EditCommand, allowV2Batch bool) error {
@@ -274,6 +274,8 @@ func validateCommandWithInternalBatch(command EditCommand, allowV2Batch bool) er
 		fields = fieldsV9
 	} else if command.APIVersion == EditCommandAPIVersionV10 {
 		fields = fieldsV10
+	} else if command.APIVersion == EditCommandAPIVersionV13 {
+		fields = map[string][]string{"ReconcileHostScopedDeploymentPlacement": fieldsV10["ReconcileHostScopedDeploymentPlacement"]}
 	}
 	allowedFields, allowed := fields[command.Operation]
 	if !allowed {
@@ -341,7 +343,8 @@ func validateCommandWithInternalBatch(command EditCommand, allowV2Batch bool) er
 		}
 		hostIDs := make(map[string]bool)
 		for _, host := range command.Hosts {
-			if !identifierPattern.MatchString(host.HostID) || len(host.Roles) > maxManagedRoles || hostIDs[host.HostID] || len(host.unknownFields) != 0 || (command.APIVersion == EditCommandAPIVersionV9 || command.APIVersion == EditCommandAPIVersionV10) && (host.Priority < 1 || host.Priority > 254) {
+			checkPriority := command.APIVersion == EditCommandAPIVersionV9 || command.APIVersion == EditCommandAPIVersionV10 || command.APIVersion == EditCommandAPIVersionV13 && (host.priorityPresent || host.Priority != 0)
+			if !identifierPattern.MatchString(host.HostID) || len(host.Roles) > maxManagedRoles || hostIDs[host.HostID] || len(host.unknownFields) != 0 || checkPriority && (host.Priority < 1 || host.Priority > 254) {
 				return blocked("INVALID_EDIT_COMMAND", "Placement host is invalid or duplicated", "command.hosts")
 			}
 			hostIDs[host.HostID] = true

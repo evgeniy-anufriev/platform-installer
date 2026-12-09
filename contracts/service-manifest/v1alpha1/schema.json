@@ -159,6 +159,7 @@
             "minMembers": { "type": "integer", "minimum": 1 },
             "maxMembers": { "type": "integer", "minimum": 1 },
             "distinctHosts": { "type": "boolean", "default": false },
+            "requiresHostPriority": { "type": "boolean", "description": "Whether each host placement requires an explicit priority (1 through 254)." },
             "hostScoped": {
               "description": "Participants are inventory hosts with deployment-scoped host configuration, not logical members.",
               "type": "boolean",

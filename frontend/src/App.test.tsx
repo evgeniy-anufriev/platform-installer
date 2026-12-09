@@ -1322,6 +1322,7 @@ function f4AcceptanceBackend() {
           {
             id: "daemon",
             displayName: "Daemon",
+            requiresHostPriority: true,
             placementKind: "HOST_SCOPED",
             roles: [],
             guidance: {
@@ -1333,6 +1334,7 @@ function f4AcceptanceBackend() {
           {
             id: "observer",
             displayName: "Observer",
+            requiresHostPriority: false,
             placementKind: "HOST_SCOPED",
             roles: ["observer"],
             guidance: {
@@ -4001,14 +4003,13 @@ describe("UI-TEST-01 F4 placement acceptance", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Добавить сервер" }),
     );
-    await userEvent.clear(screen.getByLabelText("Приоритет 1"));
-    await userEvent.type(screen.getByLabelText("Приоритет 1"), "121");
+    expect(screen.queryByLabelText("Приоритет 1")).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText("Роли"), "observer");
     await userEvent.click(screen.getByRole("button", { name: "Применить" }));
     expect(appended.at(-1)).toEqual({
       operation: "ReconcileHostScopedDeploymentPlacement",
       deploymentId: "agent-role-main",
-      hosts: [{ hostId: "node1", roles: ["observer"], priority: 121 }],
+      hosts: [{ hostId: "node1", roles: ["observer"] }],
     });
     await userEvent.click(
       screen.getByRole("button", { name: "Просмотреть изменения" }),
