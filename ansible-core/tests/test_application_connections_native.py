@@ -21,6 +21,31 @@ from ansible_collections.platform.core.plugins.action.prepare_application_connec
 
 
 class PlacementTemplateTests(unittest.TestCase):
+    def test_slot_validation_filters_invalid_rows_before_projection(self):
+        grants = [{'topicRef': 'main', 'operations': ['Read']}]
+        complete = {'mode': 'managed', 'credentials': {
+            'username': {'source': {'kind': 'literal', 'value': 'gateway_lib'}},
+            'password': {'source': {'kind': 'generated'}},
+        }, 'grants': grants}
+        plain = copy.deepcopy(complete)
+        plain['credentials']['password']['source'] = {'kind': 'literal', 'value': 'fixture-private-value'}
+        settings = [
+            {'accounts': {'kafka': complete}},
+            {'accounts': {'kafka': {'grants': grants}}},
+            {'unknown_key': True},
+            {'accounts': {'kafka': plain}},
+        ]
+        rows = [dict(libraryId='lib', slotId='gateway', hostId=f'node-{index}', settings=value)
+                for index, value in enumerate(settings)]
+        groups = [[dict(libraryId='lib', slotId='gateway', slot={'overrides': {'accounts': {'kafka': {'grants': grants}}}})]]
+        valid, findings = ActionModule._validate_slot_settings(rows, groups, str(ROOT / 'contracts'))
+        self.assertEqual([rows[0]], valid)
+        self.assertEqual({'APPLICATION_INPUT_INVALID', 'APPLICATION_PLAINTEXT_FORBIDDEN'},
+                         {item['code'] for item in findings})
+        for host in ('node-1', 'node-2', 'node-3'):
+            self.assertTrue(any(f'.placements.{host}' in item['field'] for item in findings))
+        self.assertNotIn('fixture-private-value', json.dumps(findings))
+
     def test_common_render_requires_equal_typed_inputs_and_keeps_external_reads_fresh(self):
         action = object.__new__(ActionModule)
         action._loader = DataLoader()
@@ -74,6 +99,10 @@ class PlacementTemplateTests(unittest.TestCase):
             path.write_text(json.dumps({'platform_application_definition': {
                 'identity_environment': ['INSTANCE'], 'defaults': {
                     'parameters': {'number': '{{ 3 * 2 }}', 'ports': [1], 'typed': True},
+                    'accounts': {'kafka': {'mode': 'managed', 'credentials': {
+                        'username': {'source': {'kind': 'literal', 'value': "{{ application_instance_id | replace('-', '_') }}"}},
+                        'password': {'source': {'kind': 'generated'}},
+                    }, 'grants': [{'topicRef': 'old', 'operations': ['Read']}]}},
                     'environment': {'INSTANCE': '{{ application_instance_id }}',
                                     'HOST': '{{ application_job.hostId }}',
                                     'VALUE': '{{ application_parameters.number + 1 }}',
@@ -85,7 +114,13 @@ class PlacementTemplateTests(unittest.TestCase):
                         application=dict(defaultsPath=str(path), version='1.0.0', digest='app', name='package'),
                         library=dict(digest='library', definition={}),
                         deployment=dict(libraryRef='lib@1.0.0', runtimeRef='docker', bindings={}),
-                        slot=dict(inherit_defaults=inherit, overrides={'parameters': {'ports': [2]}}),
+                        slot=dict(inherit_defaults=inherit, overrides={'parameters': {'ports': [2]},
+                            'accounts': {'kafka': {'grants': [
+                                {'topicRef': 'main', 'operations': ['Read']},
+                                {'topicRef': 'hydro', 'operations': ['Read']},
+                                {'resourceType': 'group', 'name': '{{ application_instance_id }}',
+                                 'patternType': 'prefixed', 'operations': ['Read']},
+                            ]}}}),
                         instance={'overrides': {'environment': {'LEVEL': 'instance'}}},
                         hostOverride={'parameters': {'host': host}, 'environment': {'LEVEL': host}})
                     variables = dict(application_job=job, application_instance_id='alias-lib',
@@ -113,6 +148,12 @@ class PlacementTemplateTests(unittest.TestCase):
                     self.assertEqual(7, actual['row']['settings']['environment']['VALUE'])
                     self.assertEqual(host, actual['row']['settings']['environment']['LEVEL'])
                     self.assertEqual([3] if inherit else [2], actual['parameters']['ports'])
+                    kafka = actual['row']['settings']['accounts']['kafka']
+                    self.assertEqual('managed', kafka['mode'])
+                    self.assertEqual({'kind': 'literal', 'value': 'alias_lib'}, kafka['credentials']['username']['source'])
+                    self.assertEqual({'kind': 'generated'}, kafka['credentials']['password']['source'])
+                    self.assertEqual(['main', 'hydro'], [grant['topicRef'] for grant in kafka['grants'][:2]])
+                    self.assertEqual('alias-lib', kafka['grants'][2]['name'])
                     self.assertEqual(original, variables)
                     bad = json.loads(path.read_text())
                     bad['platform_application_definition']['defaults']['environment']['BAD'] = '{{ missing.required }}'
@@ -237,6 +278,48 @@ class PlacementTemplateTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('ansible-playbook'), 'native Ansible required')
 class NativeApplicationConnectionsTests(unittest.TestCase):
+    def test_partial_slot_port_matches_topology_on_two_placements(self):
+        with tempfile.TemporaryDirectory(prefix='application-slot-port-') as directory:
+            root = Path(directory, 'project')
+            shutil.copytree(ROOT / 'examples/valid/application-libraries', root)
+            path = root / 'library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml'
+            library = json.loads(path.read_text())
+            gateway = library['platform_library_definition']['slots']['gateway']
+            gateway['overrides'] = {'ports': {'http': {'published': 18081}}}
+            path.write_text(json.dumps(library))
+
+            path = root / 'inventory/group_vars/all/platform-installer.yml'
+            inventory = json.loads(path.read_text())
+            deployment = inventory['platform_desired_state']['applicationLibraryDeployments']['sdku']
+            deployment['applications']['gateway']['overrides'].pop('ports')
+            path.write_text(json.dumps(inventory))
+
+            path = root / 'inventory/host_vars/node2/platform-installer.yml'
+            host = json.loads(path.read_text())
+            host['platform_application_libraries']['sdku']['overrides']['ports'] = {
+                'http': {'container': 10101, 'published': 18082}}
+            path.write_text(json.dumps(host))
+
+            play = Path(directory, 'play.yml')
+            play.write_text(json.dumps([dict(hosts='localhost', connection='local', gather_facts=False, tasks=[
+                {'ansible.builtin.include_role': {'name': 'platform.core.resolve_application_libraries'}},
+                {'ansible.builtin.assert': {'that': [
+                    'platform_application_findings | length == 0',
+                    "platform_application_rows | selectattr('libraryId', 'equalto', 'sdku') | list | length == 2"]}},
+                {'ansible.builtin.assert': {'that': [
+                    'item.settings.ports.http.container == 10101',
+                    "item.settings.ports.http.published == (18081 if item.hostId == 'node1' else 18082)",
+                    'item.settings.ports == _application_connection_inputs.topology.sdku.gateway.placements[item.hostId].ports']},
+                 'loop': "{{ platform_application_rows | selectattr('libraryId', 'equalto', 'sdku') | list }}",
+                 'no_log': True},
+            ])]))
+            env = dict(os.environ, ANSIBLE_CONFIG=str(ROOT / 'ansible-core/ansible.cfg'),
+                       ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections'))
+            result = subprocess.run(['ansible-playbook', '-i', str(root / 'inventory/hosts.yml'), str(play),
+                '-e', json.dumps(dict(platform_project_root=str(root), platform_contracts_root=str(ROOT / 'contracts')))],
+                env=env, capture_output=True, text=True, timeout=90)
+            self.assertEqual(0, result.returncode, result.stdout[-2500:] + result.stderr[-500:])
+
     def test_group_isolates_host_failures_parameters_aliases_and_resource_contexts(self):
         with tempfile.TemporaryDirectory(prefix='application-group-hosts-') as directory:
             root = Path(directory, 'project')

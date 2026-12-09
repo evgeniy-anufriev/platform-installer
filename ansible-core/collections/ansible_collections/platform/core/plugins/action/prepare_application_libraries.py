@@ -2,6 +2,7 @@
 import os
 import copy
 import json
+import re
 
 from jinja2 import Environment, nodes
 
@@ -13,6 +14,7 @@ from ansible.utils.unsafe_proxy import wrap_var
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import prepare, finding, account_policies
 from ansible_collections.platform.core.plugins.module_utils.project_snapshot_output import snapshot_input_message
 from ansible_collections.platform.core.plugins.module_utils.project_resolution import pure_templates
+from ansible_collections.platform.core.plugins.module_utils.schema_validation import SchemaValidator
 
 
 class _ResolvedApplicationTopology(dict):
@@ -73,7 +75,8 @@ class ActionModule(ActionBase):
         if args.get('placements'):
             rows, findings, contexts = [], [], {}
             metrics = dict(instances=0, placements=0, libraryContexts=0, rendered=0, reused=0)
-            for group in task_vars['_application_inputs']['placement_groups']:
+            groups = task_vars['_application_inputs']['placement_groups']
+            for group in groups:
                 result = self._placement_group(
                     dict(task_vars, application_group=group, _library_resolved_defaults=contexts), topology)
                 rows.extend(result['rows'])
@@ -82,6 +85,8 @@ class ActionModule(ActionBase):
                 metrics['instances'] += 1
                 for key, value in result['metrics'].items():
                     metrics[key] += value
+            rows, invalid = self._validate_slot_settings(rows, groups, args['contracts_root'])
+            findings.extend(invalid)
             return dict(changed=False, rows=rows, findings=findings, library_contexts=contexts, metrics=metrics)
         if args.get('placement_group'):
             return self._placement_group(task_vars, topology)
@@ -386,7 +391,7 @@ class ActionModule(ActionBase):
                     "_library_package_{{ [application_job.libraryId, application_job.hostId] | to_json | hash('sha256') }}")
                 resolved = self._application_values(dict(placement=True, library_namespace=namespace), variables, memo)
                 rows.append(resolved['row'])
-            except (ValueError, OSError, KeyError, TypeError, AnsibleError) as error:
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, AnsibleError) as error:
                 diagnostic = finding('APPLICATION_INPUT_INVALID',
                     'applicationLibraryDeployments.%s.applications.%s.placements.%s' % (job['libraryId'], job['slotId'], job['hostId']))
                 diagnostic['safeMessage'] = snapshot_input_message(stage, error, {k: job[k] for k in ('libraryId', 'slotId', 'hostId')})
@@ -394,6 +399,40 @@ class ActionModule(ActionBase):
         return dict(changed=False, rows=rows, findings=findings, library_contexts=contexts,
                     metrics=dict(placements=len(task_vars['application_group']), libraryContexts=len(contexts)-initial_contexts,
                                  rendered=memo['rendered'], reused=memo['reused']))
+
+    @staticmethod
+    def _validate_slot_settings(rows, groups, contracts_root):
+        overridden_slots = {(job['libraryId'], job['slotId']) for group in groups for job in group
+                            if job['slot'].get('overrides')}
+        candidates = [row for row in rows if (row['libraryId'], row['slotId']) in overridden_slots]
+        if not candidates:
+            return rows, []
+        validator = SchemaValidator(contracts_root)
+        schema = os.path.join(contracts_root, 'application-libraries', 'v1alpha1', 'resolved-slot-settings.schema.json')
+        invalid = set()
+        findings = []
+        for issue in validator.validate([row['settings'] for row in candidates], schema):
+            index, _, pointer = issue['field'].lstrip('/').partition('/')
+            row = candidates[int(index)]
+            invalid.add(id(row))
+            field = 'applicationLibraryDeployments.%s.applications.%s.placements.%s' % (
+                row['libraryId'], row['slotId'], row['hostId'])
+            if re.fullmatch(r'[A-Za-z0-9_./~-]{1,160}', pointer):
+                field += '.' + pointer.replace('/', '.')
+            diagnostic = finding('APPLICATION_INPUT_INVALID', field)
+            diagnostic['safeMessage'] = 'После слияния переопределений настройки слота не соответствуют схеме.'
+            findings.append(diagnostic)
+        for row in candidates:
+            if id(row) in invalid:
+                continue
+            for name, account in row['settings'].get('accounts', {}).items():
+                password = account['credentials'].get('password', {}).get('source', {})
+                if password.get('kind') == 'literal':
+                    invalid.add(id(row))
+                    field = 'applicationLibraryDeployments.%s.applications.%s.placements.%s.accounts.%s.credentials.password' % (
+                        row['libraryId'], row['slotId'], row['hostId'], name)
+                    findings.append(finding('APPLICATION_PLAINTEXT_FORBIDDEN', field))
+        return [row for row in rows if id(row) not in invalid], findings
 
     def _resolved_row(self, args, task_vars):
         """Assemble typed facts without templating the complete package namespace.
@@ -410,10 +449,11 @@ class ActionModule(ActionBase):
         resource_defaults = task_vars['_application_resource_defaults']
         defaults = task_vars['_application_defaults']
         inherit = job['slot'].get('inherit_defaults', True)
+        slot_overrides = job['slot'].get('overrides', {})
         inherited = merge_hash(shared['defaults'] if inherit else {}, defaults['defaults'], recursive=True, list_merge='replace')
         if task_vars['_application_library_endpoint']:
             inherited = merge_hash(inherited, {'endpoint': task_vars['_application_library_endpoint']}, recursive=True, list_merge='replace')
-        inherited = merge_hash(inherited, job['slot'].get('overrides', {}), recursive=True, list_merge='replace')
+        inherited = merge_hash(inherited, slot_overrides, recursive=True, list_merge='replace')
         inherited = merge_hash(inherited, shared['overrides'] if inherit else {}, recursive=True, list_merge='replace')
         variables = self._placement_variables(dict(task_vars, application_inherited=inherited))
         templar = self._native_templar(variables)
@@ -426,8 +466,14 @@ class ActionModule(ActionBase):
         if 'accounts' in instance:
             settings = merge_hash(settings, {'accounts': instance['accounts']}, recursive=True, list_merge='replace')
         settings = merge_hash(settings, job['hostOverride'], recursive=True, list_merge='replace')
-        settings = account_policies(settings, [defaults['defaults'], job['slot'].get('overrides', {}),
+        settings = account_policies(settings, [defaults['defaults'], slot_overrides,
             instance.get('overrides', {}), {'accounts': instance.get('accounts', {})}, job['hostOverride']])
+        for account_id, override in slot_overrides.get('accounts', {}).items():
+            account = settings['accounts'][account_id]
+            if isinstance(override, dict) and isinstance(account, dict):
+                for key in override:
+                    if key in account:
+                        account[key] = templar.template(account[key])
         exports = {} if job['skipConnectionTopology'] else next(
             row['providedConnections'] for row in task_vars['platform_application_connection_rows']
             if row['libraryId'] == job['libraryId'])

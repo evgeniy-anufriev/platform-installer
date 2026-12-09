@@ -27,6 +27,26 @@ def load(path):
 
 
 class ApplicationLibrariesTest(unittest.TestCase):
+    def test_library_slot_accepts_partial_settings_while_application_defaults_stay_strict(self):
+        validator = SchemaValidator(CONTRACTS)
+        contract = os.path.join(CONTRACTS, 'application-libraries', 'v1alpha1')
+        library = load(os.path.join(FIXTURE, 'library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml'))['platform_library_definition']
+        account = {'grants': [{'topicRef': 'events', 'operations': ['Read']}]}
+        overrides = {'accounts': {'kafka': account}}
+        library['slots']['gateway']['overrides'] = overrides
+        self.assertEqual([], validator.validate(library, os.path.join(contract, 'library.schema.json')))
+        app = load(os.path.join(FIXTURE, 'application-packages/apigateway/1.0.0/roles/application_apigateway/defaults/main.yml'))['platform_application_definition']
+        app_schema = os.path.join(contract, 'application.schema.json')
+        self.assertEqual([], validator.validate(app, app_schema))
+        app['defaults']['accounts'] = overrides['accounts']
+        self.assertTrue(validator.validate(app, app_schema))
+        account['mode'] = 'managed'
+        overrides['ports'] = {'web': {'published': 8080}}
+        self.assertEqual([], validator.validate(library, os.path.join(contract, 'library.schema.json')))
+        overrides['ports']['web']['published'] = '{{ 8080 }}'
+        diagnostics = validator.validate(library, os.path.join(contract, 'library.schema.json'))
+        self.assertIn('/slots/gateway/overrides/ports/web/published', [item['field'] for item in diagnostics])
+
     def test_library_owned_hook_is_bound_to_selected_slot_and_package(self):
         root = os.path.join(REPO, "examples/sdku")
         def package(ref, kind):

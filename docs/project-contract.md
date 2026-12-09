@@ -819,6 +819,20 @@ account databaseAccess.databaseRef remains the resource ID, sharing the JDBC
 name without an additional binding map. PostgreSQL database names allow hyphens;
 existing identifier, ownership and SQL quoting checks remain.
 
+Library slot `overrides` may contain partial settings. Core merges
+configuration maps recursively, replaces lists in full, and keeps credential
+source descriptors atomic. The existing topology and parameter stages resolve
+their inputs in the usual order. A slot can override either port independently.
+Write slot port numbers as YAML integers so both the early topology and the
+final placement use the same value. For selected slots with overrides, Core
+validates the final settings and rejects plaintext account passwords before
+projecting provider jobs. Unselected slots are checked when selected.
+
+A slot can replace an account's grants through
+`slots.<slot>.overrides.accounts.<account>.grants`. Ansible renders the effective
+slot grants in the application placement context, so a Kafka consumer-group
+grant can reference `application_instance_id`.
+
 SDKU uses direct keys without topicBindings. Legacy topicBindings lists/maps
 remain supported; explicit legacy maps overwrite colliding direct keys. Removing
 those maps restores direct access. Migration must remove old authored SDKU maps.

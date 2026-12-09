@@ -2,6 +2,7 @@
 - name: Расчёт общих и серверных настроек приложений
   platform.core.prepare_application_libraries:
     placements: true
+    contracts_root: "{{ platform_contracts_root | default(role_path ~ '/../../../../../../../contracts') }}"
   register: _application_group_result
   no_log: true
   become: false

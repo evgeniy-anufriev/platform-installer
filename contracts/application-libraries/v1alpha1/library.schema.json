@@ -47,7 +47,26 @@
             "maximum": 10000
           },
           "overrides": {
-            "$ref": "settings.schema.json#/$defs/settings"
+            "type": "object",
+            "properties": {
+              "environment": {"$ref": "settings.schema.json#/$defs/settings/properties/environment"},
+              "parameters": {"$ref": "settings.schema.json#/$defs/settings/properties/parameters"},
+              "endpoint": {"$ref": "settings.schema.json#/$defs/settings/properties/endpoint"},
+              "topicBindings": {"$ref": "settings.schema.json#/$defs/settings/properties/topicBindings"},
+              "ports": {
+                "type": "object",
+                "propertyNames": {"$ref": "settings.schema.json#/$defs/settings/properties/ports/propertyNames"},
+                "maxProperties": 128,
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "container": {"$ref": "settings.schema.json#/$defs/settings/properties/ports/additionalProperties/properties/container"},
+                    "published": {"$ref": "settings.schema.json#/$defs/settings/properties/ports/additionalProperties/properties/published"}
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         },
         "required": [
