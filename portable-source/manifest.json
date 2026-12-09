@@ -1,9 +1,9 @@
 {
   "format": "platform-installer-portable-source-v3",
   "maxPartBytes": 5000000,
-  "sourceRevision": "bb3a9127b17ccebcf483037467e31ba9e7ee6aad",
+  "sourceRevision": "f664c62f0d6515edff4e6ee557923bd5fa4bae63",
   "files": 6690,
-  "sourceBytes": 75977668,
+  "sourceBytes": 75987512,
   "textFiles": 6599,
   "binaryFiles": 91,
   "parts": [
@@ -14,8 +14,8 @@
     },
     {
       "name": "source-0002.txt",
-      "bytes": 4889975,
-      "sha256": "e794fe5445feb498e4bb546568bda3b15233e304ea32280c3bf29d8b36d7f2d4"
+      "bytes": 4899820,
+      "sha256": "09ce22b1b9c007304fb1202c6a00992cd2f2d1d1fd4695f073413e9965bf11a4"
     },
     {
       "name": "source-0003.txt",
