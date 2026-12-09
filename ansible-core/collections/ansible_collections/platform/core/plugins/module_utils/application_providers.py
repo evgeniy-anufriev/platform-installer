@@ -193,6 +193,7 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
         if previous != (owner, mode) and not (mode == previous[1] == 'existing'):
             raise ValueError('APPLICATION_PROVIDER_NAME_CONFLICT')
 
+    field = 'applicationLibraryDeployments'
     try:
         for row in rows:
             key = (row['libraryId'], row['instanceId'])
@@ -204,6 +205,8 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
         for library_id, library in sorted(applications['libraries'].items()):
             if library_id not in selected:
                 continue
+            library_field = f'applicationLibraryDeployments.{library_id}'
+            field = library_field
             library_rows = [row for row in rows if row['libraryId'] == library_id]
             row = library_rows[0]
             if any({k: other.get(k) for k in ('resources', 'bindings', 'connectionDefaults')} !=
@@ -211,6 +214,7 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                 raise ValueError('APPLICATION_PROVIDER_HOST_CONFLICT')
             databases, schemas = {}, []
             for resource_id, resource in sorted(library.get('resources', {}).items()):
+                field = f'{library_field}.resources.{resource_id}'
                 if resource['kind'] == 'redis.key':
                     ref = row['bindings'].get(resource['binding'], {}).get('deploymentRef')
                     if (desired['serviceDeployments'].get(ref, {}).get('serviceType') != 'redis'
@@ -237,6 +241,7 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                 if (set(resource['parameters']) != expected_parameters or
                         (restore is not None and (resource['kind'] != 'postgresql.database' or resource.get('mode', 'managed') != 'managed'))):
                     raise ValueError('APPLICATION_PROVIDER_RESOURCE_INVALID')
+                field += '.parameters.name'
                 name, mode = identifier(resource['parameters']['name'], database=resource['kind'] == 'postgresql.database'), resource.get('mode', 'managed')
                 value = dict(resourceId=resource_id, name=name, mode=mode,
                              marker=marker(project_id, ref, library_id, resource['kind'], resource_id))
@@ -258,6 +263,7 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                 else:
                     schemas.append((ref, resource, value))
             for ref, source, schema in schemas:
+                field = f"{library_field}.resources.{schema['resourceId']}.databaseRef"
                 database = databases.get(source.get('databaseRef'))
                 if not database or database['providerId'] != ref or (schema['mode'] == 'managed' and database['mode'] != 'managed'):
                     raise ValueError('APPLICATION_PROVIDER_DATABASE_REF_INVALID')
@@ -265,6 +271,9 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                 database['schemas'].append(schema)
             for instance_id, instance in sorted(library.get('instances', {}).items()):
                 for account_id, account in sorted(instance.get('credentialRequirements', {}).items()):
+                    slot_id = instance.get('slotId', instance_id)
+                    account_field = f'{library_field}.applications.{slot_id}.accounts.{account_id}'
+                    field = account_field
                     connection = instance['connections'].get(account_id, {})
                     service_type = connection.get('serviceType')
                     if service_type == 'application':
@@ -280,17 +289,21 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                         raise ValueError('APPLICATION_PROVIDER_CAPABILITY_UNSUPPORTED')
                     if not bulk_access and service_type not in {'redis', 'kafka'} and (not database or database['providerId'] != ref or (account['mode'] == 'managed' and database['mode'] != 'managed')):
                         raise ValueError('APPLICATION_PROVIDER_DATABASE_REF_INVALID')
+                    field = f'{account_field}.credentials'
                     credentials = account['credentials']
                     if set(credentials) != {'username', 'password'} or credentials['username']['source']['kind'] != 'literal':
                         raise ValueError('APPLICATION_PROVIDER_CREDENTIAL_INVALID')
+                    field = f'{account_field}.credentials.password'
                     if credentials['password']['source']['kind'] not in {'runtime_secret_ref', 'vault_ref', 'generated'}:
                         raise ValueError('APPLICATION_PROVIDER_CREDENTIAL_SOURCE_DEFERRED')
                     if credentials['password']['source']['kind'] == 'generated' and (account['mode'] != 'managed' or not instance.get('agentRequired')):
                         raise ValueError('APPLICATION_PROVIDER_GENERATED_PASSWORD_SCOPE_INVALID')
+                    field = f'{account_field}.credentials.username'
                     username = identifier(credentials['username']['source']['value'], True)
                     admin = configuration['services'][ref]['configuration'].get('adminSuperuser', {}).get('value', {}).get('username')
                     if username in {admin, 'default', 'autoctl_node', 'pgautofailover_replicator'} or (service_type == 'kafka' and username == 'admin'):
                         raise ValueError('APPLICATION_PROVIDER_IDENTIFIER_INVALID')
+                    field = f"{account_field}.{'databaseAccess' if bulk_access else 'grants'}"
                     listener = connection.get('connectionRef', 'client')
                     if service_type == 'kafka':
                         if ('service.kafka.account' not in catalog['definitions']['kafka'].get('capabilities', [])
@@ -338,6 +351,7 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                     job['accounts'].append(value)
                     if database:
                         database['accounts'].append(value)
+        field = 'applicationLibraryDeployments'
         for job in jobs.values():
             owners = {}
             for account in job['accounts']:
@@ -358,7 +372,7 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
         code = str(error)
         if not code.startswith('APPLICATION_PROVIDER_'):
             code = 'APPLICATION_PROVIDER_INPUT_INVALID'
-        findings.append(finding(code, 'applicationLibraryDeployments'))
+        findings.append(finding(code, field))
     providers = [] if findings else [jobs[k] for k in sorted(jobs)]
     library_jobs, instance_jobs = split_provider_jobs(providers)
     return {'status': 'BLOCKED' if findings else 'PASS', 'jobs': providers,

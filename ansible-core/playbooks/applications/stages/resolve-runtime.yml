@@ -83,8 +83,14 @@
           - application_runtime_inputs.status == 'PASS'
           - platform_application_post_install_only | default(false) or application_provider_inputs.status == 'PASS'
         fail_msg: >-
-          {{ application_runtime_inputs.code | default(
-               ((application_provider_inputs | default({})).findings
-                 | default([]) | map(attribute='code') | join(', '))
-               or 'APPLICATION_RUNTIME_INPUT_INVALID'
-             ) }}
+          {%- set findings = (application_provider_inputs | default({})).findings | default([]) -%}
+          {%- if application_runtime_inputs.code is defined -%}
+          {{ application_runtime_inputs.code }}
+          {%- elif findings -%}
+          {%- for finding in findings -%}
+          {{ finding.code }}{% if finding.field is defined %} ({{ finding.field }}){% endif %}
+          {%- if not loop.last %}, {% endif -%}
+          {%- endfor -%}
+          {%- else -%}
+          APPLICATION_RUNTIME_INPUT_INVALID
+          {%- endif -%}

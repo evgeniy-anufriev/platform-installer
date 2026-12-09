@@ -507,6 +507,24 @@ class KafkaAdminSelectionTest(unittest.TestCase):
         self.assertNotIn('adminCandidates', result['jobs'][0])
         self.assertNotIn('adminPasswordRef', result['jobs'][0])
 
+    def test_kafka_account_findings_name_the_slot_and_field(self):
+        for invalid_username in (True, False):
+            with self.subTest(invalid_username=invalid_username):
+                inputs = self.fixture(sasl_first=True)
+                instance = inputs[1]['applicationLibraries']['libraries']['a']['instances']['app-a']
+                instance['slotId'] = 'app'
+                account = instance['credentialRequirements']['kafka']
+                if invalid_username:
+                    account['credentials']['username']['source']['value'] = 'admin'
+                    code, suffix = 'APPLICATION_PROVIDER_IDENTIFIER_INVALID', 'credentials.username'
+                else:
+                    account['grants'][0]['topicRef'] = 'missing'
+                    code, suffix = 'APPLICATION_PROVIDER_GRANTS_INVALID', 'grants'
+                finding = project_providers(*inputs)['findings'][0]
+                self.assertEqual(code, finding['code'])
+                self.assertEqual('applicationLibraryDeployments.a.applications.app.accounts.kafka.' + suffix,
+                                 finding['field'])
+
     def test_accounts_require_one_unambiguous_service_admin_listener(self):
         inputs = self.fixture()
         listeners = inputs[2]['services']['kafka-main']['configuration']['listeners']['value']
