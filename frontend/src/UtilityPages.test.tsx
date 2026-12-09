@@ -158,7 +158,7 @@ describe("UtilityPages logs", () => {
 });
 
 describe("UtilityPages help", () => {
-  it("shows six topics, opens an article, and navigates to its page", () => {
+  it("shows the help topics, opens an article, and navigates to its page", () => {
     const onNavigate = vi.fn();
     render(
       <UtilityPages
@@ -174,6 +174,9 @@ describe("UtilityPages help", () => {
       "Проект и набор",
       "Серверы",
       "Сервисы и топология",
+      "Библиотеки приложений",
+      "Настройка приложений",
+      "Сертификаты",
       "Проверка и установка",
       "Журналы",
       "Ошибки",
