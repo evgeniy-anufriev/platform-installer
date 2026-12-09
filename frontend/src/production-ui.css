@@ -1445,12 +1445,17 @@ button:disabled {
   color: #7a2e26;
 }
 .topology-servers-grid .topology-detail > .topology-list-scroll {
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
   gap: 6px;
   margin-top: 0;
 }
+.topology-servers-grid .topology-detail > .topology-list-scroll > p {
+  grid-column: 1 / -1;
+}
 .topology-servers-grid .topology-assignment {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 12px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 8px;
   align-items: center;
   padding: 8px 10px;
 }
@@ -1468,12 +1473,12 @@ button:disabled {
   font-size: 12px;
 }
 .topology-assignment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
 }
 .topology-assignment-actions button {
+  grid-area: auto;
   min-height: 34px;
   padding: 6px 10px;
   white-space: nowrap;
@@ -1518,11 +1523,14 @@ button:disabled {
   }
 }
 @media (max-width: 620px) {
-  .topology-servers-grid .topology-assignment {
-    grid-template-columns: minmax(0, 1fr);
+  .topology-servers-grid .topology-detail > .topology-list-scroll {
+    grid-template-columns: max-content minmax(0, 1fr);
   }
-  .topology-assignment-actions {
-    justify-content: flex-start;
+  .topology-assignment-info {
+    grid-column: 1 / -1;
+  }
+  .topology-servers-grid .topology-assignment-actions button {
+    white-space: normal;
   }
 }
 
