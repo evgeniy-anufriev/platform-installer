@@ -615,7 +615,9 @@ With no explicit assignment, node credentials or anonymous access remain usable.
 
 Image ID/platform and the registry manifest digest are calculated from manifest
 and config bytes on the selected target network context. For offline delivery,
-the bundle builder indexes Docker-save archives with repeatable
+the bundle builder reads Docker-save archive declarations from
+`--application-images-file images.txt` (one `IMAGE artifacts/archive.tar` pair per line)
+or accepts repeatable
 `--application-image registry.example/team/gateway:1.1.0 artifacts/gateway.tar`.
 The index references existing archive SHA/size records. A new image selection
 does not require adding `x-container-images` to group_vars. Existing explicit

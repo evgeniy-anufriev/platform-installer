@@ -537,6 +537,23 @@ def build(output, runtime, bundle_version, core_version, platforms=None, applica
         raise
 
 
+def read_application_images(path):
+    declarations = []
+    try:
+        with path.open(encoding="utf-8-sig") as source:
+            for number, line in enumerate(source, 1):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                fields = line.split(maxsplit=1)
+                if len(fields) != 2:
+                    raise ValueError(f"{path}:{number}: expected IMAGE RUNTIME_ARCHIVE")
+                declarations.append(fields)
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"cannot read application image list {path}: {error}") from error
+    return declarations
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
@@ -545,10 +562,14 @@ def main():
     parser.add_argument("--core-version", default="0.1.0")
     parser.add_argument('--application-image', action='append', nargs=2, default=[], metavar=('IMAGE', 'RUNTIME_ARCHIVE'),
                         help='index an existing Docker-save archive, relative to runtime-input; repeat per image')
+    parser.add_argument('--application-images-file', type=Path, metavar='FILE',
+                        help='UTF-8 list of IMAGE RUNTIME_ARCHIVE pairs, one per line')
     parser.add_argument("--platform", action="append", default=[], metavar="OS:VERSION:ARCH",
                         help="explicit platform; repeat for multiple targets, otherwise infer populated packages or Linux os-release")
     args = parser.parse_args()
     try:
+        if args.application_images_file:
+            args.application_image.extend(read_application_images(args.application_images_file))
         build(args.output, args.runtime_input.resolve(), args.bundle_version, args.core_version, args.platform, args.application_image)
     except ValueError as error:
         print("execution runtime bundle blocked: %s" % error, file=sys.stderr)

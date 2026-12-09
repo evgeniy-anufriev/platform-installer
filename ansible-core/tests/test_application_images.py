@@ -4,10 +4,13 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'ansible-core/collections/ansible_collections/platform/core/plugins/module_utils'))
@@ -18,11 +21,11 @@ SPEC.loader.exec_module(BUILDER)
 
 
 class ApplicationImagesTests(unittest.TestCase):
-    def archive(self, path, corrupt=False, duplicate=False, compressed=False):
+    def archive(self, path, corrupt=False, duplicate=False, compressed=False, reference='example.test/app:1'):
         layer = b'a layer of a synthetic image'
         config = json.dumps(dict(os='linux', architecture='amd64',
                                  rootfs=dict(type='layers', diff_ids=['sha256:' + hashlib.sha256(layer).hexdigest()]))).encode()
-        files = [('manifest.json', json.dumps([dict(Config='config.json', RepoTags=['example.test/app:1'], Layers=['layer.tar'])]).encode()),
+        files = [('manifest.json', json.dumps([dict(Config='config.json', RepoTags=[reference], Layers=['layer.tar'])]).encode()),
                  ('config.json', config), ('layer.tar', b'corrupt' if corrupt else layer)]
         if duplicate:
             files.append(files[0])
@@ -66,6 +69,38 @@ class ApplicationImagesTests(unittest.TestCase):
             index = BUILDER.container_images(root, [('example.test/app:1', 'artifacts/app.tar.gz')])
             self.assertEqual(index[0]['imageId'], image_id)
             self.assertEqual(index[0]['archiveRef'], 'runtime/artifacts/app.tar.gz')
+
+    def test_cli_combines_image_list_and_single_image(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifacts = root / 'input/artifacts'
+            artifacts.mkdir(parents=True)
+            expected = {}
+            for name in ('api', 'worker', 'extra'):
+                reference = f'example.test/{name}:1'
+                filename = f'{name} image.tar'
+                self.archive(artifacts / filename, reference=reference)
+                expected[reference] = f'runtime/artifacts/{filename}'
+            image_list = root / 'images.txt'
+            image_list.write_bytes(('  # applications\r\n\r\nexample.test/api:1 artifacts/api image.tar\r\n'
+                                    'example.test/worker:1\tartifacts/worker image.tar').encode('utf-8-sig'))
+            output = root / 'bundle'
+            command = [sys.executable, BUILDER.__file__, '--runtime-input', str(root / 'input'),
+                       '--output', str(output), '--bundle-version', 'test', '--platform', 'redos:8:x86_64',
+                       '--application-images-file', str(image_list),
+                       '--application-image', 'example.test/extra:1', 'artifacts/extra image.tar']
+            subprocess.run(command, check=True, capture_output=True)
+            manifest = yaml.safe_load((output / 'manifest.yaml').read_text())
+            self.assertEqual(expected, {item['reference']: item['archiveRef'] for item in manifest['containerImages']})
+
+    def test_image_list_reports_invalid_line_or_missing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'images.txt'
+            with self.assertRaisesRegex(ValueError, 'cannot read application image list'):
+                BUILDER.read_application_images(path)
+            path.write_text('# images\nexample.test/app:1\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'images.txt:2: expected IMAGE RUNTIME_ARCHIVE'):
+                BUILDER.read_application_images(path)
 
     def test_rejects_corrupt_layers_duplicate_members_and_unproven_digest_alias(self):
         with tempfile.TemporaryDirectory() as tmp:

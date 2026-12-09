@@ -22,11 +22,14 @@ build-runtime-bundle:
   script:
     - test -d "$RUNTIME_INPUT" || { echo "Missing RUNTIME_INPUT directory; supply prepared runtime files before building." >&2; exit 1; }
     - python3 -c 'import yaml'
-    - >-
-      python3 ansible-core/tools/build_execution_runtime_bundle.py
-      --runtime-input "$RUNTIME_INPUT"
-      --output "$CI_PROJECT_DIR/.runtime/ci-output/execution-bundle"
-      --bundle-version "$RUNTIME_BUNDLE_VERSION"
+    - |
+      set -- --runtime-input "$RUNTIME_INPUT" \
+        --output "$CI_PROJECT_DIR/.runtime/ci-output/execution-bundle" \
+        --bundle-version "$RUNTIME_BUNDLE_VERSION"
+      if [ -n "${RUNTIME_APPLICATION_IMAGES_FILE:-}" ]; then
+        set -- "$@" --application-images-file "$RUNTIME_APPLICATION_IMAGES_FILE"
+      fi
+      python3 ansible-core/tools/build_execution_runtime_bundle.py "$@"
     - CGO_ENABLED=0 go build -mod=vendor -trimpath -o .runtime/ci-output/platform-installer ./cmd/platform-installer
     - .runtime/ci-output/platform-installer -command validate-bundle -bundle .runtime/ci-output/execution-bundle > .runtime/ci-output/bundle-validation.json
     - tar -czf .runtime/ci-output/execution-runtime-bundle.tar.gz -C .runtime/ci-output execution-bundle

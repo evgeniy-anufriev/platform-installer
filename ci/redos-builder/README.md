@@ -344,8 +344,21 @@ RUNTIME_INPUT=/build-input/runtime
 определяет по структуре RPM-входа, а при его отсутствии — по ОС Linux-контейнера.
 Для другой целевой ОС добавьте к команде сборки явный
 `--platform OS:VERSION:ARCH`; для нескольких платформ повторите параметр.
-Если нужны записи `containerImages` для архивов приложений, добавьте к этой же
-команде повторяемый `--application-image IMAGE artifacts/app.tar`.
+Чтобы включить образы приложений, укажите в переменной GitLab CI
+`RUNTIME_APPLICATION_IMAGES_FILE` путь к файлу списка, доступному runner.
+При ручной сборке передайте `--application-images-file images.txt`.
+Формат файла — UTF-8, по одному образу на строку:
+
+```text
+# Образ и путь к архиву docker save относительно RUNTIME_INPUT
+registry.example/team/gateway:1.1.0 artifacts/gateway.tar
+registry.example/team/worker:2.0.0 artifacts/worker.tar.gz
+```
+
+Сборщик пропускает пустые строки и строки комментариев с `#` в начале.
+Путь к архиву занимает остаток строки и может содержать пробелы без кавычек.
+Отдельные образы можно по-прежнему добавлять через `--application-image IMAGE RUNTIME_ARCHIVE`,
+в том числе вместе с файлом.
 
 Пустой существующий `RUNTIME_INPUT` поддерживается для Core-only bootstrap,
 но такой bundle не содержит RPM и сервисных артефактов и не доказывает

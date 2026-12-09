@@ -656,8 +656,11 @@ Application image settings use a named image reference. Image IDs and
 `@sha256:` references are rejected in those settings. The installer checks
 local availability by the planned Docker Image ID and uses the named reference
 in Compose. Registry manifest digests still pin internal downloads.
-`build_execution_runtime_bundle.py --application-image IMAGE artifacts/app.tar`
-indexes a Docker-save archive without loading it. Its image ID is the config
+`build_execution_runtime_bundle.py --application-images-file images.txt`
+reads one `IMAGE artifacts/app.tar` pair per UTF-8 line. Archive paths are relative
+to `--runtime-input`. Blank lines and full-line `#` comments are ignored.
+Repeatable `--application-image IMAGE artifacts/app.tar` entries can also be supplied.
+The builder indexes each Docker-save archive without loading it. Its image ID is the config
 digest; its archive digest and size belong to `components`, not the image entry.
 Docker-save archives do not prove a registry manifest digest for an @digest alias.
 
