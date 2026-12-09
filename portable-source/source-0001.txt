@@ -40104,7 +40104,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"2fbdaf2dfa94785ca2b9608f8f4e9527f70fb1d75fb3fb323376f83f97bb1512","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
+@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"1930c6736a43060d2b48b24a2cc333f67573bac1d48d3a470bd21140aed051a2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40112,7 +40112,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services: {}
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
@@ -40154,7 +40154,7 @@ all:
           ansible_host: 192.0.2.10
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"c4310e0f2dffd735ed579322a46d91954b406993a4d1c49080eb3b2ca5453279","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
+@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"d6f0af50153bd54af94a3e18b1cec6898774d7d1687dbdc2d495fdf7fc6cae1b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40162,7 +40162,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -40209,7 +40209,7 @@ all:
                   roles: [broker, controller]
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"04277fcc0bdef0ac444bd28c54363e2819df3e7f4f11be421fe3fcf117d37b11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
+@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"a9fe07e29b9d305c403472f01e6ed51512760da5a7847b5b71ddfa8369004bdc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40218,7 +40218,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -71760,7 +71760,7 @@ artifacts: []
 x-conformanceOnly: true
 
 @@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63268,"sha256":"c13ab4f18aca6a2d8c729a218fe67504a99d069910ea41604ffed62a9915bcee","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62946,"sha256":"31cb20745d00e057eed57334ecec5c8902ef3894bda6391b21b7aeda69074efa","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
 apiVersion: platform.installer/catalog/v1alpha1
 kind: ServiceCatalog
 definitions:
@@ -72748,14 +72748,6 @@ definitions:
         defaultPort: 5432
         tlsCapable: true
         scope: deployment
-    endpoint: {}
-    x-haproxyBackendDefaults:
-      balance: roundrobin
-      check: true
-      fall: 3
-      rise: 2
-      ssl: true
-      sslVerify: required
     capabilities:
     - service.postgresql.client
     - service.postgresql.database
@@ -72961,7 +72953,7 @@ definitions:
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+    x-definitionDigest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73021,14 +73013,6 @@ definitions:
         defaultPort: 26379
         tlsCapable: true
         scope: member
-    endpoint: {}
-    x-haproxyBackendDefaults:
-      balance: roundrobin
-      check: true
-      fall: 3
-      rise: 2
-      ssl: true
-      sslVerify: required
     capabilities:
     - service.redis.client
     - service.redis.sentinel
@@ -73207,7 +73191,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:73141d74c3aa6cf7f81ca7a950464bc3fd020317627705772381ff5ab72381ef
+    x-definitionDigest: sha256:6e3e551abeed5774e8bae4288c61c0abc0eacdd8af354ee72cab94ab9c2f2c6d
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73406,10 +73390,7 @@ definitions:
     x-secretInputs:
       apiVersion: ServiceSecretInputs/v1alpha1
       inputs:
-      - requirementRef: vault-admin-t
-@@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63268,"sha256":"c13ab4f18aca6a2d8c729a218fe67504a99d069910ea41604ffed62a9915bcee","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13651}
-oken
+      - requirementRef: vault-admin-token
         purpose: SERVICE_ADMIN_TOKEN
         displayLabel: Administrative token
         requiredWhen: INITIALIZED
@@ -73419,7 +73400,10 @@ oken
       - requirementRef: vault-unseal-shares
         purpose: SERVICE_UNSEAL_SHARES
         displayLabel: Unseal keys
-        requiredWhen: SEALED
+        requiredW
+@@END
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62946,"sha256":"31cb20745d00e057eed57334ecec5c8902ef3894bda6391b21b7aeda69074efa","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13329}
+hen: SEALED
         operations:
         - SERVICE_APPLY
     x-definitionDigest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
@@ -73864,7 +73848,7 @@ oken
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
 
 @@END
 @@PORTABLE {"path":"examples/invalid/invalid-placement/expected.yml","mode":420,"size":119,"sha256":"b9ebce3a64d448933d1e167792b4c808b03174d6037ccee12db52f53850d82bd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":119}
@@ -73905,7 +73889,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"2a8fd7d5697c77e9acdc851ad047659a4f97e960479d07926e6a484df96b7b95","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
+@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"2739b251b938da2cd6d068afda75fae633e128acf0af4e16bbe8f970de0a025c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -73917,7 +73901,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -73960,7 +73944,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"7e8cb43cb25fd2c53faf2acb426c42a52145eae6793babd2b101cd000257dfa3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
+@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"c3a031239d23a6261552667c8b2a9723b9b19352348f334d085e198bf59e1a3e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -73972,7 +73956,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -74015,7 +73999,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"b5b0eae1b5137ef66d0aba21dbb08d8fa8b31dbca1920307a1733c0f74e0f155","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"a1508883d335841444f1987249619c43fc2cded36a8ad276b4b1c6480b8a284e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -74027,7 +74011,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -93874,12 +93858,21 @@ services:
       REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-authoritative/inventory/group_vars/all/platform.yml","mode":420,"size":897,"sha256":"32cf469d2df1d1e4bb2af2514272e6c2fba6adeced06d1c071fc2cc3ffc015d3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":897}
+@@PORTABLE {"path":"examples/valid/bind-authoritative/inventory/group_vars/all/platform.yml","mode":420,"size":1276,"sha256":"cd7095a128bfc5aae312a7e8ef72702a9bd550cf2bcbe230f789e7ee8c4ba8f9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1276}
 platform_service_catalog_path: "{{ inventory_dir }}/../../../catalog/service-catalog.yml"
 platform_desired_state:
   endpointGroups:
     asutp:
       address: {domain: asutp.scada.local, wildcard: true}
+  certificateAuthorities:
+    platform-ca: {mode: MANAGED, commonName: Platform test CA}
+  certificateProfiles:
+    infrastructure:
+      authorityRef: platform-ca
+      sanPolicy:
+        includeEndpointWildcard: true
+  tlsProfiles:
+    platform-tls: {certificateProfileRef: infrastructure, scope: DEPLOYMENT, storePasswordSecretRef: runtime:pki-store-password}
   serviceDeployments:
     dns-main:
       serviceType: bind
@@ -93898,14 +93891,14 @@ platform_desired_state:
         - {address: 192.168.56.111, interface: enp0s8}
         - {address: 192.168.56.112, interface: enp0s8}
       configuration: {}
-    postgres-main:
-      serviceType: postgresql
+    vault-main:
+      serviceType: vault
       mode: standalone
       endpointGroup: asutp
-      configuration: {}
+      configuration: {tlsProfile: platform-tls}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-authoritative/inventory/hosts.yml","mode":420,"size":777,"sha256":"99d4607b8aa00467e1d30243012440bc35cbee4eac10ad50fd587edb0dccf721","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":777}
+@@PORTABLE {"path":"examples/valid/bind-authoritative/inventory/hosts.yml","mode":420,"size":770,"sha256":"5a1d98226ead7d5e08017ed0e8cba3f027ffbad8e60f5b2a6398331069668ed7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":770}
 all:
   hosts:
     localhost: {ansible_connection: local}
@@ -93915,9 +93908,9 @@ all:
         dns-main: {roles: [primary]}
         dns-clients: {}
         keepalived-asutp: {priority: 150}
-        postgres-main:
+        vault-main:
           members:
-            database: {roles: [database]}
+            vault-1: {roles: [vault]}
     node2:
       ansible_host: 192.168.56.102
       platform_deployments:
@@ -93938,7 +93931,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":937,"sha256":"8652b9cafca777d08044dee2bb948d5072cd5903cf2808331afdc058b1b7e09a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":937}
+@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":932,"sha256":"bf62d124b13a049271f02472172a2f95531182f598308f56e3ccb7be4fa3d387","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":932}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -93950,7 +93943,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -93958,9 +93951,9 @@ catalogLock:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
-    postgresql:
-      definitionVersion: 1.0.0-alpha.1
-      digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+    vault:
+      definitionVersion: 1.0.0-alpha.2
+      digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
 
 @@END
 @@PORTABLE {"path":"examples/valid/bind-standalone/inventory/group_vars/all/platform.yml","mode":420,"size":278,"sha256":"1b72996ae432c150a0281315284da61868d8cfd121f3fa9e5b97b18f658ecff0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":278}
@@ -93987,7 +93980,7 @@ all:
         bind1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"79203bcd3f7bcde4f5941f34847226955c2be0dd8e38a37ab68a7b72dde12d36","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
+@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"5457d7878907e6fbfc721bebdff1fa468b0377d0b5d0372feb01da5fd2edc7d3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -93999,7 +93992,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -94026,7 +94019,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"d48920c4574b854f34c2831f6affffc0f3933e6a4bf53cdc66ab567d4cd7d66c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
+@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"6ac5239b1f0667cb0866782ce1ae24cbd8541fb2aa7ca5af3160d8b91cd1473a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94038,7 +94031,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services: {}
 
 @@END
@@ -94068,7 +94061,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/haproxy-routing/inventory/group_vars/all/platform.yml","mode":420,"size":1264,"sha256":"27021bc544adb080ddf7b30020b6490cf50262d9ba141a0b26c050f825b9ac40","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1264}
+@@PORTABLE {"path":"examples/valid/haproxy-routing/inventory/group_vars/all/platform.yml","mode":420,"size":1289,"sha256":"c01f875228423bc3b727a6c87b3d4152da8c6df023ba2c28f7c947b9123fb291","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1289}
 platform_service_catalog_path: "{{ inventory_dir }}/../../../catalog/service-catalog.yml"
 platform_desired_state:
   endpointGroups:
@@ -94097,17 +94090,17 @@ platform_desired_state:
       mode: https-host-routing
       endpointGroup: asutp
       configuration: {tlsProfile: platform-tls}
-    postgres-main:
-      serviceType: postgresql
+    vault-main:
+      serviceType: vault
       mode: standalone
       endpointGroup: asutp
-      configuration: {port: 5432}
+      configuration: {tlsProfile: platform-tls}
       haproxy:
         deploymentRef: haproxy
-        backend: {balance: leastconn, ssl: false, check: false}
+        backend: {balance: leastconn, ssl: true, sslVerify: required, check: true}
 
 @@END
-@@PORTABLE {"path":"examples/valid/haproxy-routing/inventory/hosts.yml","mode":420,"size":666,"sha256":"c05e058edd7c276a37dc50fcebf5c36b5b0c60d34077a21bc6c4356863589b4e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":666}
+@@PORTABLE {"path":"examples/valid/haproxy-routing/inventory/hosts.yml","mode":420,"size":659,"sha256":"4fb2717fba69af9231310b4275781192e799e5c773047d3eab47e5466f731529","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":659}
 all:
   hosts:
     localhost: {ansible_connection: local}
@@ -94121,7 +94114,7 @@ all:
       platform_deployments:
         haproxy: {hostEndpoint: true}
         keepalived-asutp: {priority: 120}
-        postgres-main: {members: {database: {roles: [database]}}}
+        vault-main: {members: {vault-1: {roles: [vault]}}}
     node3:
       ansible_host: 192.168.56.103
       platform_deployments:
@@ -94132,7 +94125,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":929,"sha256":"590d3c7c29d963518a0cb90e2532b031402dd219df7d2495c156387c14d12f27","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":929}
+@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":924,"sha256":"84ed51afc48523439bb0a3c7451829655b144beb24fbf2a5795f778588ccd9e9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":924}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94144,14 +94137,14 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     haproxy:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
-    postgresql:
-      definitionVersion: 1.0.0-alpha.1
-      digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+    vault:
+      definitionVersion: 1.0.0-alpha.2
+      digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     keepalived:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
@@ -94220,7 +94213,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"9b27b68488b21716e43debd1966a4f2d22f8b9b759cff983c589134c6c152665","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"047c545d0a22dafcfc3518f37c1da91f4c66c4c0e452329c4b30828bdec8f3d7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94232,7 +94225,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94321,7 +94314,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"367b1bcfef529d666bbf4538f0d00914313d1fef1d8d1e74d89494392e839b44","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
+@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"0988029b5fa5871d764e7d9d0b65f07beffe49a8afaf119b8451f061a271c852","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94333,7 +94326,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94401,7 +94394,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"3c85442d9cc0b6880744aca95ba9e358057c3be372c64f6a512a53e820928613","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
+@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"aef29207c7e2a967cc4ac3d995456360aa3c92bb3e74200f6f485aaa8b363c4a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94413,7 +94406,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94485,7 +94478,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"5eeef80e1531334e436184b0e94683099039027acec191b5fd65d44f3449ad08","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
+@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"01dc8af950f229f1856bbb54df09bedb67759ace6c803a9cdc06366a4b68b56b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94497,7 +94490,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94622,7 +94615,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"d3a27681ea9f62451d160d2f93ded749340e77d94aba94ec666a346240e3f411","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"441dd2dc9fcffcd9235112517b956aafd9dea515ff5ecb6515c00d1c68684ba8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94634,14 +94627,14 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
 
 @@END
-@@PORTABLE {"path":"examples/valid/net-04-2-integration/inventory/group_vars/all/platform.yml","mode":420,"size":1527,"sha256":"98250dfb041b0ff041b78619e21de3cbaf20bf895e71f34ab66c72217fc56ef2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1527}
+@@PORTABLE {"path":"examples/valid/net-04-2-integration/inventory/group_vars/all/platform.yml","mode":420,"size":1639,"sha256":"1f7549d5cbc781252820d4b6b96892bfcf58964c1b44674a43328012a0790085","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1639}
 platform_service_catalog_path: "{{ inventory_dir }}/../../../catalog/service-catalog.yml"
 platform_desired_state:
   endpointGroups:
@@ -94677,14 +94670,18 @@ platform_desired_state:
     postgres-ha:
       serviceType: postgresql
       mode: pg_auto_failover
-      endpointGroup: asutp-a
       configuration: {port: 5432, tlsProfile: platform-tls}
+    vault-main:
+      serviceType: vault
+      mode: standalone
+      endpointGroup: asutp-a
+      configuration: {tlsProfile: platform-tls}
       haproxy:
         deploymentRef: haproxy-a
         backend: {balance: leastconn, check: true, fall: 3, rise: 2, ssl: true, sslVerify: required}
 
 @@END
-@@PORTABLE {"path":"examples/valid/net-04-2-integration/inventory/hosts.yml","mode":420,"size":932,"sha256":"25be2de24274ec0f75f3c1acfedc7ac12908f6739a3badb16cca49708bdb5e9b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":932}
+@@PORTABLE {"path":"examples/valid/net-04-2-integration/inventory/hosts.yml","mode":420,"size":991,"sha256":"041d8a8ebf227681c03bbaa5adb71d175ad4fb00dec01fe393b2c4c639f48051","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":991}
 all:
   hosts:
     localhost: {ansible_connection: local}
@@ -94703,6 +94700,7 @@ all:
         keepalived-a: {priority: 120}
         haproxy-a: {hostEndpoint: true}
         postgres-ha: {members: {data-1: {roles: [database]}}}
+        vault-main: {members: {vault-1: {roles: [vault]}}}
     node3:
       ansible_host: 192.168.56.103
       platform_deployments:
@@ -94715,7 +94713,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1086,"sha256":"015ba47ae6bd0f5b3b108fc035e7b276e8c4f326a6c90ee3e9efe6b42e3f1748","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1086}
+@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1222,"sha256":"a1ded7210c997afa005e74a683aedbe9b8dcc4c6434d400d9f88ddf827bccd5f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1222}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94727,7 +94725,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -94738,9 +94736,12 @@ catalogLock:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
+    vault:
+      definitionVersion: 1.0.0-alpha.2
+      digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+      digest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
 
 @@END
 @@PORTABLE {"path":"examples/valid/pki-host-scope/inventory/group_vars/all/platform.yml","mode":420,"size":677,"sha256":"1bbfa69b2d1204f5f50ec429e8dd1b2bd56a11646ba833ad7f6a3c6a5d37a93a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":677}
@@ -94787,7 +94788,7 @@ all:
         node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"e01c9ad887d518ed44200a1be5022f902da1c0927acc6f7b44597529a25b1542","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
+@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"fd12baf3ed1f1923229d0fa385cdc3bec878297395d51af62a2964bc7db98b0f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94799,7 +94800,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -94864,7 +94865,7 @@ all:
         db-node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/postgresql-patroni/project.yml","mode":420,"size":782,"sha256":"adcd51a7567ff2fda4d85251cbe34d196b53ef60d3f27bbd341897e722353848","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":782}
+@@PORTABLE {"path":"examples/valid/postgresql-patroni/project.yml","mode":420,"size":782,"sha256":"d5c6862e91b152e2688caedfe508938f662afeb2451aa7e33daaf082fa644359","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":782}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94876,11 +94877,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+      digest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
     etcd:
       definitionVersion: fixture-v1
       digest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
@@ -94921,7 +94922,7 @@ all:
       hosts: {db-node1: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"245121d3e0876db93e1815cc9c74004b3cd5d7062fc8d43ea54a6588ca0135e8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"351e219a1b19c6694505d74e67370f959315be9ef8bde07b844de307bd64e88e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -94933,14 +94934,14 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+      digest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
 
 @@END
-@@PORTABLE {"path":"examples/valid/ui-project-snapshot/inventory/group_vars/all/platform-installer.yml","mode":420,"size":1897,"sha256":"39fe7a02c3234e34407d1c4faf67d5232f8890065c1082661390c2592de99f12","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1897}
+@@PORTABLE {"path":"examples/valid/ui-project-snapshot/inventory/group_vars/all/platform-installer.yml","mode":420,"size":2009,"sha256":"af032e79ad61158c0cb9ba04a8e57e965b29cb5b8cee49f2f119f15b8da89ec1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2009}
 # Managed by Platform Installer.
 # This is standard Ansible YAML; formatting may be normalized.
 platform_desired_state:
@@ -94981,12 +94982,16 @@ platform_desired_state:
       configuration: {tlsProfile: platform-tls}
     kafka-main:
       serviceType: kafka
-      definitionVersion: 1.0.0-alpha.1
+      definitionVersion: 1.0.0-alpha.3
       mode: kraft-distributed
       configuration: {quorumMode: dynamic, runtimePathNamespace: kafka-main, tlsProfile: platform-tls}
     postgres-ha:
       serviceType: postgresql
       mode: pg_auto_failover
+      configuration: {tlsProfile: platform-tls}
+    vault-main:
+      serviceType: vault
+      mode: standalone
       endpointGroup: asutp-a
       configuration: {tlsProfile: platform-tls}
       haproxy:
@@ -95010,7 +95015,7 @@ platform_deployments:
   postgres-ha: {members: {monitor-1: {roles: [monitor]}}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/ui-project-snapshot/inventory/host_vars/node2/platform-installer.yml","mode":420,"size":362,"sha256":"10ae7815076b1101887ec56a2e22bd816a5cea9b12f0065d55174108d39c12d4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":362}
+@@PORTABLE {"path":"examples/valid/ui-project-snapshot/inventory/host_vars/node2/platform-installer.yml","mode":420,"size":415,"sha256":"1cc2d647b6f6f6456bfed2fdf325ae7829dc2c02822669619b792ea985ed087a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":415}
 # Managed by Platform Installer.
 # This is standard Ansible YAML; formatting may be normalized.
 platform_deployments:
@@ -95020,6 +95025,7 @@ platform_deployments:
   haproxy-a: {hostEndpoint: true}
   kafka-main: {members: {kafka-2: {roles: [broker, controller]}}}
   postgres-ha: {members: {data-1: {roles: [database]}}}
+  vault-main: {members: {vault-1: {roles: [vault]}}}
 
 @@END
 @@PORTABLE {"path":"examples/valid/ui-project-snapshot/inventory/host_vars/node3/platform-installer.yml","mode":420,"size":362,"sha256":"81e1807a11d129885293f9ce280760ec260f63e332589f0b40a6b076b11acc6a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":362}
@@ -95049,7 +95055,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1353,"sha256":"f2679fcc45ac5c545fb2b0269db028e939b0ee7cee749814a42c6c3acf3f7a26","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1353}
+@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1489,"sha256":"c4d1615c8504dbf63eace93d1fd6480003978c2d6b181bc07f3afa9640e91a0c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1489}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -95061,7 +95067,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:409e39b41de4112cc995806298bd4e1b45854442320f712cf1706b017c688786
+  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -95078,9 +95084,12 @@ catalogLock:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
+    vault:
+      definitionVersion: 1.0.0-alpha.2
+      digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:47d118a27045149da76419bd87a312af5b03e71b40150d1ee7a0de8926e86f84
+      digest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
 
 @@END
 @@PORTABLE {"path":"frontend/browser.html","mode":420,"size":386,"sha256":"02b176fcc0660fa005e539f8a881bcf660d87929dc572f67e4c1d536c35cb393","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":386}
