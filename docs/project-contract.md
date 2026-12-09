@@ -823,8 +823,11 @@ Library slot `overrides` may contain partial settings. Core merges
 configuration maps recursively, replaces lists in full, and keeps credential
 source descriptors atomic. The existing topology and parameter stages resolve
 their inputs in the usual order. A slot can override either port independently.
-Write slot port numbers as YAML integers so both the early topology and the
-final placement use the same value. For selected slots with overrides, Core
+Slot topology templates use the project and host inputs already available at
+that stage. They cannot depend on the placement topology or application topics
+derived later. Slot topic bindings resolve before application topics, and slot
+parameters resolve before application defaults read them. Remaining slot
+fields resolve in the application placement context. For selected slots with overrides, Core
 validates the final settings and rejects plaintext account passwords before
 projecting provider jobs. Unselected slots are checked when selected.
 

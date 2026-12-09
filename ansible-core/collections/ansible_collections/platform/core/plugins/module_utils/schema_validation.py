@@ -126,7 +126,12 @@ _SCALAR_TYPES = {"string", "integer", "number", "boolean", "null"}
 
 def _deferred_template_error(error, sections):
     path = error.absolute_path
-    if not path or path[0] not in sections or "propertyNames" in error.absolute_schema_path:
+    if not path or "propertyNames" in error.absolute_schema_path:
+        return False
+    if not any(path[0] == section if isinstance(section, str) else
+               len(path) > len(section) and all(expected is None or actual == expected
+                                                  for actual, expected in zip(path, section))
+               for section in sections):
         return False
     if error.validator in ("anyOf", "oneOf"):
         # Each context path starts with its alternative's index. One

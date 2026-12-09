@@ -76,9 +76,12 @@ class ActionModule(ActionBase):
             rows, findings, contexts = [], [], {}
             metrics = dict(instances=0, placements=0, libraryContexts=0, rendered=0, reused=0)
             groups = task_vars['_application_inputs']['placement_groups']
+            slot_topology = {(row['libraryId'], row['slotId'], row['hostId']): row.get('slotTopology', {})
+                             for row in task_vars.get('platform_application_connection_rows', [])}
             for group in groups:
                 result = self._placement_group(
-                    dict(task_vars, application_group=group, _library_resolved_defaults=contexts), topology)
+                    dict(task_vars, application_group=group, _library_resolved_defaults=contexts,
+                         _application_slot_topology=slot_topology), topology)
                 rows.extend(result['rows'])
                 findings.extend(result['findings'])
                 contexts = result['library_contexts']
@@ -164,6 +167,44 @@ class ActionModule(ActionBase):
         except AnsibleError:
             raise ValueError("Package YAML could not be loaded") from None
 
+    def _package_slot_overrides(self, job):
+        overrides = job['slot'].get('overrides', {})
+        path = job.get('library', {}).get('defaultsPath')
+        if not overrides or not path:
+            return overrides
+        # Registered job data is unsafe to Ansible. Reuse the loader's
+        # cached definition and render only values authored in this package.
+        library = self._loader.load_from_file(path, unsafe=True)['platform_library_definition']
+        return library['slots'][job['slotId']].get('overrides', {})
+
+    def _render_slot_value(self, value, higher, templar, path=()):
+        """Skip shadowed leaves without changing Ansible's merge precedence."""
+        if higher and (not isinstance(value, dict) or any(not isinstance(item, dict) for item in higher)
+                       or (path[:1] == ('accounts',) and len(path) == 5 and path[-1] == 'source')):
+            return value
+        if isinstance(value, dict):
+            return {key: self._render_slot_value(item, [layer[key] for layer in higher if key in layer],
+                                                 templar, path + (key,))
+                    for key, item in value.items()}
+        return templar.template(value)
+
+    def _slot_topology(self, task_vars, host_id):
+        job = task_vars.get('application_job')
+        if not job:
+            return {}
+        slot = self._package_slot_overrides(job)
+        topology_keys = ('ports', 'endpoint', 'endpoints')
+        if not any(key in slot for key in topology_keys):
+            return {}
+        variables = self._placement_variables(dict(task_vars, **task_vars['hostvars'].raw_get(host_id)))
+        variables.update(application_instance_id=job['instanceId'], application_name=job['application']['name'],
+                         library_instance_id=job['libraryId'])
+        templar = self._native_templar(variables)
+        higher = (job['instance'].get('overrides', {}), job['hostOverride'])
+        return {key: self._render_slot_value(slot[key], [layer[key] for layer in higher if key in layer],
+                                             templar, (key,))
+                for key in topology_keys if key in slot}
+
     def _application_values(self, args, task_vars, memo=None):
         defaults_path = args.get('defaults_path') or task_vars['application_job']['application']['defaultsPath']
         definition = self._loader.load_from_file(defaults_path)['platform_application_definition']
@@ -178,6 +219,10 @@ class ActionModule(ActionBase):
                       shared['overrides'].get('parameters', {}) if inherit else {},
                       job['instance'].get('overrides', {}).get('parameters', {}),
                       job['hostOverride'].get('parameters', {})]
+            slot_parameters = self._package_slot_overrides(job).get('parameters', {})
+            if slot_parameters:
+                layers[2] = self._render_slot_value(slot_parameters, layers[3:], self._native_templar(variables),
+                                                    ('parameters',))
             seed = {}
             for layer in layers:
                 seed = merge_hash(seed, layer, recursive=True, list_merge='replace')
@@ -192,6 +237,7 @@ class ActionModule(ActionBase):
             if not args.get('placement'):
                 return dict(parameters=parameters, changed=False)
             self._bind_context(variables, {'application_parameters': wrap_var(parameters)})
+            variables['_application_slot_parameters'] = layers[2]
         templar = self._native_templar(variables)
         rendered = dict(defaults=self._render_common(defaults, templar, variables, memo), identity_names=definition.get('identity_environment', []), changed=False)
         if not args.get('placement'):
@@ -225,7 +271,8 @@ class ActionModule(ActionBase):
         if field == 'resource_defaults':
             merged = merge_hash(defaults, overrides, recursive=True, list_merge='replace')
             return dict(resource_defaults=merged, changed=False)
-        return dict(defaults=defaults, overrides=overrides, changed=False)
+        return dict(defaults=defaults, overrides=overrides, changed=False,
+                    slotTopology=self._slot_topology(task_vars, args['host_id']) if args.get('provided_connections') else {})
 
     @staticmethod
     def _bind_context(variables, values):
@@ -356,8 +403,17 @@ class ActionModule(ActionBase):
                             ref['libraryId'], {}).get(ref['name'], {})
                 self._bind_context(variables, bindings)
                 topic_bindings = {}
+                slot_values = self._package_slot_overrides(job)
+                higher = (local['shared']['overrides'] if job['slot'].get('inherit_defaults', True) else {},
+                          job['instance'].get('overrides', {}), job['hostOverride'])
+                slot_topics = slot_values.get('topicBindings', {})
+                if slot_topics:
+                    slot_topics = self._render_slot_value(
+                        slot_topics, [layer['topicBindings'] for layer in higher if 'topicBindings' in layer],
+                        self._native_templar(variables), ('topicBindings',))
+                variables['_application_slot_topic_bindings'] = slot_topics
                 for layer in (local['shared']['defaults'] if job['slot'].get('inherit_defaults', True) else {},
-                              job['application']['definition'].get('defaults', {}), job['slot'].get('overrides', {}),
+                              job['application']['definition'].get('defaults', {}), {'topicBindings': slot_topics},
                               local['shared']['overrides'] if job['slot'].get('inherit_defaults', True) else {},
                               job['instance'].get('overrides', {}), job['hostOverride']):
                     topic_bindings = merge_hash(topic_bindings, layer.get('topicBindings', {}), recursive=True, list_merge='replace')
@@ -449,7 +505,23 @@ class ActionModule(ActionBase):
         resource_defaults = task_vars['_application_resource_defaults']
         defaults = task_vars['_application_defaults']
         inherit = job['slot'].get('inherit_defaults', True)
-        slot_overrides = job['slot'].get('overrides', {})
+        instance = job['instance']
+        instance_accounts = {'accounts': instance['accounts']} if 'accounts' in instance else {}
+        slot = self._package_slot_overrides(job)
+        higher = (shared['overrides'] if inherit else {}, instance.get('overrides', {}),
+                  instance_accounts, job['hostOverride'])
+        early = task_vars.get('_application_slot_topology', {}).get(
+            (job['libraryId'], job['slotId'], job['hostId']), {})
+        if '_application_slot_parameters' in task_vars:
+            early = dict(early, parameters=task_vars['_application_slot_parameters'])
+        if '_application_slot_topic_bindings' in task_vars:
+            early = dict(early, topicBindings=task_vars['_application_slot_topic_bindings'])
+        slot_templar = self._native_templar(self._placement_variables(task_vars)) if slot else None
+        slot_overrides = {
+            key: (early[key] if key in early else self._render_slot_value(
+                value, [layer[key] for layer in higher if key in layer], slot_templar, (key,)))
+            for key, value in slot.items()
+        }
         inherited = merge_hash(shared['defaults'] if inherit else {}, defaults['defaults'], recursive=True, list_merge='replace')
         if task_vars['_application_library_endpoint']:
             inherited = merge_hash(inherited, {'endpoint': task_vars['_application_library_endpoint']}, recursive=True, list_merge='replace')
@@ -461,19 +533,12 @@ class ActionModule(ActionBase):
             name: library[name] for name in (
                 'runtime_directory', 'connections', 'shared_secrets', 'connection_defaults') if name in library
         })
-        instance = job['instance']
         settings = merge_hash(inherited, instance.get('overrides', {}), recursive=True, list_merge='replace')
         if 'accounts' in instance:
             settings = merge_hash(settings, {'accounts': instance['accounts']}, recursive=True, list_merge='replace')
         settings = merge_hash(settings, job['hostOverride'], recursive=True, list_merge='replace')
         settings = account_policies(settings, [defaults['defaults'], slot_overrides,
             instance.get('overrides', {}), {'accounts': instance.get('accounts', {})}, job['hostOverride']])
-        for account_id, override in slot_overrides.get('accounts', {}).items():
-            account = settings['accounts'][account_id]
-            if isinstance(override, dict) and isinstance(account, dict):
-                for key in override:
-                    if key in account:
-                        account[key] = templar.template(account[key])
         exports = {} if job['skipConnectionTopology'] else next(
             row['providedConnections'] for row in task_vars['platform_application_connection_rows']
             if row['libraryId'] == job['libraryId'])

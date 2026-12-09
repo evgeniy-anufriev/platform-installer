@@ -294,7 +294,8 @@ def load_package(root, reference, kind, loader, validator, inputs=None):
     if _has_template_key(definition):
         raise PackageInputError("Ключи YAML не могут содержать шаблоны Jinja: " + defaults_path)
     template_sections = ("defaults",) if kind == "application" else (
-        "defaults", "resource_defaults", "connection_defaults", "provided_connections")
+        "defaults", "resource_defaults", "connection_defaults", "provided_connections",
+        ("slots", None, "overrides"))
     _check_package_schema(validator, definition,
                           os.path.join(validator.schema_root, "application-libraries", "v1alpha1", kind + ".schema.json"),
                           defaults_path, template_sections=template_sections)

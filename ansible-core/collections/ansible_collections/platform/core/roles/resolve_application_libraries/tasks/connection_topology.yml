@@ -50,14 +50,15 @@
             'instanceId': application_job.instanceId,
             'hostId': application_job.hostId, 'startupPriority': application_job.slot.start_priority | default(100),
             'providedConnections': application_provided_connection_definitions,
+            'slotTopology': _application_export_inputs.slotTopology,
             'settings': {
               'endpoint': application_job.application.definition.defaults.endpoint | default({}) |
                 combine(_application_library_endpoint, recursive=true) |
-                combine(application_job.slot.overrides.endpoint | default({}), recursive=true) |
+                combine(_application_export_inputs.slotTopology.endpoint | default({}), recursive=true) |
                 combine(application_job.instance.overrides.endpoint | default({}), recursive=true) |
                 combine(application_job.hostOverride.endpoint | default({}), recursive=true),
               'ports': application_job.application.definition.defaults.ports | default({}) |
-                combine(application_job.slot.overrides.ports | default({}), recursive=true) |
+                combine(_application_export_inputs.slotTopology.ports | default({}), recursive=true) |
                 combine(application_job.instance.overrides.ports | default({}), recursive=true) |
                 combine(application_job.hostOverride.ports | default({}), recursive=true)
             }

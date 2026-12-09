@@ -278,6 +278,84 @@ class PlacementTemplateTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('ansible-playbook'), 'native Ansible required')
 class NativeApplicationConnectionsTests(unittest.TestCase):
+    def test_registered_slot_overrides_render_environment_and_kafka_accounts(self):
+        with tempfile.TemporaryDirectory(prefix='application-slot-kafka-') as directory:
+            root = Path(directory, 'project')
+            shutil.copytree(ROOT / 'examples/valid/application-libraries', root)
+            path = root / 'application-packages/apigateway/1.0.0/roles/application_apigateway/defaults/main.yml'
+            app = json.loads(path.read_text())
+            base_account = {
+                'mode': 'managed',
+                'credentials': {
+                    'username': {'source': {'kind': 'literal', 'value': "{{ application_instance_id | replace('-', '_') }}"}},
+                    'password': {'source': {'kind': 'generated'}},
+                },
+                'grants': [{'topicRef': 'old', 'operations': ['Read']}],
+            }
+            app_defaults = app['platform_application_definition']['defaults']
+            app_defaults['accounts']['kafka'] = base_account
+            app_defaults['environment']['SLOT_PARAMETER'] = '{{ application_parameters.SLOT_NUMBER }}'
+            app_defaults['environment']['SLOT_TOPIC'] = '{{ application_topics.kafka.slot_topic.name }}'
+            path.write_text(json.dumps(app))
+            grants = [
+                {'topicRef': 'main', 'operations': ['Read']},
+                {'topicRef': 'hydro', 'operations': ['Read']},
+                {'resourceType': 'group', 'name': '{{ application_instance_id }}',
+                 'patternType': 'prefixed', 'operations': ['Read']},
+            ]
+            for library_id in ('sdku', 'cspa'):
+                path = root / f'library-packages/{library_id}/1.0.0/roles/library_{library_id}/defaults/main.yml'
+                library = json.loads(path.read_text())
+                slot = library['platform_library_definition']['slots']['gateway']
+                override = {'grants': grants} if library_id == 'cspa' else dict(base_account, grants=grants)
+                slot_overrides = slot.setdefault('overrides', {})
+                slot_overrides.setdefault('accounts', {})['kafka'] = override
+                slot_overrides.setdefault('environment', {})['SLOT_INSTANCE'] = '{{ application_instance_id }}'
+                slot_overrides['environment']['SLOT_SHADOWED'] = (
+                    '{{ unbound_slot_value }}' if library_id == 'cspa' else '{{ application_instance_id }}')
+                slot_overrides['parameters'] = {'SLOT_NUMBER': '{{ 42 }}'}
+                slot_overrides['topicBindings'] = {'kafka': {'slot_topic': "{{ 'main' }}"}}
+                slot_overrides['readiness'] = {'mode': 'container', 'retries': '{{ 3 }}'}
+                path.write_text(json.dumps(library))
+
+            path = root / 'inventory/group_vars/all/platform-installer.yml'
+            inventory = json.loads(path.read_text())
+            libraries = inventory['platform_desired_state']['applicationLibraryDeployments']
+            libraries['cspa']['applications']['gateway']['overrides'].setdefault('environment', {})['SLOT_SHADOWED'] = 'instance-value'
+            for library_id in ('sdku', 'cspa'):
+                libraries[library_id]['resources']['main'] = {
+                    'kind': 'kafka.topic', 'binding': 'messaging',
+                    'parameters': {'name': f'{library_id}-main'}}
+            path.write_text(json.dumps(inventory))
+
+            play = Path(directory, 'play.yml')
+            play.write_text(json.dumps([dict(hosts='localhost', connection='local', gather_facts=False, tasks=[
+                {'ansible.builtin.include_role': {'name': 'platform.core.resolve_application_libraries'}},
+                {'ansible.builtin.assert': {'that': [
+                    'platform_application_findings | length == 0',
+                    'platform_application_rows | length == 3']}},
+                {'ansible.builtin.assert': {'that': [
+                    'item.settings.environment.SLOT_INSTANCE == item.instanceId',
+                    "item.settings.environment.SLOT_SHADOWED == ('instance-value' if item.libraryId == 'cspa' else item.instanceId)",
+                    'item.settings.environment.SLOT_PARAMETER | int == 42',
+                    'item.settings.parameters.SLOT_NUMBER == 42',
+                    "item.settings.environment.SLOT_TOPIC == item.libraryId ~ '-main'",
+                    "item.settings.topicBindings.kafka.slot_topic == 'main'",
+                    'item.settings.readiness.retries == 3',
+                    "item.settings.accounts.kafka.credentials.username.source.value == (item.instanceId | replace('-', '_'))",
+                    "item.settings.accounts.kafka.credentials.password.source.kind == 'generated'",
+                    "item.settings.accounts.kafka.grants[0].topicRef == 'main'",
+                    "item.settings.accounts.kafka.grants[1].topicRef == 'hydro'",
+                    'item.settings.accounts.kafka.grants[2].name == item.instanceId']},
+                 'loop': '{{ platform_application_rows }}', 'no_log': True},
+            ])]))
+            env = dict(os.environ, ANSIBLE_CONFIG=str(ROOT / 'ansible-core/ansible.cfg'),
+                       ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections'))
+            result = subprocess.run(['ansible-playbook', '-i', str(root / 'inventory/hosts.yml'), str(play),
+                '-e', json.dumps(dict(platform_project_root=str(root), platform_contracts_root=str(ROOT / 'contracts')))],
+                env=env, capture_output=True, text=True, timeout=90)
+            self.assertEqual(0, result.returncode, result.stdout[-2500:] + result.stderr[-500:])
+
     def test_partial_slot_port_matches_topology_on_two_placements(self):
         with tempfile.TemporaryDirectory(prefix='application-slot-port-') as directory:
             root = Path(directory, 'project')
@@ -285,7 +363,12 @@ class NativeApplicationConnectionsTests(unittest.TestCase):
             path = root / 'library-packages/sdku/1.0.0/roles/library_sdku/defaults/main.yml'
             library = json.loads(path.read_text())
             gateway = library['platform_library_definition']['slots']['gateway']
-            gateway['overrides'] = {'ports': {'http': {'published': 18081}}}
+            gateway['overrides'] = {
+                'ports': {'http': {'published': '{{ 18081 }}'}},
+                'endpoint': {'probe': {'timeout': '{{ 9 }}'}},
+                'endpoints': {'https': {'enabled': '{{ false }}'},
+                              'tcp': {'enabled': '{{ false }}'}},
+            }
             path.write_text(json.dumps(library))
 
             path = root / 'inventory/group_vars/all/platform-installer.yml'
@@ -309,6 +392,9 @@ class NativeApplicationConnectionsTests(unittest.TestCase):
                 {'ansible.builtin.assert': {'that': [
                     'item.settings.ports.http.container == 10101',
                     "item.settings.ports.http.published == (18081 if item.hostId == 'node1' else 18082)",
+                    'item.settings.endpoint.probe.timeout == 9',
+                    'not item.settings.endpoints.https.enabled',
+                    'not item.settings.endpoints.tcp.enabled',
                     'item.settings.ports == _application_connection_inputs.topology.sdku.gateway.placements[item.hostId].ports']},
                  'loop': "{{ platform_application_rows | selectattr('libraryId', 'equalto', 'sdku') | list }}",
                  'no_log': True},
