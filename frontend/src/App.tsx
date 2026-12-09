@@ -2975,6 +2975,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
               structuralDisabled={refreshRequired}
               commandCount={commandCount}
               sourceOptions={certificateSources}
+              backendError={editError?.message}
               verification={verification}
               verifiedPKI={verifiedPKI}
               credentialStatus={credentialStatus}

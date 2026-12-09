@@ -274,38 +274,55 @@ button.danger-button:disabled {
   padding: 10px 0;
   border-top: 1px solid #e2e8f0;
 }
+
 .certificate-dialog {
-  max-width: 650px;
+  width: min(760px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  color: #172f4a;
+  background: white;
+  border: 1px solid #c9d4df;
+  border-radius: 10px;
+  box-shadow: 0 16px 52px #142b4850;
+  --ui-font-body: 14px;
 }
-.certificate-dialog label,
-.certificate-dialog fieldset {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0;
-  font-weight: 650;
-}
-.certificate-dialog fieldset {
-  border: 1px solid #d7dee8;
-  border-radius: 7px;
-  padding: 10px;
-}
-.certificate-dialog fieldset label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0;
-  font-weight: 500;
-}
-.certificate-dialog input,
-.certificate-dialog select {
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 10px;
-  font: inherit;
-  background: #fff;
-}
-.certificate-dialog fieldset input[type="checkbox"] {
-  width: auto;
+.certificate-dialog::backdrop { background: #182b4299; }
+.certificate-dialog.pki-dialog-authority, .certificate-dialog.pki-dialog-tls { width: min(610px, calc(100vw - 32px)); }
+.certificate-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 36px); }
+.pki-dialog-profile form { height: min(486px, calc(100dvh - 36px)); }
+.pki-dialog-scope form { height: min(420px, calc(100dvh - 36px)); }
+.pki-dialog-profile .pki-body, .pki-dialog-scope .pki-body { flex: 1; }
+.pki-titlebar, .pki-footer { display: flex; align-items: center; gap: 12px; padding: 14px 22px; }
+.pki-titlebar { justify-content: space-between; border-bottom: 1px solid #dce3ea; }
+#root .app-main .pki-titlebar h2 { font-size: 22px; font-weight: 650; color: #14365a; margin: 0; }
+#root .app-main .certificate-dialog .pki-close { padding: 0; height: 34px; width: 34px; flex: none; background: transparent; color: #53677d; border: 0; font-size: 24px; }
+.pki-tabs { display: flex; padding: 0 22px; gap: 6px; border-bottom: 1px solid #dce3ea; }
+.pki-tabs [role=tab] { border: 0; border-radius: 0; border-bottom: 3px solid transparent; color: #4a6074; background: transparent; padding: 10px 12px 8px; }
+.pki-tabs [aria-selected=true] { border-color: var(--evo-blue); color: var(--evo-blue); font-weight: 650; }
+.pki-body { padding: 18px 22px; overflow: auto; min-height: 0; }
+.pki-grid, .pki-key-fields, .pki-source-options { display: grid; align-items: start; gap: 14px 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pki-key-fields, .pki-source-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pki-profile > :nth-child(3), .pki-key-fields, .pki-usages, .pki-tls > :first-child, .pki-tls > :nth-last-child(-n+2) { grid-column: 1 / -1; }
+.certificate-dialog label { display: grid; gap: 5px; font-weight: 600; min-width: 0; }
+.certificate-dialog input:not([type=checkbox]), .certificate-dialog select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid #b6c5d5; border-radius: 5px; padding: 6px 9px; color: inherit; background: white; font: inherit; font-weight: 400; }
+.certificate-dialog input:disabled { background: #edf1f5; color: #566a7e; }
+.certificate-dialog fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+.certificate-dialog legend { padding: 0; margin-bottom: 6px; font-weight: 650; }
+.certificate-dialog fieldset label { display: flex; align-items: center; gap: 7px; padding-block: 4px; font-weight: 400; overflow-wrap: anywhere; }
+.certificate-dialog input[type=checkbox] { margin: 0; width: 16px; height: 16px; flex: none; accent-color: var(--evo-blue); }
+.certificate-dialog .pki-usages label { display: inline-flex; margin-right: 20px; }
+.pki-policy label { grid-template-columns: 1fr minmax(130px, 42%); align-items: center; padding: 8px 0; border-bottom: 1px solid #e4e9ef; }
+.pki-policy label:last-child { border-bottom: 0; }
+.pki-footer { justify-content: flex-end; border-top: 1px solid #dce3ea; }
+.pki-tls p { margin: 0; }
+.certificate-dialog .field-error { margin: 0; padding: 4px 22px; }
+@media (max-width: 620px) {
+  .pki-grid, .pki-key-fields, .pki-source-options { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .pki-tabs { padding-inline: 8px; gap: 0; }
+  .pki-titlebar, .pki-body, .pki-footer { padding-inline: 14px; }
+  .pki-footer { flex-wrap: wrap; }
 }
 .refresh-required {
   border-color: #d97706;

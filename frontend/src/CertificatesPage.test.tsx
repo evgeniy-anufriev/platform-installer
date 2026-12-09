@@ -208,10 +208,12 @@ describe("UI-01G2 CertificatesPage", () => {
       screen.getByLabelText("Профиль сертификата"),
       "server.profile",
     );
+    await userEvent.click(screen.getByRole("tab", { name: "Источники" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "node1" }));
     await userEvent.click(
       screen.getByRole("checkbox", { name: "kafka-main/kafka-kafka-1" }),
     );
+    await userEvent.click(screen.getByRole("tab", { name: "DNS и IP" }));
     await userEvent.type(
       screen.getByLabelText("Явные DNS-имена"),
       "kafka.example.test",
@@ -267,12 +269,36 @@ describe("UI-01G2 CertificatesPage", () => {
     });
   });
 
+  it.each(["Управляемые центры сертификации", "Профили TLS"])("opens %s without inner tabs", async (name) => {
+    render(<CertificatesPage {...props()} />);
+    await userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(screen.getByRole("button", { name: "Изменить" }));
+    expect(within(screen.getByRole("dialog")).queryByRole("tablist")).toBeNull();
+  });
+
+  it("returns to the invalid field and keeps edits on other tabs", async () => {
+    const onAppend = vi.fn().mockResolvedValue(true);
+    render(<CertificatesPage {...props({ onAppend })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Профили сертификатов" }));
+    await userEvent.click(screen.getByRole("button", { name: "Добавить" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Субъект" }));
+    await userEvent.type(screen.getByLabelText("Организация (O)"), "Example");
+    await userEvent.click(screen.getByRole("button", { name: "Добавить в черновик" }));
+    expect(onAppend).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByLabelText("ID"));
+    expect(screen.getByRole("tab", { name: "Основные" }).getAttribute("aria-selected")).toBe("true");
+    await userEvent.type(screen.getByLabelText("ID"), "new-profile");
+    await userEvent.click(screen.getByRole("button", { name: "Добавить в черновик" }));
+    expect(onAppend).toHaveBeenCalledWith(expect.objectContaining({entity: expect.objectContaining({subject: {O: "Example"}})}));
+  });
+
   it("keeps explicit false distinct from inherited SAN policy", async () => {
     render(<CertificatesPage {...props()} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Профили сертификатов" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Изменить" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Правила SAN" }));
     const selector = screen.getByLabelText(
       "DNS-имена серверов",
     ) as HTMLSelectElement;

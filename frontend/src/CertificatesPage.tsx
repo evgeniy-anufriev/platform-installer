@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type {
   OpenResult,
   SessionCredentialStatus,
@@ -44,6 +45,33 @@ const labels: Record<PKIKind, string> = {
   tls: "Профили TLS",
   scope: "Области применения сертификатов",
 };
+const policyLabels: Record<string, string> = {
+  includeHostDns: "DNS-имена серверов",
+  includeHostIp: "IP-адреса серверов",
+  includeEndpointFqdns: "FQDN точек входа",
+  includeEndpointWildcard: "Wildcard-имена точек входа",
+  includeEndpointVip: "Виртуальные IP точек входа",
+};
+const subjectLabels: Record<string, string> = {
+  C: "Страна",
+  ST: "Регион",
+  L: "Город",
+  O: "Организация",
+  OU: "Подразделение",
+};
+const dialogTitles: Record<PKIKind, string> = {
+  authority: "Центр сертификации",
+  profile: "Профиль сертификата",
+  tls: "Профиль TLS",
+  scope: "Область применения сертификатов",
+};
+const dialogTabs: Record<PKIKind, string[]> = {
+  authority: [],
+  tls: [],
+  profile: ["Основные", "Правила SAN", "Субъект"],
+  scope: ["Основные", "Источники", "DNS и IP"],
+};
+
 const kindOrder: PKIKind[] = ["authority", "profile", "tls", "scope"];
 const dependencyHints: Record<PKIKind, string> = {
   authority: "Используется в профилях сертификатов.",
@@ -140,6 +168,7 @@ export function CertificatesPage({
   verification,
   verifiedPKI,
   credentialStatus,
+  backendError,
   onAppend,
   onSetPKIStorePassword,
   onReview,
@@ -155,6 +184,7 @@ export function CertificatesPage({
   verification?: VerificationStatus;
   verifiedPKI?: VerifiedPKIView;
   credentialStatus?: SessionCredentialStatus | null;
+  backendError?: string;
   onAppend: (intent: CertificateIntent) => Promise<boolean>;
   onSetPKIStorePassword?: (value: string) => Promise<SessionCredentialStatus>;
   onReview: () => void;
@@ -314,20 +344,20 @@ export function CertificatesPage({
           sourceOptions={sourceOptions}
           disabled={blocked}
           pkiPasswordPresent={pkiPasswordPresent}
+          backendError={backendError}
           onSetPKIStorePassword={onSetPKIStorePassword}
           onClose={() => setEditor(null)}
           onSubmit={async (entityId, entity) => {
             const operation = editor.id
               ? operations[editor.kind].update
               : operations[editor.kind].create;
-            if (
-              await onAppend({
+            const accepted = await onAppend({
                 operation: operation as CertificateIntent["operation"],
                 entityId,
                 entity,
-              } as CertificateIntent)
-            )
-              setEditor(null);
+              } as CertificateIntent);
+            if (accepted) setEditor(null);
+            return accepted;
           }}
         />
       )}
@@ -495,6 +525,7 @@ function CertificateDialog({
   sourceOptions,
   disabled,
   pkiPasswordPresent,
+  backendError,
   onSetPKIStorePassword,
   onClose,
   onSubmit,
@@ -507,10 +538,25 @@ function CertificateDialog({
   sourceOptions: CertificateSourceOptions;
   disabled: boolean;
   pkiPasswordPresent: boolean;
+  backendError?: string;
   onSetPKIStorePassword?: (value: string) => Promise<SessionCredentialStatus>;
   onClose: () => void;
-  onSubmit: (id: string, entity: PKIEntity) => Promise<void>;
+  onSubmit: (id: string, entity: PKIEntity) => Promise<boolean>;
 }) {
+  const modal = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState(0);
+  const tabs = dialogTabs[kind];
+  useEffect(() => {
+    const element = modal.current!;
+    const trigger = document.activeElement;
+    if (typeof element.showModal === "function") element.showModal();
+    else element.setAttribute("open", "");
+    return () => {
+      if (typeof element.close === "function") element.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
+  }, []);
   const existing = asRecord(entity);
   const [id, setID] = useState(entityId || "");
   const [displayName, setDisplayName] = useState(
@@ -564,19 +610,32 @@ function CertificateDialog({
     listText(sources.explicitIpAddresses),
   );
   const [error, setError] = useState("");
+  const [appendFailed, setAppendFailed] = useState(false);
   const tlsSettingsUnchanged =
     kind === "tls" &&
     !!entityId &&
     Object.keys(existing).every((key) =>
-      ["certificateProfileRef", "storePasswordSecretRef", "scope"].includes(key),
+      ["certificateProfileRef", "storePasswordSecretRef", "scope"].includes(
+        key,
+      ),
     ) &&
     String(existing.certificateProfileRef || "") === profileRef &&
     String(existing.storePasswordSecretRef || "") ===
       "runtime:pki-store-password" &&
     String(existing.scope || "") === scope;
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!id.trim()) return setError("Укажите ID записи.");
+    setAppendFailed(false);
+    const invalid = event.currentTarget.querySelector<
+      HTMLInputElement | HTMLSelectElement
+    >("input:invalid, select:invalid");
+    if (invalid) {
+      const panel = invalid.closest<HTMLElement>("[data-panel]");
+      if (panel) flushSync(() => setTab(Number(panel.dataset.panel)));
+      invalid.focus();
+      invalid.reportValidity();
+      return;
+    }
     if (kind === "tls" && secretInput.length > 0) {
       if (!onSetPKIStorePassword) {
         setError("Не удалось сохранить пароль в текущем сеансе.");
@@ -623,145 +682,336 @@ function CertificateDialog({
       onClose();
       return;
     }
-    await onSubmit(id.trim(), result);
+    if (!(await onSubmit(id.trim(), result))) setAppendFailed(true);
   };
-  return (
-    <div className="modal" role="presentation">
-      <form className="card dialog certificate-dialog" onSubmit={submit}>
-        <h1>
-          {entityId ? "Изменить" : "Добавить"}: {labels[kind]}
-        </h1>
-        <label>
-          ID
-          <input
-            value={id}
-            disabled={!!entityId || disabled}
-            onChange={(event) => setID(event.target.value)}
-            autoFocus
+  function changeUsages(value: string[]) {
+    setUsagesPresent(true);
+    setUsages(value);
+  }
+  const panels = [
+    <>
+      <label>
+        ID
+        <input
+          value={id}
+          disabled={!!entityId || disabled}
+          onChange={(event) => setID(event.target.value)}
+          required
+          pattern=".*\S.*"
+        />
+      </label>
+      {kind !== "tls" && (
+        <OptionalText
+          label="Отображаемое имя"
+          value={displayName}
+          onChange={setDisplayName}
+        />
+      )}
+      {kind === "authority" && (
+        <>
+          <label>
+            Общее имя (CN)
+            <input
+              value={commonName}
+              onChange={(event) => setCommonName(event.target.value)}
+              required
+            />
+          </label>
+          <OptionalNumber
+            label="Срок действия (дней)"
+            value={validityDays}
+            onChange={setValidityDays}
           />
-        </label>
-        {kind !== "tls" && (
-          <OptionalText
-            label="Отображаемое имя"
-            value={displayName}
-            onChange={setDisplayName}
+        </>
+      )}
+      {kind === "profile" && (
+        <>
+          <ReferenceSelect
+            label="Центр сертификации"
+            value={authorityRef}
+            values={authorityIds}
+            onChange={setAuthorityRef}
           />
-        )}
-        {kind === "authority" && (
-          <>
+          <div className="pki-key-fields">
             <label>
-              Общее имя (CN)
-              <input
-                value={commonName}
-                onChange={(event) => setCommonName(event.target.value)}
-                required
-              />
+              Алгоритм ключа
+              <select
+                value={keyAlgorithm}
+                onChange={(event) => setKeyAlgorithm(event.target.value)}
+              >
+                <option value="">Наследуется</option>
+                <option>RSA</option>
+                <option>EC</option>
+              </select>
             </label>
+            <OptionalNumber
+              label="Размер ключа"
+              min={2048}
+              value={keySize}
+              onChange={setKeySize}
+            />
             <OptionalNumber
               label="Срок действия (дней)"
               value={validityDays}
               onChange={setValidityDays}
             />
-          </>
-        )}
-        {kind === "profile" && (
-          <ProfileFields
-            authorityRef={authorityRef}
-            authorityIds={authorityIds}
-            onAuthorityRef={setAuthorityRef}
-            keyAlgorithm={keyAlgorithm}
-            onKeyAlgorithm={setKeyAlgorithm}
-            keySize={keySize}
-            onKeySize={setKeySize}
-            validityDays={validityDays}
-            onValidityDays={setValidityDays}
-            usages={usages}
-            onUsages={(value) => {
-              setUsagesPresent(true);
-              setUsages(value);
-            }}
-            sanPolicy={sanPolicy}
-            onSanPolicy={setSanPolicy}
-            subject={subject}
-            onSubject={setSubject}
+          </div>
+          <fieldset className="pki-usages">
+            <legend>Назначение сертификата</legend>
+            {["serverAuth", "clientAuth"].map((usage) => (
+              <label key={usage}>
+                <input
+                  type="checkbox"
+                  checked={usages.includes(usage)}
+                  onChange={(event) =>
+                    changeUsages(
+                      event.target.checked
+                        ? [...usages, usage]
+                        : usages.filter((item) => item !== usage),
+                    )
+                  }
+                />
+                {usage === "serverAuth"
+                  ? "Серверная аутентификация"
+                  : "Клиентская аутентификация"}
+              </label>
+            ))}
+          </fieldset>
+        </>
+      )}
+      {(kind === "tls" || kind === "scope") && (
+        <>
+          <ReferenceSelect
+            label="Профиль сертификата"
+            value={profileRef}
+            values={profileIds}
+            onChange={setProfileRef}
           />
-        )}
-        {kind === "tls" && (
-          <>
-            <ReferenceSelect
-              label="Профиль сертификата"
-              value={profileRef}
-              values={profileIds}
-              onChange={setProfileRef}
+          <label>
+            Область применения
+            <select
+              value={scope}
+              onChange={(event) => setScope(event.target.value)}
+            >
+              <option value="">Наследуется</option>
+              <option value="HOST">Сервер</option>
+              <option value="MEMBER">Экземпляр</option>
+              <option value="DEPLOYMENT">Развёртывание</option>
+              {kind === "tls" && <option value="PROJECT">Весь проект</option>}
+            </select>
+          </label>
+        </>
+      )}
+      {kind === "tls" && (
+        <>
+          <label>
+            Пароль хранилищ PKCS#12
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={secretInput}
+              onChange={(event) => setSecretInput(event.target.value)}
+              placeholder={
+                pkiPasswordPresent
+                  ? "Сохранён в текущем сеансе; введите новый для замены"
+                  : "Введите пароль для хранилищ PKCS#12"
+              }
+              disabled={disabled}
             />
-            <label>
-              Область применения
-              <select
-                value={scope}
-                onChange={(event) => setScope(event.target.value)}
+          </label>
+          <p className="muted" role="status">
+            {pkiPasswordPresent
+              ? "Пароль хранится только в текущем сеансе. Для замены введите новый; проект содержит только фиксированную ссылку на секрет."
+              : "Пароль сохранится только в текущем сеансе. Проект содержит только фиксированную ссылку на секрет."}
+          </p>
+        </>
+      )}
+    </>,
+    kind === "profile" ? (
+      <div className="pki-policy">
+        {Object.keys(policyLabels).map((key) => (
+          <label key={key}>
+            {policyLabels[key]}
+            <select
+              aria-label={policyLabels[key]}
+              value={
+                typeof sanPolicy[key] === "boolean"
+                  ? String(sanPolicy[key])
+                  : ""
+              }
+              onChange={(event) => {
+                const next = { ...sanPolicy };
+                if (event.target.value === "") delete next[key];
+                else next[key] = event.target.value === "true";
+                setSanPolicy(next);
+              }}
+            >
+              <option value="">Наследуется</option>
+              <option value="true">Включено</option>
+              <option value="false">Выключено</option>
+            </select>
+          </label>
+        ))}
+      </div>
+    ) : (
+      <div className="pki-source-options">
+        <ReferenceChoices
+          label="Серверы"
+          values={sourceOptions.hosts}
+          selected={hosts}
+          onChange={setHosts}
+        />
+        <ReferenceChoices
+          label="Развёртывания"
+          values={sourceOptions.deployments}
+          selected={deployments}
+          onChange={setDeployments}
+        />
+        <MemberChoices
+          values={sourceOptions.members}
+          selected={members}
+          onChange={setMembers}
+        />
+      </div>
+    ),
+    kind === "profile" ? (
+      <div className="pki-grid">
+        {Object.keys(subjectLabels).map((key) => (
+          <label key={key}>
+            {subjectLabels[key]} ({key})
+            <input
+              value={String(subject[key] || "")}
+              onChange={(event) =>
+                setSubject({ ...subject, [key]: event.target.value })
+              }
+            />
+          </label>
+        ))}
+      </div>
+    ) : (
+      <div className="pki-grid">
+        <OptionalText
+          label="Явные DNS-имена"
+          value={dnsNames}
+          onChange={setDnsNames}
+        />
+        <OptionalText
+          label="Явные IP-адреса"
+          value={ipAddresses}
+          onChange={setIPAddresses}
+        />
+      </div>
+    ),
+  ];
+  return (
+    <dialog
+      className={"certificate-dialog pki-dialog-" + kind}
+      ref={modal}
+      aria-labelledby="pki-dialog-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!disabled) onClose();
+      }}
+    >
+      <form noValidate onSubmit={submit}>
+        <div className="pki-titlebar">
+          <h2 id="pki-dialog-title">{dialogTitles[kind]}</h2>
+          <button
+            type="button"
+            className="pki-close"
+            aria-label="Закрыть"
+            onClick={onClose}
+            disabled={disabled}
+          >
+            ×
+          </button>
+        </div>
+        {!!tabs.length && (
+          <div
+            className="pki-tabs"
+            role="tablist"
+            aria-label="Настройки записи"
+          >
+            {tabs.map((name, index) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                id={`pki-tab-${index}`}
+                aria-controls={`pki-panel-${index}`}
+                aria-selected={tab === index}
+                tabIndex={tab === index ? 0 : -1}
+                onClick={() => setTab(index)}
+                onKeyDown={(event) => {
+                  let next = index;
+                  switch (event.key) {
+                    case "ArrowRight":
+                      next = (index + 1) % tabs.length;
+                      break;
+                    case "ArrowLeft":
+                      next = (index + tabs.length - 1) % tabs.length;
+                      break;
+                    case "Home":
+                      next = 0;
+                      break;
+                    case "End":
+                      next = tabs.length - 1;
+                      break;
+                    default:
+                      return;
+                  }
+                  event.preventDefault();
+                  setTab(next);
+                  modal.current
+                    ?.querySelector<HTMLButtonElement>("#pki-tab-" + next)
+                    ?.focus();
+                }}
               >
-                <option value="">Наследуется</option>
-                <option value="HOST">Сервер</option>
-                <option value="MEMBER">Экземпляр</option>
-                <option value="DEPLOYMENT">Развёртывание</option>
-                <option value="PROJECT">Весь проект</option>
-              </select>
-            </label>
-            <label>
-              Пароль хранилищ PKCS#12
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={secretInput}
-                onChange={(event) => setSecretInput(event.target.value)}
-                placeholder={
-                  pkiPasswordPresent
-                    ? "Сохранён в текущем сеансе; введите новый для замены"
-                    : "Введите пароль для хранилищ PKCS#12"
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="pki-body">
+          {panels.slice(0, tabs.length || 1).map((content, index) => (
+            <div
+              key={index}
+              id={`pki-panel-${index}`}
+              data-panel={index}
+              hidden={tab !== index}
+              role={tabs.length ? "tabpanel" : undefined}
+              aria-labelledby={tabs.length ? "pki-tab-" + index : undefined}
+            >
+              <div
+                className={
+                  index === 0 ? "pki-grid pki-main pki-" + kind : undefined
                 }
-                disabled={disabled}
-              />
-            </label>
-            <p className="muted" role="status">
-              {pkiPasswordPresent
-                ? "Пароль хранится только в текущем сеансе. Для замены введите новый; проект содержит только фиксированную ссылку на секрет."
-                : "Пароль сохранится только в текущем сеансе. Проект содержит только фиксированную ссылку на секрет."}
-            </p>
-          </>
+              >
+                {content}
+              </div>
+            </div>
+          ))}
+        </div>
+        {(error || appendFailed) && (
+          <p className="field-error" role="alert">
+            {error || backendError || "Изменение не добавлено в черновик."}
+          </p>
         )}
-        {kind === "scope" && (
-          <ScopeFields
-            profileRef={profileRef}
-            profileIds={profileIds}
-            onProfileRef={setProfileRef}
-            scope={scope}
-            onScope={setScope}
-            hosts={hosts}
-            onHosts={setHosts}
-            deployments={deployments}
-            onDeployments={setDeployments}
-            members={members}
-            onMembers={setMembers}
-            sourceOptions={sourceOptions}
-            dnsNames={dnsNames}
-            onDNSNames={setDnsNames}
-            ipAddresses={ipAddresses}
-            onIPAddresses={setIPAddresses}
-          />
-        )}
-        {error && <p className="field-error">{error}</p>}
-        <div className="actions">
+        <div className="pki-footer">
           <button type="button" className="outline" onClick={onClose}>
             Отмена
           </button>
-          <button disabled={disabled || (tlsSettingsUnchanged && !secretInput)} type="submit">
+          <button
+            disabled={disabled || (tlsSettingsUnchanged && !secretInput)}
+            type="submit"
+          >
             {tlsSettingsUnchanged && secretInput
               ? "Сохранить пароль в сеансе"
               : "Добавить в черновик"}
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }
 
@@ -786,10 +1036,12 @@ function OptionalText({
   );
 }
 function OptionalNumber({
+  min = 1,
   label,
   value,
   onChange,
 }: {
+  min?: number;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -799,7 +1051,7 @@ function OptionalNumber({
       {label}
       <input
         type="number"
-        min="1"
+        min={min}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder="Наследуется"
@@ -832,193 +1084,6 @@ function ReferenceSelect({
         ))}
       </select>
     </label>
-  );
-}
-
-function ProfileFields(props: {
-  authorityRef: string;
-  authorityIds: string[];
-  onAuthorityRef: (value: string) => void;
-  keyAlgorithm: string;
-  onKeyAlgorithm: (value: string) => void;
-  keySize: string;
-  onKeySize: (value: string) => void;
-  validityDays: string;
-  onValidityDays: (value: string) => void;
-  usages: string[];
-  onUsages: (value: string[]) => void;
-  sanPolicy: PKIEntity;
-  onSanPolicy: (value: PKIEntity) => void;
-  subject: PKIEntity;
-  onSubject: (value: PKIEntity) => void;
-}) {
-  const policyLabels: Record<string, string> = {
-    includeHostDns: "DNS-имена серверов",
-    includeHostIp: "IP-адреса серверов",
-    includeEndpointFqdns: "FQDN точек входа",
-    includeEndpointWildcard: "Wildcard-имена точек входа",
-    includeEndpointVip: "Виртуальные IP точек входа",
-  };
-  return (
-    <>
-      <ReferenceSelect
-        label="Центр сертификации"
-        value={props.authorityRef}
-        values={props.authorityIds}
-        onChange={props.onAuthorityRef}
-      />
-      <label>
-        Алгоритм ключа
-        <select
-          value={props.keyAlgorithm}
-          onChange={(event) => props.onKeyAlgorithm(event.target.value)}
-        >
-          <option value="">Наследуется</option>
-          <option>RSA</option>
-          <option>EC</option>
-        </select>
-      </label>
-      <OptionalNumber
-        label="Размер ключа"
-        value={props.keySize}
-        onChange={props.onKeySize}
-      />
-      <OptionalNumber
-        label="Срок действия (дней)"
-        value={props.validityDays}
-        onChange={props.onValidityDays}
-      />
-      <fieldset>
-        <legend>Назначение сертификата</legend>
-        {["serverAuth", "clientAuth"].map((usage) => (
-          <label key={usage}>
-            <input
-              type="checkbox"
-              checked={props.usages.includes(usage)}
-              onChange={(event) =>
-                props.onUsages(
-                  event.target.checked
-                    ? [...props.usages, usage]
-                    : props.usages.filter((item) => item !== usage),
-                )
-              }
-            />
-            {usage === "serverAuth"
-              ? "Серверная аутентификация"
-              : "Клиентская аутентификация"}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>Переопределение правил SAN</legend>
-        {Object.keys(policyLabels).map((key) => (
-          <label key={key}>
-            {policyLabels[key]}
-            <select
-              aria-label={policyLabels[key]}
-              value={
-                typeof props.sanPolicy[key] === "boolean"
-                  ? String(props.sanPolicy[key])
-                  : ""
-              }
-              onChange={(event) => {
-                const next = { ...props.sanPolicy };
-                if (event.target.value === "") delete next[key];
-                else next[key] = event.target.value === "true";
-                props.onSanPolicy(next);
-              }}
-            >
-              <option value="">Наследуется</option>
-              <option value="true">Включено</option>
-              <option value="false">Выключено</option>
-            </select>
-          </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>Переопределение полей субъекта</legend>
-        {["C", "ST", "L", "O", "OU"].map((key) => (
-          <label key={key}>
-            {key}
-            <input
-              value={String(props.subject[key] || "")}
-              onChange={(event) =>
-                props.onSubject({ ...props.subject, [key]: event.target.value })
-              }
-            />
-          </label>
-        ))}
-      </fieldset>
-    </>
-  );
-}
-
-function ScopeFields(props: {
-  profileRef: string;
-  profileIds: string[];
-  onProfileRef: (value: string) => void;
-  scope: string;
-  onScope: (value: string) => void;
-  hosts: string[];
-  onHosts: (value: string[]) => void;
-  deployments: string[];
-  onDeployments: (value: string[]) => void;
-  members: Array<{ deploymentId: string; memberId: string }>;
-  onMembers: (value: Array<{ deploymentId: string; memberId: string }>) => void;
-  sourceOptions: CertificateSourceOptions;
-  dnsNames: string;
-  onDNSNames: (value: string) => void;
-  ipAddresses: string;
-  onIPAddresses: (value: string) => void;
-}) {
-  return (
-    <>
-      <ReferenceSelect
-        label="Профиль сертификата"
-        value={props.profileRef}
-        values={props.profileIds}
-        onChange={props.onProfileRef}
-      />
-      <label>
-        Область применения
-        <select
-          value={props.scope}
-          onChange={(event) => props.onScope(event.target.value)}
-        >
-          <option value="">Наследуется</option>
-          <option value="HOST">Сервер</option>
-          <option value="MEMBER">Экземпляр</option>
-          <option value="DEPLOYMENT">Развёртывание</option>
-        </select>
-      </label>
-      <ReferenceChoices
-        label="Серверы"
-        values={props.sourceOptions.hosts}
-        selected={props.hosts}
-        onChange={props.onHosts}
-      />
-      <ReferenceChoices
-        label="Развёртывания"
-        values={props.sourceOptions.deployments}
-        selected={props.deployments}
-        onChange={props.onDeployments}
-      />
-      <MemberChoices
-        values={props.sourceOptions.members}
-        selected={props.members}
-        onChange={props.onMembers}
-      />
-      <OptionalText
-        label="Явные DNS-имена"
-        value={props.dnsNames}
-        onChange={props.onDNSNames}
-      />
-      <OptionalText
-        label="Явные IP-адреса"
-        value={props.ipAddresses}
-        onChange={props.onIPAddresses}
-      />
-    </>
   );
 }
 
