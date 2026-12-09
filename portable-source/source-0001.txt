@@ -23559,7 +23559,7 @@ def connection_order_findings(libraries, order):
     return findings
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_credentials.py","mode":420,"size":1498,"sha256":"12d5cb3cb8b9ac293408a7446ce708fed7b999611e3eca28e2de41bb68c68242","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1498}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_credentials.py","mode":420,"size":1864,"sha256":"5c9782770ea1d3f2bad4dde7b7e8bf49a1c1e5630daae8e9f32608a6f8557a52","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1864}
 """Runtime credential input availability; no secret values returned."""
 import os
 import json
@@ -23567,21 +23567,28 @@ from ansible.errors import AnsibleFilterError
 
 
 def script_failure(result):
-    """Project only bounded numeric diagnostics, never arbitrary script output."""
-    safe = {'code': 'APPLICATION_SCRIPT_EXECUTION_FAILED'}
-    if type(result.get('rc')) is int and -255 <= result['rc'] <= 65535:
-        safe['rc'] = result['rc']
+    """Return the failing script's original output alongside existing diagnostics."""
+    rc = result.get('rc')
+    raw = result.get('stdout', '')
     try:
-        raw = result.get('stdout', '')
         value = json.loads(raw) if isinstance(raw, str) and len(raw) <= 2048 else {}
-        if isinstance(value, dict) and value.get('status') == 'error':
-            for key, maximum in (('step', 65535), ('http_status', 599), ('curl_exit', 255)):
-                item = value.get(key)
-                if type(item) is int and 0 <= item <= maximum:
-                    safe[key] = item
-    except (ValueError, TypeError):
-        pass
-    return safe
+    except (ValueError, TypeError, RecursionError):
+        value = {}
+    if rc == 0 and isinstance(value, dict) and value.get('status') == 'ok' and value.get('changed') in (True, False):
+        return {}
+    diagnostic = {'code': 'APPLICATION_SCRIPT_RESULT_INVALID' if rc == 0 else 'APPLICATION_SCRIPT_EXECUTION_FAILED'}
+    if type(rc) is int and -255 <= rc <= 65535:
+        diagnostic['rc'] = rc
+    if isinstance(value, dict) and value.get('status') == 'error':
+        for key, maximum in (('step', 65535), ('http_status', 599), ('curl_exit', 255)):
+            item = value.get(key)
+            if type(item) is int and 0 <= item <= maximum:
+                diagnostic[key] = item
+    for key in ('stdout', 'stderr', 'msg'):
+        output = result.get(key)
+        if isinstance(output, str) and output:
+            diagnostic[key] = output
+    return diagnostic
 
 
 def protected_secret_files(files, refs, runtime_root=None, maximum=None):
@@ -37441,7 +37448,7 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
     - not (platform_managed_data_root_verify_only | default(false))
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/main.yml","mode":420,"size":6553,"sha256":"1c3c4257dbf7a3aa55ec89731f4919dde32074c421a2fa7ca657adc1f9d53afa","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6553}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/main.yml","mode":420,"size":6101,"sha256":"11d1a7c9a1cfac8168c4709dac692feda79bec0ed615dfdbacb9fccf48e965ac","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6101}
 ---
 - name: Проверка защиты входных данных сценария
   ansible.builtin.assert:
@@ -37538,19 +37545,12 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
       changed_when: false
       no_log: true
 
-    - name: "Сохранение безопасной диагностики сбоев для сценария пакета {{ platform_script_job.id }}"
+    - name: "Вывод ошибки сценария пакета {{ platform_script_job.id }}"
       ansible.builtin.fail:
-        msg: "{{ platform_script_result | platform.core.application_script_failure }}"
-      when: platform_script_result.rc | default(-1) | int != 0
-
-    - name: Проверка ограниченного машиночитаемого результата без секретов
-      ansible.builtin.assert:
-        that:
-          - platform_script_result.stdout | length <= 2048
-          - (platform_script_result.stdout | from_json).status == 'ok'
-          - (platform_script_result.stdout | from_json).changed in [true, false]
-        fail_msg: APPLICATION_SCRIPT_RESULT_INVALID
-      no_log: true
+        msg: "{{ _platform_script_failure }}"
+      vars:
+        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure }}"
+      when: _platform_script_failure | length > 0
 
     - name: "Вывод признака изменения состояния сценарием пакета"
       ansible.builtin.debug:
@@ -48884,7 +48884,7 @@ def required(manifest):
                for item in manifest.get("operations", []))
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":20200,"sha256":"245d32aeec4c0abb5e38c346f1c667fa144a6dc2a9bbcdd3473e7df29074635c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20200}
+@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":20241,"sha256":"2c929ce85132ca0958f6555a13b5cb1beff7f67efc5b37f2049bcc1c2e5f35e2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20241}
 """Task diagnostics and bounded output respecting Ansible's no_log boundary."""
 
 import json
@@ -48943,6 +48943,7 @@ def task_result_output(result, no_log=False, limit=8192):
 CORE_DIAGNOSTIC_CODES = frozenset(('PROJECT_SNAPSHOT_INPUT_INVALID',
     'APPLICATION_GENERATED_PROFILE_INVALID',
     'APPLICATION_SCRIPT_EXECUTION_FAILED',
+    'APPLICATION_SCRIPT_RESULT_INVALID',
     'APPLICATION_KAFKA_SCRAM_READ_FAILED',
     'APPLICATION_VAULT_DOCUMENT_WRITE_FAILED',
     'APPLICATION_ACCOUNT_CALLBACK_INVALID',
