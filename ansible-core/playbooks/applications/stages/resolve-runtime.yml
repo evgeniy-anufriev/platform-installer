@@ -82,4 +82,9 @@
         that:
           - application_runtime_inputs.status == 'PASS'
           - platform_application_post_install_only | default(false) or application_provider_inputs.status == 'PASS'
-        fail_msg: "{{ application_runtime_inputs.code | default('APPLICATION_RUNTIME_INPUT_INVALID') }}"
+        fail_msg: >-
+          {{ application_runtime_inputs.code | default(
+               ((application_provider_inputs | default({})).findings
+                 | default([]) | map(attribute='code') | join(', '))
+               or 'APPLICATION_RUNTIME_INPUT_INVALID'
+             ) }}
