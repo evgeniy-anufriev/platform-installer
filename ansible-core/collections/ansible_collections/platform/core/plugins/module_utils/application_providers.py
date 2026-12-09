@@ -11,6 +11,7 @@ except ImportError:
 
 NAME = re.compile(r'^[a-z_][a-z0-9_]{0,62}$')
 USER = re.compile(r'^[a-z_][a-z0-9_-]{0,62}$')
+RESERVED_IDENTIFIERS = {'postgres', 'template0', 'template1', 'public'}
 GRANTS = {'schema': {'USAGE'}, 'table': {'SELECT', 'INSERT', 'UPDATE', 'DELETE'},
           'sequence': {'USAGE', 'SELECT', 'UPDATE'}}
 
@@ -55,7 +56,7 @@ def normalize_clickhouse_grants(values, databases, provider_id):
 
 def identifier(value, username=False, database=False):
     if (not isinstance(value, str) or not (USER if username or database else NAME).fullmatch(value)
-            or value.startswith('pg_') or value in {'postgres', 'template0', 'template1', 'public'}):
+            or value.startswith('pg_') or value in RESERVED_IDENTIFIERS):
         raise ValueError('APPLICATION_PROVIDER_IDENTIFIER_INVALID')
     return value
 
@@ -299,10 +300,18 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                     if credentials['password']['source']['kind'] == 'generated' and (account['mode'] != 'managed' or not instance.get('agentRequired')):
                         raise ValueError('APPLICATION_PROVIDER_GENERATED_PASSWORD_SCOPE_INVALID')
                     field = f'{account_field}.credentials.username'
-                    username = identifier(credentials['username']['source']['value'], True)
+                    username = credentials['username']['source']['value']
+                    if isinstance(username, str) and any(marker in username for marker in ('{{', '{%', '{#')):
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_TEMPLATE_UNRESOLVED')
+                    if not isinstance(username, str) or not USER.fullmatch(username):
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_FORMAT_INVALID')
                     admin = configuration['services'][ref]['configuration'].get('adminSuperuser', {}).get('value', {}).get('username')
-                    if username in {admin, 'default', 'autoctl_node', 'pgautofailover_replicator'} or (service_type == 'kafka' and username == 'admin'):
-                        raise ValueError('APPLICATION_PROVIDER_IDENTIFIER_INVALID')
+                    if username == admin:
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_ADMIN_CONFLICT')
+                    if (username.startswith('pg_') or username in RESERVED_IDENTIFIERS
+                            or username in {'default', 'autoctl_node', 'pgautofailover_replicator'}
+                            or (service_type == 'kafka' and username == 'admin')):
+                        raise ValueError('APPLICATION_PROVIDER_USERNAME_RESERVED')
                     field = f"{account_field}.{'databaseAccess' if bulk_access else 'grants'}"
                     listener = connection.get('connectionRef', 'client')
                     if service_type == 'kafka':

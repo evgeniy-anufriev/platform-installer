@@ -508,20 +508,30 @@ class KafkaAdminSelectionTest(unittest.TestCase):
         self.assertNotIn('adminPasswordRef', result['jobs'][0])
 
     def test_kafka_account_findings_name_the_slot_and_field(self):
-        for invalid_username in (True, False):
-            with self.subTest(invalid_username=invalid_username):
+        cases = (
+            ('{{ application_instance_id }}', 'USERNAME_TEMPLATE_UNRESOLVED'),
+            ('app A', 'USERNAME_FORMAT_INVALID'),
+            ('pg_test', 'USERNAME_RESERVED'),
+            ('admin', 'USERNAME_RESERVED'),
+            ('provider_admin', 'USERNAME_ADMIN_CONFLICT'),
+            (None, 'GRANTS_INVALID'),
+        )
+        for username, reason in cases:
+            with self.subTest(reason=reason, username=username):
                 inputs = self.fixture(sasl_first=True)
+                settings = inputs[2]['services']['kafka-main']['configuration']
+                settings['adminSuperuser'] = {'value': {'username': 'provider_admin'}}
                 instance = inputs[1]['applicationLibraries']['libraries']['a']['instances']['app-a']
                 instance['slotId'] = 'app'
                 account = instance['credentialRequirements']['kafka']
-                if invalid_username:
-                    account['credentials']['username']['source']['value'] = 'admin'
-                    code, suffix = 'APPLICATION_PROVIDER_IDENTIFIER_INVALID', 'credentials.username'
+                if username is not None:
+                    account['credentials']['username']['source']['value'] = username
+                    suffix = 'credentials.username'
                 else:
                     account['grants'][0]['topicRef'] = 'missing'
-                    code, suffix = 'APPLICATION_PROVIDER_GRANTS_INVALID', 'grants'
+                    suffix = 'grants'
                 finding = project_providers(*inputs)['findings'][0]
-                self.assertEqual(code, finding['code'])
+                self.assertEqual('APPLICATION_PROVIDER_' + reason, finding['code'])
                 self.assertEqual('applicationLibraryDeployments.a.applications.app.accounts.kafka.' + suffix,
                                  finding['field'])
 
