@@ -1171,11 +1171,12 @@ class ActionModule(ActionBase):
             return dict(failed=True, changed=False, error_code=code, msg=code, finding=finding)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_libraries.py","mode":420,"size":30378,"sha256":"91b5aed7154f762ae062857b29d4e7b8f17ddc442981101226971576ed4539d1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30378}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_libraries.py","mode":420,"size":33173,"sha256":"f5d3a6ecd9ce56661504a289f5e379661c40040fbb18cad6f8b70d6fde0cc345","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":33173}
 """Validate local package closure before Ansible loads/expands its defaults."""
 import os
 import copy
 import json
+import re
 
 from jinja2 import Environment, nodes
 
@@ -1187,6 +1188,7 @@ from ansible.utils.unsafe_proxy import wrap_var
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import prepare, finding, account_policies
 from ansible_collections.platform.core.plugins.module_utils.project_snapshot_output import snapshot_input_message
 from ansible_collections.platform.core.plugins.module_utils.project_resolution import pure_templates
+from ansible_collections.platform.core.plugins.module_utils.schema_validation import SchemaValidator
 
 
 class _ResolvedApplicationTopology(dict):
@@ -1247,7 +1249,8 @@ class ActionModule(ActionBase):
         if args.get('placements'):
             rows, findings, contexts = [], [], {}
             metrics = dict(instances=0, placements=0, libraryContexts=0, rendered=0, reused=0)
-            for group in task_vars['_application_inputs']['placement_groups']:
+            groups = task_vars['_application_inputs']['placement_groups']
+            for group in groups:
                 result = self._placement_group(
                     dict(task_vars, application_group=group, _library_resolved_defaults=contexts), topology)
                 rows.extend(result['rows'])
@@ -1256,6 +1259,8 @@ class ActionModule(ActionBase):
                 metrics['instances'] += 1
                 for key, value in result['metrics'].items():
                     metrics[key] += value
+            rows, invalid = self._validate_slot_settings(rows, groups, args['contracts_root'])
+            findings.extend(invalid)
             return dict(changed=False, rows=rows, findings=findings, library_contexts=contexts, metrics=metrics)
         if args.get('placement_group'):
             return self._placement_group(task_vars, topology)
@@ -1560,7 +1565,7 @@ class ActionModule(ActionBase):
                     "_library_package_{{ [application_job.libraryId, application_job.hostId] | to_json | hash('sha256') }}")
                 resolved = self._application_values(dict(placement=True, library_namespace=namespace), variables, memo)
                 rows.append(resolved['row'])
-            except (ValueError, OSError, KeyError, TypeError, AnsibleError) as error:
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, AnsibleError) as error:
                 diagnostic = finding('APPLICATION_INPUT_INVALID',
                     'applicationLibraryDeployments.%s.applications.%s.placements.%s' % (job['libraryId'], job['slotId'], job['hostId']))
                 diagnostic['safeMessage'] = snapshot_input_message(stage, error, {k: job[k] for k in ('libraryId', 'slotId', 'hostId')})
@@ -1568,6 +1573,40 @@ class ActionModule(ActionBase):
         return dict(changed=False, rows=rows, findings=findings, library_contexts=contexts,
                     metrics=dict(placements=len(task_vars['application_group']), libraryContexts=len(contexts)-initial_contexts,
                                  rendered=memo['rendered'], reused=memo['reused']))
+
+    @staticmethod
+    def _validate_slot_settings(rows, groups, contracts_root):
+        overridden_slots = {(job['libraryId'], job['slotId']) for group in groups for job in group
+                            if job['slot'].get('overrides')}
+        candidates = [row for row in rows if (row['libraryId'], row['slotId']) in overridden_slots]
+        if not candidates:
+            return rows, []
+        validator = SchemaValidator(contracts_root)
+        schema = os.path.join(contracts_root, 'application-libraries', 'v1alpha1', 'resolved-slot-settings.schema.json')
+        invalid = set()
+        findings = []
+        for issue in validator.validate([row['settings'] for row in candidates], schema):
+            index, _, pointer = issue['field'].lstrip('/').partition('/')
+            row = candidates[int(index)]
+            invalid.add(id(row))
+            field = 'applicationLibraryDeployments.%s.applications.%s.placements.%s' % (
+                row['libraryId'], row['slotId'], row['hostId'])
+            if re.fullmatch(r'[A-Za-z0-9_./~-]{1,160}', pointer):
+                field += '.' + pointer.replace('/', '.')
+            diagnostic = finding('APPLICATION_INPUT_INVALID', field)
+            diagnostic['safeMessage'] = 'После слияния переопределений настройки слота не соответствуют схеме.'
+            findings.append(diagnostic)
+        for row in candidates:
+            if id(row) in invalid:
+                continue
+            for name, account in row['settings'].get('accounts', {}).items():
+                password = account['credentials'].get('password', {}).get('source', {})
+                if password.get('kind') == 'literal':
+                    invalid.add(id(row))
+                    field = 'applicationLibraryDeployments.%s.applications.%s.placements.%s.accounts.%s.credentials.password' % (
+                        row['libraryId'], row['slotId'], row['hostId'], name)
+                    findings.append(finding('APPLICATION_PLAINTEXT_FORBIDDEN', field))
+        return [row for row in rows if id(row) not in invalid], findings
 
     def _resolved_row(self, args, task_vars):
         """Assemble typed facts without templating the complete package namespace.
@@ -1584,10 +1623,11 @@ class ActionModule(ActionBase):
         resource_defaults = task_vars['_application_resource_defaults']
         defaults = task_vars['_application_defaults']
         inherit = job['slot'].get('inherit_defaults', True)
+        slot_overrides = job['slot'].get('overrides', {})
         inherited = merge_hash(shared['defaults'] if inherit else {}, defaults['defaults'], recursive=True, list_merge='replace')
         if task_vars['_application_library_endpoint']:
             inherited = merge_hash(inherited, {'endpoint': task_vars['_application_library_endpoint']}, recursive=True, list_merge='replace')
-        inherited = merge_hash(inherited, job['slot'].get('overrides', {}), recursive=True, list_merge='replace')
+        inherited = merge_hash(inherited, slot_overrides, recursive=True, list_merge='replace')
         inherited = merge_hash(inherited, shared['overrides'] if inherit else {}, recursive=True, list_merge='replace')
         variables = self._placement_variables(dict(task_vars, application_inherited=inherited))
         templar = self._native_templar(variables)
@@ -1600,8 +1640,14 @@ class ActionModule(ActionBase):
         if 'accounts' in instance:
             settings = merge_hash(settings, {'accounts': instance['accounts']}, recursive=True, list_merge='replace')
         settings = merge_hash(settings, job['hostOverride'], recursive=True, list_merge='replace')
-        settings = account_policies(settings, [defaults['defaults'], job['slot'].get('overrides', {}),
+        settings = account_policies(settings, [defaults['defaults'], slot_overrides,
             instance.get('overrides', {}), {'accounts': instance.get('accounts', {})}, job['hostOverride']])
+        for account_id, override in slot_overrides.get('accounts', {}).items():
+            account = settings['accounts'][account_id]
+            if isinstance(override, dict) and isinstance(account, dict):
+                for key in override:
+                    if key in account:
+                        account[key] = templar.template(account[key])
         exports = {} if job['skipConnectionTopology'] else next(
             row['providedConnections'] for row in task_vars['platform_application_connection_rows']
             if row['libraryId'] == job['libraryId'])
@@ -39738,11 +39784,12 @@ platform_name_prefix: ''
       become: false
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/resolve_application_libraries/tasks/instance.yml","mode":420,"size":666,"sha256":"bb96a3e054855944989137f1c91dfacd78b697f1a74281a33208138acb545683","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":666}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/resolve_application_libraries/tasks/instance.yml","mode":420,"size":775,"sha256":"e09275c40f25fc09d5a5eba1494ade80c0d0a97756e3887ceb6762591a5014d7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":775}
 ---
 - name: Расчёт общих и серверных настроек приложений
   platform.core.prepare_application_libraries:
     placements: true
+    contracts_root: "{{ platform_contracts_root | default(role_path ~ '/../../../../../../../contracts') }}"
   register: _application_group_result
   no_log: true
   become: false
@@ -51685,7 +51732,7 @@ libraryExecutionPriorities:
 }
 
 @@END
-@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/library.schema.json","mode":420,"size":11538,"sha256":"ea30b659aa87bff777eb5f304427b9599aae8bd8224d7a852f94b9342ad7ebbf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11538}
+@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/library.schema.json","mode":420,"size":12664,"sha256":"40e50f1c5788d96524f82f818faa26be985f8dbd942e4adde147abe253954a38","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12664}
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Library definition defaults v1alpha1",
@@ -51735,7 +51782,26 @@ libraryExecutionPriorities:
             "maximum": 10000
           },
           "overrides": {
-            "$ref": "settings.schema.json#/$defs/settings"
+            "type": "object",
+            "properties": {
+              "environment": {"$ref": "settings.schema.json#/$defs/settings/properties/environment"},
+              "parameters": {"$ref": "settings.schema.json#/$defs/settings/properties/parameters"},
+              "endpoint": {"$ref": "settings.schema.json#/$defs/settings/properties/endpoint"},
+              "topicBindings": {"$ref": "settings.schema.json#/$defs/settings/properties/topicBindings"},
+              "ports": {
+                "type": "object",
+                "propertyNames": {"$ref": "settings.schema.json#/$defs/settings/properties/ports/propertyNames"},
+                "maxProperties": 128,
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "container": {"$ref": "settings.schema.json#/$defs/settings/properties/ports/additionalProperties/properties/container"},
+                    "published": {"$ref": "settings.schema.json#/$defs/settings/properties/ports/additionalProperties/properties/published"}
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         },
         "required": [
@@ -52728,6 +52794,16 @@ libraryExecutionPriorities:
     }
   },
   "$id": "https://platform-installer.local/contracts/application-libraries/v1alpha1/provided-connections.schema.json"
+}
+
+@@END
+@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/resolved-slot-settings.schema.json","mode":420,"size":332,"sha256":"a9f1b7a014a04c98086f654326ba335b4027f151dbbf0b347bcb817b58a9bee7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":332}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platform-installer.local/contracts/application-libraries/v1alpha1/resolved-slot-settings.schema.json",
+  "title": "Merged library slot settings for resolved placements",
+  "type": "array",
+  "items": {"$ref": "settings.schema.json#/$defs/settings"}
 }
 
 @@END
@@ -105209,225 +105285,6 @@ export function ApplicationRegistryCredentials({
         </>
       )}
     </section>
-  );
-}
-
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationRuntimeSecretField.tsx","mode":420,"size":6568,"sha256":"9c069e0323832d62f594ed105c4b2399fb6ce6a13a424a6c7eddd5434305d77b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6568}
-import { useState } from "react";
-import type {
-  RuntimeSecretDescriptorOperation,
-  RuntimeSecretValuesInput,
-} from "./backend";
-
-type Session = {
-  pending?: boolean;
-  applicationSlot?: string;
-  projectRevision: string;
-  contextKey?: string;
-  libraryId: string;
-  disabled: boolean;
-  availability?: RuntimeSecretDescriptorOperation;
-  load: () => Promise<RuntimeSecretDescriptorOperation>;
-  save: (input: RuntimeSecretValuesInput) => Promise<void>;
-};
-export type ApplicationSecretSession = Session;
-
-export function ApplicationSecretAvailabilityBadge({
-  session,
-  sourceRefs,
-  resolved,
-}: {
-  session: Session;
-  sourceRefs: string[];
-  resolved: boolean;
-}) {
-  const evidence = session.availability;
-  const states = sourceRefs.map((sourceRef) => {
-    const matches = evidence?.applicationInputs?.filter(
-      (item) =>
-        item.purpose === "APPLICATION_SECRET" &&
-        item.sourceRef === sourceRef &&
-        item.applicationLibraries.includes(session.libraryId),
-    );
-    return matches?.length === 1
-      ? evidence?.applicationSecretAvailability?.[matches[0].requirementRef]
-      : undefined;
-  });
-  const current =
-    !session.disabled &&
-    resolved &&
-    evidence?.status === "READY" &&
-    evidence.projectRevision === session.projectRevision;
-  const present =
-    current && states.length > 0 && states.every((state) => state === true);
-  const missing = current && states.some((state) => state === false);
-  const unneeded = !session.disabled && resolved && sourceRefs.length === 0;
-  return (
-    <span
-      className={`status-chip status-chip--${present ? "success" : missing ? "warning" : "neutral"}`}
-      role="status"
-    >
-      <span className="status-chip-symbol" aria-hidden="true">
-        {present ? "✓" : missing ? "!" : "?"}
-      </span>
-      {present
-        ? "Секрет задан"
-        : missing
-          ? "Секрет не задан"
-          : unneeded
-            ? "Сессионный секрет не требуется"
-            : "Статус секрета недоступен"}
-    </span>
-  );
-}
-
-export function ApplicationRuntimeSecretField({
-  session,
-  sourceRef,
-  label,
-  shared = false,
-}: {
-  session: Session;
-  sourceRef: string;
-  label: string;
-  shared?: boolean;
-}) {
-  // A context change must discard unsubmitted values and previous success messages.
-  return (
-    <RuntimeSecretField
-      key={JSON.stringify([
-        session.projectRevision,
-        session.contextKey,
-        session.libraryId,
-        session.disabled,
-        sourceRef,
-        label,
-      ])}
-      session={session}
-      sourceRef={sourceRef}
-      label={label}
-      shared={shared}
-    />
-  );
-}
-
-function RuntimeSecretField({
-  session,
-  sourceRef,
-  label,
-  shared,
-}: {
-  session: Session;
-  sourceRef: string;
-  label: string;
-  shared: boolean;
-}) {
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const disabled = session.disabled || busy || !sourceRef;
-  const submit = async () => {
-    if (disabled || !value) return;
-    const submitted = value;
-    setValue("");
-    setMessage("");
-    setBusy(true);
-    try {
-      const operation = await session.load();
-      const matches = operation.applicationInputs?.filter(
-        (item) =>
-          item.purpose === "APPLICATION_SECRET" &&
-          item.sourceRef === sourceRef &&
-          item.applicationLibraries.includes(session.libraryId),
-      );
-      if (
-        operation.status !== "READY" ||
-        operation.projectRevision !== session.projectRevision ||
-        (!session.pending && !operation.descriptorSetFingerprint) ||
-        matches?.length !== 1
-      )
-        throw new Error("RUNTIME_SECRET_DESCRIPTOR_UNAVAILABLE");
-      const requirementRef = matches[0].requirementRef;
-      await session.save({
-        ...(session.pending
-          ? {
-              pendingApplicationInput: true,
-              applicationSlot: session.applicationSlot,
-            }
-          : {}),
-        projectRevision: operation.projectRevision,
-        descriptorSetFingerprint: operation.descriptorSetFingerprint ?? "",
-        serviceDeployment: "",
-        applicationLibrary: session.libraryId,
-        applicationRequirementRef: requirementRef,
-        values: { [requirementRef]: submitted },
-      });
-      setMessage("Секрет отправлен в сессию");
-    } catch {
-      setMessage(
-        "Не удалось сохранить секрет; проверьте актуальность проекта и runtime-сессии",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="application-runtime-secret">
-      <div className="application-runtime-secret-entry">
-        <label>
-          <span className="application-credential-label">{label}</span>
-          <input
-            type="password"
-            aria-label={label}
-            autoComplete="new-password"
-            placeholder="Введите секрет"
-            value={value}
-            disabled={disabled}
-            onChange={(event) => {
-              setValue(event.target.value);
-              setMessage("");
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          title="Сохранить в сессии"
-          aria-label={`Сохранить в сессии: ${label}`}
-          disabled={disabled || !value}
-          onClick={() => void submit()}
-        >
-          ✓
-        </button>
-        <button
-          type="button"
-          className="outline"
-          title="Очистить ввод"
-          aria-label={`Очистить ввод: ${label}`}
-          disabled={busy || !value}
-          onClick={() => {
-            setValue("");
-            setMessage("");
-          }}
-        >
-          ×
-        </button>
-      </div>
-      {shared && (
-        <small title="Один секрет используется несколькими ресурсами; замена действует на всех потребителей.">
-          <span className="application-credential-label">
-            Один секрет используется несколькими ресурсами; замена действует на
-            всех потребителей.
-          </span>
-          <span aria-hidden="true">ⓘ</span>
-        </small>
-      )}
-      {message && (
-        <small role="status" title={message}>
-          {message}
-        </small>
-      )}
-    </div>
   );
 }
 
