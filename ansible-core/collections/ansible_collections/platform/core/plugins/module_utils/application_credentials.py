@@ -5,21 +5,28 @@ from ansible.errors import AnsibleFilterError
 
 
 def script_failure(result):
-    """Project only bounded numeric diagnostics, never arbitrary script output."""
-    safe = {'code': 'APPLICATION_SCRIPT_EXECUTION_FAILED'}
-    if type(result.get('rc')) is int and -255 <= result['rc'] <= 65535:
-        safe['rc'] = result['rc']
+    """Return the failing script's original output alongside existing diagnostics."""
+    rc = result.get('rc')
+    raw = result.get('stdout', '')
     try:
-        raw = result.get('stdout', '')
         value = json.loads(raw) if isinstance(raw, str) and len(raw) <= 2048 else {}
-        if isinstance(value, dict) and value.get('status') == 'error':
-            for key, maximum in (('step', 65535), ('http_status', 599), ('curl_exit', 255)):
-                item = value.get(key)
-                if type(item) is int and 0 <= item <= maximum:
-                    safe[key] = item
-    except (ValueError, TypeError):
-        pass
-    return safe
+    except (ValueError, TypeError, RecursionError):
+        value = {}
+    if rc == 0 and isinstance(value, dict) and value.get('status') == 'ok' and value.get('changed') in (True, False):
+        return {}
+    diagnostic = {'code': 'APPLICATION_SCRIPT_RESULT_INVALID' if rc == 0 else 'APPLICATION_SCRIPT_EXECUTION_FAILED'}
+    if type(rc) is int and -255 <= rc <= 65535:
+        diagnostic['rc'] = rc
+    if isinstance(value, dict) and value.get('status') == 'error':
+        for key, maximum in (('step', 65535), ('http_status', 599), ('curl_exit', 255)):
+            item = value.get(key)
+            if type(item) is int and 0 <= item <= maximum:
+                diagnostic[key] = item
+    for key in ('stdout', 'stderr', 'msg'):
+        output = result.get(key)
+        if isinstance(output, str) and output:
+            diagnostic[key] = output
+    return diagnostic
 
 
 def protected_secret_files(files, refs, runtime_root=None, maximum=None):

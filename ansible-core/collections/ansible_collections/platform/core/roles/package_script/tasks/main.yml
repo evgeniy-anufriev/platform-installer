@@ -94,19 +94,12 @@
       changed_when: false
       no_log: true
 
-    - name: "Сохранение безопасной диагностики сбоев для сценария пакета {{ platform_script_job.id }}"
+    - name: "Вывод ошибки сценария пакета {{ platform_script_job.id }}"
       ansible.builtin.fail:
-        msg: "{{ platform_script_result | platform.core.application_script_failure }}"
-      when: platform_script_result.rc | default(-1) | int != 0
-
-    - name: Проверка ограниченного машиночитаемого результата без секретов
-      ansible.builtin.assert:
-        that:
-          - platform_script_result.stdout | length <= 2048
-          - (platform_script_result.stdout | from_json).status == 'ok'
-          - (platform_script_result.stdout | from_json).changed in [true, false]
-        fail_msg: APPLICATION_SCRIPT_RESULT_INVALID
-      no_log: true
+        msg: "{{ _platform_script_failure }}"
+      vars:
+        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure }}"
+      when: _platform_script_failure | length > 0
 
     - name: "Вывод признака изменения состояния сценарием пакета"
       ansible.builtin.debug:

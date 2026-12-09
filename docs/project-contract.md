@@ -11,11 +11,13 @@ No container context is injected; existing target execution is unchanged.
 
 A failing script may return a JSON object (at most 2048 characters) with
 `status: error` and numeric `step` (0–65535), `http_status` (0–599),
-`curl_exit` (0–255). The runner captures stdout/stderr under `no_log`, then
-publishes only these numeric fields and the process exit code through
-`APPLICATION_SCRIPT_EXECUTION_FAILED` in the existing execution journal.
-Raw output, response bodies and arbitrary error text are withheld. Invalid
-output retains only the exit code. The journal/UI retain this safe diagnostic.
+`curl_exit` (0–255). The runner captures stdout/stderr under `no_log`. If
+the script fails or returns an invalid result, it publishes the original
+stdout/stderr and the execution message in the journal's Ansible output,
+subject to the existing journal output size limit. The error also carries
+the process exit code and any valid numeric diagnostics from the JSON.
+Successful scripts keep their output private. Failed script output is
+published without masking, so any secrets printed by a script are visible.
 
 ## Purpose
 

@@ -108,7 +108,8 @@ class PackageScriptRunnerTests(unittest.TestCase):
             diagnostic = json.loads(failure_line.split('FAILED! =>', 1)[1])['msg']
             self.assertIsInstance(diagnostic, dict)
             self.assertEqual(409, diagnostic['http_status'])
-            self.assertNotIn('private-probe-value', failed.stdout + failed.stderr)
+            self.assertEqual('private-probe-value', diagnostic['stderr'])
+            self.assertEqual('private-probe-value', json.loads(diagnostic['stdout'])['raw'])
             self.assertFalse((work / '.scripts/.secrets/probe').exists())
 
 
