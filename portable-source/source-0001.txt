@@ -1171,7 +1171,7 @@ class ActionModule(ActionBase):
             return dict(failed=True, changed=False, error_code=code, msg=code, finding=finding)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_libraries.py","mode":420,"size":33173,"sha256":"f5d3a6ecd9ce56661504a289f5e379661c40040fbb18cad6f8b70d6fde0cc345","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":33173}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_libraries.py","mode":420,"size":37458,"sha256":"05b6682ef483c441a7e8f1ae8b68c9bf8363ed460a55482582c0406437b72608","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":37458}
 """Validate local package closure before Ansible loads/expands its defaults."""
 import os
 import copy
@@ -1250,9 +1250,12 @@ class ActionModule(ActionBase):
             rows, findings, contexts = [], [], {}
             metrics = dict(instances=0, placements=0, libraryContexts=0, rendered=0, reused=0)
             groups = task_vars['_application_inputs']['placement_groups']
+            slot_topology = {(row['libraryId'], row['slotId'], row['hostId']): row.get('slotTopology', {})
+                             for row in task_vars.get('platform_application_connection_rows', [])}
             for group in groups:
                 result = self._placement_group(
-                    dict(task_vars, application_group=group, _library_resolved_defaults=contexts), topology)
+                    dict(task_vars, application_group=group, _library_resolved_defaults=contexts,
+                         _application_slot_topology=slot_topology), topology)
                 rows.extend(result['rows'])
                 findings.extend(result['findings'])
                 contexts = result['library_contexts']
@@ -1338,6 +1341,44 @@ class ActionModule(ActionBase):
         except AnsibleError:
             raise ValueError("Package YAML could not be loaded") from None
 
+    def _package_slot_overrides(self, job):
+        overrides = job['slot'].get('overrides', {})
+        path = job.get('library', {}).get('defaultsPath')
+        if not overrides or not path:
+            return overrides
+        # Registered job data is unsafe to Ansible. Reuse the loader's
+        # cached definition and render only values authored in this package.
+        library = self._loader.load_from_file(path, unsafe=True)['platform_library_definition']
+        return library['slots'][job['slotId']].get('overrides', {})
+
+    def _render_slot_value(self, value, higher, templar, path=()):
+        """Skip shadowed leaves without changing Ansible's merge precedence."""
+        if higher and (not isinstance(value, dict) or any(not isinstance(item, dict) for item in higher)
+                       or (path[:1] == ('accounts',) and len(path) == 5 and path[-1] == 'source')):
+            return value
+        if isinstance(value, dict):
+            return {key: self._render_slot_value(item, [layer[key] for layer in higher if key in layer],
+                                                 templar, path + (key,))
+                    for key, item in value.items()}
+        return templar.template(value)
+
+    def _slot_topology(self, task_vars, host_id):
+        job = task_vars.get('application_job')
+        if not job:
+            return {}
+        slot = self._package_slot_overrides(job)
+        topology_keys = ('ports', 'endpoint', 'endpoints')
+        if not any(key in slot for key in topology_keys):
+            return {}
+        variables = self._placement_variables(dict(task_vars, **task_vars['hostvars'].raw_get(host_id)))
+        variables.update(application_instance_id=job['instanceId'], application_name=job['application']['name'],
+                         library_instance_id=job['libraryId'])
+        templar = self._native_templar(variables)
+        higher = (job['instance'].get('overrides', {}), job['hostOverride'])
+        return {key: self._render_slot_value(slot[key], [layer[key] for layer in higher if key in layer],
+                                             templar, (key,))
+                for key in topology_keys if key in slot}
+
     def _application_values(self, args, task_vars, memo=None):
         defaults_path = args.get('defaults_path') or task_vars['application_job']['application']['defaultsPath']
         definition = self._loader.load_from_file(defaults_path)['platform_application_definition']
@@ -1352,6 +1393,10 @@ class ActionModule(ActionBase):
                       shared['overrides'].get('parameters', {}) if inherit else {},
                       job['instance'].get('overrides', {}).get('parameters', {}),
                       job['hostOverride'].get('parameters', {})]
+            slot_parameters = self._package_slot_overrides(job).get('parameters', {})
+            if slot_parameters:
+                layers[2] = self._render_slot_value(slot_parameters, layers[3:], self._native_templar(variables),
+                                                    ('parameters',))
             seed = {}
             for layer in layers:
                 seed = merge_hash(seed, layer, recursive=True, list_merge='replace')
@@ -1366,6 +1411,7 @@ class ActionModule(ActionBase):
             if not args.get('placement'):
                 return dict(parameters=parameters, changed=False)
             self._bind_context(variables, {'application_parameters': wrap_var(parameters)})
+            variables['_application_slot_parameters'] = layers[2]
         templar = self._native_templar(variables)
         rendered = dict(defaults=self._render_common(defaults, templar, variables, memo), identity_names=definition.get('identity_environment', []), changed=False)
         if not args.get('placement'):
@@ -1399,7 +1445,8 @@ class ActionModule(ActionBase):
         if field == 'resource_defaults':
             merged = merge_hash(defaults, overrides, recursive=True, list_merge='replace')
             return dict(resource_defaults=merged, changed=False)
-        return dict(defaults=defaults, overrides=overrides, changed=False)
+        return dict(defaults=defaults, overrides=overrides, changed=False,
+                    slotTopology=self._slot_topology(task_vars, args['host_id']) if args.get('provided_connections') else {})
 
     @staticmethod
     def _bind_context(variables, values):
@@ -1530,8 +1577,17 @@ class ActionModule(ActionBase):
                             ref['libraryId'], {}).get(ref['name'], {})
                 self._bind_context(variables, bindings)
                 topic_bindings = {}
+                slot_values = self._package_slot_overrides(job)
+                higher = (local['shared']['overrides'] if job['slot'].get('inherit_defaults', True) else {},
+                          job['instance'].get('overrides', {}), job['hostOverride'])
+                slot_topics = slot_values.get('topicBindings', {})
+                if slot_topics:
+                    slot_topics = self._render_slot_value(
+                        slot_topics, [layer['topicBindings'] for layer in higher if 'topicBindings' in layer],
+                        self._native_templar(variables), ('topicBindings',))
+                variables['_application_slot_topic_bindings'] = slot_topics
                 for layer in (local['shared']['defaults'] if job['slot'].get('inherit_defaults', True) else {},
-                              job['application']['definition'].get('defaults', {}), job['slot'].get('overrides', {}),
+                              job['application']['definition'].get('defaults', {}), {'topicBindings': slot_topics},
                               local['shared']['overrides'] if job['slot'].get('inherit_defaults', True) else {},
                               job['instance'].get('overrides', {}), job['hostOverride']):
                     topic_bindings = merge_hash(topic_bindings, layer.get('topicBindings', {}), recursive=True, list_merge='replace')
@@ -1623,7 +1679,23 @@ class ActionModule(ActionBase):
         resource_defaults = task_vars['_application_resource_defaults']
         defaults = task_vars['_application_defaults']
         inherit = job['slot'].get('inherit_defaults', True)
-        slot_overrides = job['slot'].get('overrides', {})
+        instance = job['instance']
+        instance_accounts = {'accounts': instance['accounts']} if 'accounts' in instance else {}
+        slot = self._package_slot_overrides(job)
+        higher = (shared['overrides'] if inherit else {}, instance.get('overrides', {}),
+                  instance_accounts, job['hostOverride'])
+        early = task_vars.get('_application_slot_topology', {}).get(
+            (job['libraryId'], job['slotId'], job['hostId']), {})
+        if '_application_slot_parameters' in task_vars:
+            early = dict(early, parameters=task_vars['_application_slot_parameters'])
+        if '_application_slot_topic_bindings' in task_vars:
+            early = dict(early, topicBindings=task_vars['_application_slot_topic_bindings'])
+        slot_templar = self._native_templar(self._placement_variables(task_vars)) if slot else None
+        slot_overrides = {
+            key: (early[key] if key in early else self._render_slot_value(
+                value, [layer[key] for layer in higher if key in layer], slot_templar, (key,)))
+            for key, value in slot.items()
+        }
         inherited = merge_hash(shared['defaults'] if inherit else {}, defaults['defaults'], recursive=True, list_merge='replace')
         if task_vars['_application_library_endpoint']:
             inherited = merge_hash(inherited, {'endpoint': task_vars['_application_library_endpoint']}, recursive=True, list_merge='replace')
@@ -1635,19 +1707,12 @@ class ActionModule(ActionBase):
             name: library[name] for name in (
                 'runtime_directory', 'connections', 'shared_secrets', 'connection_defaults') if name in library
         })
-        instance = job['instance']
         settings = merge_hash(inherited, instance.get('overrides', {}), recursive=True, list_merge='replace')
         if 'accounts' in instance:
             settings = merge_hash(settings, {'accounts': instance['accounts']}, recursive=True, list_merge='replace')
         settings = merge_hash(settings, job['hostOverride'], recursive=True, list_merge='replace')
         settings = account_policies(settings, [defaults['defaults'], slot_overrides,
             instance.get('overrides', {}), {'accounts': instance.get('accounts', {})}, job['hostOverride']])
-        for account_id, override in slot_overrides.get('accounts', {}).items():
-            account = settings['accounts'][account_id]
-            if isinstance(override, dict) and isinstance(account, dict):
-                for key in override:
-                    if key in account:
-                        account[key] = templar.template(account[key])
         exports = {} if job['skipConnectionTopology'] else next(
             row['providedConnections'] for row in task_vars['platform_application_connection_rows']
             if row['libraryId'] == job['libraryId'])
@@ -24021,7 +24086,7 @@ def shared_vault_jobs(jobs, inputs, completed, delivered=()):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":81559,"sha256":"dbba5269bd4a0bda9654435b49ed6b76423a4922e8e085520aef74d91d632683","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":81597,"sha256":"6d622024facc292ced718d24871cdfbe04a4b73eb1cf53929f764529136d27fc","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49264}
 """Read-only application contract checks. Ansible owns composition and templating."""
 import hashlib
 import copy
@@ -24318,7 +24383,8 @@ def load_package(root, reference, kind, loader, validator, inputs=None):
     if _has_template_key(definition):
         raise PackageInputError("Ключи YAML не могут содержать шаблоны Jinja: " + defaults_path)
     template_sections = ("defaults",) if kind == "application" else (
-        "defaults", "resource_defaults", "connection_defaults", "provided_connections")
+        "defaults", "resource_defaults", "connection_defaults", "provided_connections",
+        ("slots", None, "overrides"))
     _check_package_schema(validator, definition,
                           os.path.join(validator.schema_root, "application-libraries", "v1alpha1", kind + ".schema.json"),
                           defaults_path, template_sections=template_sections)
@@ -24825,10 +24891,10 @@ def project(rows, desired, configuration, catalog, hosts, project_id="ansible-pr
         return {"apiVersion": "platform.installer/application-libraries/v1alpha1", "status": "BLOCKED", "libraries": {},
                 "findings": [finding("APPLICATION_PROJECT_ID_INVALID", "project.id")]}
     for row in rows:
-        library_id, app_id, host = row["libraryId"], row
+        library_id
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":81559,"sha256":"dbba5269bd4a0bda9654435b49ed6b76423a4922e8e085520aef74d91d632683","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":32295}
-["instanceId"], row["hostId"]
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_libraries.py","mode":420,"size":81597,"sha256":"6d622024facc292ced718d24871cdfbe04a4b73eb1cf53929f764529136d27fc","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":32333}
+, app_id, host = row["libraryId"], row["instanceId"], row["hostId"]
         compose_project = "%s-%s-%s-%s" % (project_id, library_id, app_id, host)
         if not COMPOSE_PROJECT.fullmatch(compose_project):
             findings.append(finding("APPLICATION_COMPOSE_PROJECT_INVALID", "applicationLibraryDeployments." + library_id + ".placements." + host + ".composeProject"))
@@ -31953,7 +32019,7 @@ def secret_input_requirement_ref(service_deployment, manifest_requirement_ref, p
     return "si-" + hashlib.sha256(encoded).hexdigest()[:40]
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/schema_validation.py","mode":420,"size":10635,"sha256":"85b54e1fbc80fa1454225c7ab9151a1716845cd64305a436954d7e28ccf5bc66","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10635}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/schema_validation.py","mode":420,"size":10918,"sha256":"e13cf29021bc4d12f844d8c7cd31714a0425f47f9a72bac8346d9efa5bd2ef09","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10918}
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
@@ -32082,7 +32148,12 @@ _SCALAR_TYPES = {"string", "integer", "number", "boolean", "null"}
 
 def _deferred_template_error(error, sections):
     path = error.absolute_path
-    if not path or path[0] not in sections or "propertyNames" in error.absolute_schema_path:
+    if not path or "propertyNames" in error.absolute_schema_path:
+        return False
+    if not any(path[0] == section if isinstance(section, str) else
+               len(path) > len(section) and all(expected is None or actual == expected
+                                                  for actual, expected in zip(path, section))
+               for section in sections):
         return False
     if error.validator in ("anyOf", "oneOf"):
         # Each context path starts with its alternative's index. One
@@ -39698,7 +39769,7 @@ platform_name_prefix: ''
     quiet: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/resolve_application_libraries/tasks/connection_topology.yml","mode":420,"size":4854,"sha256":"068f4a86d939da7773368359bf054080a64ffe845ac8d72263b7f876bb913d80","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4854}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/resolve_application_libraries/tasks/connection_topology.yml","mode":420,"size":4941,"sha256":"98fe445a88bb5a905f9ffd96a0dd81e817e9ffdb8419eda3624ad1610c065bf8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4941}
 ---
 - name: Расчёт настроек с безопасной диагностикой отказа
   block:
@@ -39751,14 +39822,15 @@ platform_name_prefix: ''
             'instanceId': application_job.instanceId,
             'hostId': application_job.hostId, 'startupPriority': application_job.slot.start_priority | default(100),
             'providedConnections': application_provided_connection_definitions,
+            'slotTopology': _application_export_inputs.slotTopology,
             'settings': {
               'endpoint': application_job.application.definition.defaults.endpoint | default({}) |
                 combine(_application_library_endpoint, recursive=true) |
-                combine(application_job.slot.overrides.endpoint | default({}), recursive=true) |
+                combine(_application_export_inputs.slotTopology.endpoint | default({}), recursive=true) |
                 combine(application_job.instance.overrides.endpoint | default({}), recursive=true) |
                 combine(application_job.hostOverride.endpoint | default({}), recursive=true),
               'ports': application_job.application.definition.defaults.ports | default({}) |
-                combine(application_job.slot.overrides.ports | default({}), recursive=true) |
+                combine(_application_export_inputs.slotTopology.ports | default({}), recursive=true) |
                 combine(application_job.instance.overrides.ports | default({}), recursive=true) |
                 combine(application_job.hostOverride.ports | default({}), recursive=true)
             }
@@ -105076,213 +105148,6 @@ export function ApplicationReadiness({
             </button>
           )}
         </div>
-      )}
-    </section>
-  );
-}
-
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationRegistryCredentials.tsx","mode":420,"size":6682,"sha256":"38ed0a6f29e6bab28561b187a7475dd3b1ac354a47aae3a57e2ba7314a0d0100","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6682}
-import { useState } from "react";
-import { objectValue, type ObjectValue } from "./application-draft";
-import type { RuntimeSecretValuesInput } from "./backend";
-
-export function ApplicationRegistryCredentials({
-  libraryId,
-  value,
-  registries,
-  disabled,
-  runtimeDisabled,
-  onChange,
-  save,
-  projectRevision = "",
-}: {
-  libraryId: string;
-  value: unknown;
-  registries: string[];
-  disabled: boolean;
-  runtimeDisabled: boolean;
-  onChange: (value: ObjectValue) => void;
-  save?: (input: RuntimeSecretValuesInput) => Promise<void>;
-  projectRevision?: string;
-}) {
-  const entries = objectValue(value);
-  const [registry, setRegistry] = useState("");
-  const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const fields = Object.entries(entries).flatMap(([name, raw]) =>
-    ["username", "password"].flatMap((field) => {
-      const source = objectValue(objectValue(objectValue(raw)[field]).source);
-      return source.kind === "runtime_secret_ref" &&
-        typeof source.ref === "string"
-        ? [
-            {
-              source: source.ref,
-              label: `${field === "username" ? "Логин" : "Пароль"}: ${name}`,
-              password: field === "password",
-            },
-          ]
-        : [];
-    }),
-  );
-  const options = [...new Set([...registries, ...Object.keys(entries)])];
-  return (
-    <section className="application-registry-credentials">
-      <h3>Доступ к registry</h3>
-      <p className="muted">
-        Логин и пароль задаются только в runtime-сессии и применяются на целевых
-        серверах.
-      </p>
-      <label>
-        Registry
-        <input
-          aria-label="Registry"
-          list={`registry-options-${libraryId}`}
-          value={registry}
-          disabled={disabled}
-          onChange={(event) => setRegistry(event.target.value)}
-          placeholder="registry.example:5000"
-        />
-        <datalist id={`registry-options-${libraryId}`}>
-          {options.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      </label>
-      <button
-        type="button"
-        disabled={
-          disabled ||
-          !registry.trim() ||
-          Object.hasOwn(entries, registry.trim())
-        }
-        onClick={() => {
-          const reference = `registry-${crypto.randomUUID()}`;
-          onChange({
-            ...entries,
-            [registry.trim()]: {
-              username: {
-                source: {
-                  kind: "runtime_secret_ref",
-                  ref: `${reference}-username`,
-                },
-              },
-              password: {
-                source: {
-                  kind: "runtime_secret_ref",
-                  ref: `${reference}-password`,
-                },
-              },
-            },
-          });
-          setRegistry("");
-        }}
-      >
-        Настроить runtime-доступ
-      </button>
-      {Object.keys(entries).map((name) => (
-        <div className="row" key={name}>
-          <span>{name}</span>
-          <button
-            type="button"
-            className="outline"
-            disabled={disabled}
-            onClick={() => {
-              const next = { ...entries };
-              delete next[name];
-              onChange(next);
-            }}
-          >
-            Убрать назначение
-          </button>
-        </div>
-      ))}
-      {fields.length > 0 && save && (
-        <>
-          {runtimeDisabled && (
-            <p className="muted">
-              Сохраните настройки библиотеки перед вводом логина и пароля.
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={runtimeDisabled || saving}
-            onClick={() => {
-              setOpen(true);
-              setValues({});
-              setMessage("");
-            }}
-          >
-            Логин и пароль registry
-          </button>
-          {message && <p role="status">{message}</p>}
-          {open && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (runtimeDisabled || saving || !projectRevision) return;
-                const submitted = values;
-                setValues({});
-                setSaving(true);
-                void save({
-                  projectRevision,
-                  descriptorSetFingerprint: "",
-                  serviceDeployment: "",
-                  applicationLibrary: libraryId,
-                  applicationSourceValues: submitted,
-                  values: {},
-                })
-                  .then(() => {
-                    setOpen(false);
-                    setMessage("Логин и пароль сохранены только в сессии");
-                  })
-                  .catch(() =>
-                    setMessage(
-                      "Не удалось сохранить логин и пароль. Проверьте, что настройки registry сохранены в проекте.",
-                    ),
-                  )
-                  .finally(() => setSaving(false));
-              }}
-            >
-              {fields.map((field) => (
-                <label key={field.source}>
-                  {field.label}
-                  <input
-                    type={field.password ? "password" : "text"}
-                    autoComplete={field.password ? "new-password" : "username"}
-                    required
-                    disabled={runtimeDisabled || saving}
-                    value={values[field.source] || ""}
-                    onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        [field.source]: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-              ))}
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => {
-                  setOpen(false);
-                  setValues({});
-                }}
-              >
-                Отмена
-              </button>
-              <button
-                type="submit"
-                disabled={runtimeDisabled || saving || !projectRevision}
-              >
-                Сохранить в сессии
-              </button>
-            </form>
-          )}
-        </>
       )}
     </section>
   );
