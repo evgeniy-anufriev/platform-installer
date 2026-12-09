@@ -3917,26 +3917,20 @@ describe("UI-TEST-01 F4 placement acceptance", () => {
       await screen.findByRole("button", { name: "Добавить размещение" }),
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Добавить узел сервиса" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Добавить экземпляр" }),
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Добавить узел сервиса" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Добавить экземпляр" }),
     );
     expect(
-      (screen.getByLabelText("Member ID 1") as HTMLInputElement).value,
+      (screen.getByLabelText("ID экземпляра 1") as HTMLInputElement).value,
     ).toBe("kafka-1");
     expect(
-      (screen.getByLabelText("Member ID 2") as HTMLInputElement).value,
+      (screen.getByLabelText("ID экземпляра 2") as HTMLInputElement).value,
     ).toBe("kafka-2");
-    await userEvent.selectOptions(
-      screen.getAllByLabelText("Роли")[0],
-      "broker",
-    );
-    await userEvent.selectOptions(
-      screen.getAllByLabelText("Роли")[1],
-      "controller",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getAllByRole("checkbox", { name: "broker" })[0]);
+    await userEvent.click(screen.getAllByRole("checkbox", { name: "controller" })[1]);
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(appended).toEqual([
       {
         operation: "ReconcileDeploymentPlacement",
@@ -3977,12 +3971,12 @@ describe("UI-TEST-01 F4 placement acceptance", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Добавить сервер" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(screen.getByLabelText("Приоритет 1")).toBeTruthy();
     expect(appended).toHaveLength(1);
     await userEvent.clear(screen.getByLabelText("Приоритет 1"));
     await userEvent.type(screen.getByLabelText("Приоритет 1"), "120");
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(appended.at(-1)).toEqual({
       operation: "ReconcileHostScopedDeploymentPlacement",
       deploymentId: "agent-main",
@@ -4004,8 +3998,8 @@ describe("UI-TEST-01 F4 placement acceptance", () => {
       screen.getByRole("button", { name: "Добавить сервер" }),
     );
     expect(screen.queryByLabelText("Приоритет 1")).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText("Роли"), "observer");
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "observer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(appended.at(-1)).toEqual({
       operation: "ReconcileHostScopedDeploymentPlacement",
       deploymentId: "agent-role-main",
@@ -4025,8 +4019,8 @@ describe("UI-TEST-01 F4 placement acceptance", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Изменить размещение" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Удалить" }));
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("button", { name: "Удалить строку 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(appended.at(-1)).toEqual({
       operation: "ReconcileHostScopedDeploymentPlacement",
       deploymentId: "agent-main",

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -172,8 +172,8 @@ describe("UI-01F3 TopologyPage", () => {
       selectedDeploymentId="alpha" onAppend={onAppend} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Изменить размещение" }));
-    await userEvent.click(screen.getByRole("button", { name: "Удалить" }));
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("button", { name: "Удалить строку 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(onAppend).toHaveBeenCalledWith({
       operation: "ReconcileDeploymentPlacement",
       deploymentId: "alpha",
@@ -466,12 +466,12 @@ describe("UI-01F3 TopologyPage", () => {
       screen.getByRole("button", { name: "Добавить размещение" }),
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Добавить узел сервиса" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Добавить экземпляр" }),
     );
     expect(
-      (screen.getByLabelText("Member ID 1") as HTMLInputElement).value,
+      (screen.getByLabelText("ID экземпляра 1") as HTMLInputElement).value,
     ).toBe("known-1");
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(onAppend).toHaveBeenCalledWith({
       operation: "ReconcileDeploymentPlacement",
       deploymentId: "alpha",
@@ -505,12 +505,12 @@ describe("UI-01F3 TopologyPage", () => {
       "alpha",
     );
     expect(
-      screen.getByRole("heading", { name: "Размещение: alpha" }),
+      screen.getByRole("heading", { name: "Размещение alpha" }),
     ).toBeTruthy();
     await userEvent.click(
-      screen.getByRole("button", { name: "Добавить узел сервиса" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Добавить экземпляр" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Применить" }));
+    await userEvent.click(screen.getByRole("button", { name: "Применить к черновику" }));
     expect(onAppend).toHaveBeenCalledWith({
       operation: "ReconcileDeploymentPlacement",
       deploymentId: "alpha",

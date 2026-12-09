@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EndpointPreview, OpenResult } from "./backend";
 import {
   type EndpointIntent,
@@ -966,300 +966,390 @@ function PlacementDialog({
   onClose: () => void;
   onAppend: (intent: PlacementIntent) => Promise<boolean>;
 }) {
-  const kind = mode?.placementKind as
-    "MEMBER_SCOPED" | "HOST_SCOPED" | undefined;
-  const [members, setMembers] = useState<MemberRow[]>(
-    placement?.kind === "MEMBER_SCOPED" ? placement.members : [],
-  );
-  const [hosts, setHosts] = useState<HostRow[]>(
-    placement?.kind === "HOST_SCOPED" ? placement.hosts : [],
-  );
+  type DraftRow = HostRow & { memberId: string; key: number };
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [rows, setRows] = useState<DraftRow[]>(() => {
+    if (placement?.kind === "MEMBER_SCOPED")
+      return placement.members.map((item, key) => ({ ...item, key }));
+    return (placement?.hosts || []).map((item, key) => ({
+      ...item,
+      memberId: "",
+      key,
+    }));
+  });
+  const nextKey = useRef(rows.length);
+  const [removed, setRemoved] = useState<{
+    item: DraftRow;
+    index: number;
+  } | null>(null);
   const [error, setError] = useState("");
+  const [invalid, setInvalid] = useState<{
+    field: string;
+    message: string;
+  } | null>(null);
+  const memberScoped = mode?.placementKind === "MEMBER_SCOPED";
+  const hostScoped = mode?.placementKind === "HOST_SCOPED";
+  const available =
+    memberScoped || (hostScoped && mode?.requiresHostPriority != null);
+  const priority = hostScoped && mode?.requiresHostPriority === true;
+  const roles = mode?.roles || [];
   const selectable = servers.filter((server) => server.state !== "deleting");
-  const roleOptions = mode?.roles || [];
-  const addMember = () => {
-    const hostId =
-      preferredHostId &&
-      selectable.some((server) => server.hostId === preferredHostId)
-        ? preferredHostId
-        : selectable[0]?.hostId || "";
-    setMembers((current) => [
-      ...current,
+  const usedHosts = new Set(rows.map((item) => item.hostId));
+  const eligible = memberScoped
+    ? selectable
+    : selectable.filter((server) => !usedHosts.has(server.hostId));
+
+  useEffect(() => {
+    const element = dialog.current!;
+    const trigger = document.activeElement;
+    if (typeof element.showModal === "function") element.showModal();
+    else element.setAttribute("open", "");
+    return () => {
+      if (typeof element.close === "function") element.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
+  }, []);
+
+  function addRow() {
+    const host =
+      eligible.find((server) => server.hostId === preferredHostId) ||
+      eligible[0];
+    if (!host) return;
+    setRows([
+      ...rows,
       {
-        memberId: candidateMemberId(row.serviceType, current),
-        hostId,
+        key: nextKey.current++,
+        hostId: host.hostId,
         roles: [],
+        memberId: memberScoped ? candidateMemberId(row.serviceType, rows) : "",
       },
     ]);
-  };
-  const submit = async (event: React.FormEvent) => {
+    setRemoved(null);
+  }
+  function update(key: number, patch: Partial<HostRow & { memberId: string }>) {
+    setRows((current) =>
+      current.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+    );
+    setInvalid(null);
+    setError("");
+  }
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!kind) {
-      setError("Для непустого размещения требуется READY catalog.");
-      return;
+    if (busy) return;
+    const seen = new Set<string>();
+    const fail = (field: string, message: string) => {
+      setInvalid({ field, message });
+      const input = event.currentTarget.elements.namedItem(field);
+      if (input instanceof HTMLElement) input.focus();
+    };
+    for (const item of rows) {
+      if (memberScoped && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(item.memberId))
+        return fail(
+          "id-" + item.key,
+          "Введите ID длиной до 63 символов: строчные латинские буквы, цифры и дефис.",
+        );
+      if (!selectable.some((server) => server.hostId === item.hostId))
+        return fail("host-" + item.key, "Выберите доступный сервер.");
+      const id = memberScoped ? item.memberId : item.hostId;
+      if (seen.has(id))
+        return fail(
+          (memberScoped ? "id-" : "host-") + item.key,
+          memberScoped
+            ? "Этот ID экземпляра уже используется."
+            : "Этот сервер уже добавлен.",
+        );
+      seen.add(id);
+      if (
+        priority &&
+        (item.priority == null ||
+          !Number.isInteger(item.priority) ||
+          item.priority < 1 ||
+          item.priority > 254)
+      )
+        return fail("priority-" + item.key, "Введите целое число от 1 до 254.");
     }
-    if (kind === "MEMBER_SCOPED") {
-      const ids = new Set<string>();
-      if (
-        members.some(
-          (member) =>
-            !/^[a-z0-9][a-z0-9-]{0,62}$/.test(member.memberId) ||
-            !member.hostId ||
-            ids.has(member.memberId) ||
-            (ids.add(member.memberId), false),
-        )
-      ) {
-        setError("Укажите уникальный ID экземпляра и сервер для каждой строки.");
-        return;
-      }
-      if (
-        !(await onAppend({
+    const intent: PlacementIntent = memberScoped
+      ? {
           operation: "ReconcileDeploymentPlacement",
           deploymentId: row.deploymentId,
-          members,
-        }))
-      )
-        setError("Размещение не добавлено в общий черновик.");
-      return;
-    }
-    const seen = new Set<string>();
-    if (
-      hosts.some(
-        (host) =>
-          !host.hostId ||
-          (mode?.requiresHostPriority && (host.priority === undefined || !Number.isInteger(host.priority) || host.priority < 1 || host.priority > 254)) ||
-          seen.has(host.hostId) ||
-          (seen.add(host.hostId), false),
-      )
-    ) {
-      setError(
-        mode?.requiresHostPriority ? "Укажите уникальные серверы и приоритет каждого от 1 до 254." : "Укажите уникальные серверы.",
-      );
-      return;
-    }
-    if (
-      !(await onAppend({
-        operation: "ReconcileHostScopedDeploymentPlacement",
-        deploymentId: row.deploymentId,
-        hosts: mode?.requiresHostPriority ? hosts : hosts.map(({ hostId, roles }) => ({ hostId, roles })),
-      }))
-    )
+          members: rows.map(({ memberId, hostId, roles }) => ({
+            memberId,
+            hostId,
+            roles,
+          })),
+        }
+      : {
+          operation: "ReconcileHostScopedDeploymentPlacement",
+          deploymentId: row.deploymentId,
+          hosts: rows.map((item) => ({
+            hostId: item.hostId,
+            roles: item.roles,
+            ...(priority ? { priority: item.priority } : {}),
+          })),
+        };
+    if (!(await onAppend(intent)))
       setError("Размещение не добавлено в общий черновик.");
-  };
-  if (!kind || (kind === "HOST_SCOPED" && mode?.requiresHostPriority == null))
-    return (
-      <div className="modal">
-        <section className="card dialog">
-          <h1>Размещение недоступно</h1>
-          <p>{kind ? "Обновите каталог проекта: для режима не указано требование к приоритету." : "Для нового размещения требуется READY catalog."}</p>
-          {placement && (
-            <button
-              onClick={async () => {
-                const accepted = await onAppend(
-                  placement.kind === "MEMBER_SCOPED"
-                    ? {
-                        operation: "ReconcileDeploymentPlacement",
-                        deploymentId: row.deploymentId,
-                        members: [],
-                      }
-                    : {
-                        operation: "ReconcileHostScopedDeploymentPlacement",
-                        deploymentId: row.deploymentId,
-                        hosts: [],
-                      },
-                );
-                if (!accepted)
-                  setError("Очистка размещения не добавлена в общий черновик.");
-              }}
-              disabled={busy}
-            >
-              Очистить существующее размещение
-            </button>
+  }
+
+  const fieldProps = (name: string) => ({
+    name,
+    "aria-invalid": invalid?.field === name || undefined,
+    "aria-describedby":
+      invalid?.field === name ? "placement-field-error" : undefined,
+  });
+  const fieldError = (name: string) =>
+    invalid?.field === name && (
+      <small id="placement-field-error" className="field-error" role="alert">
+        {invalid.message}
+      </small>
+    );
+  return (
+    <dialog
+      ref={dialog}
+      className="placement-editor"
+      aria-labelledby="placement-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <form
+        noValidate
+        onSubmit={available ? submit : (event) => event.preventDefault()}
+      >
+        <div className="placement-titlebar">
+          <h2 id="placement-title">
+            {available
+              ? `Размещение ${row.deploymentId}`
+              : "Размещение недоступно"}
+          </h2>
+          <button
+            type="button"
+            className="placement-icon"
+            aria-label="Закрыть"
+            disabled={busy}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+        <div className="placement-body">
+          {available ? (
+            <>
+              <table className="placement-table">
+                <thead>
+                  <tr>
+                    {memberScoped && <th scope="col">ID экземпляра</th>}
+                    <th scope="col">Сервер</th>
+                    {roles.length > 0 && <th scope="col">Роли</th>}
+                    {priority && <th scope="col">Приоритет</th>}
+                    <th scope="col" aria-label="Действия" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((item, index) => (
+                    <tr key={item.key}>
+                      {memberScoped && (
+                        <td data-label="ID экземпляра">
+                          <input
+                            aria-label={`ID экземпляра ${index + 1}`}
+                            {...fieldProps("id-" + item.key)}
+                            value={item.memberId}
+                            onChange={(event) =>
+                              update(item.key, { memberId: event.target.value })
+                            }
+                          />
+                          {fieldError("id-" + item.key)}
+                        </td>
+                      )}
+                      <td data-label="Сервер">
+                        <select
+                          aria-label={`Сервер ${index + 1}`}
+                          {...fieldProps("host-" + item.key)}
+                          value={item.hostId}
+                          onChange={(event) =>
+                            update(item.key, { hostId: event.target.value })
+                          }
+                        >
+                          {!selectable.some(
+                            (server) => server.hostId === item.hostId,
+                          ) && (
+                            <option value={item.hostId} disabled>
+                              {item.hostId || "Выберите сервер"}
+                            </option>
+                          )}
+                          {selectable.map((server) => (
+                            <option key={server.hostId} value={server.hostId}>
+                              {server.hostId}
+                            </option>
+                          ))}
+                        </select>
+                        {fieldError("host-" + item.key)}
+                      </td>
+                      {roles.length > 0 && (
+                        <td data-label="Роли">
+                          <div
+                            className="placement-roles"
+                            role="group"
+                            aria-label={`Роли строки ${index + 1}`}
+                          >
+                            {roles.map((role) => (
+                              <label key={role}>
+                                <input
+                                  type="checkbox"
+                                  checked={item.roles.includes(role)}
+                                  onChange={(event) =>
+                                    update(item.key, {
+                                      roles: event.target.checked
+                                        ? [...item.roles, role]
+                                        : item.roles.filter(
+                                            (value) => value !== role,
+                                          ),
+                                    })
+                                  }
+                                />
+                                {role}
+                              </label>
+                            ))}
+                          </div>
+                        </td>
+                      )}
+                      {priority && (
+                        <td data-label="Приоритет">
+                          <input
+                            type="number"
+                            aria-label={`Приоритет ${index + 1}`}
+                            {...fieldProps("priority-" + item.key)}
+                            min={1}
+                            max={254}
+                            required
+                            placeholder="1–254"
+                            value={item.priority ?? ""}
+                            onChange={(event) =>
+                              update(item.key, {
+                                priority:
+                                  event.target.value === ""
+                                    ? undefined
+                                    : event.target.valueAsNumber,
+                              })
+                            }
+                          />
+                          {fieldError("priority-" + item.key)}
+                        </td>
+                      )}
+                      <td className="placement-delete">
+                        <button
+                          type="button"
+                          className="placement-icon"
+                          aria-label={`Удалить строку ${index + 1}`}
+                          title="Удалить строку"
+                          onClick={() => {
+                            setRemoved({ item, index });
+                            setRows(
+                              rows.filter((value) => value.key !== item.key),
+                            );
+                            setInvalid(null);
+                          }}
+                        >
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v8m4-8v8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!rows.length && (
+                <p>
+                  {placement
+                    ? "После применения у этого сервиса не останется размещений."
+                    : selectable.length
+                      ? "Размещение пока пусто."
+                      : "Для размещения сначала добавьте сервер в проект."}
+                </p>
+              )}
+              <div className="placement-row-actions">
+                <button
+                  type="button"
+                  className="placement-link"
+                  disabled={!eligible.length || busy}
+                  onClick={addRow}
+                >
+                  <span aria-hidden="true">＋</span>{" "}
+                  {memberScoped ? "Добавить экземпляр" : "Добавить сервер"}
+                </button>
+                {removed && (
+                  <button
+                    type="button"
+                    className="placement-link"
+                    onClick={() => {
+                      const restored = [...rows];
+                      restored.splice(removed.index, 0, removed.item);
+                      setRows(restored);
+                      setRemoved(null);
+                    }}
+                  >
+                    Вернуть удалённую строку
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                {hostScoped
+                  ? "Обновите каталог проекта: для режима не указано требование к приоритету."
+                  : "Для нового размещения требуется READY catalog."}
+              </p>
+              {placement && (
+                <button
+                  type="button"
+                  className="outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    const accepted = await onAppend(
+                      placement.kind === "MEMBER_SCOPED"
+                        ? {
+                            operation: "ReconcileDeploymentPlacement",
+                            deploymentId: row.deploymentId,
+                            members: [],
+                          }
+                        : {
+                            operation: "ReconcileHostScopedDeploymentPlacement",
+                            deploymentId: row.deploymentId,
+                            hosts: [],
+                          },
+                    );
+                    if (!accepted)
+                      setError(
+                        "Очистка размещения не добавлена в общий черновик.",
+                      );
+                  }}
+                >
+                  Очистить существующее размещение
+                </button>
+              )}
+            </>
           )}
           {error && (
             <p className="field-error" role="alert">
               {error}
             </p>
           )}
-          <button className="outline" onClick={onClose}>
-            Закрыть
-          </button>
-        </section>
-      </div>
-    );
-  return (
-    <div className="modal" role="presentation">
-      <form className="card dialog topology-dialog" onSubmit={submit}>
-        <h1>Размещение: {row.deploymentId}</h1>
-        <p className="muted">
-          {kind === "MEMBER_SCOPED" ? "Экземпляры и роли" : "Серверы и роли"}.
-          Применение заменяет всё размещение выбранного сервиса.
-        </p>
-        {kind === "MEMBER_SCOPED" ? (
-          <>
-            <div className="placement-rows">
-              {members.map((member, index) => (
-                <div
-                  className="placement-row"
-                  key={`${member.memberId}-${index}`}
-                >
-                  <input
-                    aria-label={`Member ID ${index + 1}`}
-                    value={member.memberId}
-                    placeholder={`${row.serviceType}-1`}
-                    onChange={(event) =>
-                      setMembers((current) =>
-                        current.map((value, i) =>
-                          i === index
-                            ? { ...value, memberId: event.target.value }
-                            : value,
-                        ),
-                      )
-                    }
-                  />
-                  <select
-                    aria-label={`Сервер ${index + 1}`}
-                    value={member.hostId}
-                    onChange={(event) =>
-                      setMembers((current) =>
-                        current.map((value, i) =>
-                          i === index
-                            ? { ...value, hostId: event.target.value }
-                            : value,
-                        ),
-                      )
-                    }
-                  >
-                    {selectable.map((server) => (
-                      <option key={server.hostId} value={server.hostId}>
-                        {server.hostId}
-                      </option>
-                    ))}
-                  </select>
-                  <RoleSelector
-                    roles={roleOptions}
-                    value={member.roles}
-                    onChange={(roles) =>
-                      setMembers((current) =>
-                        current.map((value, i) =>
-                          i === index ? { ...value, roles } : value,
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() =>
-                      setMembers((current) =>
-                        current.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    Удалить
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="outline"
-              onClick={addMember}
-              disabled={!selectable.length}
-            >
-              Добавить узел сервиса
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="placement-rows">
-              {hosts.map((host, index) => (
-                <div className="placement-row" key={`${host.hostId}-${index}`}>
-                  <select
-                    aria-label={`Сервер ${index + 1}`}
-                    value={host.hostId}
-                    onChange={(event) =>
-                      setHosts((current) =>
-                        current.map((value, i) =>
-                          i === index
-                            ? { ...value, hostId: event.target.value }
-                            : value,
-                        ),
-                      )
-                    }
-                  >
-                    {selectable.map((server) => (
-                      <option key={server.hostId} value={server.hostId}>
-                        {server.hostId}
-                      </option>
-                    ))}
-                  </select>
-                  <RoleSelector
-                    roles={roleOptions}
-                    value={host.roles}
-                    onChange={(roles) =>
-                      setHosts((current) =>
-                        current.map((value, i) =>
-                          i === index ? { ...value, roles } : value,
-                        ),
-                      )
-                    }
-                  />
-                  {mode?.requiresHostPriority && <input
-                    aria-label={`Приоритет ${index + 1}`}
-                    type="number"
-                    min={1}
-                    max={254}
-                    required
-                    value={host.priority ?? ""}
-                    onChange={(event) =>
-                      setHosts((current) =>
-                        current.map((value, i) =>
-                          i === index
-                            ? { ...value, priority: event.target.value === "" ? undefined : Number(event.target.value) }
-                            : value,
-                        ),
-                      )
-                    }
-                  />}
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() =>
-                      setHosts((current) =>
-                        current.filter((_, i) => i !== index),
-                      )
-                    }
-                  >
-                    Удалить
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="outline"
-              onClick={() =>
-                setHosts((current) => [
-                  ...current,
-                  {
-                    hostId: preferredHostId || selectable[0]?.hostId || "",
-                    roles: [],
-                  },
-                ])
-              }
-              disabled={!selectable.length}
-            >
-              Добавить сервер
-            </button>
-          </>
-        )}
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions">
+        </div>
+        <div className="placement-footer">
           <button
             type="button"
             className="outline"
@@ -1268,46 +1358,14 @@ function PlacementDialog({
           >
             Отмена
           </button>
-          <button type="submit" disabled={busy}>
-            Применить
-          </button>
+          {available && (
+            <button type="submit" disabled={busy}>
+              Применить к черновику
+            </button>
+          )}
         </div>
       </form>
-    </div>
-  );
-}
-
-function RoleSelector({
-  roles,
-  value,
-  onChange,
-}: {
-  roles: string[];
-  value: string[];
-  onChange: (roles: string[]) => void;
-}) {
-  if (!roles.length) return <span className="muted">Без ролей</span>;
-  return (
-    <label className="role-selector">
-      Роли
-      <select
-        multiple
-        value={value}
-        onChange={(event) =>
-          onChange(
-            [...event.currentTarget.selectedOptions].map(
-              (option) => option.value,
-            ),
-          )
-        }
-      >
-        {roles.map((role) => (
-          <option key={role} value={role}>
-            {role}
-          </option>
-        ))}
-      </select>
-    </label>
+    </dialog>
   );
 }
 

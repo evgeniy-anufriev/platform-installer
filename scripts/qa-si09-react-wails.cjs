@@ -68,19 +68,19 @@ async function main() {
     await row.click();
     if (await page.getByRole('button', { name: 'Добавить размещение', exact: true }).count()) {
       await page.getByRole('button', { name: 'Добавить размещение', exact: true }).first().click();
-      const dialog = page.locator('.topology-dialog');
-      await dialog.getByRole('button', { name: 'Добавить member' }).click();
-      await dialog.locator('.placement-row').first().waitFor();
-      await dialog.getByRole('button', { name: 'Добавить member' }).click();
-      await dialog.locator('.placement-row').nth(1).waitFor();
-      await dialog.getByRole('button', { name: 'Добавить member' }).click();
-      await dialog.locator('.placement-row').nth(2).waitFor();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Добавить экземпляр' }).click();
+      await dialog.locator('tbody tr').first().waitFor();
+      await dialog.getByRole('button', { name: 'Добавить экземпляр' }).click();
+      await dialog.locator('tbody tr').nth(1).waitFor();
+      await dialog.getByRole('button', { name: 'Добавить экземпляр' }).click();
+      await dialog.locator('tbody tr').nth(2).waitFor();
       for (let index = 0; index < 3; index++) {
-        await dialog.getByLabel(`Member ID ${index + 1}`).fill(`clickhouse-${index + 1}`);
+        await dialog.getByLabel(`ID экземпляра ${index + 1}`).fill(`clickhouse-${index + 1}`);
         await dialog.getByLabel(`Сервер ${index + 1}`).selectOption(`node${index + 1}`);
-        await dialog.locator('.placement-row').nth(index).locator('select[multiple]').selectOption(['server', 'keeper']);
+        for (const role of ['server', 'keeper']) await dialog.locator('tbody tr').nth(index).getByRole('checkbox', { name: role, exact: true }).check();
       }
-      await dialog.getByRole('button', { name: 'Применить' }).click();
+      await dialog.getByRole('button', { name: 'Применить к черновику' }).click();
       await page.getByRole('button', { name: 'Просмотреть изменения' }).click();
       await page.getByRole('button', { name: 'Сохранить проект' }).waitFor({ timeout: 15000 });
       await page.getByRole('button', { name: 'Сохранить проект' }).click();
