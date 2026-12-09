@@ -40992,7 +40992,7 @@ artifactLock:
 - import_playbook: provider-verify-stage.yml
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/stages/resolve-runtime.yml","mode":420,"size":5840,"sha256":"6db976ee32d535131c3b071cf81df59ed24c34cc5b9f8fb1a7efae3b81c66044","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5840}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/stages/resolve-runtime.yml","mode":420,"size":6022,"sha256":"28af25a71acb1e4d55fa16a8558ce0688208335f4d58c961f94826ec69e1951f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6022}
 ---
 - import_playbook: ../images/execution.yml
   when: platform_application_image_intents is defined
@@ -41077,7 +41077,12 @@ artifactLock:
         that:
           - application_runtime_inputs.status == 'PASS'
           - platform_application_post_install_only | default(false) or application_provider_inputs.status == 'PASS'
-        fail_msg: "{{ application_runtime_inputs.code | default('APPLICATION_RUNTIME_INPUT_INVALID') }}"
+        fail_msg: >-
+          {{ application_runtime_inputs.code | default(
+               ((application_provider_inputs | default({})).findings
+                 | default([]) | map(attribute='code') | join(', '))
+               or 'APPLICATION_RUNTIME_INPUT_INVALID'
+             ) }}
 
 @@END
 @@PORTABLE {"path":"ansible-core/playbooks/applications/stages/vault-preflight.yml","mode":420,"size":3794,"sha256":"8e4e3ee2c68ab9827c80e043d9ffa60bb5c953d434e7e1d985c91813ffa9ea2e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3794}
