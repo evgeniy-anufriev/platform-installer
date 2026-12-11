@@ -27845,7 +27845,7 @@ platform_vault_bootstrap_lock_root: "/run/lock/{{ platform_vault_name }}"
     label: "{{ item.item.path }}"
 
 @@END
-@@PORTABLE {"path":"services/vault/ansible_collections/platform/vault/roles/vault_tls/tasks/verify.yml","mode":420,"size":3853,"sha256":"f0b6d3b84593ad1c828099837e330de85d948fad05bbb54d2cad67acec0b853e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3853}
+@@PORTABLE {"path":"services/vault/ansible_collections/platform/vault/roles/vault_tls/tasks/verify.yml","mode":420,"size":4133,"sha256":"bc5941d3acc51aa5dcf95b2e398c3b1f8ee78e979019b72206bb41aaf3919900","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4133}
 ---
 - name: Определение экземпляров Vault на узле inventory
   ansible.builtin.set_fact:
@@ -27896,33 +27896,43 @@ platform_vault_bootstrap_lock_root: "/run/lock/{{ platform_vault_name }}"
   changed_when: false
   no_log: true
 
-- name: Чтение текущей конфигурации участников Raft
-  ansible.builtin.uri:
-    url: "https://{{ (_platform_vault_instances | first).address }}:{{ (_platform_vault_instances | first).api_port }}/v1/sys/storage/raft/configuration"
-    method: GET
-    headers:
-      X-Vault-Token: "{{ platform_vault_admin_token }}"
-    ca_path: "{{ hostvars[(_platform_vault_instances | first).host].platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem"
-    validate_certs: true
-    status_code: 200
-    return_content: true
-  delegate_to: "{{ (_platform_vault_instances | first).host }}"
-  run_once: true
-  register: _platform_vault_raft_configuration
-  changed_when: false
+- name: Ожидание готовности голосующих участников Raft
   when: platform_vault_mode == 'raft-ha'
-  no_log: true
+  block:
+    - name: Чтение текущей конфигурации участников Raft
+      ansible.builtin.uri:
+        url: "https://{{ (_platform_vault_instances | first).address }}:{{ (_platform_vault_instances | first).api_port }}/v1/sys/storage/raft/configuration"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ platform_vault_admin_token }}"
+        ca_path: "{{ hostvars[(_platform_vault_instances | first).host].platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem"
+        validate_certs: true
+        status_code: 200
+        return_content: true
+        timeout: 5
+      delegate_to: "{{ (_platform_vault_instances | first).host }}"
+      run_once: true
+      register: _platform_vault_raft_configuration
+      changed_when: false
+      vars:
+        _platform_vault_raft_servers: "{{ _platform_vault_raft_configuration.json.data.config.servers | default([]) }}"
+      retries: 30
+      delay: 2
+      until:
+        - _platform_vault_raft_configuration is succeeded
+        - _platform_vault_raft_servers is sequence and _platform_vault_raft_servers is not string and _platform_vault_raft_servers is not mapping
+        - _platform_vault_raft_servers | length == _platform_vault_instances | length
+        - >-
+          (_platform_vault_raft_servers | selectattr('voter', 'defined') | selectattr('voter', 'sameas', true)
+           | map(attribute='node_id', default='') | sort)
+          == (_platform_vault_instances | map(attribute='instance_name') | sort)
+      no_log: true
+  rescue:
+    - name: Сообщение об истечении ожидания голосующих участников Raft
+      ansible.builtin.fail:
+        msg: VAULT_RAFT_MEMBERSHIP_VERIFY_FAILED
+      run_once: true
 
-- name: "Проверка состава и работоспособности голосующих узлов Raft"
-  ansible.builtin.assert:
-    that:
-      - _platform_vault_raft_configuration.json.data.config.servers | length == _platform_vault_instances | length
-      - _platform_vault_raft_configuration.json.data.config.servers | map(attribute='node_id') | unique | length == _platform_vault_instances | length
-      - _platform_vault_raft_configuration.json.data.config.servers | map(attribute='node_id') | sort == (_platform_vault_instances | map(attribute='instance_name') | sort)
-      - _platform_vault_raft_configuration.json.data.config.servers | selectattr('voter', 'equalto', true) | list | length == _platform_vault_instances | length
-    fail_msg: VAULT_RAFT_MEMBERSHIP_VERIFY_FAILED
-  when: platform_vault_mode == 'raft-ha'
-  no_log: true
 - name: Проверка результата настройки Vault после Apply
   ansible.builtin.include_tasks: verify_configuration.yml
   when: not (platform_vault_verify_only | bool)
