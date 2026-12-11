@@ -5,6 +5,7 @@ set -eu
 usage() {
     printf '%s\n' "Usage: sh $0 INVENTORY VAULT_VARS DEPLOYMENT_ID [--apply]" >&2
     printf '%s\n' "   or: sh $0 [--run RUN_ID] [--deployment DEPLOYMENT_ID] [--apply]" >&2
+    printf '%s\n' 'SSH options in automatic mode: --ask-pass or --private-key PATH, and --ask-become-pass for remote sudo.' >&2
     printf '%s\n' 'Default: check only. --apply stops the selected Vault units and deletes their Raft data.' >&2
     exit 2
 }
@@ -25,11 +26,17 @@ parser.add_argument('--deployment')
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--check', action='store_true')
 mode.add_argument('--apply', action='store_true')
+ssh_auth = parser.add_mutually_exclusive_group()
+ssh_auth.add_argument('--ask-pass', action='store_true', help='запросить пароль SSH')
+ssh_auth.add_argument('--private-key', type=Path, help='использовать указанный приватный ключ SSH')
+parser.add_argument('--ask-become-pass', action='store_true', help='запросить пароль sudo на целевых узлах')
 args = parser.parse_args()
 if args.run and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', args.run):
     parser.error('Некорректный ID запуска')
 if args.apply and not (args.run and args.deployment):
     parser.error('Для --apply укажите --run и --deployment из вывода проверки')
+if args.private_key and not (args.private_key.is_file() and os.access(args.private_key, os.R_OK)):
+    parser.error('Файл приватного SSH-ключа не найден или недоступен для чтения')
 
 root = Path('/var/lib/platform-installer/execution').resolve()
 runtime = Path('/var/lib/platform-installer/runtime/current').resolve()
@@ -127,15 +134,30 @@ if known_hosts.is_file() and not known_hosts.is_symlink():
         f'-o UserKnownHostsFile={known_hosts} -o StrictHostKeyChecking=yes'
     )
 identity = root / 'identities/default/id_ed25519'
-if identity.is_file() and not environment.get('ANSIBLE_PRIVATE_KEY_FILE'):
+if not (args.ask_pass or args.private_key) and identity.is_file() and not environment.get('ANSIBLE_PRIVATE_KEY_FILE'):
     environment['ANSIBLE_PRIVATE_KEY_FILE'] = str(identity)
 
 print(f'Запуск: {run.name}\nИнвентарь: {inventory}\nVault: {deployment}\nУзлы: {", ".join(targets)}', flush=True)
 command = ['ansible-playbook', '-i', str(inventory), str(playbook),
            '--limit', ':'.join(targets), '-e', json.dumps(variables)]
+auth_options = []
+if args.ask_pass:
+    auth_options.append('--ask-pass')
+if args.ask_become_pass:
+    auth_options.append('--ask-become-pass')
+if args.private_key:
+    auth_options.extend(['--private-key', str(args.private_key.resolve())])
+command.extend(auth_options)
 if not args.apply:
     command.append('--check')
-    print(f'Для очистки: --run {run.name} --deployment {deployment} --apply', flush=True)
+    print(f'Для очистки: --run {run.name} --deployment {deployment} --apply с теми же параметрами SSH', flush=True)
+if args.ask_pass or args.ask_become_pass:
+    # Python read the script from stdin. Give Ansible a terminal for its prompts.
+    try:
+        with open('/dev/tty', 'rb') as terminal:
+            os.dup2(terminal.fileno(), sys.stdin.fileno())
+    except OSError:
+        raise SystemExit('Для интерактивного ввода пароля запустите скрипт из терминала') from None
 os.execvpe(command[0], command, environment)
 PY
         ;;
