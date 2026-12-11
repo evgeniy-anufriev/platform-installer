@@ -817,6 +817,39 @@ for host, variables in sorted(hosts.items()):
 PY
 
 @@END
+@@PORTABLE {"path":"scripts/clear_vault_raft.sh","mode":420,"size":974,"sha256":"d7d7577363237a24fef8ce3efd6ce1e67d8685f1e355b257c21f8556bda9e98d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":974}
+#!/bin/sh
+# Run from a Platform Installer checkout on the Execution Node.
+set -eu
+
+usage() {
+    printf '%s\n' "Usage: sh $0 INVENTORY VAULT_VARS DEPLOYMENT_ID [--apply]" >&2
+    printf '%s\n' 'Default: check only. --apply stops the selected Vault units and deletes their Raft data.' >&2
+    exit 2
+}
+
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || usage
+[ -f "$1" ] && [ -r "$1" ] || usage
+[ -f "$2" ] && [ -r "$2" ] || usage
+case "$3" in ''|[!a-z0-9]*|*[!a-z0-9-]*) usage ;; esac
+
+repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+inventory=$1
+vault_vars=$2
+deployment_id=$3
+
+case "${4---check}" in
+    --apply) set -- ;;
+    --check) set -- --check ;;
+    *) usage ;;
+esac
+
+ANSIBLE_COLLECTIONS_PATH="$repo_root/services/vault:$repo_root/ansible-core/collections"
+export ANSIBLE_COLLECTIONS_PATH
+exec ansible-playbook -i "$inventory" "$repo_root/services/vault/playbooks/clear.yml" \
+    -e "@$vault_vars" -e "platform_vault_confirm_destructive_reset=$deployment_id" "$@"
+
+@@END
 @@PORTABLE {"path":"scripts/cmd_journals.sh","mode":420,"size":3167,"sha256":"da77d38e2a2406178019da3a35090f320c2d05f20ff1edc44f7a2d2723efb228","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3167}
 #VERIFY PROJECT
 sudo python3 - <<'PY'
