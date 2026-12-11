@@ -1872,7 +1872,7 @@ if __name__ == "__main__":
     sys.exit(main())
 
 @@END
-@@PORTABLE {"path":"scripts/diagnose_project_verify.sh","mode":420,"size":6491,"sha256":"5ad0fa7c981a9b1b49c463f5e322783454136d283dfef35392dd4a63ddf19182","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6491}
+@@PORTABLE {"path":"scripts/diagnose_project_verify.sh","mode":420,"size":9583,"sha256":"cf238bad50cde279811505dbbc3d5a87c031ea49c127a56df8602eaf4df9e375","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9583}
 #!/bin/sh
 # Run on the Execution Node with an archive from a trusted project.
 set -eu
@@ -1883,9 +1883,10 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then
 fi
 
 python3 -B - "$1" "${2:-sdku@1.0.0}" "${3:-data-manager@1.0.0}" <<'PY'
+import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
@@ -1912,6 +1913,7 @@ from project_snapshot import project_documents
 from schema_validation import SchemaValidator
 
 SAFE_PACKAGE_ERRORS = {
+    "APPLICATION_SCENARIO_RESTORE_ASSET_INVALID",
     "APPLICATION_PACKAGE_VERSION_UNSUPPORTED",
     "Defaults absent from allowlist",
     "Defaults identity mismatch",
@@ -1950,7 +1952,61 @@ def read_yaml(path, project):
         raise PackageYamlError(f"{Path(path).relative_to(project)}{location}") from None
 
 
+def diagnose_scenario_dumps(project):
+    checksums = {}
+    for manifest in sorted(project.glob("library-packages/*/*/library.yml")):
+        try:
+            data = read_yaml(manifest, project)
+        except (PackageYamlError, OSError, UnicodeError) as error:
+            print(f"{manifest.relative_to(project)}: {type(error).__name__}")
+            continue
+        scenarios = data.get("user_scenarios") if isinstance(data, dict) else None
+        if not isinstance(scenarios, dict):
+            continue
+        for scenario, spec in scenarios.items():
+            if not isinstance(spec, dict):
+                continue
+            actions = spec.get("actions", [spec.get("action")])
+            if not isinstance(actions, list):
+                continue
+            for action in actions:
+                if not isinstance(action, dict):
+                    continue
+                for key in ("restore_on_create", "restore_when_disabled"):
+                    restore = action.get(key)
+                    if not isinstance(restore, dict):
+                        continue
+                    source, expected_sha = restore.get("source"), restore.get("sha256")
+                    if (not isinstance(source, str) or not isinstance(expected_sha, str)
+                            or not re.fullmatch(r"[0-9a-f]{64}", expected_sha)):
+                        continue
+                    relative = PurePosixPath(source)
+                    if relative.is_absolute() or ".." in relative.parts or relative.as_posix() != source:
+                        continue
+                    dump = manifest.parent / source
+                    if dump not in checksums:
+                        try:
+                            digest = hashlib.sha256()
+                            with dump.open("rb") as stream:
+                                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                    digest.update(chunk)
+                            checksums[dump] = ("SHA256_MISMATCH", digest.hexdigest())
+                        except (FileNotFoundError, NotADirectoryError):
+                            checksums[dump] = ("DUMP_MISSING", None)
+                        except (OSError, ValueError):
+                            checksums[dump] = ("DUMP_UNREADABLE", None)
+                    code, actual = checksums[dump]
+                    if actual != expected_sha:
+                        resource = action.get("resource_ref")
+                        details = dict(code=code, library=f"{manifest.parent.parent.name}@{manifest.parent.name}",
+                                       manifest=str(manifest.relative_to(project)), scenario=scenario,
+                                       resourceRef=resource if isinstance(resource, str) else None,
+                                       restore=key, source=source, expectedSha256=expected_sha, actualSha256=actual)
+                        print(json.dumps(details, ensure_ascii=False))
+
+
 def verify(project):
+    diagnose_scenario_dumps(project)
     validator = SchemaValidator(str(runtime / "contracts"))
     packages_ok = True
     for kind, ref in (("library", library_ref), ("application", app_ref)):
@@ -76096,67 +76152,6 @@ func (vtbl *iFileDialogVtbl) setSelectedFileFilterIndex(objPtr unsafe.Pointer, i
 		uintptr(objPtr),
 		uintptr(index+1)) // SetFileTypeIndex counts from 1
 	return hresultToError(ret)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/internal/go-common-file-dialog/cfdutil/CFDUtil.go","mode":420,"size":1015,"sha256":"d1bf06aa9edc0e8641288c45054a4426d138130e4852245140c6b6eb388ee535","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1015}
-package cfdutil
-
-import (
-	"github.com/wailsapp/wails/v2/internal/go-common-file-dialog/cfd"
-)
-
-// TODO doc
-func ShowOpenFileDialog(config cfd.DialogConfig) (string, error) {
-	dialog, err := cfd.NewOpenFileDialog(config)
-	if err != nil {
-		return "", err
-	}
-	defer dialog.Release()
-	return dialog.ShowAndGetResult()
-}
-
-// TODO doc
-func ShowOpenMultipleFilesDialog(config cfd.DialogConfig) ([]string, error) {
-	dialog, err := cfd.NewOpenMultipleFilesDialog(config)
-	if err != nil {
-		return nil, err
-	}
-	defer dialog.Release()
-	return dialog.ShowAndGetResults()
-}
-
-// TODO doc
-func ShowPickFolderDialog(config cfd.DialogConfig) (string, error) {
-	dialog, err := cfd.NewSelectFolderDialog(config)
-	if err != nil {
-		return "", err
-	}
-	defer dialog.Release()
-	return dialog.ShowAndGetResult()
-}
-
-// TODO doc
-func ShowSaveFileDialog(config cfd.DialogConfig) (string, error) {
-	dialog, err := cfd.NewSaveFileDialog(config)
-	if err != nil {
-		return "", err
-	}
-	defer dialog.Release()
-	return dialog.ShowAndGetResult()
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/internal/go-common-file-dialog/util/util.go","mode":420,"size":190,"sha256":"dc555841d8c51dccfbdd6a534043f6913a8042580f7219e903e0a2c39601fa46","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":190}
-package util
-
-import (
-	"github.com/go-ole/go-ole"
-	"github.com/google/uuid"
-)
-
-func StringToUUID(str string) *ole.GUID {
-	return ole.NewGUID(uuid.NewSHA1(uuid.Nil, []byte(str)).String())
 }
 
 @@END
