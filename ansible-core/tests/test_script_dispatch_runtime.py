@@ -85,7 +85,10 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             for step in ('apply_library', 'apply_instance', 'run_scripts', 'activate_instance', 'verify_container'):
                 observation = "{{ seen + [{'step': '" + step + "', 'library': application_library_id, 'instance': application_runtime_job.instanceId | default('library')}] }}"
                 (roles / (step + '.yml')).write_text(yaml.safe_dump([
-                    {'ansible.builtin.set_fact': {'seen': observation}}]))
+                    {'ansible.builtin.set_fact': {'seen': observation}},
+                    *([{'ansible.builtin.set_fact': {'application_prepared_instance_ids':
+                        "{{ application_library_runtime_jobs | map(attribute='instanceId') | list }}"}}]
+                      if step == 'apply_library' else [])]))
             (roles / 'image_delivery_library.yml').write_text(yaml.safe_dump([{
                 'ansible.builtin.set_fact': {
                     'seen': "{{ seen + [{'step': 'image_delivery', 'library': application_library_id, 'instance': job.instanceId}] }}"},
@@ -93,7 +96,7 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             docker = root / 'docker'
             docker.write_text('#!/bin/sh\nprintf "%s\\n" "[]"\nexit 1\n')
             docker.chmod(0o700)
-            for file in ('ordered-library.yml', 'ordered-instance.yml', 'instance-placement.yml'):
+            for file in ('ordered-library.yml', 'ordered-instance.yml', 'instance-placement.yml', 'instance-activate.yml'):
                 source = yaml.safe_load((TASKS / file).read_text())
                 for task in source:
                     role = task.get('ansible.builtin.include_role', {})
@@ -115,7 +118,10 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                      {'ansible.builtin.include_tasks': str(root / 'ordered-library.yml'),
                       'loop': ['a', 'b'], 'loop_control': {'loop_var': 'application_library_id'}},
                      {'ansible.builtin.copy': {'content': '{{ seen | to_json }}', 'dest': str(root / 'seen.json')}}]
-            self.run_play(root, tasks, variables, role_path=root / 'roles')
+            result = self.run_play(root, tasks, variables, role_path=root / 'roles')
+            self.assertNotIn('Подготовка отложенных файлов агента', result.stdout)
+            self.assertNotIn('Выполнение сценариев pre_start экземпляра', result.stdout)
+            self.assertNotIn('Запуск готовых сценариев только после', result.stdout)
             seen = json.loads((root / 'seen.json').read_text())
             self.assertEqual([('a', 'first'), ('a', 'second'), ('b', 'other')],
                 [(row['library'], row['instance']) for row in seen if row['step'] == 'activate_instance'])
@@ -162,26 +168,24 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             placement = root / 'instance-placement.yml'
             placement.write_text(yaml.safe_dump([{'ansible.builtin.copy': {
                 'content': 'placement', 'dest': str(root / 'placement-{{ inventory_hostname }}')}}]))
-            for task in source:
-                path = task.get('ansible.builtin.include_tasks')
-                if path == 'instance-placement.yml':
-                    task['ansible.builtin.include_tasks'] = str(placement)
-                elif path and 'apply-source' in path:
-                    task['ansible.builtin.include_tasks'] = str(endpoint)
-                elif path:  # provider/Vault side effects are outside this scheduling proof
-                    task['ansible.builtin.include_tasks'] = str(root / 'noop.yml')
-            (root / 'noop.yml').write_text('[]')
+            (root / 'complete-provider.yml').write_text(yaml.safe_dump([
+                {'ansible.builtin.assert': {'that': 'application_ready_provider_batches | length == 1'}},
+                {'ansible.builtin.include_tasks': str(endpoint)},
+                {'ansible.builtin.copy': {'content': 'batch', 'dest': str(root / 'batch-{{ inventory_hostname }}')}, 'run_once': True},
+            ]))
+            shutil.copyfile(placement, root / 'instance-activate.yml')
             batch = dict(providerLibraryId='sample', providerInstanceId='one')
             context = {'ansible.builtin.set_fact': dict(platform_application_completed_batches=[],
                 application_runtime_inputs=dict(integrations=dict(dependencies={}, batches=[batch]))),
                 'delegate_to': 'localhost', 'delegate_facts': True, 'run_once': True}
             variables = dict(application_library_id='sample', application_instance_id='one',
+                application_library_extended_instance_ids=[], application_library_provider_batches={'one': [batch]},
                 application_instance_runtime_jobs="{{ [{'instanceId': 'one'}] if inventory_hostname == 'node2' else [] }}")
-            self.run_play(root, [context] + source + [{'ansible.builtin.assert': {
-                'that': 'application_ready_provider_batches | length == 1'}}], variables,
+            self.run_play(root, [context] + source, variables,
                 hosts='all', inventory='node1,node2,node3,')
             self.assertEqual(['placement-node2'], [path.name for path in root.glob('placement-*')])
             self.assertEqual(3, len(list(root.glob('endpoint-*'))))
+            self.assertEqual(1, len(list(root.glob('batch-*'))))
 
     def test_instance_activates_both_hosts_in_parallel_between_once_scripts(self):
         with tempfile.TemporaryDirectory(prefix='application-placement-parallel-') as folder:
@@ -193,8 +197,12 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             shutil.copyfile(TASKS / 'ordered-instance.yml', root / 'ordered-instance.yml')
             dispatch = yaml.safe_load((TASKS / 'instance-placement.yml').read_text())
             for task in dispatch:
-                task['ansible.builtin.include_role']['name'] = 'probe_runtime'
+                if 'ansible.builtin.include_role' in task:
+                    task['ansible.builtin.include_role']['name'] = 'probe_runtime'
             (root / 'instance-placement.yml').write_text(yaml.safe_dump(dispatch))
+            activation = yaml.safe_load((TASKS / 'instance-activate.yml').read_text())
+            activation[0]['ansible.builtin.include_role']['name'] = 'probe_runtime'
+            (root / 'instance-activate.yml').write_text(yaml.safe_dump(activation))
             (runtime / 'activate_instance.yml').write_text(yaml.safe_dump([
                 {'ansible.builtin.command': {'argv': [
                     '/bin/sh', '-c', 'date +%s%N > "$1/start"; sleep "$2"; date +%s%N > "$1/end"',
@@ -226,11 +234,16 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                 application_runtime_inputs=dict(jobs=jobs, integrations=dict(dependencies={}, batches=[]))),
                 'delegate_to': 'localhost', 'delegate_facts': True, 'run_once': True}
             variables = dict(application_library_id='szi', application_instance_id='keycloak',
-                application_prepared_instance_ids=['keycloak'],
                 application_instance_runtime_jobs="{{ hostvars['localhost'].application_runtime_inputs.jobs | selectattr('hostId', 'equalto', inventory_hostname) | list }}",
                 platform_application_secret_files={})
-            self.run_play(root, [context, {'ansible.builtin.include_tasks': str(root / 'ordered-instance.yml')}],
-                          variables, role_path=root / 'roles', hosts='all', inventory='node1,node2,')
+            selection = next(task for task in yaml.safe_load((TASKS / 'ordered-library.yml').read_text())
+                             if 'application_library_extended_instance_ids' in task.get('ansible.builtin.set_fact', {}))
+            self.run_play(root, [context, {'ansible.builtin.set_fact': {
+                'application_library_runtime_jobs': '{{ application_instance_runtime_jobs }}',
+                'application_prepared_instance_ids': ['keycloak']}}, selection,
+                {'ansible.builtin.assert': {'that': "application_library_extended_instance_ids == ['keycloak']"}},
+                {'ansible.builtin.include_tasks': str(root / 'ordered-instance.yml')}],
+                variables, role_path=root / 'roles', hosts='all', inventory='node2,node1,')
             first, second = root / 'node1', root / 'node2'
             a, b = [int((first / name).read_text()) for name in ('start', 'end')]
             c, d = [int((second / name).read_text()) for name in ('start', 'end')]

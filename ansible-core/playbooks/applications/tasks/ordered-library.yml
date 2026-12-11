@@ -68,6 +68,25 @@
   loop_control:
     loop_var: application_library_hook_instance_id
 
+- name: Выбор приложений с дополнительными действиями при запуске
+  ansible.builtin.set_fact:
+    application_library_provider_batches: >-
+      {{ dict(hostvars['localhost'].application_runtime_inputs.integrations.batches |
+         selectattr('providerLibraryId', 'equalto', application_library_id) |
+         groupby('providerInstanceId', case_sensitive=true)) }}
+    application_library_extended_instance_ids: >-
+      {%- set extended = [] -%}
+      {%- for host in ansible_play_batch -%}
+        {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
+        {%- set prepared = hostvars[host].application_prepared_instance_ids -%}
+        {%- set _ = extended.extend(jobs | rejectattr('instanceId', 'in', prepared) | map(attribute='instanceId')) -%}
+        {%- set _ = extended.extend(jobs | platform.core.application_script_jobs('before_start', 'instance') | map(attribute='instanceId')) -%}
+        {%- set _ = extended.extend(jobs | platform.core.application_script_jobs('after_ready', 'instance') | map(attribute='instanceId')) -%}
+      {%- endfor -%}
+      {{ extended | unique(case_sensitive=true) | list }}
+  run_once: true
+  no_log: true
+
 - name: "Обработка экземпляров приложения с проверкой завершения каждого этапа"
   ansible.builtin.include_tasks: ordered-instance.yml
   loop: "{{ application_library_instance_ids }}"

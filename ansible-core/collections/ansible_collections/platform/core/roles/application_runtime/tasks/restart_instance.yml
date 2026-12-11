@@ -1,0 +1,22 @@
+---
+- name: Проверка, запускал ли Compose контейнер заново
+  ansible.builtin.command:
+    argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
+  become_user: "{{ application_runtime_job.account }}"
+  environment: "{{ application_runtime_job.dockerEnvironment }}"
+  register: application_container_after_up
+  changed_when: false
+  no_log: true
+
+- name: Перезапуск экземпляра для перечитывания файлов в томах
+  ansible.builtin.command:
+    argv: "{{ application_runtime_job.composeArgv + ['restart', '--no-deps', application_runtime_job.instanceId] }}"
+  become_user: "{{ application_runtime_job.account }}"
+  environment: "{{ application_runtime_job.dockerEnvironment }}"
+  vars:
+    application_before_up: "{{ (application_container_before.stdout | from_json)[0] }}"
+    application_after_up: "{{ (application_container_after_up.stdout | from_json)[0] }}"
+  when:
+    - application_before_up.Id == application_after_up.Id
+    - application_before_up.State.StartedAt == application_after_up.State.StartedAt
+  no_log: true

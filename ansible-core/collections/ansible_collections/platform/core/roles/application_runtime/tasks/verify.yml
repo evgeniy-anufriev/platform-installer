@@ -5,23 +5,9 @@
     application_path_home: "{{ getent_passwd[application_runtime_job.account][4] }}"
   when: application_runtime_job.instancePath is not defined
 
-- name: Проверка объявленного монтирования дерева конфигурации во время проверки
-  ansible.builtin.stat:
-    path: "{{ application_runtime_job.instancePath | default(application_instance_path) }}/config/{{ item.destination }}"
-    follow: false
-    get_checksum: false
-  loop: "{{ (application_runtime_job.directoryConfigs | default([])) + (application_runtime_job.archiveConfigs | default([])) }}"
-  register: application_verified_config_trees
-  no_log: true
-
-- name: Проверка наличия объявленных каталогов конфигурации
-  ansible.builtin.assert:
-    that:
-      - item.stat.isdir | default(false)
-      - not (item.stat.islnk | default(false))
-    fail_msg: APPLICATION_CONFIG_TREE_MISSING
-  loop: "{{ application_verified_config_trees.results }}"
-  no_log: true
+- name: Проверка деревьев конфигурации экземпляра
+  ansible.builtin.include_tasks: verify_config_trees.yml
+  when: (application_runtime_job.directoryConfigs | default([])) or (application_runtime_job.archiveConfigs | default([]))
 
 - name: Проверка состояния контейнера и настроенной готовности
   ansible.builtin.include_tasks: verify_container.yml

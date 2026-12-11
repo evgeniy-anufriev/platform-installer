@@ -48,7 +48,9 @@ else:sys.exit(3)
                 if legacy:
                     tasks = yaml.safe_load(TASKS.read_text())
                     tasks[1]['block'][0].pop('any_errors_fatal', None)
-                    tasks[3]['ansible.builtin.include_tasks'] = str(TASKS.parent / 'verify.yml')
+                    for task in tasks:
+                        if 'ansible.builtin.include_tasks' in task:
+                            task['ansible.builtin.include_tasks'] = str(TASKS.parent) + '/' + task['ansible.builtin.include_tasks']
                     tasks_path = work / 'legacy.yml'
                     tasks_path.write_text(yaml.safe_dump(tasks))
                 job = dict(account=pwd.getpwuid(os.getuid()).pw_name,

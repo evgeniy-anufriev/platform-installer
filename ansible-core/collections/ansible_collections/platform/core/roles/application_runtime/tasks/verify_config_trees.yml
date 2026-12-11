@@ -1,0 +1,18 @@
+---
+- name: Проверка объявленного монтирования дерева конфигурации во время проверки
+  ansible.builtin.stat:
+    path: "{{ application_runtime_job.instancePath | default(application_instance_path) }}/config/{{ item.destination }}"
+    follow: false
+    get_checksum: false
+  loop: "{{ (application_runtime_job.directoryConfigs | default([])) + (application_runtime_job.archiveConfigs | default([])) }}"
+  register: application_verified_config_trees
+  no_log: true
+
+- name: Проверка наличия объявленных каталогов конфигурации
+  ansible.builtin.assert:
+    that:
+      - item.stat.isdir | default(false)
+      - not (item.stat.islnk | default(false))
+    fail_msg: APPLICATION_CONFIG_TREE_MISSING
+  loop: "{{ application_verified_config_trees.results }}"
+  no_log: true

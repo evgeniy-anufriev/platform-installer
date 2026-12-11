@@ -1,0 +1,7 @@
+---
+- name: Активация и проверка размещений логического экземпляра приложения
+  ansible.builtin.include_role:
+    name: platform.core.application_runtime
+    tasks_from: activate_instance
+  vars:
+    application_runtime_job: "{{ application_ordered_runtime_job }}"
