@@ -24,9 +24,6 @@ platform_application_definition:
       - /usr/lib/keycloak/bin/kc.sh
       - start
     config_files:
-      - template: assets/conf/bootstrap-db-username.j2
-        destination: bootstrap-db-username
-        mode: "0644"
       - source: assets/conf/keycloak.conf
         destination: conf/keycloak.conf
         mode: "0644"

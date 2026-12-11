@@ -10,7 +10,9 @@ services:
     user: {{ application_effective.user | to_json }}
     restart: {{ application_effective.restart | to_json }}
     environment:
-{{ application_environment | to_nice_yaml(indent=2) | indent(6, true) }}
+{% set db_binding = application_effective.provisioner.secret_bindings.KC_DB_USERNAME.source %}
+{% set db_user = application_effective.accounts[db_binding.account].credentials[db_binding.field].source.value %}
+{{ application_environment | combine({'PLATFORM_BOOTSTRAP_DB_USER': db_user}) | to_nice_yaml(indent=2) | indent(6, true) }}
     labels:
       "platform.installer.project": {{ application_project_id | to_json }}
       "platform.installer.library": {{ library_runtime.library_id | to_json }}

@@ -4,7 +4,6 @@
   "name": "keycloak",
   "version": "1.0.0",
   "files": [
-    "assets/conf/bootstrap-db-username.j2",
     "assets/conf/cache-ispn.xml",
     "assets/conf/keycloak.conf",
     "assets/scripts/bootstrap-admin.sh",

@@ -42,9 +42,6 @@ if docker container inspect "$container_name" >/dev/null 2>&1; then
   exit 0
 fi
 
-db_user=$(cat "$instance_path/config/bootstrap-db-username") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID
-case "$db_user" in *[!a-zA-Z0-9_]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID;; esac
-
 temporary_name="${instance_id}-platform-bootstrap"
 if docker container inspect "$temporary_name" >/dev/null 2>&1; then
   owned "$temporary_name" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CONTAINER_CONFLICT
@@ -90,7 +87,13 @@ TRACE
 cat > "$wrapper" <<'WRAPPER'
 #!/bin/sh
 set -eu
-export KC_DB_USERNAME="$1"
+case "${PLATFORM_BOOTSTRAP_DB_USER-}" in
+  *[!a-zA-Z0-9_]*|'')
+    printf '%s\n' APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID >&2
+    exit 1
+    ;;
+esac
+export KC_DB_USERNAME="$PLATFORM_BOOTSTRAP_DB_USER"
 export KC_DB_PASSWORD="$(cat /run/platform-db-password)"
 export PLATFORM_BOOTSTRAP_SECRET="$(cat /run/platform-bootstrap-secret)"
 # This offline CLI has no published ports and does not run the Vault Agent.
@@ -113,7 +116,7 @@ compose run --rm --no-deps --pull never -T --name "$temporary_name" \
   -v "$work:/run/platform-admin-work" \
   -v "$PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE:/run/platform-bootstrap-secret:ro" \
   -v "$PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE:/run/platform-db-password:ro" \
-  "$instance_id" /run/platform-trace-wrapper "$db_user" \
+  "$instance_id" /run/platform-trace-wrapper \
   >> "$diagnostic_log" 2>&1 || compose_result=$?
 printf 'bootstrap-admin finish=%s compose_rc=%s\n' "$(date -u +%FT%TZ)" "$compose_result" >> "$diagnostic_log"
 cat "$diagnostic_log" >&2
