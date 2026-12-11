@@ -31905,13 +31905,14 @@ services:
           memory: 9G
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/application.yml","mode":420,"size":4856,"sha256":"9c19201764976a5598cce500d1a0d5a0361ea134fb500e5dad9158953b1b5649","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4856}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/application.yml","mode":420,"size":4855,"sha256":"2920dc87e5f58abd6bc08d646b498e9cbf77058891ae6b405be48e9d42f0ae11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4855}
 {
   "apiVersion": "platform.installer/application-package/v1alpha4",
   "kind": "ApplicationPackage",
   "name": "keycloak",
   "version": "1.0.0",
   "files": [
+    "assets/conf/bootstrap-db-username.j2",
     "assets/conf/cache-ispn.xml",
     "assets/conf/keycloak.conf",
     "assets/scripts/bootstrap-admin.sh",
@@ -31936,8 +31937,6 @@ services:
       "argv": [
         "--realm",
         "master",
-        "--db-user",
-        "szi_keycloak",
         "--project",
         {
           "valueFrom": "projectId"
@@ -32106,6 +32105,12 @@ services:
 }
 
 @@END
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/conf/bootstrap-db-username.j2","mode":420,"size":216,"sha256":"7376b14f77812d46c6aaedd7f952ddd1eb2576aea95aae1a82c42f34f04193e7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":216}
+{% set settings = application_runtime_job.settings -%}
+{% set binding = settings.provisioner.secret_bindings.KC_DB_USERNAME.source -%}
+{{ settings.accounts[binding.account].credentials[binding.field].source.value }}
+
+@@END
 @@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/conf/cache-ispn.xml","mode":420,"size":4016,"sha256":"76d24ec6cee15da9d5e69c42ab6bbb1f22feb0571918f728eaafea334152b551","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4016}
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -32215,7 +32220,7 @@ services:
 spi-events-listener--dmz-provision--enabled=false
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/bootstrap-admin.sh","mode":420,"size":5261,"sha256":"0f78edd29429e30e362ad22a5eaef307f0276637d240f57b9bd5d08482a297e7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5261}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/bootstrap-admin.sh","mode":420,"size":5332,"sha256":"a6a8946ebd8bb7fb03eebd4d72f8fe0f953cc63e4eb052e3b14fd193d000dc44","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5332}
 #!/bin/sh
 set -eu
 umask 077
@@ -32235,16 +32240,13 @@ owned() {
   [ "$(label platform.installer.host "$1")" = "$host_id" ]
 }
 
-[ "$#" -eq 12 ] && [ "$1" = '--realm' ] && [ "$2" = 'master' ] &&
-  [ "$3" = '--db-user' ] && [ "$5" = '--project' ] &&
-  [ "$7" = '--library' ] && [ "$9" = '--instance' ] &&
-  [ "${11}" = '--host' ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID
-db_user=$4
-project_id=$6
-library_id=$8
-instance_id=${10}
-host_id=${12}
-case "$db_user" in *[!a-zA-Z0-9_]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID;; esac
+[ "$#" -eq 10 ] && [ "$1" = '--realm' ] && [ "$2" = 'master' ] &&
+  [ "$3" = '--project' ] && [ "$5" = '--library' ] && [ "$7" = '--instance' ] &&
+  [ "$9" = '--host' ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID
+project_id=$4
+library_id=$6
+instance_id=$8
+host_id=${10}
 for value in "$project_id" "$library_id" "$instance_id" "$host_id"; do
   case "$value" in *[!a-zA-Z0-9_-]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID;; esac
 done
@@ -32262,6 +32264,9 @@ if docker container inspect "$container_name" >/dev/null 2>&1; then
   printf '{"status":"ok","changed":false}\n'
   exit 0
 fi
+
+db_user=$(cat "$instance_path/config/bootstrap-db-username") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID
+case "$db_user" in *[!a-zA-Z0-9_]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID;; esac
 
 temporary_name="${instance_id}-platform-bootstrap"
 if docker container inspect "$temporary_name" >/dev/null 2>&1; then
@@ -33028,7 +33033,7 @@ done
 printf '{"status":"ok","changed":%s}\n' "$changed"
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/roles/application_keycloak/defaults/main.yml","mode":420,"size":6441,"sha256":"90e7ea045c85d69ac4f26f3f2664db0b034a46163cb1ee573d8eb618b4ccdcfd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6441}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/roles/application_keycloak/defaults/main.yml","mode":420,"size":6560,"sha256":"420b0bf777d5ba13324e0e791fac8c4d32493d82b9f13c3aad3e4cc9c7b31a23","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6560}
 platform_application_definition:
   name: keycloak
   version: 1.0.0
@@ -33055,6 +33060,9 @@ platform_application_definition:
       - /usr/lib/keycloak/bin/kc.sh
       - start
     config_files:
+      - template: assets/conf/bootstrap-db-username.j2
+        destination: bootstrap-db-username
+        mode: "0644"
       - source: assets/conf/keycloak.conf
         destination: conf/keycloak.conf
         mode: "0644"
