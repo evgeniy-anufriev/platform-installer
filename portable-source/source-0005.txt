@@ -2496,6 +2496,114 @@ else
 fi
 
 @@END
+@@PORTABLE {"path":"scripts/export_nginx_routes.sh","mode":493,"size":5293,"sha256":"bbbd13cc7bd2698a90730eee4cc8d53298e0c7b5409d92b7631d020265065a15","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5293}
+#!/usr/bin/env bash
+# Однократная выгрузка аварийных маршрутов Nginx из Keycloak.
+set +x
+set -euo pipefail
+umask 077
+
+usage() {
+    cat <<'HELP'
+Запуск: bash export_nginx_routes.sh HTTPS_URL [параметры]
+  --realm NAME        Realm приложений (по умолчанию master)
+  --login-realm NAME  Realm пользователя (по умолчанию равен --realm)
+  --insecure          Пропустить проверку сертификата (по умолчанию)
+  --verify-tls        Проверять сертификат через системное хранилище CA
+  --ca-file FILE      Проверять сертификат с указанным CA в формате PEM
+  --output FILE       Выходной файл (по умолчанию routes.effective.json)
+HELP
+}
+fail() { printf 'Ошибка: %s\n' "$*" >&2; exit 1; }
+
+realm=master
+login_realm=''
+base=''
+output=routes.effective.json
+tls=(--insecure)
+while (($#)); do
+    case "$1" in
+        --help|-h) usage; exit 0 ;;
+        --insecure) tls=(--insecure) ;;
+        --verify-tls) tls=() ;;
+        --realm|--login-realm|--output|--ca-file)
+            [[ $# -ge 2 && -n $2 ]] || fail "Требуется значение $1"
+            case "$1" in
+                --realm) realm=$2 ;;
+                --login-realm) login_realm=$2 ;;
+                --output) output=$2 ;;
+                --ca-file) tls=(--cacert "$2") ;;
+            esac
+            shift ;;
+        -*) fail "Неизвестный параметр $1" ;;
+        *) [[ -z $base ]] || fail 'Укажите один адрес Keycloak'; base=$1 ;;
+    esac
+    shift
+done
+url_re='^https://[^/@?#[:space:]\\]+(/[^?#[:space:]\\]*)?$'
+[[ $base =~ $url_re ]] || fail 'Укажите базовый HTTPS-адрес Keycloak'
+[[ ! -d $output ]] || fail 'Путь вывода указывает на каталог'
+for tool in jq curl; do command -v "$tool" >/dev/null || fail "Требуется $tool"; done
+request=(curl --disable --silent --show-error --fail --max-time 30 --proto '=https' "${tls[@]}")
+base=${base%/}
+login_realm=$(jq -rn --arg name "${login_realm:-$realm}" '$name | @uri')
+realm=$(jq -rn --arg name "$realm" '$name | @uri')
+
+IFS= read -rp 'Логин Keycloak: ' username || fail 'Не удалось прочитать логин'
+[[ -n $username ]] || fail 'Пустой логин'
+IFS= read -rsp 'Пароль Keycloak: ' password || fail 'Не удалось прочитать пароль'
+printf '\n' >&2
+token=$(printf '%s' "$password" | "${request[@]}" --data-urlencode 'password@-' \
+    --data-urlencode "username=$username" --data 'grant_type=password&client_id=admin-cli' \
+    "$base/realms/$login_realm/protocol/openid-connect/token" |
+    jq -er '.access_token | select(type == "string" and test("^[A-Za-z0-9._~-]+$"))') ||
+    fail 'Не удалось получить токен Keycloak'
+unset password
+
+tmp=$(mktemp -d -- "$(dirname -- "$output")/.routes-XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+printf '{}\n' > "$tmp/state"
+first=0
+while :; do
+    # Временные файлы содержат только ID и пригодные для маршрутизации адреса.
+    printf 'Authorization: Bearer %s\n' "$token" |
+        "${request[@]}" --header @- "$base/admin/realms/$realm/clients?first=$first&max=100" |
+        jq -ce '
+            def endpoint:
+                if type != "string" then null
+                elif test("^https?://([A-Za-z0-9._-]+|\\[[A-Fa-f0-9:.]+\\])(:[0-9]+)?/?\\z") then
+                    capture("^https?://(?:[A-Za-z0-9._-]+|\\[[A-Fa-f0-9:.]+\\])(?::(?<port>[0-9]+))?/?\\z") as $parts |
+                    if (($parts.port // "1") | tonumber | . >= 1 and . <= 65535)
+                    then rtrimstr("/") else null end
+                else null end;
+            if type != "array" then error("Unexpected clients response") else
+                map(if (.clientId | type) != "string" then error("Missing clientId") else
+                    {key: .clientId, value: (if .enabled == true then (.description | endpoint) else null end)}
+                end)
+            end' > "$tmp/page" || fail 'Не удалось прочитать страницу клиентов'
+    count=$(jq length "$tmp/page")
+    ((count)) || break
+    jq -e --slurpfile page "$tmp/page" '
+        reduce $page[0][] as $c (.;
+            if has($c.key) then error("Repeated clientId")
+            elif $c.value != null and ($c.key | test("^[a-z][a-z0-9_.-]*\\z") | not)
+            then error("Invalid route ID")
+            else .[$c.key] = $c.value end)' "$tmp/state" > "$tmp/next"
+    mv -- "$tmp/next" "$tmp/state"
+    first=$((first + count))
+done
+unset token
+jq -Se '{routes: with_entries(select(.value != null) | .value = {endpoint: .value})}
+    | select(.routes | length > 0)' "$tmp/state" > "$tmp/result" ||
+    fail 'Не удалось сформировать непустой каталог маршрутов'
+total=$(jq '.routes | length' "$tmp/result")
+chmod 0644 "$tmp/result"
+mv -fT -- "$tmp/result" "$output"
+printf '%s — маршрутов: %d, пропущено клиентов: %d\n' "$output" "$total" "$((first - total))"
+
+@@END
 @@PORTABLE {"path":"scripts/measure_project_verify.sh","mode":420,"size":8258,"sha256":"09f83febc02ce94d4ec5ebde41c8c25f79f89cf1e0b0cbd9d68ca4da43293822","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8258}
 #!/bin/sh
 # Run on the Execution Node: sudo sh measure_project_verify.sh [project-directory]
@@ -75690,303 +75798,5 @@ var (
 	ErrInvalidGUID = errors.New("guid cannot be nil")
 	ErrEmptyFilters = errors.New("must specify at least one filter")
 )
-
-@@END
-@@PORTABLE {"path":"third_party/wails/internal/go-common-file-dialog/cfd/iFileOpenDialog.go","mode":420,"size":6420,"sha256":"08c8cef76a0988a7ff4209320c78a14460b059461be00d174d7a36f4b8f538fa","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6420}
-//go:build windows
-// +build windows
-
-package cfd
-
-import (
-	"github.com/go-ole/go-ole"
-	"github.com/google/uuid"
-	"syscall"
-	"unsafe"
-)
-
-var (
-	fileOpenDialogCLSID = ole.NewGUID("{DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7}")
-	fileOpenDialogIID   = ole.NewGUID("{d57c7288-d4ad-4768-be02-9d969532d960}")
-)
-
-type iFileOpenDialog struct {
-	vtbl               *iFileOpenDialogVtbl
-	parentWindowHandle uintptr
-}
-
-type iFileOpenDialogVtbl struct {
-	iFileDialogVtbl
-
-	GetResults       uintptr // func (ppenum **IShellItemArray) HRESULT
-	GetSelectedItems uintptr
-}
-
-func newIFileOpenDialog() (*iFileOpenDialog, error) {
-	if unknown, err := ole.CreateInstance(fileOpenDialogCLSID, fileOpenDialogIID); err == nil {
-		return (*iFileOpenDialog)(unsafe.Pointer(unknown)), nil
-	} else {
-		return nil, err
-	}
-}
-
-func (fileOpenDialog *iFileOpenDialog) Show() error {
-	return fileOpenDialog.vtbl.show(unsafe.Pointer(fileOpenDialog), fileOpenDialog.parentWindowHandle)
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetParentWindowHandle(hwnd uintptr) {
-	fileOpenDialog.parentWindowHandle = hwnd
-}
-
-func (fileOpenDialog *iFileOpenDialog) ShowAndGetResult() (string, error) {
-	isMultiselect, err := fileOpenDialog.isMultiselect()
-	if err != nil {
-		return "", err
-	}
-	if isMultiselect {
-		// We should panic as this error is caused by the developer using the library
-		panic("use ShowAndGetResults for open multiple files dialog")
-	}
-	if err := fileOpenDialog.Show(); err != nil {
-		return "", err
-	}
-	return fileOpenDialog.GetResult()
-}
-
-func (fileOpenDialog *iFileOpenDialog) ShowAndGetResults() ([]string, error) {
-	isMultiselect, err := fileOpenDialog.isMultiselect()
-	if err != nil {
-		return nil, err
-	}
-	if !isMultiselect {
-		// We should panic as this error is caused by the developer using the library
-		panic("use ShowAndGetResult for open single file dialog")
-	}
-	if err := fileOpenDialog.Show(); err != nil {
-		return nil, err
-	}
-	return fileOpenDialog.GetResults()
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetTitle(title string) error {
-	return fileOpenDialog.vtbl.setTitle(unsafe.Pointer(fileOpenDialog), title)
-}
-
-func (fileOpenDialog *iFileOpenDialog) GetResult() (string, error) {
-	isMultiselect, err := fileOpenDialog.isMultiselect()
-	if err != nil {
-		return "", err
-	}
-	if isMultiselect {
-		// We should panic as this error is caused by the developer using the library
-		panic("use GetResults for open multiple files dialog")
-	}
-	return fileOpenDialog.vtbl.getResultString(unsafe.Pointer(fileOpenDialog))
-}
-
-func (fileOpenDialog *iFileOpenDialog) Release() error {
-	return fileOpenDialog.vtbl.release(unsafe.Pointer(fileOpenDialog))
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetDefaultFolder(defaultFolderPath string) error {
-	return fileOpenDialog.vtbl.setDefaultFolder(unsafe.Pointer(fileOpenDialog), defaultFolderPath)
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetFolder(defaultFolderPath string) error {
-	return fileOpenDialog.vtbl.setFolder(unsafe.Pointer(fileOpenDialog), defaultFolderPath)
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetFileFilters(filter []FileFilter) error {
-	return fileOpenDialog.vtbl.setFileTypes(unsafe.Pointer(fileOpenDialog), filter)
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetRole(role string) error {
-	return fileOpenDialog.vtbl.setClientGuid(unsafe.Pointer(fileOpenDialog), StringToUUID(role))
-}
-
-// This should only be callable when the user asks for a multi select because
-// otherwise they will be given the Dialog interface which does not expose this function.
-func (fileOpenDialog *iFileOpenDialog) GetResults() ([]string, error) {
-	isMultiselect, err := fileOpenDialog.isMultiselect()
-	if err != nil {
-		return nil, err
-	}
-	if !isMultiselect {
-		// We should panic as this error is caused by the developer using the library
-		panic("use GetResult for open single file dialog")
-	}
-	return fileOpenDialog.vtbl.getResultsStrings(unsafe.Pointer(fileOpenDialog))
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetDefaultExtension(defaultExtension string) error {
-	return fileOpenDialog.vtbl.setDefaultExtension(unsafe.Pointer(fileOpenDialog), defaultExtension)
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetFileName(initialFileName string) error {
-	return fileOpenDialog.vtbl.setFileName(unsafe.Pointer(fileOpenDialog), initialFileName)
-}
-
-func (fileOpenDialog *iFileOpenDialog) SetSelectedFileFilterIndex(index uint) error {
-	return fileOpenDialog.vtbl.setSelectedFileFilterIndex(unsafe.Pointer(fileOpenDialog), index)
-}
-
-func (fileOpenDialog *iFileOpenDialog) setPickFolders(pickFolders bool) error {
-	const FosPickfolders = 0x20
-	if pickFolders {
-		return fileOpenDialog.vtbl.addOption(unsafe.Pointer(fileOpenDialog), FosPickfolders)
-	} else {
-		return fileOpenDialog.vtbl.removeOption(unsafe.Pointer(fileOpenDialog), FosPickfolders)
-	}
-}
-
-const FosAllowMultiselect = 0x200
-
-func (fileOpenDialog *iFileOpenDialog) isMultiselect() (bool, error) {
-	options, err := fileOpenDialog.vtbl.getOptions(unsafe.Pointer(fileOpenDialog))
-	if err != nil {
-		return false, err
-	}
-	return options&FosAllowMultiselect != 0, nil
-}
-
-func (fileOpenDialog *iFileOpenDialog) setIsMultiselect(isMultiselect bool) error {
-	if isMultiselect {
-		return fileOpenDialog.vtbl.addOption(unsafe.Pointer(fileOpenDialog), FosAllowMultiselect)
-	} else {
-		return fileOpenDialog.vtbl.removeOption(unsafe.Pointer(fileOpenDialog), FosAllowMultiselect)
-	}
-}
-
-func (vtbl *iFileOpenDialogVtbl) getResults(objPtr unsafe.Pointer) (*iShellItemArray, error) {
-	var shellItemArray *iShellItemArray
-	ret, _, _ := syscall.SyscallN(vtbl.GetResults,
-		uintptr(objPtr),
-		uintptr(unsafe.Pointer(&shellItemArray)),
-		0)
-	return shellItemArray, hresultToError(ret)
-}
-
-func (vtbl *iFileOpenDialogVtbl) getResultsStrings(objPtr unsafe.Pointer) ([]string, error) {
-	shellItemArray, err := vtbl.getResults(objPtr)
-	if err != nil {
-		return nil, err
-	}
-	if shellItemArray == nil {
-		return nil, ErrCancelled
-	}
-	defer shellItemArray.vtbl.release(unsafe.Pointer(shellItemArray))
-	count, err := shellItemArray.vtbl.getCount(unsafe.Pointer(shellItemArray))
-	if err != nil {
-		return nil, err
-	}
-	var results []string
-	for i := uintptr(0); i < count; i++ {
-		newItem, err := shellItemArray.vtbl.getItemAt(unsafe.Pointer(shellItemArray), i)
-		if err != nil {
-			return nil, err
-		}
-		results = append(results, newItem)
-	}
-	return results, nil
-}
-
-func StringToUUID(str string) *ole.GUID {
-	return ole.NewGUID(uuid.NewSHA1(uuid.Nil, []byte(str)).String())
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/internal/go-common-file-dialog/cfd/iFileSaveDialog.go","mode":420,"size":2951,"sha256":"54005c0036db81851524407f3a06a902f683a799cf0e2fcaa8f238a0d415f8f4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2951}
-//go:build windows
-// +build windows
-
-package cfd
-
-import (
-	"github.com/go-ole/go-ole"
-	"unsafe"
-)
-
-var (
-	saveFileDialogCLSID = ole.NewGUID("{C0B4E2F3-BA21-4773-8DBA-335EC946EB8B}")
-	saveFileDialogIID   = ole.NewGUID("{84bccd23-5fde-4cdb-aea4-af64b83d78ab}")
-)
-
-type iFileSaveDialog struct {
-	vtbl               *iFileSaveDialogVtbl
-	parentWindowHandle uintptr
-}
-
-type iFileSaveDialogVtbl struct {
-	iFileDialogVtbl
-
-	SetSaveAsItem          uintptr
-	SetProperties          uintptr
-	SetCollectedProperties uintptr
-	GetProperties          uintptr
-	ApplyProperties        uintptr
-}
-
-func newIFileSaveDialog() (*iFileSaveDialog, error) {
-	if unknown, err := ole.CreateInstance(saveFileDialogCLSID, saveFileDialogIID); err == nil {
-		return (*iFileSaveDialog)(unsafe.Pointer(unknown)), nil
-	} else {
-		return nil, err
-	}
-}
-
-func (fileSaveDialog *iFileSaveDialog) Show() error {
-	return fileSaveDialog.vtbl.show(unsafe.Pointer(fileSaveDialog), fileSaveDialog.parentWindowHandle)
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetParentWindowHandle(hwnd uintptr) {
-	fileSaveDialog.parentWindowHandle = hwnd
-}
-
-func (fileSaveDialog *iFileSaveDialog) ShowAndGetResult() (string, error) {
-	if err := fileSaveDialog.Show(); err != nil {
-		return "", err
-	}
-	return fileSaveDialog.GetResult()
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetTitle(title string) error {
-	return fileSaveDialog.vtbl.setTitle(unsafe.Pointer(fileSaveDialog), title)
-}
-
-func (fileSaveDialog *iFileSaveDialog) GetResult() (string, error) {
-	return fileSaveDialog.vtbl.getResultString(unsafe.Pointer(fileSaveDialog))
-}
-
-func (fileSaveDialog *iFileSaveDialog) Release() error {
-	return fileSaveDialog.vtbl.release(unsafe.Pointer(fileSaveDialog))
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetDefaultFolder(defaultFolderPath string) error {
-	return fileSaveDialog.vtbl.setDefaultFolder(unsafe.Pointer(fileSaveDialog), defaultFolderPath)
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetFolder(defaultFolderPath string) error {
-	return fileSaveDialog.vtbl.setFolder(unsafe.Pointer(fileSaveDialog), defaultFolderPath)
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetFileFilters(filter []FileFilter) error {
-	return fileSaveDialog.vtbl.setFileTypes(unsafe.Pointer(fileSaveDialog), filter)
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetRole(role string) error {
-	return fileSaveDialog.vtbl.setClientGuid(unsafe.Pointer(fileSaveDialog), StringToUUID(role))
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetDefaultExtension(defaultExtension string) error {
-	return fileSaveDialog.vtbl.setDefaultExtension(unsafe.Pointer(fileSaveDialog), defaultExtension)
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetFileName(initialFileName string) error {
-	return fileSaveDialog.vtbl.setFileName(unsafe.Pointer(fileSaveDialog), initialFileName)
-}
-
-func (fileSaveDialog *iFileSaveDialog) SetSelectedFileFilterIndex(index uint) error {
-	return fileSaveDialog.vtbl.setSelectedFileFilterIndex(unsafe.Pointer(fileSaveDialog), index)
-}
 
 @@END
