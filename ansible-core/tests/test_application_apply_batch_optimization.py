@@ -15,7 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'ansible-core/collections'), str(ROOT / 'services/vault')]
-from ansible_collections.platform.core.plugins.filter.application_runtime import image_delivery_jobs, prepared_volume_changes
+from ansible_collections.platform.core.plugins.filter.application_runtime import image_delivery_batch, image_delivery_jobs, prepared_volume_changes
 from ansible_collections.platform.core.plugins.modules.application_identity_files import prepare_instance, reconcile_config_layout, write_configs
 from ansible_collections.platform.vault.plugins.action.application_document import ActionModule as VaultAction, reconcile_documents, reconcile_identity
 
@@ -36,7 +36,7 @@ class BatchImageTests(unittest.TestCase):
                     '"load --input") touch "' + str(state) + '";;\n'
                     '"image inspect") test -f "' + str(state) + '" || exit 1; '
                     "printf '%s\\n' '" + json.dumps([image]) + "';;\n"
-                    'tag*) ;;\n*) exit 2;;\nesac\n')
+                    'tag*) test -f "' + str(state) + '";;\n*) exit 2;;\nesac\n')
                 docker.chmod(0o700)
                 archive = root / 'archive'
                 archive.write_bytes(b'bounded offline fixture')
@@ -55,8 +55,12 @@ class BatchImageTests(unittest.TestCase):
                 result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(play)],
                     capture_output=True, text=True, timeout=90)
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                commands = calls.read_text().splitlines()
                 self.assertEqual(0 if present else 1,
-                    sum(line.startswith('load --input') for line in calls.read_text().splitlines()))
+                    sum(line.startswith('load --input') for line in commands))
+                self.assertEqual(int(observation == 'unobserved'),
+                    sum(line.startswith('image inspect ') for line in commands))
+                self.assertEqual('tag sha256:a qa:one', commands[-1])
                 self.assertFalse(list(root.glob('.application-image-*')))
 
     def job(self, account='first'):
@@ -106,6 +110,28 @@ class BatchImageTests(unittest.TestCase):
         self.assertEqual(2, len(pending))
         self.assertIsNone(pending[0]['observedLocalImage'])
         self.assertEqual('sha256:a', pending[1]['observedLocalImage']['Id'])
+
+    def test_delivery_batch_groups_only_cold_registry_images_with_identical_credentials(self):
+        def image(name, source, credential='team'):
+            job = dict(self.job(), hostId='node1', projectId='project', libraryId='sdku',
+                       instanceId=name, settings={'image': f'registry.example/{name}:1'},
+                       dockerEnvironment={'XDG_RUNTIME_DIR': '/run/user/1000'},
+                       source={'source': source}, registryCredentials={'password': {'source': {'ref': credential}}})
+            job['authority']['requirement']['imageId'] = 'sha256:' + name
+            job['authority']['repository'] = {'reference': job['settings']['image']}
+            return job
+
+        jobs = [image('first', 'REPOSITORY'), image('archive', 'OFFLINE_BUNDLE'),
+                image('second', 'REPOSITORY'), image('warm', 'REPOSITORY'),
+                image('different', 'REPOSITORY', 'different-team')]
+        observation = dict(item=['first', []], rc=0,
+                           stdout='[{"Id":"sha256:warm","Os":"linux","Architecture":"amd64","RepoTags":[]}]')
+        batch = image_delivery_batch(jobs, [observation])
+        self.assertEqual([['first', 'second'], ['different']],
+                         [[job['instanceId'] for job in group['pulls']] for group in batch['registry']])
+        self.assertTrue(all('instanceId' not in group['job'] for group in batch['registry']))
+        self.assertEqual(['archive'], [job['instanceId'] for job in batch['offline']])
+        self.assertEqual([job['instanceId'] for job in jobs], [job['instanceId'] for job in batch['tags']])
 
     def test_platform_mismatch_and_docker_failure_are_rejected(self):
         for response in [dict(rc=2, stdout='[]'), dict(rc=0,

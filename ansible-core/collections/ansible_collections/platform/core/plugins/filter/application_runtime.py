@@ -9,6 +9,7 @@ from ansible.parsing.dataloader import DataLoader
 from ansible.plugins.loader import filter_loader, test_loader
 from jinja2 import Environment, TemplateError, nodes
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import account_policies
+from ansible_collections.platform.core.plugins.module_utils.application_images import registry_request
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import ComposeEnvironmentError
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import validate_compose, validate_config_contents, selected_archive, pinned_registry_reference, agent_config, validate_agent
 
@@ -50,6 +51,26 @@ def image_delivery_jobs(jobs, observations):
         scheduled[key[:2]] = dict(Id=requirement['imageId'], Os=requirement['platform']['os'],
                                   Architecture=requirement['platform']['architecture'])
     return pending
+
+
+def image_delivery_batch(jobs, observations):
+    pending = image_delivery_jobs(jobs, observations)
+    registry_groups, offline = {}, []
+    for job in pending:
+        if job['observedLocalImage'] is not None:
+            continue
+        if job['source']['source'] == 'OFFLINE_BUNDLE':
+            offline.append(job)
+            continue
+        if job['source']['source'] != 'REPOSITORY':
+            raise AnsibleFilterError('APPLICATION_IMAGE_SOURCE_INVALID')
+        registry = registry_request(job['authority']['repository']['reference'])['registry']
+        scope = {field: job[field] for field in ('projectId', 'libraryId', 'account', 'dockerEnvironment', 'authority')}
+        scope['registryCredentials'] = job.get('registryCredentials', {})
+        key = json.dumps([job['hostId'], scope['projectId'], scope['libraryId'], scope['account'],
+                          scope['dockerEnvironment'], registry, scope['registryCredentials']], sort_keys=True)
+        registry_groups.setdefault(key, dict(job=scope, pulls=[]))['pulls'].append(job)
+    return dict(registry=list(registry_groups.values()), offline=offline, tags=pending)
 
 
 def parent_paths(paths):
@@ -425,5 +446,6 @@ class FilterModule(object):
                 "application_validate_configs": validate_config_contents, "application_account_policies": account_policies,
                 "application_selected_archive": selected_archive_path,
                 "application_image_delivery_jobs": image_delivery_jobs,
+                "application_image_delivery_batch": image_delivery_batch,
                 "application_pinned_registry_reference": pinned_registry_reference,
                 "application_owned_container": application_owned_container}

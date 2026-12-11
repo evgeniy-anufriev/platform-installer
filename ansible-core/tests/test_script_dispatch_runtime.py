@@ -80,10 +80,17 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             roles.mkdir(parents=True)
             # External container actions are observations; production ordering,
             # conditions, set_fact and include-task variables remain unchanged.
-            for step in ('apply_library', 'apply_instance', 'image_delivery', 'run_scripts', 'activate_instance', 'verify_container'):
+            for step in ('apply_library', 'apply_instance', 'run_scripts', 'activate_instance', 'verify_container'):
                 observation = "{{ seen + [{'step': '" + step + "', 'library': application_library_id, 'instance': application_runtime_job.instanceId | default('library')}] }}"
                 (roles / (step + '.yml')).write_text(yaml.safe_dump([
                     {'ansible.builtin.set_fact': {'seen': observation}}]))
+            (roles / 'image_delivery_library.yml').write_text(yaml.safe_dump([{
+                'ansible.builtin.set_fact': {
+                    'seen': "{{ seen + [{'step': 'image_delivery', 'library': application_library_id, 'instance': job.instanceId}] }}"},
+                'loop': "{{ application_image_delivery.tags }}", 'loop_control': {'loop_var': 'job'}}]))
+            docker = root / 'docker'
+            docker.write_text('#!/bin/sh\nprintf "%s\\n" "[]"\nexit 1\n')
+            docker.chmod(0o700)
             for file in ('ordered-library.yml', 'ordered-instance.yml', 'instance-placement.yml'):
                 source = yaml.safe_load((TASKS / file).read_text())
                 for task in source:
@@ -91,7 +98,12 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                     if role.get('name') == 'platform.core.application_runtime':
                         role['name'] = 'probe_runtime'
                 (root / file).write_text(yaml.safe_dump(source, sort_keys=False))
-            jobs = [dict(libraryId=lib, instanceId=name, startupPriority=priority, scripts=[])
+            jobs = [dict(libraryId=lib, instanceId=name, startupPriority=priority, scripts=[],
+                         settings={'image': f'qa:{name}'}, source={'source': 'OFFLINE_BUNDLE'},
+                         account=pwd.getpwuid(os.getuid()).pw_name,
+                         dockerEnvironment={'PATH': str(root) + ':' + os.environ['PATH']},
+                         authority={'requirement': {'imageId': f'sha256:{name}',
+                                     'platform': {'os': 'linux', 'architecture': 'amd64'}}})
                     for lib, name, priority in [('a', 'second', 20), ('b', 'other', 1), ('a', 'first', 10)]]
             variables = dict(seen=[], platform_application_preflight_jobs=jobs,
                 platform_endpoint_sources={}, platform_application_completed_batches=[],

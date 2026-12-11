@@ -21,68 +21,11 @@
     - name: Загрузка образа из разрешённого реестра с сеансовой аутентификацией
       ansible.builtin.include_tasks: pull_registry.yml
       when: application_runtime_job.source.source == 'REPOSITORY'
-    - name: Защищённое размещение проверенного архива для учётной записи Docker
+      vars:
+        application_registry_pull_jobs: "{{ [application_runtime_job] }}"
+    - name: Загрузка образа из проверенного offline-архива
+      ansible.builtin.include_tasks: load_offline_image.yml
       when: application_runtime_job.source.source == 'OFFLINE_BUNDLE'
-      block:
-        - name: "Создание защищённого временного каталога архива для пользователя Docker"
-          ansible.builtin.tempfile:
-            state: directory
-            prefix: .application-image-
-            path: "{{ application_runtime_job.libraryPath }}"
-          register: application_image_stage
-        - name: "Предоставление выбранной учётной записи доступа к временному каталогу"
-          ansible.builtin.file:
-            path: "{{ application_image_stage.path }}"
-            owner: "{{ application_runtime_job.account }}"
-            mode: '0700'
-        - name: "Копирование архива с зафиксированной контрольной суммой из проверенного пакета узла выполнения"
-          ansible.builtin.copy:
-            src: "{{ application_runtime_job.archivePath }}"
-            dest: "{{ application_image_stage.path }}/image.tar"
-            owner: "{{ application_runtime_job.account }}"
-            mode: '0600'
-        - name: Проверка содержимого и размера целевого архива
-          ansible.builtin.stat:
-            path: "{{ application_image_stage.path }}/image.tar"
-            checksum_algorithm: sha256
-            get_mime: false
-            get_attributes: false
-          register: application_target_archive
-        - name: "Проверка контрольной суммы и размера доставленного архива"
-          ansible.builtin.assert:
-            that:
-              - "'sha256:' ~ application_target_archive.stat.checksum == application_runtime_job.authority.offlineBundle.sha256"
-              - application_target_archive.stat.size == application_runtime_job.authority.offlineBundle.size
-            fail_msg: APPLICATION_IMAGE_ARCHIVE_INVALID
-        - name: Загрузка образа в выбранный Docker без прав root
-          ansible.builtin.command:
-            argv: [docker, load, --input, "{{ application_image_stage.path }}/image.tar"]
-          become_user: "{{ application_runtime_job.account }}"
-          environment: "{{ application_runtime_job.dockerEnvironment }}"
-          no_log: true
-      always:
-        - name: Удаление выделенного временного каталога доставки образа приложения
-          ansible.builtin.file:
-            path: "{{ application_image_stage.path }}"
-            state: absent
-          when: application_image_stage.path is defined
-- name: Проверка подлинности локального образа и платформы перед запуском
-  ansible.builtin.command:
-    argv: [docker, image, inspect, "{{ application_runtime_job.authority.requirement.imageId }}"]
-  become_user: "{{ application_runtime_job.account }}"
-  environment: "{{ application_runtime_job.dockerEnvironment }}"
-  register: application_delivered_image
-  changed_when: false
-  no_log: true
-
-- name: Проверка соответствия образа и целевой платформы
-  ansible.builtin.assert:
-    that:
-      - (application_delivered_image.stdout | from_json)[0].Id == application_runtime_job.authority.requirement.imageId
-      - (application_delivered_image.stdout | from_json)[0].Os == application_runtime_job.authority.requirement.platform.os
-      - (application_delivered_image.stdout | from_json)[0].Architecture == application_runtime_job.authority.requirement.platform.architecture
-    fail_msg: APPLICATION_IMAGE_IDENTITY_INVALID
-  no_log: true
 
 - name: Сохранение ссылки на исходный образ приложения
   ansible.builtin.command:
@@ -90,19 +33,4 @@
   become_user: "{{ application_runtime_job.account }}"
   environment: "{{ application_runtime_job.dockerEnvironment }}"
   changed_when: false
-  no_log: true
-
-- name: Проверка исходной ссылки перед запуском Compose
-  ansible.builtin.command:
-    argv: [docker, image, inspect, "{{ application_runtime_job.settings.image }}"]
-  become_user: "{{ application_runtime_job.account }}"
-  environment: "{{ application_runtime_job.dockerEnvironment }}"
-  register: application_original_image
-  changed_when: false
-  no_log: true
-
-- name: Проверка соответствия исходной ссылки образу с зафиксированным digest
-  ansible.builtin.assert:
-    that: (application_original_image.stdout | from_json)[0].Id == application_runtime_job.authority.requirement.imageId
-    fail_msg: APPLICATION_IMAGE_IDENTITY_INVALID
   no_log: true

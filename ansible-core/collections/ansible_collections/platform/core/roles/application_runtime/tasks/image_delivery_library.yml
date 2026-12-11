@@ -1,0 +1,32 @@
+---
+- name: Загрузка образов библиотеки по группам аутентификации registry
+  ansible.builtin.include_tasks: pull_registry.yml
+  vars:
+    application_runtime_job: "{{ application_registry_pull_group.job }}"
+    application_registry_pull_jobs: "{{ application_registry_pull_group.pulls }}"
+  loop: "{{ application_image_delivery.registry }}"
+  loop_control:
+    loop_var: application_registry_pull_group
+    label: "{{ application_registry_pull_group.job.authority.repository.reference }}"
+  no_log: true
+
+- name: Загрузка образов библиотеки из проверенных offline-архивов
+  ansible.builtin.include_tasks: load_offline_image.yml
+  loop: "{{ application_image_delivery.offline }}"
+  loop_control:
+    loop_var: application_runtime_job
+    label: "{{ application_runtime_job.settings.image }}"
+  no_log: true
+
+- name: Сохранение ссылок на исходные образы приложений библиотеки
+  ansible.builtin.command:
+    argv: [docker, tag, "{{ application_runtime_job.authority.requirement.imageId }}", "{{ application_runtime_job.settings.image }}"]
+  become_user: "{{ application_runtime_job.account }}"
+  environment: "{{ application_runtime_job.dockerEnvironment }}"
+  loop: "{{ application_image_delivery.tags }}"
+  loop_control:
+    loop_var: application_runtime_job
+    break_when: application_image_tag_result is failed
+  register: application_image_tag_result
+  changed_when: false
+  no_log: true

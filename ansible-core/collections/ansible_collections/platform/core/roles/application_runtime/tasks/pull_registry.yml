@@ -5,9 +5,14 @@
       ansible.builtin.include_tasks: registry_auth.yml
     - name: Получение точного манифеста авторизованной платформы
       ansible.builtin.command:
-        argv: [docker, pull, "{{ application_runtime_job.authority.repository.reference | platform.core.application_pinned_registry_reference(application_runtime_job.authority.repository.manifestDigest) }}"]
+        argv: [docker, pull, "{{ application_registry_pull.authority.repository.reference | platform.core.application_pinned_registry_reference(application_registry_pull.authority.repository.manifestDigest) }}"]
       become_user: "{{ application_runtime_job.account }}"
       environment: "{{ application_registry_environment }}"
+      loop: "{{ application_registry_pull_jobs }}"
+      loop_control:
+        loop_var: application_registry_pull
+        break_when: application_registry_pull_result is failed
+      register: application_registry_pull_result
       no_log: true
   always:
     - name: Удаление временной аутентификации реестра запроса загрузки образа

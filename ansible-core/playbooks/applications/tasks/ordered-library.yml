@@ -41,10 +41,13 @@
 - name: Доставка выбранных образов библиотеки перед выполнением сценариев pre_start
   ansible.builtin.include_role:
     name: platform.core.application_runtime
-    tasks_from: image_delivery
-  loop: "{{ application_library_runtime_jobs | platform.core.application_image_delivery_jobs(application_library_image_inventory.results | default([])) }}"
+    tasks_from: image_delivery_library
+  loop: "{{ [application_library_runtime_jobs | platform.core.application_image_delivery_batch(application_library_image_inventory.results | default([]))] }}"
   loop_control:
-    loop_var: application_runtime_job
+    loop_var: application_image_delivery
+    label: "{{ application_library_id | default('library') }}"
+  when: application_image_delivery.tags | length > 0
+  no_log: true
 
 - name: "Выполнение сценариев pre_start после подготовки файлов библиотеки"
   ansible.builtin.include_role:
