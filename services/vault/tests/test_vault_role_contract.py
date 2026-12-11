@@ -138,7 +138,14 @@ class VaultRoleContractTests(unittest.TestCase):
         from ansible.template import Templar
 
         tasks = yaml.safe_load((ROLE / "tasks/verify.yml").read_text(encoding="utf-8"))
-        membership = next(task for task in tasks if task["name"] == "Чтение текущей конфигурации участников Raft")
+        wait = next(task for task in tasks if task["name"] == "Ожидание готовности голосующих участников Raft")
+        membership, = wait["block"]
+        self.assertEqual(wait["when"], "platform_vault_mode == 'raft-ha'")
+        self.assertEqual(membership["retries"], 30)
+        self.assertEqual(membership["delay"], 2)
+        self.assertEqual(membership["ansible.builtin.uri"]["timeout"], 5)
+        self.assertTrue(membership["no_log"])
+        self.assertEqual(wait["rescue"][0]["ansible.builtin.fail"]["msg"], "VAULT_RAFT_MEMBERSHIP_VERIFY_FAILED")
         self.assertTrue(membership["run_once"])
         self.assertEqual(membership["delegate_to"], "{{ (_platform_vault_instances | first).host }}")
         hostvars = {
