@@ -1,0 +1,3 @@
+{% set settings = application_runtime_job.settings -%}
+{% set binding = settings.provisioner.secret_bindings.KC_DB_USERNAME.source -%}
+{{ settings.accounts[binding.account].credentials[binding.field].source.value }}

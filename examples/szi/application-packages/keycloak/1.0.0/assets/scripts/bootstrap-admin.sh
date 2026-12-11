@@ -17,16 +17,13 @@ owned() {
   [ "$(label platform.installer.host "$1")" = "$host_id" ]
 }
 
-[ "$#" -eq 12 ] && [ "$1" = '--realm' ] && [ "$2" = 'master' ] &&
-  [ "$3" = '--db-user' ] && [ "$5" = '--project' ] &&
-  [ "$7" = '--library' ] && [ "$9" = '--instance' ] &&
-  [ "${11}" = '--host' ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID
-db_user=$4
-project_id=$6
-library_id=$8
-instance_id=${10}
-host_id=${12}
-case "$db_user" in *[!a-zA-Z0-9_]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID;; esac
+[ "$#" -eq 10 ] && [ "$1" = '--realm' ] && [ "$2" = 'master' ] &&
+  [ "$3" = '--project' ] && [ "$5" = '--library' ] && [ "$7" = '--instance' ] &&
+  [ "$9" = '--host' ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID
+project_id=$4
+library_id=$6
+instance_id=$8
+host_id=${10}
 for value in "$project_id" "$library_id" "$instance_id" "$host_id"; do
   case "$value" in *[!a-zA-Z0-9_-]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID;; esac
 done
@@ -44,6 +41,9 @@ if docker container inspect "$container_name" >/dev/null 2>&1; then
   printf '{"status":"ok","changed":false}\n'
   exit 0
 fi
+
+db_user=$(cat "$instance_path/config/bootstrap-db-username") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID
+case "$db_user" in *[!a-zA-Z0-9_]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID;; esac
 
 temporary_name="${instance_id}-platform-bootstrap"
 if docker container inspect "$temporary_name" >/dev/null 2>&1; then
