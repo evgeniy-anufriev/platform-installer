@@ -399,6 +399,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   const runProgressRef = useRef<RunProgress | undefined>(undefined);
   const [runPlan, setRunPlan] = useState<InstallationPlanOperation["plan"]>();
   const activeRunIdRef = useRef("");
+  const lastAutoDeliveryRunId = useRef("");
   const [installationSubscription, setInstallationSubscription] = useState("");
   const installationSubscriptionRef = useRef("");
   const resyncingRunIdRef = useRef("");
@@ -1384,14 +1385,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         return;
       }
       setSecretOutputPackages(pending);
-      const plan = installationPlan?.plan;
-      if (
-        pending.status !== "READY" ||
-        (!manual &&
-          (!plan?.secretOutputEncryptionRequired ||
-            !plan.secretOutputEncryptionPasswordPresent))
-      )
-        return;
+      if (pending.status !== "READY") return;
       const candidates = [...(pending.packages || [])];
       let cursor = pending.nextCursor;
       const seen = new Set<string>();
@@ -1411,7 +1405,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
       }
       for (const item of candidates) {
         if (
-          (!manual && runId && item.sourceRunId !== runId) ||
+          (!manual && item.sourceRunId !== runId) ||
           item.state === "LOCAL_DELIVERED"
         )
           continue;
@@ -1431,8 +1425,30 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         setSecretOutputPackages(secretOutputListingUnavailable());
       }
     },
-    [api, installationPlan?.plan],
+    [api],
   );
+  const outputRun = installationRun?.run;
+  useEffect(() => {
+    if (
+      !outputRun?.runId ||
+      installationRun?.reconnected ||
+      installationRun?.cancelUnconfirmed ||
+      !["SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(
+        outputRun.state,
+      ) ||
+      lastAutoDeliveryRunId.current === outputRun.runId
+    )
+      return;
+    lastAutoDeliveryRunId.current = outputRun.runId;
+    void collectAndDeliverSecretOutputs(outputRun.runId).catch(() =>
+      setOutputDelivery(secretOutputDeliveryUnavailable()),
+    );
+  }, [
+    outputRun,
+    installationRun?.reconnected,
+    installationRun?.cancelUnconfirmed,
+    collectAndDeliverSecretOutputs,
+  ]);
   const recoverInstallationRunEvents = useCallback(
     async (runId: string, afterSequence: number) => {
       if (
@@ -1543,13 +1559,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             .getInstallationRun(value.event.runId)
             .then((next) => {
               setInstallationRun(next);
-              if (next.reconnected) {
-                if (next.result) setInstallationTab("result");
-              } else {
-                void collectAndDeliverSecretOutputs(value.event!.runId).catch(
-                  () => setOutputDelivery(secretOutputDeliveryUnavailable()),
-                );
-              }
+              if (next.reconnected && next.result) setInstallationTab("result");
             })
             .catch(() => {});
         }
@@ -1558,7 +1568,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   }, [
     api,
     installationSubscription,
-    collectAndDeliverSecretOutputs,
     recoverInstallationRunEvents,
   ]);
   useEffect(
@@ -1644,11 +1653,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             )
           ) {
             if (next.reconnected) setInstallationTab("result");
-            if (!next.reconnected) {
-              void collectAndDeliverSecretOutputs(runId).catch(() =>
-                setOutputDelivery(secretOutputDeliveryUnavailable()),
-              );
-            }
             return;
           }
         }
@@ -1667,7 +1671,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     installationRun?.run?.runId,
     installationRun?.run?.state,
     installationRun?.cancelUnconfirmed,
-    collectAndDeliverSecretOutputs,
   ]);
   const chooseExportParent = async () => {
     if (!api.chooseProjectExportParent) return;

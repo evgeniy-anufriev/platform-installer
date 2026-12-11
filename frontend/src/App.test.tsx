@@ -1238,6 +1238,70 @@ it("shows a safe listing error when automatic output collection rejects", async 
   expect(screen.queryByText("raw transport detail with secret")).toBeNull();
 });
 
+it("automatically delivers only pending packages of the failed run without a UI plan", async () => {
+  let onEvent:
+    | Parameters<
+        NonNullable<ProjectBackend["subscribeInstallationRunEvents"]>
+      >[0]
+    | undefined;
+  const deliver = vi.fn().mockResolvedValue({ status: "DELIVERED" });
+  const current = {
+    packageId: "current",
+    sourceRunId: "run-failed",
+    state: "READY",
+  };
+  const list = vi.fn().mockImplementation(async (cursor?: string) =>
+    cursor
+      ? { status: "READY", packages: [current] }
+      : {
+          status: "READY",
+          nextCursor: "more",
+          packages: [
+            { ...current, packageId: "older", sourceRunId: "previous" },
+            { ...current, packageId: "saved", state: "LOCAL_DELIVERED" },
+          ],
+        },
+  );
+  const getRun = vi.fn().mockResolvedValue({
+    status: "READY",
+    run: { runId: current.sourceRunId, state: "FAILED", sequence: 4 },
+  });
+  const value = api({
+    subscribeInstallationRunEvents: vi.fn((handler) => {
+      onEvent = handler;
+      return vi.fn();
+    }),
+    listPendingSecretOutputs: list,
+    deliverPendingSecretOutput: deliver,
+    getInstallationRun: getRun,
+  });
+  value.chooseProject.mockResolvedValue(project);
+  render(<App api={value} />);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Открыть папку проекта" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Установка" }),
+  );
+  const event = {
+    subscriptionId: "",
+    event: {
+      runId: current.sourceRunId,
+      sequence: 4,
+      eventType: "RUN_COMPLETED",
+      status: "FAILED",
+    } as InstallationEventView,
+  };
+  onEvent?.(event);
+  await waitFor(() => expect(deliver).toHaveBeenCalledWith("current"));
+  const observations = getRun.mock.calls.length;
+  onEvent?.(event);
+  await waitFor(() =>
+    expect(getRun.mock.calls.length).toBeGreaterThan(observations),
+  );
+  expect(deliver.mock.calls).toEqual([["current"]]);
+});
+
 it("adds a certificate authority through the shared structural draft", async () => {
   const value = api();
   await openCertificates(value);
