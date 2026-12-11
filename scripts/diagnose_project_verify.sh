@@ -8,9 +8,10 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then
 fi
 
 python3 -B - "$1" "${2:-sdku@1.0.0}" "${3:-data-manager@1.0.0}" <<'PY'
+import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
@@ -37,6 +38,7 @@ from project_snapshot import project_documents
 from schema_validation import SchemaValidator
 
 SAFE_PACKAGE_ERRORS = {
+    "APPLICATION_SCENARIO_RESTORE_ASSET_INVALID",
     "APPLICATION_PACKAGE_VERSION_UNSUPPORTED",
     "Defaults absent from allowlist",
     "Defaults identity mismatch",
@@ -75,7 +77,61 @@ def read_yaml(path, project):
         raise PackageYamlError(f"{Path(path).relative_to(project)}{location}") from None
 
 
+def diagnose_scenario_dumps(project):
+    checksums = {}
+    for manifest in sorted(project.glob("library-packages/*/*/library.yml")):
+        try:
+            data = read_yaml(manifest, project)
+        except (PackageYamlError, OSError, UnicodeError) as error:
+            print(f"{manifest.relative_to(project)}: {type(error).__name__}")
+            continue
+        scenarios = data.get("user_scenarios") if isinstance(data, dict) else None
+        if not isinstance(scenarios, dict):
+            continue
+        for scenario, spec in scenarios.items():
+            if not isinstance(spec, dict):
+                continue
+            actions = spec.get("actions", [spec.get("action")])
+            if not isinstance(actions, list):
+                continue
+            for action in actions:
+                if not isinstance(action, dict):
+                    continue
+                for key in ("restore_on_create", "restore_when_disabled"):
+                    restore = action.get(key)
+                    if not isinstance(restore, dict):
+                        continue
+                    source, expected_sha = restore.get("source"), restore.get("sha256")
+                    if (not isinstance(source, str) or not isinstance(expected_sha, str)
+                            or not re.fullmatch(r"[0-9a-f]{64}", expected_sha)):
+                        continue
+                    relative = PurePosixPath(source)
+                    if relative.is_absolute() or ".." in relative.parts or relative.as_posix() != source:
+                        continue
+                    dump = manifest.parent / source
+                    if dump not in checksums:
+                        try:
+                            digest = hashlib.sha256()
+                            with dump.open("rb") as stream:
+                                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                    digest.update(chunk)
+                            checksums[dump] = ("SHA256_MISMATCH", digest.hexdigest())
+                        except (FileNotFoundError, NotADirectoryError):
+                            checksums[dump] = ("DUMP_MISSING", None)
+                        except (OSError, ValueError):
+                            checksums[dump] = ("DUMP_UNREADABLE", None)
+                    code, actual = checksums[dump]
+                    if actual != expected_sha:
+                        resource = action.get("resource_ref")
+                        details = dict(code=code, library=f"{manifest.parent.parent.name}@{manifest.parent.name}",
+                                       manifest=str(manifest.relative_to(project)), scenario=scenario,
+                                       resourceRef=resource if isinstance(resource, str) else None,
+                                       restore=key, source=source, expectedSha256=expected_sha, actualSha256=actual)
+                        print(json.dumps(details, ensure_ascii=False))
+
+
 def verify(project):
+    diagnose_scenario_dumps(project)
     validator = SchemaValidator(str(runtime / "contracts"))
     packages_ok = True
     for kind, ref in (("library", library_ref), ("application", app_ref)):
