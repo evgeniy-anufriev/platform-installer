@@ -60,9 +60,8 @@ class ServiceConfigurationPreviewTests(unittest.TestCase):
                 'node1': {'ansible_host': '192.0.2.11', 'platform_deployments': {'docker-main': {'priority': 100}}}},
                 'children': {'platform_targets': {'hosts': {'node1': {}}}}}}))
             variables = project / 'inventory/group_vars/all/platform.yml'
-            variables.write_text(yaml.safe_dump({'platform_name_prefix': 'qa', 'platform_desired_state': {
-                'serviceDeployments': {'docker-main': {'serviceType': 'docker', 'mode': 'auto',
-                    'configuration': {'accountName': 'operator'}}}}}))
+            variables.write_text(yaml.safe_dump({'platform_desired_state': {
+                'serviceDeployments': {'docker-main': {'serviceType': 'docker', 'mode': 'auto'}}}}))
             output = directory / 'preview.json'
             extra = dict(platform_project_root=str(project),
                 platform_service_catalog_path=str(ROOT / 'examples/catalog/service-catalog.yml'),
@@ -81,22 +80,31 @@ class ServiceConfigurationPreviewTests(unittest.TestCase):
                 self.assertEqual(0, result.returncode, result.stdout[-4000:] + result.stderr[-2000:])
                 return json.loads(output.read_text())
             cold = call('service-configuration-preview.yml')
-            call('project-snapshot.yml')
+            snapshot = call('project-snapshot.yml')
+            account = snapshot['effectiveConfiguration']['services']['docker-main']['configuration']['accountName']
+            self.assertEqual(('RESOLVED', 'ROLE_DEFAULT', 'docker'),
+                             (account['state'], account['source'], account['value']))
             self.assertTrue(list((directory / 'cache').glob('*.json')))
             cached = call('service-configuration-preview.yml')
             self.assertEqual(cold, cached)
             values = cached['services']['docker-main']['configuration']
-            self.assertEqual('operator', values['accountName']['value'])
-            self.assertEqual('/home/operator/.local/share/docker', values['dataRoot']['value'])
+            self.assertEqual('docker', values['accountName']['value'])
+            self.assertEqual('/home/docker/.local/share/docker', values['dataRoot']['value'])
+
+            authored = yaml.safe_load(variables.read_text())
+            deployments = authored['platform_desired_state']['serviceDeployments']
+            authored['platform_name_prefix'] = 'qa'
+            deployments['docker-main']['configuration'] = {'accountName': 'operator'}
+            variables.write_text(yaml.safe_dump(authored))
+            snapshot = call('project-snapshot.yml')
+            account = snapshot['effectiveConfiguration']['services']['docker-main']['configuration']['accountName']
+            self.assertEqual('operator', account['value'])
 
             # First acquisition for this revision must work even when another
             # service makes the authoritative project validation BLOCKED.
-            variables.write_text(yaml.safe_dump({'platform_name_prefix': 'qa', 'platform_desired_state': {
-                'serviceDeployments': {
-                    'docker-main': {'serviceType': 'docker', 'mode': 'auto',
-                                    'configuration': {'accountName': 'operator'}},
-                    'dns-broken': {'serviceType': 'bind', 'mode': 'authoritative-primary-secondary',
-                                   'configuration': {'zone': 'INVALID'}}}}}))
+            deployments['dns-broken'] = {'serviceType': 'bind', 'mode': 'authoritative-primary-secondary',
+                                         'configuration': {'zone': 'INVALID'}}
+            variables.write_text(yaml.safe_dump(authored))
             blocked_preview = call('service-configuration-preview.yml')
             blocked_values = blocked_preview['services']['docker-main']['configuration']
             self.assertEqual('operator', blocked_values['accountName']['value'])
