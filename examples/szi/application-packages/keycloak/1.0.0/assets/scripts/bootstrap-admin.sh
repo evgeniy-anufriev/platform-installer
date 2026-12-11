@@ -2,7 +2,31 @@
 set -eu
 umask 077
 
-fail() { printf '%s\n' "$1" >&2; exit 1; }
+fail() {
+  failure_code=$1
+  printf '%s\n' "$failure_code" >&2
+  exit 1
+}
+step=10
+failure_code=APPLICATION_KEYCLOAK_BOOTSTRAP_UNEXPECTED_FAILURE
+cleanup_armed=false
+finish() {
+  result=$1
+  trap - 0
+  if [ "$result" -ne 0 ]; then
+    printf '{"status":"error","step":%s,"error":"%s"}\n' "$step" "$failure_code"
+  fi
+  if [ "$cleanup_armed" = true ]; then
+    rm -f "$wrapper" "$trace_wrapper" || :
+    rm -rf "$work" || :
+  fi
+  exit "$result"
+}
+trap 'finish "$?"' 0
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 compose() {
   docker compose --project-name "$compose_project" \
     --project-directory "$instance_path" \
@@ -27,21 +51,27 @@ host_id=${10}
 for value in "$project_id" "$library_id" "$instance_id" "$host_id"; do
   case "$value" in *[!a-zA-Z0-9_-]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_ARGUMENT_INVALID;; esac
 done
-instance_path=$(pwd -P)
-library_path=$(dirname "$instance_path")
+step=20
+instance_path=$(pwd -P) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIRECTORY_INVALID
+library_path=$(dirname "$instance_path") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIRECTORY_INVALID
 compose_project="$project_id-$library_id-$instance_id-$host_id"
 container_name="$instance_id-$host_id"
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+runtime_uid=$(id -u) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_RUNTIME_USER_INVALID
+export XDG_RUNTIME_DIR="/run/user/$runtime_uid"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
-: "${PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE:?}"
-: "${PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE:?}"
+step=30
+[ -n "${PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE-}" ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CLIENT_SECRET_FILE_MISSING
+step=31
+[ -n "${PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE-}" ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_PASSWORD_FILE_MISSING
 
+step=40
 if docker container inspect "$container_name" >/dev/null 2>&1; then
   owned "$container_name" || fail APPLICATION_KEYCLOAK_CONTAINER_OWNERSHIP_INVALID
   printf '{"status":"ok","changed":false}\n'
   exit 0
 fi
 
+step=50
 temporary_name="${instance_id}-platform-bootstrap"
 if docker container inspect "$temporary_name" >/dev/null 2>&1; then
   owned "$temporary_name" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CONTAINER_CONFLICT
@@ -50,15 +80,17 @@ if docker container inspect "$temporary_name" >/dev/null 2>&1; then
   docker container rm "$temporary_name" >/dev/null || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CLEANUP_FAILED
 fi
 
+step=60
 wrapper="$instance_path/.scripts/keycloak-bootstrap-wrapper.sh"
 trace_wrapper="$instance_path/.scripts/keycloak-bootstrap-trace.sh"
 work="$instance_path/.scripts/.bootstrap-work"
 diagnostic_directory="$instance_path/.scripts/diagnostics"
-mkdir -p "$diagnostic_directory"
-diagnostic_log="$diagnostic_directory/bootstrap-admin-$(date -u +%Y%m%dT%H%M%SZ)-$.log"
-mkdir -p "$work"
-trap 'rm -f "$wrapper" "$trace_wrapper"; rm -rf "$work"' EXIT HUP INT TERM
-cat > "$trace_wrapper" <<'TRACE'
+mkdir -p "$diagnostic_directory" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIAGNOSTIC_DIRECTORY_FAILED
+diagnostic_log="$diagnostic_directory/bootstrap-admin-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
+mkdir -p "$work" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WORK_DIRECTORY_FAILED
+cleanup_armed=true
+step=70
+cat > "$trace_wrapper" <<'TRACE' || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WRAPPER_WRITE_FAILED
 #!/bin/sh
 set -eu
 umask 077
@@ -84,7 +116,7 @@ rm -f "$fifo"
 [ "$redaction_result" -eq 0 ] || exit 1
 exit "$result"
 TRACE
-cat > "$wrapper" <<'WRAPPER'
+cat > "$wrapper" <<'WRAPPER' || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WRAPPER_WRITE_FAILED
 #!/bin/sh
 set -eu
 case "${PLATFORM_BOOTSTRAP_DB_USER-}" in
@@ -105,9 +137,11 @@ export KC_HTTP_MANAGEMENT_SCHEME=http
 exec /usr/lib/keycloak/bin/kc.sh bootstrap-admin service --client-id temp-admin \
   --client-secret:env=PLATFORM_BOOTSTRAP_SECRET --no-prompt
 WRAPPER
-chmod 0600 "$wrapper"
+chmod 0600 "$wrapper" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WRAPPER_MODE_FAILED
 
-printf 'bootstrap-admin start=%s host=%s\n' "$(date -u +%FT%TZ)" "$host_id" > "$diagnostic_log"
+step=80
+printf 'bootstrap-admin start=%s host=%s\n' "$(date -u +%FT%TZ)" "$host_id" > "$diagnostic_log" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIAGNOSTIC_WRITE_FAILED
+step=90
 compose_result=0
 compose run --rm --no-deps --pull never -T --name "$temporary_name" \
   --user 0:0 --entrypoint /bin/sh \
