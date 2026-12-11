@@ -3458,7 +3458,7 @@ class FilterModule:
                 'application_ready_shared_jobs': shared_vault_jobs}
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":21878,"sha256":"41f51aa95cfb33b52d672af07e06360d938ddef38245e0a0002ea3f8a3ea77ff","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21878}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_runtime.py","mode":420,"size":23198,"sha256":"18899643faee78d02b83ade996468a75d5e19324cc57c0a3fa94e1639ad0bc38","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":23198}
 """Validate Core-owned values from the native Compose JSON projection."""
 import json
 from posixpath import commonpath, dirname, isabs
@@ -3470,6 +3470,7 @@ from ansible.parsing.dataloader import DataLoader
 from ansible.plugins.loader import filter_loader, test_loader
 from jinja2 import Environment, TemplateError, nodes
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import account_policies
+from ansible_collections.platform.core.plugins.module_utils.application_images import registry_request
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import ComposeEnvironmentError
 from ansible_collections.platform.core.plugins.module_utils.application_runtime import validate_compose, validate_config_contents, selected_archive, pinned_registry_reference, agent_config, validate_agent
 
@@ -3511,6 +3512,26 @@ def image_delivery_jobs(jobs, observations):
         scheduled[key[:2]] = dict(Id=requirement['imageId'], Os=requirement['platform']['os'],
                                   Architecture=requirement['platform']['architecture'])
     return pending
+
+
+def image_delivery_batch(jobs, observations):
+    pending = image_delivery_jobs(jobs, observations)
+    registry_groups, offline = {}, []
+    for job in pending:
+        if job['observedLocalImage'] is not None:
+            continue
+        if job['source']['source'] == 'OFFLINE_BUNDLE':
+            offline.append(job)
+            continue
+        if job['source']['source'] != 'REPOSITORY':
+            raise AnsibleFilterError('APPLICATION_IMAGE_SOURCE_INVALID')
+        registry = registry_request(job['authority']['repository']['reference'])['registry']
+        scope = {field: job[field] for field in ('projectId', 'libraryId', 'account', 'dockerEnvironment', 'authority')}
+        scope['registryCredentials'] = job.get('registryCredentials', {})
+        key = json.dumps([job['hostId'], scope['projectId'], scope['libraryId'], scope['account'],
+                          scope['dockerEnvironment'], registry, scope['registryCredentials']], sort_keys=True)
+        registry_groups.setdefault(key, dict(job=scope, pulls=[]))['pulls'].append(job)
+    return dict(registry=list(registry_groups.values()), offline=offline, tags=pending)
 
 
 def parent_paths(paths):
@@ -3886,6 +3907,7 @@ class FilterModule(object):
                 "application_validate_configs": validate_config_contents, "application_account_policies": account_policies,
                 "application_selected_archive": selected_archive_path,
                 "application_image_delivery_jobs": image_delivery_jobs,
+                "application_image_delivery_batch": image_delivery_batch,
                 "application_pinned_registry_reference": pinned_registry_reference,
                 "application_owned_container": application_owned_container}
 
@@ -36000,7 +36022,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/image_delivery.yml","mode":420,"size":6373,"sha256":"10909de4b95b58f4f7bf8c54028c3112a9b1d67fc8b1c3bb6b91196799e8fa91","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6373}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/image_delivery.yml","mode":420,"size":2029,"sha256":"e9af0766bb4ea3892ad75e0a1efa5f4653d14480e89f7fb5b5d761d1fda779e4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2029}
 ---
 - name: Проверка локального образа с зафиксированным digest перед доставкой
   ansible.builtin.command:
@@ -36024,68 +36046,11 @@ application_runtime_verify_vault: true
     - name: Загрузка образа из разрешённого реестра с сеансовой аутентификацией
       ansible.builtin.include_tasks: pull_registry.yml
       when: application_runtime_job.source.source == 'REPOSITORY'
-    - name: Защищённое размещение проверенного архива для учётной записи Docker
+      vars:
+        application_registry_pull_jobs: "{{ [application_runtime_job] }}"
+    - name: Загрузка образа из проверенного offline-архива
+      ansible.builtin.include_tasks: load_offline_image.yml
       when: application_runtime_job.source.source == 'OFFLINE_BUNDLE'
-      block:
-        - name: "Создание защищённого временного каталога архива для пользователя Docker"
-          ansible.builtin.tempfile:
-            state: directory
-            prefix: .application-image-
-            path: "{{ application_runtime_job.libraryPath }}"
-          register: application_image_stage
-        - name: "Предоставление выбранной учётной записи доступа к временному каталогу"
-          ansible.builtin.file:
-            path: "{{ application_image_stage.path }}"
-            owner: "{{ application_runtime_job.account }}"
-            mode: '0700'
-        - name: "Копирование архива с зафиксированной контрольной суммой из проверенного пакета узла выполнения"
-          ansible.builtin.copy:
-            src: "{{ application_runtime_job.archivePath }}"
-            dest: "{{ application_image_stage.path }}/image.tar"
-            owner: "{{ application_runtime_job.account }}"
-            mode: '0600'
-        - name: Проверка содержимого и размера целевого архива
-          ansible.builtin.stat:
-            path: "{{ application_image_stage.path }}/image.tar"
-            checksum_algorithm: sha256
-            get_mime: false
-            get_attributes: false
-          register: application_target_archive
-        - name: "Проверка контрольной суммы и размера доставленного архива"
-          ansible.builtin.assert:
-            that:
-              - "'sha256:' ~ application_target_archive.stat.checksum == application_runtime_job.authority.offlineBundle.sha256"
-              - application_target_archive.stat.size == application_runtime_job.authority.offlineBundle.size
-            fail_msg: APPLICATION_IMAGE_ARCHIVE_INVALID
-        - name: Загрузка образа в выбранный Docker без прав root
-          ansible.builtin.command:
-            argv: [docker, load, --input, "{{ application_image_stage.path }}/image.tar"]
-          become_user: "{{ application_runtime_job.account }}"
-          environment: "{{ application_runtime_job.dockerEnvironment }}"
-          no_log: true
-      always:
-        - name: Удаление выделенного временного каталога доставки образа приложения
-          ansible.builtin.file:
-            path: "{{ application_image_stage.path }}"
-            state: absent
-          when: application_image_stage.path is defined
-- name: Проверка подлинности локального образа и платформы перед запуском
-  ansible.builtin.command:
-    argv: [docker, image, inspect, "{{ application_runtime_job.authority.requirement.imageId }}"]
-  become_user: "{{ application_runtime_job.account }}"
-  environment: "{{ application_runtime_job.dockerEnvironment }}"
-  register: application_delivered_image
-  changed_when: false
-  no_log: true
-
-- name: Проверка соответствия образа и целевой платформы
-  ansible.builtin.assert:
-    that:
-      - (application_delivered_image.stdout | from_json)[0].Id == application_runtime_job.authority.requirement.imageId
-      - (application_delivered_image.stdout | from_json)[0].Os == application_runtime_job.authority.requirement.platform.os
-      - (application_delivered_image.stdout | from_json)[0].Architecture == application_runtime_job.authority.requirement.platform.architecture
-    fail_msg: APPLICATION_IMAGE_IDENTITY_INVALID
-  no_log: true
 
 - name: Сохранение ссылки на исходный образ приложения
   ansible.builtin.command:
@@ -36095,20 +36060,88 @@ application_runtime_verify_vault: true
   changed_when: false
   no_log: true
 
-- name: Проверка исходной ссылки перед запуском Compose
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/image_delivery_library.yml","mode":420,"size":1536,"sha256":"fe2e140ad77bb310480bf98d2ca923bcf9f926b1fcdc7202ea7ddaf183c3c14f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1536}
+---
+- name: Загрузка образов библиотеки по группам аутентификации registry
+  ansible.builtin.include_tasks: pull_registry.yml
+  vars:
+    application_runtime_job: "{{ application_registry_pull_group.job }}"
+    application_registry_pull_jobs: "{{ application_registry_pull_group.pulls }}"
+  loop: "{{ application_image_delivery.registry }}"
+  loop_control:
+    loop_var: application_registry_pull_group
+    label: "{{ application_registry_pull_group.job.authority.repository.reference }}"
+  no_log: true
+
+- name: Загрузка образов библиотеки из проверенных offline-архивов
+  ansible.builtin.include_tasks: load_offline_image.yml
+  loop: "{{ application_image_delivery.offline }}"
+  loop_control:
+    loop_var: application_runtime_job
+    label: "{{ application_runtime_job.settings.image }}"
+  no_log: true
+
+- name: Сохранение ссылок на исходные образы приложений библиотеки
   ansible.builtin.command:
-    argv: [docker, image, inspect, "{{ application_runtime_job.settings.image }}"]
+    argv: [docker, tag, "{{ application_runtime_job.authority.requirement.imageId }}", "{{ application_runtime_job.settings.image }}"]
   become_user: "{{ application_runtime_job.account }}"
   environment: "{{ application_runtime_job.dockerEnvironment }}"
-  register: application_original_image
+  loop: "{{ application_image_delivery.tags }}"
+  loop_control:
+    loop_var: application_runtime_job
+    break_when: application_image_tag_result is failed
+  register: application_image_tag_result
   changed_when: false
   no_log: true
 
-- name: Проверка соответствия исходной ссылки образу с зафиксированным digest
-  ansible.builtin.assert:
-    that: (application_original_image.stdout | from_json)[0].Id == application_runtime_job.authority.requirement.imageId
-    fail_msg: APPLICATION_IMAGE_IDENTITY_INVALID
-  no_log: true
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/load_offline_image.yml","mode":420,"size":2624,"sha256":"93bd2d68abc0c35fff13b536df5a207b7657fa7577beec61c2a7412395c10ae7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2624}
+---
+- name: Защищённое размещение проверенного архива для учётной записи Docker
+  block:
+    - name: "Создание защищённого временного каталога архива для пользователя Docker"
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: .application-image-
+        path: "{{ application_runtime_job.libraryPath }}"
+      register: application_image_stage
+    - name: "Предоставление выбранной учётной записи доступа к временному каталогу"
+      ansible.builtin.file:
+        path: "{{ application_image_stage.path }}"
+        owner: "{{ application_runtime_job.account }}"
+        mode: '0700'
+    - name: "Копирование архива с зафиксированной контрольной суммой из проверенного пакета узла выполнения"
+      ansible.builtin.copy:
+        src: "{{ application_runtime_job.archivePath }}"
+        dest: "{{ application_image_stage.path }}/image.tar"
+        owner: "{{ application_runtime_job.account }}"
+        mode: '0600'
+    - name: Проверка содержимого и размера целевого архива
+      ansible.builtin.stat:
+        path: "{{ application_image_stage.path }}/image.tar"
+        checksum_algorithm: sha256
+        get_mime: false
+        get_attributes: false
+      register: application_target_archive
+    - name: "Проверка контрольной суммы и размера доставленного архива"
+      ansible.builtin.assert:
+        that:
+          - "'sha256:' ~ application_target_archive.stat.checksum == application_runtime_job.authority.offlineBundle.sha256"
+          - application_target_archive.stat.size == application_runtime_job.authority.offlineBundle.size
+        fail_msg: APPLICATION_IMAGE_ARCHIVE_INVALID
+    - name: Загрузка образа в выбранный Docker без прав root
+      ansible.builtin.command:
+        argv: [docker, load, --input, "{{ application_image_stage.path }}/image.tar"]
+      become_user: "{{ application_runtime_job.account }}"
+      environment: "{{ application_runtime_job.dockerEnvironment }}"
+      no_log: true
+  always:
+    - name: Удаление выделенного временного каталога доставки образа приложения
+      ansible.builtin.file:
+        path: "{{ application_image_stage.path }}"
+        state: absent
+      when: application_image_stage.path is defined
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/observe_paths.yml","mode":420,"size":2643,"sha256":"3d8a4d182e967874ee854bb33df0ce910736ce04582b85888d61e4eee7921eed","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2643}
@@ -36533,7 +36566,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/pull_registry.yml","mode":420,"size":1133,"sha256":"73f314f108ac31262abd7f35fb78883bdd751ba5dbc335487f8dad39f37d07bf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1133}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/pull_registry.yml","mode":420,"size":1364,"sha256":"0b95e712ddb092c04152daae9f71b70c317f003b357961817cd26f3c3197ccf2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1364}
 ---
 - name: Загрузка образа с зафиксированным digest
   block:
@@ -36541,9 +36574,14 @@ application_runtime_verify_vault: true
       ansible.builtin.include_tasks: registry_auth.yml
     - name: Получение точного манифеста авторизованной платформы
       ansible.builtin.command:
-        argv: [docker, pull, "{{ application_runtime_job.authority.repository.reference | platform.core.application_pinned_registry_reference(application_runtime_job.authority.repository.manifestDigest) }}"]
+        argv: [docker, pull, "{{ application_registry_pull.authority.repository.reference | platform.core.application_pinned_registry_reference(application_registry_pull.authority.repository.manifestDigest) }}"]
       become_user: "{{ application_runtime_job.account }}"
       environment: "{{ application_registry_environment }}"
+      loop: "{{ application_registry_pull_jobs }}"
+      loop_control:
+        loop_var: application_registry_pull
+        break_when: application_registry_pull_result is failed
+      register: application_registry_pull_result
       no_log: true
   always:
     - name: Удаление временной аутентификации реестра запроса загрузки образа
@@ -41494,7 +41532,7 @@ artifactLock:
   run_once: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":7513,"sha256":"6ea455333446d4878f26f07a238285169648378caa7b20cdb6d2fadce461f5cc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7513}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":7658,"sha256":"a59132fe51d9dd9c63d4a7c32d32c6e6b929ff0c9defb61e6141bed13a5adf3e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7658}
 ---
 - name: Фиксация начала установки библиотеки
   ansible.builtin.debug:
@@ -41538,10 +41576,13 @@ artifactLock:
 - name: Доставка выбранных образов библиотеки перед выполнением сценариев pre_start
   ansible.builtin.include_role:
     name: platform.core.application_runtime
-    tasks_from: image_delivery
-  loop: "{{ application_library_runtime_jobs | platform.core.application_image_delivery_jobs(application_library_image_inventory.results | default([])) }}"
+    tasks_from: image_delivery_library
+  loop: "{{ [application_library_runtime_jobs | platform.core.application_image_delivery_batch(application_library_image_inventory.results | default([]))] }}"
   loop_control:
-    loop_var: application_runtime_job
+    loop_var: application_image_delivery
+    label: "{{ application_library_id | default('library') }}"
+  when: application_image_delivery.tags | length > 0
+  no_log: true
 
 - name: "Выполнение сценариев pre_start после подготовки файлов библиотеки"
   ansible.builtin.include_role:
