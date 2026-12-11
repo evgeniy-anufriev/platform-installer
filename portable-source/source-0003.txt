@@ -6624,7 +6624,7 @@ catalogLock:
 </svg>
 
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140299,"sha256":"21b8aeef273d71d7663977f32a524709a02c8ae2cbb2b5d70b80250c431e02d4","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49805}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140448,"sha256":"cf667a4fa3c8a061aa47d08517aec5f895e7731f5d0ecaf65437f04ccae302a3","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49805}
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
@@ -7951,7 +7951,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         installationSubscriptionRef.current = subscription.subscriptionId || "";
         setInstallationSubscription(
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140299,"sha256":"21b8aeef273d71d7663977f32a524709a02c8ae2cbb2b5d70b80250c431e02d4","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140448,"sha256":"cf667a4fa3c8a061aa47d08517aec5f895e7731f5d0ecaf65437f04ccae302a3","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
 installationSubscriptionRef.current);
       }
       await refreshInstallationState();
@@ -7984,6 +7984,11 @@ installationSubscriptionRef.current);
     if (!api.setSecretOutputEncryptionPassword)
       throw new Error("SECRET_OUTPUT_UNAVAILABLE");
     await api.setSecretOutputEncryptionPassword(password, confirm);
+    setOutputDelivery((previous) =>
+      previous?.error?.code === "SECRET_OUTPUT_PASSWORD_REQUIRED"
+        ? undefined
+        : previous,
+    );
     if (installationPlan?.plan?.id && api.getInstallationPlan) {
       setInstallationPlan(
         await api.getInstallationPlan(installationPlan.plan.id),
@@ -9317,13 +9322,13 @@ installationSubscriptionRef.current);
               nodeDisplayStatus={nodeDisplayStatus}
               coreProjectionNotice={
                 !coreProjectionReady
-                  ? serviceConfigurationPreviewNotice
+  
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140448,"sha256":"cf667a4fa3c8a061aa47d08517aec5f895e7731f5d0ecaf65437f04ccae302a3","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":41008}
+                ? serviceConfigurationPreviewNotice
                   : undefined
               }
-              onSelectExecutionNode={selectExecutio
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":140299,"sha256":"21b8aeef273d71d7663977f32a524709a02c8ae2cbb2b5d70b80250c431e02d4","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":40859}
-nNode}
+              onSelectExecutionNode={selectExecutionNode}
               onCheckExecutionNode={checkExecutionNode}
               onProbeExecutionNodeHostKey={probeExecutionNodeHostKey}
               onApproveExecutionNodeHostKey={approveExecutionNodeHostKey}
@@ -19125,7 +19130,7 @@ function ProviderDialog({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":90816,"sha256":"fb86482f0bb1755d6c8be721b0a6a8a7a8271144d80edf6b3ec68d332020b6c2","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":52117}
+@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":92044,"sha256":"12ee72e2a1952b6b2354174a300286fc35c5c04bae09a9a1a5c485fc86cdf005","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":52218}
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   InstallationEventView,
@@ -20164,6 +20169,7 @@ export function InstallationPage({
             secretOutputPackages={secretOutputPackages}
             outputDelivery={outputDelivery}
             onOpenPendingOutputs={onRefreshSecretOutputs}
+            onSetOutputEncryptionPassword={onSetOutputEncryptionPassword}
             onCollectSecretOutputs={onCollectSecretOutputs}
           />
         )}
@@ -20225,9 +20231,6 @@ function PlanStage({
   const outputPasswordPresent =
     !!operation?.plan?.secretOutputEncryptionPasswordPresent ||
     (!!operation && outputPasswordAcknowledgement === operation);
-  const [outputPassword, setOutputPassword] = useState("");
-  const [outputConfirm, setOutputConfirm] = useState("");
-  const [outputError, setOutputError] = useState("");
   const errorsRef = useRef<HTMLElement>(null);
   const handledApprovalErrorAttempt = useRef(approvalErrorAttempt);
   useEffect(() => {
@@ -20390,23 +20393,6 @@ function PlanStage({
     );
   }
   const hasActions = displayedPhases.some((phase) => phase.actions.length > 0);
-  const saveOutputPassword = async () => {
-    setOutputError("");
-    try {
-      await onSetOutputEncryptionPassword(outputPassword, outputConfirm);
-      setOutputPassword("");
-      setOutputConfirm("");
-      setOutputPasswordAcknowledgement(operation);
-    } catch (reason) {
-      const code =
-        typeof reason === "string" ? reason : "SECRET_OUTPUT_PASSWORD_INVALID";
-      setOutputError(
-        code === "SECRET_OUTPUT_PASSWORD_INVALID"
-          ? "Пароли шифрования не совпадают или не подходят. Проверьте оба поля."
-          : code,
-      );
-    }
-  };
   return (
     <section className="installation-plan-content">
       <div className="installation-plan-scroll">
@@ -20530,10 +20516,7 @@ function PlanStage({
               {plan.findings.map((item, index) => (
                 <li key={`${item.code}:${index}`}>
                   <code>{item.code}</code>{" "}
-                  {planFindingMessage(item.safeMes
-@@END
-@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":90816,"sha256":"fb86482f0bb1755d6c8be721b0a6a8a7a8271144d80edf6b3ec68d332020b6c2","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":38699}
-sage)}
+                  {planFindingMessage(item.safeMessage)}
                 </li>
               ))}
             </ul>
@@ -20553,51 +20536,26 @@ sage)}
             <div className="secret-output-details">
               <p>
                 Чувствительные результаты будут зашифрованы на этом компьютере.
-                Пароль не отправляется на узел выполнения и хранится только в
+                Пароль не отправляется на узел выполнения и хранится тольк
+@@END
+@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":92044,"sha256":"12ee72e2a1952b6b2354174a300286fc35c5c04bae09a9a1a5c485fc86cdf005","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":39826}
+о в
                 памяти сеанса.
               </p>
               {!outputPasswordPresent && (
-                <>
-                  <label>
-                    Пароль шифрования
-                    <input
-                      type="password"
-                      value={outputPassword}
-                      onChange={(event) =>
-                        setOutputPassword(event.target.value)
-                      }
-                      disabled={busy}
-                      autoComplete="new-password"
-                    />
-                  </label>
-                  <label>
-                    Повторите пароль
-                    <input
-                      type="password"
-                      value={outputConfirm}
-                      onChange={(event) => setOutputConfirm(event.target.value)}
-                      disabled={busy}
-                      autoComplete="new-password"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={saveOutputPassword}
-                    disabled={busy || !outputPassword || !outputConfirm}
-                  >
-                    Сохранить пароль в сеансе
-                  </button>
-                </>
+                <OutputPasswordFields
+                  busy={busy}
+                  submitLabel="Сохранить пароль в сеансе"
+                  onSave={async (password, confirm) => {
+                    await onSetOutputEncryptionPassword(password, confirm);
+                    setOutputPasswordAcknowledgement(operation);
+                  }}
+                />
               )}
               <p>
                 Файлы сохраняются в каталоге secrets/&lt;ID развёртывания&gt;/
                 текущего проекта.
               </p>
-              {outputError && (
-                <p className="field-error" role="alert">
-                  {outputError}
-                </p>
-              )}
             </div>
           </details>
         )}
@@ -21221,6 +21179,75 @@ function ExecutionStage({
   );
 }
 
+function OutputPasswordFields({
+  busy,
+  submitLabel,
+  onSave,
+}: {
+  busy: boolean;
+  submitLabel: string;
+  onSave: (password: string, confirm: string) => Promise<void>;
+}) {
+  const [outputPassword, setOutputPassword] = useState("");
+  const [outputConfirm, setOutputConfirm] = useState("");
+  const [outputError, setOutputError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const saveOutputPassword = async () => {
+    setSaving(true);
+    setOutputError("");
+    try {
+      await onSave(outputPassword, outputConfirm);
+      setOutputPassword("");
+      setOutputConfirm("");
+    } catch (reason) {
+      const code = reason instanceof Error ? reason.message : reason;
+      setOutputError(
+        code === "SECRET_OUTPUT_PASSWORD_INVALID"
+          ? "Пароли шифрования не совпадают или не подходят. Проверьте оба поля."
+          : "Не удалось сохранить пароль в текущем сеансе. Повторите попытку.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      <label>
+        Пароль шифрования
+        <input
+          type="password"
+          value={outputPassword}
+          onChange={(event) => setOutputPassword(event.target.value)}
+          disabled={busy || saving}
+          autoComplete="new-password"
+        />
+      </label>
+      <label>
+        Повторите пароль
+        <input
+          type="password"
+          value={outputConfirm}
+          onChange={(event) => setOutputConfirm(event.target.value)}
+          disabled={busy || saving}
+          autoComplete="new-password"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={saveOutputPassword}
+        disabled={busy || saving || !outputPassword || !outputConfirm}
+      >
+        {submitLabel}
+      </button>
+      {outputError && (
+        <p className="field-error" role="alert">
+          {outputError}
+        </p>
+      )}
+    </>
+  );
+}
+
 function ResultStage({
   run,
   plan,
@@ -21229,6 +21256,7 @@ function ResultStage({
   secretOutputPackages,
   outputDelivery,
   onOpenPendingOutputs,
+  onSetOutputEncryptionPassword,
   onCollectSecretOutputs,
 }: {
   run?: InstallationRunOperation;
@@ -21238,6 +21266,10 @@ function ResultStage({
   secretOutputPackages?: SecretOutputPackagesOperation;
   outputDelivery?: SecretOutputDeliveryOperation;
   onOpenPendingOutputs: () => void;
+  onSetOutputEncryptionPassword: (
+    password: string,
+    confirm: string,
+  ) => Promise<void>;
   onCollectSecretOutputs: () => Promise<void>;
 }) {
   const [collectingOutputs, setCollectingOutputs] = useState(false);
@@ -21326,22 +21358,39 @@ function ResultStage({
           secretOutputPackages.nextCursor ||
           secretOutputPackages.packages?.some(
             (item) => item.state !== "LOCAL_DELIVERED",
-          )) && (
-          <button
-            className="outline"
-            disabled={collectingOutputs}
-            onClick={async () => {
-              setCollectingOutputs(true);
-              try {
-                await onCollectSecretOutputs();
-              } finally {
-                setCollectingOutputs(false);
-              }
-            }}
-          >
-            Проверить и сохранить зашифрованные файлы
-          </button>
-        )}
+          )) &&
+          (outputDelivery?.error?.code === "SECRET_OUTPUT_PASSWORD_REQUIRED" ? (
+            <div className="secret-output-details">
+              <OutputPasswordFields
+                busy={collectingOutputs}
+                submitLabel="Сохранить пароль и получить файлы"
+                onSave={async (password, confirm) => {
+                  setCollectingOutputs(true);
+                  try {
+                    await onSetOutputEncryptionPassword(password, confirm);
+                    await onCollectSecretOutputs();
+                  } finally {
+                    setCollectingOutputs(false);
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <button
+              className="outline"
+              disabled={collectingOutputs}
+              onClick={async () => {
+                setCollectingOutputs(true);
+                try {
+                  await onCollectSecretOutputs();
+                } finally {
+                  setCollectingOutputs(false);
+                }
+              }}
+            >
+              Проверить и сохранить зашифрованные файлы
+            </button>
+          ))}
         {secretOutputPackages?.error && (
           <p className="field-error" role="alert">
             {secretOutputPackages.error.message}
@@ -50988,7 +51037,7 @@ package desktop
 func configureQASecretFileSelection(*App) error { return nil }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/secret_output_delivery.go","mode":420,"size":11533,"sha256":"0d8c1c0403ab71d122cb5378df44d94b49a327b82327e595bcb157ce1bf6368d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11533}
+@@PORTABLE {"path":"internal/desktop/secret_output_delivery.go","mode":420,"size":11712,"sha256":"53392b850aa0231c0a5880dc5f62340968ae9071d3ad5a2eff6f62e1b3a76fdd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11712}
 package desktop
 
 import (
@@ -51043,9 +51092,13 @@ func (a *App) DeliverPendingSecretOutput(input SecretOutputDeliveryInput) Secret
 	}
 	runtime, runtimeOK := installationRuntimeBinding(binding.reader.runtimeRelease)
 	credentialBinding, bindingErr := a.credentialBindingLocked()
-	if !runtimeOK || bindingErr != nil || !a.secrets.HasOutputEncryptionPassword(credentialBinding) {
+	if !runtimeOK || bindingErr != nil {
 		a.editMu.Unlock()
-		return secretOutputDeliveryFailure("SECRET_OUTPUT_PASSWORD_REQUIRED", "Введите пароль шифрования выходных файлов.")
+		return secretOutputDeliveryFailure("EXECUTION_NODE_NOT_READY", projectErrorMessage("EXECUTION_NODE_NOT_READY"))
+	}
+	if !a.secrets.HasOutputEncryptionPassword(credentialBinding) {
+		a.editMu.Unlock()
+		return secretOutputDeliveryFailure("SECRET_OUTPUT_PASSWORD_REQUIRED", "В текущем сеансе отсутствует пароль шифрования выходных файлов.")
 	}
 	root, projectID, node := a.current.Root, a.current.Project.ID, binding.node
 	generation, projectRoot := a.installationGeneration, a.current.Root
