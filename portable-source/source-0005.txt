@@ -817,16 +817,149 @@ for host, variables in sorted(hosts.items()):
 PY
 
 @@END
-@@PORTABLE {"path":"scripts/clear_vault_raft.sh","mode":420,"size":974,"sha256":"d7d7577363237a24fef8ce3efd6ce1e67d8685f1e355b257c21f8556bda9e98d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":974}
+@@PORTABLE {"path":"scripts/clear_vault_raft.sh","mode":420,"size":7851,"sha256":"b52d89eb59fe25fa731d0154690acb10284262c1baa1d894f66b719b908a839c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7851}
 #!/bin/sh
 # Run from a Platform Installer checkout on the Execution Node.
 set -eu
 
 usage() {
     printf '%s\n' "Usage: sh $0 INVENTORY VAULT_VARS DEPLOYMENT_ID [--apply]" >&2
+    printf '%s\n' "   or: sh $0 [--run RUN_ID] [--deployment DEPLOYMENT_ID] [--apply]" >&2
     printf '%s\n' 'Default: check only. --apply stops the selected Vault units and deletes their Raft data.' >&2
     exit 2
 }
+
+case "${1-}" in
+    ''|--*)
+        exec python3 -B - "$@" <<'PY'
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+parser = argparse.ArgumentParser(description='Vault Raft Clear по сохранённому запуску Installer')
+parser.add_argument('--run')
+parser.add_argument('--deployment')
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--check', action='store_true')
+mode.add_argument('--apply', action='store_true')
+args = parser.parse_args()
+if args.run and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', args.run):
+    parser.error('Некорректный ID запуска')
+if args.apply and not (args.run and args.deployment):
+    parser.error('Для --apply укажите --run и --deployment из вывода проверки')
+
+root = Path('/var/lib/platform-installer/execution').resolve()
+runtime = Path('/var/lib/platform-installer/runtime/current').resolve()
+playbook = runtime / 'services/vault/playbooks/clear.yml'
+if not playbook.is_file():
+    raise SystemExit('В активном runtime отсутствует playbook Vault Clear')
+
+
+def read_json(path):
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit(f'Файл запуска отсутствует: {path.name}')
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError
+        return data
+    except (OSError, ValueError):
+        raise SystemExit(f'Не удалось прочитать файл запуска: {path.name}') from None
+
+
+try:
+    if args.run:
+        run = root / 'runs' / args.run
+    else:
+        statuses = (path for path in (root / 'runs').glob('*/status.json')
+                    if not path.is_symlink() and not path.parent.is_symlink())
+        latest = max(statuses, key=lambda path: path.stat().st_mtime_ns, default=None)
+        if latest is None:
+            raise SystemExit('На узле нет сохранённых запусков Installer')
+        run = latest.parent
+except OSError:
+    raise SystemExit('Не удалось прочитать каталог запусков Installer') from None
+
+inventory = run / 'project/inventory/hosts.yml'
+if run.is_symlink() or inventory.resolve() != inventory or not inventory.is_file():
+    raise SystemExit('В выбранном запуске отсутствует inventory/hosts.yml')
+status = read_json(run / 'status.json')
+if status.get('state') not in {'SUCCEEDED', 'FAILED', 'CANCELLED', 'INTERRUPTED'}:
+    raise SystemExit('Vault Clear доступен только после завершения запуска')
+manifest = read_json(run / 'manifest.json')
+operations = {}
+for operation in manifest.get('operations', []):
+    if operation.get('serviceType') == 'vault' and operation.get('operation') in ('SERVICE_APPLY', 'SERVICE_VERIFY'):
+        deployment = operation.get('serviceDeployment')
+        if not isinstance(deployment, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,127}', deployment):
+            raise SystemExit('Некорректный ID развёртывания Vault в манифесте')
+        if deployment not in operations or operation['operation'] == 'SERVICE_APPLY':
+            operations[deployment] = operation
+
+deployment = args.deployment
+if deployment is None and len(operations) == 1:
+    deployment = next(iter(operations))
+if not isinstance(deployment, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,127}', deployment):
+    raise SystemExit(f"Запуск {run.name}: укажите --deployment. Найдено: {', '.join(sorted(operations)) or 'нет Vault'}")
+if deployment not in operations:
+    raise SystemExit(f'В запуске {run.name} нет операции Vault для {deployment}')
+
+operation = operations[deployment]
+targets = operation.get('targets') or []
+by_host = operation.get('roleVariablesByHost') or {}
+if (not targets or any(not isinstance(host, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', host) for host in targets)
+        or set(targets) != set(by_host)):
+    raise SystemExit('В манифесте нет рассчитанных параметров Vault для всех целевых узлов')
+
+# Vault Clear needs only the public settings required for validation and member identity.
+clear_keys = {
+    'platform_vault_mode', 'platform_vault_instances', 'platform_vault_tls_profile',
+    'platform_vault_data_root', 'platform_vault_api_port', 'platform_vault_cluster_port',
+    'platform_vault_unseal_shares', 'platform_vault_unseal_threshold',
+}
+variables = {key: value for key, value in by_host[targets[0]].items() if key in clear_keys}
+for host in targets[1:]:
+    if variables != {key: value for key, value in by_host[host].items() if key in clear_keys}:
+        raise SystemExit('Параметры Vault Clear различаются по узлам. Используйте явный файл переменных')
+members = variables.get('platform_vault_instances') or []
+if not members or {member.get('host') for member in members} != set(targets):
+    raise SystemExit('Состав участников Vault не совпадает с целевыми узлами')
+
+variables.update(platform_vault_deployment_id=deployment, platform_vault_confirm_destructive_reset=deployment)
+projection_path = run / 'runtime-projection.json'
+if projection_path.is_file():
+    username = read_json(projection_path).get('ansible_user')
+    if isinstance(username, str) and username:
+        variables['ansible_user'] = username
+
+environment = dict(os.environ, ANSIBLE_CONFIG=str(runtime / 'ansible-core/ansible.cfg'),
+                   ANSIBLE_HOST_KEY_CHECKING='True')
+environment['ANSIBLE_COLLECTIONS_PATH'] = os.pathsep.join(map(str, [
+    runtime / 'services/vault/ansible_collections',
+    runtime / 'ansible-core/collections',
+]))
+known_hosts = run / 'known_hosts'
+if known_hosts.is_file() and not known_hosts.is_symlink():
+    environment['ANSIBLE_SSH_COMMON_ARGS'] = (
+        f'-o UserKnownHostsFile={known_hosts} -o StrictHostKeyChecking=yes'
+    )
+identity = root / 'identities/default/id_ed25519'
+if identity.is_file() and not environment.get('ANSIBLE_PRIVATE_KEY_FILE'):
+    environment['ANSIBLE_PRIVATE_KEY_FILE'] = str(identity)
+
+print(f'Запуск: {run.name}\nИнвентарь: {inventory}\nVault: {deployment}\nУзлы: {", ".join(targets)}', flush=True)
+command = ['ansible-playbook', '-i', str(inventory), str(playbook),
+           '--limit', ':'.join(targets), '-e', json.dumps(variables)]
+if not args.apply:
+    command.append('--check')
+    print(f'Для очистки: --run {run.name} --deployment {deployment} --apply', flush=True)
+os.execvpe(command[0], command, environment)
+PY
+        ;;
+esac
 
 [ "$#" -eq 3 ] || [ "$#" -eq 4 ] || usage
 [ -f "$1" ] && [ -r "$1" ] || usage
@@ -75891,124 +76024,6 @@ func (vtbl *iShellItemVtbl) getDisplayName(objPtr unsafe.Pointer) (string, error
 	}
 	defer ole.CoTaskMemFree(uintptr(unsafe.Pointer(ptr)))
 	return ole.LpOleStrToString(ptr), nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/internal/go-common-file-dialog/cfd/iShellItemArray.go","mode":420,"size":1530,"sha256":"49d6c0f3735774a0d7d417a66e9bbce4179a7a76d4b39c693adf9ea579679bc1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1530}
-//go:build windows
-// +build windows
-
-package cfd
-
-import (
-	"github.com/go-ole/go-ole"
-	"syscall"
-	"unsafe"
-)
-
-const (
-	iidShellItemArrayGUID = "{b63ea76d-1f85-456f-a19c-48159efa858b}"
-)
-
-var (
-	iidShellItemArray *ole.GUID
-)
-
-func init() {
-	iidShellItemArray, _ = ole.IIDFromString(iidShellItemArrayGUID)
-}
-
-type iShellItemArray struct {
-	vtbl *iShellItemArrayVtbl
-}
-
-type iShellItemArrayVtbl struct {
-	iUnknownVtbl
-	BindToHandler              uintptr
-	GetPropertyStore           uintptr
-	GetPropertyDescriptionList uintptr
-	GetAttributes              uintptr
-	GetCount                   uintptr // func (pdwNumItems *DWORD) HRESULT
-	GetItemAt                  uintptr // func (dwIndex DWORD, ppsi **IShellItem) HRESULT
-	EnumItems                  uintptr
-}
-
-func (vtbl *iShellItemArrayVtbl) getCount(objPtr unsafe.Pointer) (uintptr, error) {
-	var count uintptr
-	ret, _, _ := syscall.SyscallN(vtbl.GetCount,
-		uintptr(objPtr),
-		uintptr(unsafe.Pointer(&count)))
-	if err := hresultToError(ret); err != nil {
-		return 0, err
-	}
-	return count, nil
-}
-
-func (vtbl *iShellItemArrayVtbl) getItemAt(objPtr unsafe.Pointer, index uintptr) (string, error) {
-	var shellItem *iShellItem
-	ret, _, _ := syscall.SyscallN(vtbl.GetItemAt,
-		uintptr(objPtr),
-		index,
-		uintptr(unsafe.Pointer(&shellItem)))
-	if err := hresultToError(ret); err != nil {
-		return "", err
-	}
-	if shellItem == nil {
-		return "", ErrCancelled
-	}
-	defer shellItem.vtbl.release(unsafe.Pointer(shellItem))
-	return shellItem.vtbl.getDisplayName(unsafe.Pointer(shellItem))
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/internal/go-common-file-dialog/cfd/vtblCommon.go","mode":420,"size":1496,"sha256":"ad5cc8b321f1fa82a4b263c606558ce6e7ebb4ac6c8116602e1f96f32c927cd6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1496}
-//go:build windows
-// +build windows
-
-package cfd
-
-type comDlgFilterSpec struct {
-	pszName *int16
-	pszSpec *int16
-}
-
-type iUnknownVtbl struct {
-	QueryInterface uintptr
-	AddRef         uintptr
-	Release        uintptr
-}
-
-type iModalWindowVtbl struct {
-	iUnknownVtbl
-	Show uintptr // func (hwndOwner HWND) HRESULT
-}
-
-type iFileDialogVtbl struct {
-	iModalWindowVtbl
-	SetFileTypes        uintptr // func (cFileTypes UINT, rgFilterSpec *COMDLG_FILTERSPEC) HRESULT
-	SetFileTypeIndex    uintptr // func(iFileType UINT) HRESULT
-	GetFileTypeIndex    uintptr
-	Advise              uintptr
-	Unadvise            uintptr
-	SetOptions          uintptr // func (fos FILEOPENDIALOGOPTIONS) HRESULT
-	GetOptions          uintptr // func (pfos *FILEOPENDIALOGOPTIONS) HRESULT
-	SetDefaultFolder    uintptr // func (psi *IShellItem) HRESULT
-	SetFolder           uintptr // func (psi *IShellItem) HRESULT
-	GetFolder           uintptr
-	GetCurrentSelection uintptr
-	SetFileName         uintptr // func (pszName LPCWSTR) HRESULT
-	GetFileName         uintptr
-	SetTitle            uintptr // func(pszTitle LPCWSTR) HRESULT
-	SetOkButtonLabel    uintptr
-	SetFileNameLabel    uintptr
-	GetResult           uintptr // func (ppsi **IShellItem) HRESULT
-	AddPlace            uintptr
-	SetDefaultExtension uintptr // func (pszDefaultExtension LPCWSTR) HRESULT
-	// This can only be used from a callback.
-	Close           uintptr
-	SetClientGuid   uintptr // func (guid REFGUID) HRESULT
-	ClearClientData uintptr
-	SetFilter       uintptr
 }
 
 @@END
