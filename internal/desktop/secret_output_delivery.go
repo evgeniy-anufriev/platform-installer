@@ -52,9 +52,13 @@ func (a *App) DeliverPendingSecretOutput(input SecretOutputDeliveryInput) Secret
 	}
 	runtime, runtimeOK := installationRuntimeBinding(binding.reader.runtimeRelease)
 	credentialBinding, bindingErr := a.credentialBindingLocked()
-	if !runtimeOK || bindingErr != nil || !a.secrets.HasOutputEncryptionPassword(credentialBinding) {
+	if !runtimeOK || bindingErr != nil {
 		a.editMu.Unlock()
-		return secretOutputDeliveryFailure("SECRET_OUTPUT_PASSWORD_REQUIRED", "Введите пароль шифрования выходных файлов.")
+		return secretOutputDeliveryFailure("EXECUTION_NODE_NOT_READY", projectErrorMessage("EXECUTION_NODE_NOT_READY"))
+	}
+	if !a.secrets.HasOutputEncryptionPassword(credentialBinding) {
+		a.editMu.Unlock()
+		return secretOutputDeliveryFailure("SECRET_OUTPUT_PASSWORD_REQUIRED", "В текущем сеансе отсутствует пароль шифрования выходных файлов.")
 	}
 	root, projectID, node := a.current.Root, a.current.Project.ID, binding.node
 	generation, projectRoot := a.installationGeneration, a.current.Root

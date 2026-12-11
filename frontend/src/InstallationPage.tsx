@@ -1036,6 +1036,7 @@ export function InstallationPage({
             secretOutputPackages={secretOutputPackages}
             outputDelivery={outputDelivery}
             onOpenPendingOutputs={onRefreshSecretOutputs}
+            onSetOutputEncryptionPassword={onSetOutputEncryptionPassword}
             onCollectSecretOutputs={onCollectSecretOutputs}
           />
         )}
@@ -1097,9 +1098,6 @@ function PlanStage({
   const outputPasswordPresent =
     !!operation?.plan?.secretOutputEncryptionPasswordPresent ||
     (!!operation && outputPasswordAcknowledgement === operation);
-  const [outputPassword, setOutputPassword] = useState("");
-  const [outputConfirm, setOutputConfirm] = useState("");
-  const [outputError, setOutputError] = useState("");
   const errorsRef = useRef<HTMLElement>(null);
   const handledApprovalErrorAttempt = useRef(approvalErrorAttempt);
   useEffect(() => {
@@ -1262,23 +1260,6 @@ function PlanStage({
     );
   }
   const hasActions = displayedPhases.some((phase) => phase.actions.length > 0);
-  const saveOutputPassword = async () => {
-    setOutputError("");
-    try {
-      await onSetOutputEncryptionPassword(outputPassword, outputConfirm);
-      setOutputPassword("");
-      setOutputConfirm("");
-      setOutputPasswordAcknowledgement(operation);
-    } catch (reason) {
-      const code =
-        typeof reason === "string" ? reason : "SECRET_OUTPUT_PASSWORD_INVALID";
-      setOutputError(
-        code === "SECRET_OUTPUT_PASSWORD_INVALID"
-          ? "Пароли шифрования не совпадают или не подходят. Проверьте оба поля."
-          : code,
-      );
-    }
-  };
   return (
     <section className="installation-plan-content">
       <div className="installation-plan-scroll">
@@ -1426,47 +1407,19 @@ function PlanStage({
                 памяти сеанса.
               </p>
               {!outputPasswordPresent && (
-                <>
-                  <label>
-                    Пароль шифрования
-                    <input
-                      type="password"
-                      value={outputPassword}
-                      onChange={(event) =>
-                        setOutputPassword(event.target.value)
-                      }
-                      disabled={busy}
-                      autoComplete="new-password"
-                    />
-                  </label>
-                  <label>
-                    Повторите пароль
-                    <input
-                      type="password"
-                      value={outputConfirm}
-                      onChange={(event) => setOutputConfirm(event.target.value)}
-                      disabled={busy}
-                      autoComplete="new-password"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={saveOutputPassword}
-                    disabled={busy || !outputPassword || !outputConfirm}
-                  >
-                    Сохранить пароль в сеансе
-                  </button>
-                </>
+                <OutputPasswordFields
+                  busy={busy}
+                  submitLabel="Сохранить пароль в сеансе"
+                  onSave={async (password, confirm) => {
+                    await onSetOutputEncryptionPassword(password, confirm);
+                    setOutputPasswordAcknowledgement(operation);
+                  }}
+                />
               )}
               <p>
                 Файлы сохраняются в каталоге secrets/&lt;ID развёртывания&gt;/
                 текущего проекта.
               </p>
-              {outputError && (
-                <p className="field-error" role="alert">
-                  {outputError}
-                </p>
-              )}
             </div>
           </details>
         )}
@@ -2090,6 +2043,75 @@ function ExecutionStage({
   );
 }
 
+function OutputPasswordFields({
+  busy,
+  submitLabel,
+  onSave,
+}: {
+  busy: boolean;
+  submitLabel: string;
+  onSave: (password: string, confirm: string) => Promise<void>;
+}) {
+  const [outputPassword, setOutputPassword] = useState("");
+  const [outputConfirm, setOutputConfirm] = useState("");
+  const [outputError, setOutputError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const saveOutputPassword = async () => {
+    setSaving(true);
+    setOutputError("");
+    try {
+      await onSave(outputPassword, outputConfirm);
+      setOutputPassword("");
+      setOutputConfirm("");
+    } catch (reason) {
+      const code = reason instanceof Error ? reason.message : reason;
+      setOutputError(
+        code === "SECRET_OUTPUT_PASSWORD_INVALID"
+          ? "Пароли шифрования не совпадают или не подходят. Проверьте оба поля."
+          : "Не удалось сохранить пароль в текущем сеансе. Повторите попытку.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      <label>
+        Пароль шифрования
+        <input
+          type="password"
+          value={outputPassword}
+          onChange={(event) => setOutputPassword(event.target.value)}
+          disabled={busy || saving}
+          autoComplete="new-password"
+        />
+      </label>
+      <label>
+        Повторите пароль
+        <input
+          type="password"
+          value={outputConfirm}
+          onChange={(event) => setOutputConfirm(event.target.value)}
+          disabled={busy || saving}
+          autoComplete="new-password"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={saveOutputPassword}
+        disabled={busy || saving || !outputPassword || !outputConfirm}
+      >
+        {submitLabel}
+      </button>
+      {outputError && (
+        <p className="field-error" role="alert">
+          {outputError}
+        </p>
+      )}
+    </>
+  );
+}
+
 function ResultStage({
   run,
   plan,
@@ -2098,6 +2120,7 @@ function ResultStage({
   secretOutputPackages,
   outputDelivery,
   onOpenPendingOutputs,
+  onSetOutputEncryptionPassword,
   onCollectSecretOutputs,
 }: {
   run?: InstallationRunOperation;
@@ -2107,6 +2130,10 @@ function ResultStage({
   secretOutputPackages?: SecretOutputPackagesOperation;
   outputDelivery?: SecretOutputDeliveryOperation;
   onOpenPendingOutputs: () => void;
+  onSetOutputEncryptionPassword: (
+    password: string,
+    confirm: string,
+  ) => Promise<void>;
   onCollectSecretOutputs: () => Promise<void>;
 }) {
   const [collectingOutputs, setCollectingOutputs] = useState(false);
@@ -2195,22 +2222,39 @@ function ResultStage({
           secretOutputPackages.nextCursor ||
           secretOutputPackages.packages?.some(
             (item) => item.state !== "LOCAL_DELIVERED",
-          )) && (
-          <button
-            className="outline"
-            disabled={collectingOutputs}
-            onClick={async () => {
-              setCollectingOutputs(true);
-              try {
-                await onCollectSecretOutputs();
-              } finally {
-                setCollectingOutputs(false);
-              }
-            }}
-          >
-            Проверить и сохранить зашифрованные файлы
-          </button>
-        )}
+          )) &&
+          (outputDelivery?.error?.code === "SECRET_OUTPUT_PASSWORD_REQUIRED" ? (
+            <div className="secret-output-details">
+              <OutputPasswordFields
+                busy={collectingOutputs}
+                submitLabel="Сохранить пароль и получить файлы"
+                onSave={async (password, confirm) => {
+                  setCollectingOutputs(true);
+                  try {
+                    await onSetOutputEncryptionPassword(password, confirm);
+                    await onCollectSecretOutputs();
+                  } finally {
+                    setCollectingOutputs(false);
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <button
+              className="outline"
+              disabled={collectingOutputs}
+              onClick={async () => {
+                setCollectingOutputs(true);
+                try {
+                  await onCollectSecretOutputs();
+                } finally {
+                  setCollectingOutputs(false);
+                }
+              }}
+            >
+              Проверить и сохранить зашифрованные файлы
+            </button>
+          ))}
         {secretOutputPackages?.error && (
           <p className="field-error" role="alert">
             {secretOutputPackages.error.message}

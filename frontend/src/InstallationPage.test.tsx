@@ -1496,6 +1496,50 @@ describe("InstallationPage", () => {
     expect(deliver).toHaveBeenCalledOnce();
   });
 
+  it("recovers a missing encryption password on Result without a current plan", async () => {
+    const user = userEvent.setup();
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce("SECRET_OUTPUT_PASSWORD_INVALID")
+      .mockResolvedValue(undefined);
+    const collect = vi.fn().mockResolvedValue(undefined);
+    render(
+      <InstallationPage
+        state={state}
+        tab="result"
+        onTabChange={vi.fn()}
+        onOpenServers={vi.fn()}
+        busy={false}
+        onCreatePlan={vi.fn()}
+        onApprovePlan={vi.fn()}
+        outputDelivery={{
+          status: "UNAVAILABLE",
+          error: {
+            code: "SECRET_OUTPUT_PASSWORD_REQUIRED",
+            message: "Введите пароль шифрования выходных файлов.",
+          },
+        }}
+        onSetOutputEncryptionPassword={save}
+        onCollectSecretOutputs={collect}
+      />,
+    );
+    const password = screen.getByLabelText("Пароль шифрования");
+    const confirmation = screen.getByLabelText("Повторите пароль");
+    const submit = screen.getByRole("button", {
+      name: "Сохранить пароль и получить файлы",
+    });
+    await user.type(password, "test-password");
+    await user.type(confirmation, "different");
+    await user.click(submit);
+    expect(collect).not.toHaveBeenCalled();
+    await user.clear(confirmation);
+    await user.type(confirmation, "test-password");
+    await user.click(submit);
+    expect(save).toHaveBeenLastCalledWith("test-password", "test-password");
+    expect(collect).toHaveBeenCalledOnce();
+    expect((password as HTMLInputElement).value).toBe("");
+  });
+
   it("hides collection after verified local delivery", () => {
     render(
       <InstallationPage

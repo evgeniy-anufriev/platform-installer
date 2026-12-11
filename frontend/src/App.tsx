@@ -1354,6 +1354,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     if (!api.setSecretOutputEncryptionPassword)
       throw new Error("SECRET_OUTPUT_UNAVAILABLE");
     await api.setSecretOutputEncryptionPassword(password, confirm);
+    setOutputDelivery((previous) =>
+      previous?.error?.code === "SECRET_OUTPUT_PASSWORD_REQUIRED"
+        ? undefined
+        : previous,
+    );
     if (installationPlan?.plan?.id && api.getInstallationPlan) {
       setInstallationPlan(
         await api.getInstallationPlan(installationPlan.plan.id),
