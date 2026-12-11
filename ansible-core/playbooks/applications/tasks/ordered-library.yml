@@ -12,6 +12,9 @@
   ansible.builtin.set_fact:
     application_prepared_instance_ids: []
     application_library_runtime_jobs: "{{ platform_application_preflight_jobs | selectattr('libraryId', 'equalto', application_library_id) | list }}"
+    application_library_job_order: >-
+      {{ hostvars['localhost'].application_runtime_inputs.jobs | selectattr('libraryId', 'equalto', application_library_id) |
+         map(attribute='instanceId') | unique(case_sensitive=true) | list }}
     application_library_instance_ids: >-
       {{ hostvars['localhost'].application_runtime_inputs.jobs | selectattr('libraryId', 'equalto', application_library_id) |
          sort(attribute='instanceId') | sort(attribute='startupPriority') |
@@ -56,9 +59,14 @@
   vars:
     application_script_phase: before_start
     application_script_scope: library
-  loop: "{{ application_library_runtime_jobs | platform.core.application_script_jobs(application_script_phase, application_script_scope) }}"
+    application_library_hook_jobs: >-
+      {{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_library_hook_instance_id) |
+         platform.core.application_script_jobs(application_script_phase, application_script_scope) }}
+    application_runtime_job: "{{ application_library_hook_jobs | first }}"
+  loop: "{{ application_library_job_order }}"
+  when: application_library_hook_jobs | length > 0
   loop_control:
-    loop_var: application_runtime_job
+    loop_var: application_library_hook_instance_id
 
 - name: "Обработка экземпляров приложения с проверкой завершения каждого этапа"
   ansible.builtin.include_tasks: ordered-instance.yml
@@ -75,9 +83,14 @@
   vars:
     application_script_phase: after_ready
     application_script_scope: library
-  loop: "{{ application_library_runtime_jobs | platform.core.application_script_jobs(application_script_phase, application_script_scope) }}"
+    application_library_hook_jobs: >-
+      {{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_library_hook_instance_id) |
+         platform.core.application_script_jobs(application_script_phase, application_script_scope) }}
+    application_runtime_job: "{{ application_library_hook_jobs | first }}"
+  loop: "{{ application_library_job_order }}"
+  when: application_library_hook_jobs | length > 0
   loop_control:
-    loop_var: application_runtime_job
+    loop_var: application_library_hook_instance_id
 
 - name: Публикация и проверка готовых конечных точек библиотеки приложений
   ansible.builtin.include_tasks: ../../../../services/integrations/tasks/apply-source.yml
@@ -97,9 +110,13 @@
   ansible.builtin.include_role:
     name: platform.core.application_runtime
     tasks_from: verify_container
-  loop: "{{ application_library_runtime_jobs }}"
+  vars:
+    application_library_verify_jobs: "{{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_verify_instance_id) | list }}"
+    application_runtime_job: "{{ application_library_verify_jobs | first }}"
+  loop: "{{ application_library_job_order }}"
+  when: application_library_verify_jobs | length > 0
   loop_control:
-    loop_var: application_runtime_job
+    loop_var: application_verify_instance_id
 
 - name: "Подготовка потребителей провайдера, установка которого явно пропущена"
   ansible.builtin.include_tasks: provider-batch.yml

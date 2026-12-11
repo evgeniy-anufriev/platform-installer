@@ -113,12 +113,17 @@
         - application_bulk_compose_check.failure is not none
     - name: Подготовка размещений с восстановлением архивов конфигурации
       ansible.builtin.include_tasks: apply_instance.yml
-      loop: "{{ application_library_jobs | selectattr('archiveConfigs') | list }}"
-      when: >-
-        (application_runtime_job.libraryId ~ '/' ~ application_runtime_job.instanceId) not in
-        application_library_pending_instances
+      vars:
+        application_archive_jobs: >-
+          {{ application_library_jobs | selectattr('instanceId', 'equalto', application_archive_instance_id) |
+             selectattr('archiveConfigs') | list }}
+        application_runtime_job: "{{ application_archive_jobs | first }}"
+      loop: "{{ application_library_job_order | default(application_library_jobs | map(attribute='instanceId') | list) }}"
+      when:
+        - application_archive_jobs | length > 0
+        - (application_library_id ~ '/' ~ application_archive_instance_id) not in application_library_pending_instances
       loop_control:
-        loop_var: application_runtime_job
+        loop_var: application_archive_instance_id
 
 - name: Фиксация успешно подготовленных размещений текущей библиотеки
   ansible.builtin.set_fact:

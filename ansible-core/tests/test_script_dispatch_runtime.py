@@ -68,7 +68,9 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                      phase(library, 'library', 'after_ready')]
             self.run_play(root, tasks, dict(platform_application_preflight_jobs=jobs,
                 application_library_id='sample', application_library_runtime_jobs=jobs,
-                application_instance_runtime_jobs=jobs, platform_application_secret_files={}))
+                application_library_job_order=['active', 'empty'],
+                application_instance_runtime_jobs=jobs, application_ordered_runtime_job=jobs[0],
+                platform_application_secret_files={}))
             self.assertEqual(['library-before_start', 'instance-before_start',
                               'instance-after_ready', 'library-after_ready'], (root / 'seen').read_text().splitlines())
             self.assertFalse((root / '.scripts/.secrets').exists())
@@ -134,8 +136,9 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             deferred = copy.deepcopy(placement[0])
             del deferred['ansible.builtin.include_role']
             deferred['ansible.builtin.include_tasks'] = str(probe)
-            jobs = [dict(libraryId='sample', instanceId=name) for name in ('early', 'late')]
-            variables = dict(prepared=[], application_library_id='sample',
+            deferred['vars']['application_ordered_runtime_job'] = "{{ platform_application_preflight_jobs | selectattr('instanceId', 'equalto', 'late') | first }}"
+            jobs = [dict(libraryId='sample', instanceId=name, archiveConfigs=[{}]) for name in ('early', 'late')]
+            variables = dict(prepared=[], application_library_id='sample', application_bulk_jobs=[],
                 platform_application_preflight_jobs=jobs, application_instance_runtime_jobs=jobs,
                 platform_application_completed_batches=['previous'], application_runtime_inputs=dict(integrations=dict(
                     dependencies={'sample/early': ['previous'], 'sample/late': ['next']})))
@@ -179,6 +182,70 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                 hosts='all', inventory='node1,node2,node3,')
             self.assertEqual(['placement-node2'], [path.name for path in root.glob('placement-*')])
             self.assertEqual(3, len(list(root.glob('endpoint-*'))))
+
+    def test_instance_activates_both_hosts_in_parallel_between_once_scripts(self):
+        with tempfile.TemporaryDirectory(prefix='application-placement-parallel-') as folder:
+            root = Path(folder)
+            runtime = root / 'roles/probe_runtime/tasks'
+            runtime.mkdir(parents=True)
+            original_runtime = ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks'
+            shutil.copyfile(original_runtime / 'run_scripts.yml', runtime / 'run_scripts.yml')
+            shutil.copyfile(TASKS / 'ordered-instance.yml', root / 'ordered-instance.yml')
+            dispatch = yaml.safe_load((TASKS / 'instance-placement.yml').read_text())
+            for task in dispatch:
+                task['ansible.builtin.include_role']['name'] = 'probe_runtime'
+            (root / 'instance-placement.yml').write_text(yaml.safe_dump(dispatch))
+            (runtime / 'activate_instance.yml').write_text(yaml.safe_dump([
+                {'ansible.builtin.command': {'argv': [
+                    '/bin/sh', '-c', 'date +%s%N > "$1/start"; sleep "$2"; date +%s%N > "$1/end"',
+                    'probe', '{{ application_runtime_job.instancePath }}',
+                    "{{ '2' if inventory_hostname == 'node1' else '3' }}",
+                ]}, 'changed_when': False},
+            ]))
+            script = root / 'once.sh'
+            script.write_text('#!/bin/sh\nset -eu\ndate +%s%N >> "$1"\n'
+                              'printf \'{"status":"ok","changed":false}\\n\'\n')
+            script.chmod(0o700)
+            jobs = []
+            for host in ('node1', 'node2'):
+                work = root / host
+                work.mkdir()
+                scripts = [dict(id=phase, phase=phase, scope='instance', path=str(script),
+                                argv=[phase], secretInputs={})
+                           for phase in ('before_start', 'after_ready')] if host == 'node1' else []
+                if host == 'node1':
+                    scripts[1:1] = [
+                        dict(id='before_remote', phase='before_start', scope='instance', path=str(script),
+                             argv=[target], secretInputs={}, target={'hostId': target})
+                        for target in ('provider1', 'provider2')
+                    ]
+                jobs.append(dict(libraryId='szi', instanceId='keycloak', hostId=host,
+                                 account=pwd.getpwuid(os.getuid()).pw_name,
+                                 instancePath=str(work), scripts=scripts))
+            context = {'ansible.builtin.set_fact': dict(platform_application_completed_batches=[],
+                application_runtime_inputs=dict(jobs=jobs, integrations=dict(dependencies={}, batches=[]))),
+                'delegate_to': 'localhost', 'delegate_facts': True, 'run_once': True}
+            variables = dict(application_library_id='szi', application_instance_id='keycloak',
+                application_prepared_instance_ids=['keycloak'],
+                application_instance_runtime_jobs="{{ hostvars['localhost'].application_runtime_inputs.jobs | selectattr('hostId', 'equalto', inventory_hostname) | list }}",
+                platform_application_secret_files={})
+            self.run_play(root, [context, {'ansible.builtin.include_tasks': str(root / 'ordered-instance.yml')}],
+                          variables, role_path=root / 'roles', hosts='all', inventory='node1,node2,')
+            first, second = root / 'node1', root / 'node2'
+            a, b = [int((first / name).read_text()) for name in ('start', 'end')]
+            c, d = [int((second / name).read_text()) for name in ('start', 'end')]
+            self.assertLess(max(a, c), min(b, d))
+            before, provider1, provider2 = [
+                int((first / name).read_text()) for name in ('before_start', 'provider1', 'provider2')
+            ]
+            self.assertLess(before, provider1)
+            self.assertLess(provider1, provider2)
+            self.assertLessEqual(provider2, min(a, c))
+            self.assertGreaterEqual(int((first / 'after_ready').read_text()), max(b, d))
+            self.assertFalse((second / 'before_start').exists())
+            self.assertFalse((second / 'after_ready').exists())
+            self.assertFalse((second / 'provider1').exists())
+            self.assertFalse((second / 'provider2').exists())
 
     def test_shared_delivery_coordinator_remembers_only_successful_fields(self):
         with tempfile.TemporaryDirectory(prefix='application-shared-delta-') as folder:

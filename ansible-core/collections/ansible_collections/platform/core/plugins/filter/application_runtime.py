@@ -73,6 +73,11 @@ def image_delivery_batch(jobs, observations):
     return dict(registry=list(registry_groups.values()), offline=offline, tags=pending)
 
 
+def script_dispatch_key(script):
+    target = script.get('target')
+    return script['id'] + '/' + target['hostId'] if target else script['id']
+
+
 def parent_paths(paths):
     result = set()
     for path in paths:
@@ -447,5 +452,6 @@ class FilterModule(object):
                 "application_selected_archive": selected_archive_path,
                 "application_image_delivery_jobs": image_delivery_jobs,
                 "application_image_delivery_batch": image_delivery_batch,
+                "application_script_dispatch_key": script_dispatch_key,
                 "application_pinned_registry_reference": pinned_registry_reference,
                 "application_owned_container": application_owned_container}

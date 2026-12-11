@@ -31,9 +31,11 @@
 
 - name: Подготовка и замена объявленных архивов конфигурации
   ansible.builtin.include_tasks: apply_archive.yml
-  loop: "{{ application_runtime_job.archiveConfigs }}"
+  vars:
+    application_archive: "{{ application_runtime_job.archiveConfigs[application_archive_index] }}"
+  loop: "{{ range(application_runtime_job.archiveConfigs | length) | list }}"
   loop_control:
-    loop_var: application_archive
+    loop_var: application_archive_index
   no_log: true
 
 - name: "Создание Compose-файла экземпляра с меткой контрольной суммы конфигурации"

@@ -8,6 +8,12 @@
     fail_msg: APPLICATION_PROVIDER_PREPARATION_INCOMPLETE
   run_once: true
 
+- name: Привязка данных локального размещения перед подготовкой и запуском
+  ansible.builtin.set_fact:
+    application_ordered_runtime_job: "{{ application_instance_runtime_jobs | first }}"
+  when: application_instance_runtime_jobs | length > 0
+  no_log: true
+
 - name: Подготовка и запуск размещений экземпляра на текущем узле
   ansible.builtin.include_tasks: instance-placement.yml
   when: application_instance_runtime_jobs | length > 0

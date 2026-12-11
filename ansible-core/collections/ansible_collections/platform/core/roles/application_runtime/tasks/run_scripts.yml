@@ -1,8 +1,32 @@
 ---
+- name: Привязка сценариев текущего этапа к размещению
+  ansible.builtin.set_fact:
+    application_script_keys: >-
+      {{ (application_instance_script_jobs | map(attribute='scripts', default=[]) | flatten |
+          selectattr('phase', 'equalto', application_script_phase) |
+          selectattr('scope', 'equalto', application_script_scope) |
+          map('platform.core.application_script_dispatch_key') | unique(case_sensitive=true) | list)
+         if application_instance_script_jobs | length > 0 else
+         (application_local_scripts | map('platform.core.application_script_dispatch_key') | list) }}
+    application_scripts_by_key: >-
+      {{ dict((application_local_scripts | map('platform.core.application_script_dispatch_key')) | zip(application_local_scripts)) }}
+  vars:
+    application_local_scripts: >-
+      {{ application_runtime_job.scripts | default([]) |
+         selectattr('phase', 'equalto', application_script_phase) |
+         selectattr('scope', 'equalto', application_script_scope) | list }}
+    application_instance_script_jobs: >-
+      {{ hostvars['localhost'].application_runtime_inputs.jobs | default([]) |
+         selectattr('libraryId', 'equalto', application_runtime_job.libraryId | default('')) |
+         selectattr('instanceId', 'equalto', application_runtime_job.instanceId | default('')) |
+         sort(attribute='hostId') | list }}
+  no_log: true
+
 - name: Выполнение сценариев пакета для выбранного размещения и этапа приложения
   ansible.builtin.include_role:
     name: platform.core.package_script
   vars:
+    application_script: "{{ application_scripts_by_key[application_script_key] }}"
     platform_script_job:
       id: "{{ application_script.id }}"
       path: "{{ application_script.path }}"
@@ -16,7 +40,7 @@
       {{ platform_application_secret_files |
          combine(hostvars['localhost'].platform_application_credential_files | default({})) }}
     platform_script_secret_root: "{{ platform_application_secret_root }}"
-  loop: "{{ application_runtime_job.scripts | default([]) | selectattr('phase', 'equalto', application_script_phase) | selectattr('scope', 'equalto', application_script_scope) | list }}"
+  loop: "{{ application_script_keys }}"
+  when: application_script_key in application_scripts_by_key
   loop_control:
-    loop_var: application_script
-    label: "{{ application_script.id }}"
+    loop_var: application_script_key
