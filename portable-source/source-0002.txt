@@ -31905,14 +31905,13 @@ services:
           memory: 9G
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/application.yml","mode":420,"size":4855,"sha256":"2920dc87e5f58abd6bc08d646b498e9cbf77058891ae6b405be48e9d42f0ae11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4855}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/application.yml","mode":420,"size":4811,"sha256":"eedec5427f7b3ad41d9b0b33f42060fc95b2fb04b203c65f9931d9d2d0581421","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4811}
 {
   "apiVersion": "platform.installer/application-package/v1alpha4",
   "kind": "ApplicationPackage",
   "name": "keycloak",
   "version": "1.0.0",
   "files": [
-    "assets/conf/bootstrap-db-username.j2",
     "assets/conf/cache-ispn.xml",
     "assets/conf/keycloak.conf",
     "assets/scripts/bootstrap-admin.sh",
@@ -32105,12 +32104,6 @@ services:
 }
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/conf/bootstrap-db-username.j2","mode":420,"size":216,"sha256":"7376b14f77812d46c6aaedd7f952ddd1eb2576aea95aae1a82c42f34f04193e7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":216}
-{% set settings = application_runtime_job.settings -%}
-{% set binding = settings.provisioner.secret_bindings.KC_DB_USERNAME.source -%}
-{{ settings.accounts[binding.account].credentials[binding.field].source.value }}
-
-@@END
 @@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/conf/cache-ispn.xml","mode":420,"size":4016,"sha256":"76d24ec6cee15da9d5e69c42ab6bbb1f22feb0571918f728eaafea334152b551","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4016}
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
@@ -32220,7 +32213,7 @@ services:
 spi-events-listener--dmz-provision--enabled=false
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/bootstrap-admin.sh","mode":420,"size":5332,"sha256":"a6a8946ebd8bb7fb03eebd4d72f8fe0f953cc63e4eb052e3b14fd193d000dc44","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5332}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/bootstrap-admin.sh","mode":420,"size":5286,"sha256":"1b7fb42768dfd8826e94c166c959b2fe201e65095903ad1a346e3bc65158dd8f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5286}
 #!/bin/sh
 set -eu
 umask 077
@@ -32264,9 +32257,6 @@ if docker container inspect "$container_name" >/dev/null 2>&1; then
   printf '{"status":"ok","changed":false}\n'
   exit 0
 fi
-
-db_user=$(cat "$instance_path/config/bootstrap-db-username") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID
-case "$db_user" in *[!a-zA-Z0-9_]*|'') fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID;; esac
 
 temporary_name="${instance_id}-platform-bootstrap"
 if docker container inspect "$temporary_name" >/dev/null 2>&1; then
@@ -32313,7 +32303,13 @@ TRACE
 cat > "$wrapper" <<'WRAPPER'
 #!/bin/sh
 set -eu
-export KC_DB_USERNAME="$1"
+case "${PLATFORM_BOOTSTRAP_DB_USER-}" in
+  *[!a-zA-Z0-9_]*|'')
+    printf '%s\n' APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID >&2
+    exit 1
+    ;;
+esac
+export KC_DB_USERNAME="$PLATFORM_BOOTSTRAP_DB_USER"
 export KC_DB_PASSWORD="$(cat /run/platform-db-password)"
 export PLATFORM_BOOTSTRAP_SECRET="$(cat /run/platform-bootstrap-secret)"
 # This offline CLI has no published ports and does not run the Vault Agent.
@@ -32336,7 +32332,7 @@ compose run --rm --no-deps --pull never -T --name "$temporary_name" \
   -v "$work:/run/platform-admin-work" \
   -v "$PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE:/run/platform-bootstrap-secret:ro" \
   -v "$PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE:/run/platform-db-password:ro" \
-  "$instance_id" /run/platform-trace-wrapper "$db_user" \
+  "$instance_id" /run/platform-trace-wrapper \
   >> "$diagnostic_log" 2>&1 || compose_result=$?
 printf 'bootstrap-admin finish=%s compose_rc=%s\n' "$(date -u +%FT%TZ)" "$compose_result" >> "$diagnostic_log"
 cat "$diagnostic_log" >&2
@@ -33033,7 +33029,7 @@ done
 printf '{"status":"ok","changed":%s}\n' "$changed"
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/roles/application_keycloak/defaults/main.yml","mode":420,"size":6560,"sha256":"420b0bf777d5ba13324e0e791fac8c4d32493d82b9f13c3aad3e4cc9c7b31a23","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6560}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/roles/application_keycloak/defaults/main.yml","mode":420,"size":6441,"sha256":"90e7ea045c85d69ac4f26f3f2664db0b034a46163cb1ee573d8eb618b4ccdcfd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6441}
 platform_application_definition:
   name: keycloak
   version: 1.0.0
@@ -33060,9 +33056,6 @@ platform_application_definition:
       - /usr/lib/keycloak/bin/kc.sh
       - start
     config_files:
-      - template: assets/conf/bootstrap-db-username.j2
-        destination: bootstrap-db-username
-        mode: "0644"
       - source: assets/conf/keycloak.conf
         destination: conf/keycloak.conf
         mode: "0644"
@@ -33188,7 +33181,7 @@ platform_application_definition:
 {{ application_runtime | platform.core.application_agent_config }}
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/roles/application_keycloak/templates/compose.yml.j2","mode":420,"size":2369,"sha256":"9efff838a16f2d79f095d319e49e5048a9c1b745a7a6f7d496d9a71ffafe9d82","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2369}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/roles/application_keycloak/templates/compose.yml.j2","mode":420,"size":2629,"sha256":"66273fca4aa94b6d4df0c1ea0a47e2f0a5765a3fa9d96299be35da7e3fc5766e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2629}
 services:
   {{ application_instance_id }}:
     extends:
@@ -33201,7 +33194,9 @@ services:
     user: {{ application_effective.user | to_json }}
     restart: {{ application_effective.restart | to_json }}
     environment:
-{{ application_environment | to_nice_yaml(indent=2) | indent(6, true) }}
+{% set db_binding = application_effective.provisioner.secret_bindings.KC_DB_USERNAME.source %}
+{% set db_user = application_effective.accounts[db_binding.account].credentials[db_binding.field].source.value %}
+{{ application_environment | combine({'PLATFORM_BOOTSTRAP_DB_USER': db_user}) | to_nice_yaml(indent=2) | indent(6, true) }}
     labels:
       "platform.installer.project": {{ application_project_id | to_json }}
       "platform.installer.library": {{ library_runtime.library_id | to_json }}
