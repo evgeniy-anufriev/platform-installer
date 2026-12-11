@@ -1277,6 +1277,28 @@ else:
 PY
 
 @@END
+@@PORTABLE {"path":"scripts/diagnose_application_preflight_filter.sh","mode":493,"size":686,"sha256":"9e819d9905923192eacd6d3a166056f081c21e3bb03e5a36c6c01b1675b44925","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":686}
+#!/bin/sh
+# Run on the Execution Node to diagnose a missing application preflight filter.
+set -eu
+
+collections=/var/lib/platform-installer/runtime/current/ansible-core/collections
+if [ ! -d "$collections" ]; then
+    printf 'Runtime collections directory missing: %s\n' "$collections" >&2
+    exit 1
+fi
+
+export PYTHONPATH="$collections"
+exec python3 -B - <<'PY'
+from ansible_collections.platform.core.plugins.filter.application_runtime import FilterModule
+
+name = "application_preflight_host_inputs"
+if not callable(FilterModule().filters().get(name)):
+    raise SystemExit(f"Filter is missing or not callable: platform.core.{name}")
+print(f"Filter import OK: platform.core.{name}")
+PY
+
+@@END
 @@PORTABLE {"path":"scripts/diagnose_data_manager_object_type.sql","mode":420,"size":1840,"sha256":"8ac55e110d1336ae250c7875d084ca257725343094845e9ef602a62da6b61756","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1840}
 -- Run with psql using the same database, role and search_path as data-manager.
 -- Override the requested names with -v project_name=sdku -v type_name=КР.
