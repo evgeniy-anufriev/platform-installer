@@ -828,7 +828,7 @@ class ActionModule(ActionBase):
             }
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/package_script_inputs.py","mode":420,"size":1960,"sha256":"cafc6a706aaf88b4c58686d9d6f0d05854159b74dcf62aeb418f2f601fe9d3a9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1960}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/package_script_inputs.py","mode":420,"size":1815,"sha256":"849a27d7a969745d3457aba956bc6fb2592c7c27d0c703f94199ead40bc6363e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1815}
 """Stage private local script inputs without one module process per file."""
 import os
 from pathlib import Path
@@ -845,34 +845,37 @@ class ActionModule(ActionBase):
         if getattr(self._task, 'check_mode', False) or not self._task.args['files']:
             return dict(changed=False)
         try:
-            directory = Path(self._task.args['directory'])
-            if not directory.is_absolute() or str(directory.resolve()) != str(directory):
-                raise ValueError()
-            directory.parent.mkdir(mode=0o700, exist_ok=True)
-            directory.mkdir(mode=0o700, exist_ok=True)
-            for path in (directory.parent, directory):
-                info = path.lstat()
-                if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
-                    raise ValueError()
-            for item in self._task.args['files']:
-                destination = Path(item['dest'])
-                if destination.parent != directory or item['mode'] != '0600':
-                    raise ValueError()
-                raw = (Path(item['src']).read_bytes()
-                       if 'src' in item else item['content'].encode('utf-8'))
-                fd, temporary = tempfile.mkstemp(dir=directory)
-                try:
-                    with os.fdopen(fd, 'wb') as stream:
-                        stream.write(raw)
-                        stream.flush()
-                        os.fsync(stream.fileno())
-                    os.replace(temporary, destination)
-                finally:
-                    if os.path.exists(temporary):
-                        os.unlink(temporary)
+            stage_inputs(Path(self._task.args['directory']), self._task.args['files'])
             return dict(changed=False)
         except Exception:
             return dict(failed=True, msg='APPLICATION_SCRIPT_INPUT_STAGING_FAILED')
+
+
+def stage_inputs(directory, files):
+    if not directory.is_absolute() or str(directory.resolve()) != str(directory):
+        raise ValueError()
+    directory.parent.mkdir(mode=0o700, exist_ok=True)
+    directory.mkdir(mode=0o700, exist_ok=True)
+    for path in (directory.parent, directory):
+        info = path.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ValueError()
+    for item in files:
+        destination = Path(item['dest'])
+        if destination.parent != directory or item['mode'] != '0600':
+            raise ValueError()
+        raw = (Path(item['src']).read_bytes()
+               if 'src' in item else item['content'].encode('utf-8'))
+        fd, temporary = tempfile.mkstemp(dir=directory)
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_account_batch.py","mode":420,"size":3722,"sha256":"0fadd1390747b295fab3ce25ef0516b34a6816bf265e2b368b87414c5d7c451d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3722}
@@ -1960,6 +1963,51 @@ class ActionModule(ActionBase):
             return dict(status='BLOCKED', changed=False, code=code, providers=[], libraryJobs=[], instanceJobs=[])
 
 @@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_placement_script.py","mode":420,"size":2286,"sha256":"62218d1d0a14ec448a106c8f878d40acd0d0bde97c7045ecc0e87e37b167be45","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2286}
+"""Stage one placement invocation with the standard Ansible copy action."""
+from ansible.plugins.action import ActionBase
+from ansible_collections.platform.core.plugins.module_utils.application_credentials import protected_secret_files
+
+
+class ActionModule(ActionBase):
+    TRANSFERS_FILES = True
+
+    def run(self, tmp=None, task_vars=None):
+        args = self._task.args
+        try:
+            protected_secret_files(args['files'], args['refs'])
+            changed = False
+            for path, state in ((args['directory'], 'directory'), (args['private'], 'absent'),
+                                (args['inputs'], 'directory')):
+                if not path:
+                    continue
+                params = dict(path=path, state=state)
+                if state == 'directory':
+                    params.update(owner=args['account'], mode='0700')
+                result = self._execute_module(module_name='ansible.builtin.file', module_args=params,
+                                              task_vars=task_vars, tmp=tmp)
+                if result.get('failed'):
+                    return dict(failed=True, msg='APPLICATION_SCRIPT_DIRECTORY_FAILED')
+                if path == args['directory']:
+                    changed = result['changed']
+            for item in args['delivery']:
+                task = self._task.copy()
+                task.action = 'ansible.builtin.copy'
+                task.args = {key: item[key] for key in ('src', 'dest', 'mode', 'content', 'decrypt') if key in item}
+                task.args['owner'] = args['account']
+                copy_action = self._shared_loader_obj.action_loader.get(
+                    task.action, task=task, connection=self._connection, play_context=self._play_context,
+                    loader=self._loader, templar=self._templar, shared_loader_obj=self._shared_loader_obj)
+                result = copy_action.run(task_vars=task_vars)
+                if result.get('failed'):
+                    return dict(failed=True, msg='APPLICATION_SCRIPT_DELIVERY_FAILED')
+                if not item['temporary']:
+                    changed |= result['changed']
+            return dict(changed=changed)
+        except Exception:
+            return dict(failed=True, msg='APPLICATION_SCRIPT_INPUT_STAGING_FAILED')
+
+@@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/project_resolution.py","mode":420,"size":5686,"sha256":"1ba49649fd159fdace72aceef623e8fae65d132a1a5ad21007d6f4649bdeb24c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5686}
 """Load/store a controller-private desired-derived result."""
 import os
@@ -2867,6 +2915,130 @@ class ActionModule(ActionBase):
             except OSError:
                 pass  # Preserve the original failure if its output is unavailable.
             return result
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/provider_script_queue.py","mode":420,"size":5260,"sha256":"fe768687446c960e67cde599a70ec4b6d921e8859514d2e8819df34a48606849","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5260}
+"""Run ordered, controller-only provider scripts within one Ansible task."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+
+from ansible.plugins.action import ActionBase
+from ansible_collections.platform.core.plugins.action.package_script_inputs import stage_inputs
+from ansible_collections.platform.core.plugins.module_utils.application_credentials import protected_secret_files, script_failure
+
+
+def component(name):
+    if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', name):
+        raise ValueError()
+    return name
+
+
+def private_directory(path):
+    path.mkdir(mode=0o700, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+        raise ValueError()
+    if stat.S_IMODE(info.st_mode) != 0o700:
+        path.chmod(0o700)
+
+
+def prepare_inputs(job, files, directory, account_batch=None):
+    inputs = []
+    environment = {}
+    argv = list(job['argv'])
+    for name, ref in job['secretInputs'].items():
+        destination = directory / component(name)
+        if account_batch and ref == account_batch['id']:
+            requests = account_batch['requests']
+            protected_secret_files(files, [item['passwordRef'] for item in requests])
+            passwords = {item['id']: Path(files[item['passwordRef']]).read_bytes().decode('utf-8')
+                         for item in requests}
+            source = dict(content=json.dumps(dict(accounts=account_batch['accounts'], passwords=passwords)))
+        else:
+            protected_secret_files(files, [ref])
+            source = dict(src=files[ref])
+        inputs.append(dict(source, dest=str(destination), mode='0600'))
+        environment['PLATFORM_SCRIPT_SECRET_' + name.upper() + '_FILE'] = str(destination)
+    for index in job.get('fileArgumentIndexes', []):
+        destination = directory / ('.argument-%d.json' % index)
+        inputs.append(dict(dest=str(destination), mode='0600', content=argv[index]))
+        argv[index] = str(destination)
+    if job.get('invocations'):
+        destination = directory / '.batch.json'
+        inputs.append(dict(dest=str(destination), mode='0600', content=json.dumps(job['invocations'])))
+        environment['PLATFORM_SCRIPT_BATCH_FILE'] = str(destination)
+    if inputs:
+        stage_inputs(directory, inputs)
+    return argv, environment
+
+
+def run_job(root, job, files, account_batch, execute):
+    if job.get('runOn') != 'execution_node' or job.get('assetFiles'):
+        raise ValueError()
+    scripts = root / '.scripts'
+    private_directory(scripts)
+    private_directory(scripts / '.secrets')
+    name = component(job['id'])
+    executable = scripts / name
+    directory = scripts / '.secrets' / name
+    if directory.exists():
+        shutil.rmtree(directory)
+    try:
+        subprocess.run(['install', '-C', '-T', '-m', '0700', '--', job['path'], str(executable)],
+                       check=True, capture_output=True)
+        argv, environment = prepare_inputs(job, files, directory, account_batch)
+        timeout = 300 * max(1, len(job.get('invocations', [])))
+        result = execute(['timeout', '--kill-after=2s', str(timeout) + 's', str(executable), *argv], environment)
+        failure = script_failure(result, [directory / key for key in job['secretInputs']])
+        if failure:
+            return dict(failed=True, diagnostic=failure, script=name)
+        return dict(changed=bool(json.loads(result['stdout'])['changed']))
+    finally:
+        if directory.exists():
+            shutil.rmtree(directory)
+
+
+class ActionModule(ActionBase):
+    TRANSFERS_FILES = False
+    _requires_connection = False
+
+    def run(self, tmp=None, task_vars=None):
+        if self._task.check_mode:
+            return dict(changed=False, skipped=True)
+        args = self._task.args
+        changed = False
+        try:
+            root = Path(args['project_root'])
+            if not root.is_absolute() or root.resolve() != root:
+                raise ValueError()
+            def execute(argv, environment):
+                original = self._task.environment
+                try:
+                    self._task.environment = list(original or []) + [environment]
+                    return self._execute_module(
+                        module_name='ansible.builtin.command',
+                        module_args=dict(argv=argv, chdir=str(root)),
+                        task_vars=task_vars, tmp=tmp)
+                finally:
+                    self._task.environment = original
+
+            queue = [(job, None) for job in args['hooks']]
+            account = args.get('account')
+            if account:
+                queue.append((account['script'], dict(account, id=args['batch_id'])))
+            for job, batch in queue:
+                result = run_job(root, job, args['files'], batch, execute)
+                if result.get('failed'):
+                    return dict(changed=changed, diagnostic=result['diagnostic'], script=result['script'])
+                changed |= result['changed']
+            return dict(changed=changed, stdout=json.dumps(dict(status='ok', changed=result['changed'])))
+        except Exception:
+            return dict(changed=changed, failed=True, msg='APPLICATION_PROVIDER_SCRIPT_QUEUE_FAILED')
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/validate_project.py","mode":420,"size":7752,"sha256":"4f1d2902e09aa73af82ed7f96986abfdd793dedd2850c1978cb37382704589c2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7752}
@@ -23605,14 +23777,41 @@ def connection_order_findings(libraries, order):
     return findings
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_credentials.py","mode":420,"size":1864,"sha256":"5c9782770ea1d3f2bad4dde7b7e8bf49a1c1e5630daae8e9f32608a6f8557a52","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1864}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_credentials.py","mode":420,"size":3105,"sha256":"4057d4a9b6c8ad0ba3af4289d932f660092dda21de8a12a6dbc45bd8ea5ddefb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3105}
 """Runtime credential input availability; no secret values returned."""
 import os
 import json
 from ansible.errors import AnsibleFilterError
 
 
-def script_failure(result):
+def _mask_inputs(diagnostic, paths):
+    # Read only on failure, before cleanup. Account batches contain individual passwords.
+    private = set()
+    for path in paths:
+        with open(path, 'rb') as stream:
+            raw = stream.read().decode('utf-8')
+        pending = [raw]
+        try:
+            pending.append(json.loads(raw))
+        except ValueError:
+            pass
+        while pending:
+            item = pending.pop()
+            if isinstance(item, dict):
+                pending.extend(item.values())
+            elif isinstance(item, list):
+                pending.extend(item)
+            elif isinstance(item, str):
+                for part in [item, *item.splitlines()]:
+                    if part:
+                        private.update((part, json.dumps(part)[1:-1]))
+    for secret in sorted(private, key=len, reverse=True):
+        for key in ('stdout', 'stderr', 'msg'):
+            if key in diagnostic:
+                diagnostic[key] = diagnostic[key].replace(secret, '[REDACTED]')
+
+
+def script_failure(result, secret_paths=()):
     """Return the failing script's original output alongside existing diagnostics."""
     rc = result.get('rc')
     raw = result.get('stdout', '')
@@ -23634,6 +23833,11 @@ def script_failure(result):
         output = result.get(key)
         if isinstance(output, str) and output:
             diagnostic[key] = output
+    try:
+        _mask_inputs(diagnostic, secret_paths)
+    except (OSError, ValueError, TypeError, RecursionError):
+        for key in ('stdout', 'stderr', 'msg'):
+            diagnostic.pop(key, None)
     return diagnostic
 
 
@@ -34061,7 +34265,7 @@ if __name__ == '__main__':
     main()
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/application_identity_files.py","mode":420,"size":19374,"sha256":"dc3f048b2947bf322e4f06c17d79dfa42ba05f5d28f01e461569212f9151edad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19374}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/application_identity_files.py","mode":420,"size":19402,"sha256":"ee5d5dafd4b2d15ea67c38565b6e4d9a29a0a9a33147bfa3797a5c83a6f4e9b4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":19402}
 #!/usr/bin/python
 """Private bind files for the actual rootless container UID, without secret output."""
 import os
@@ -34423,7 +34627,7 @@ def deliver_identity(args, accounts, check_mode=False):
 
 def prepare_instance(job, inherited, accounts, check_mode=False):
     root, name = job['instancePath'], job['account']
-    if job['archiveConfigs'] or os.path.realpath(root) != root:
+    if os.path.realpath(root) != root:
         raise ValueError()
     account = pwd.getpwnam(name)
     owner = dict(project=job['projectId'], library=job['libraryId'], instance=job['instanceId'], host=job['hostId'])
@@ -34435,7 +34639,7 @@ def prepare_instance(job, inherited, accounts, check_mode=False):
                 raise ValueError()
     paths = reconcile_config_layout(name, root, dict(
         files=[item['destination'] for item in job['configs']],
-        directories=job['directoryConfigs'], archives=[]), check_mode)
+        directories=job['directoryConfigs'], archives=[item['destination'] for item in job['archiveConfigs']]), check_mode)
     # The ownership marker is published before any configuration file.
     metadata_changed = False
     if not check_mode:
@@ -35211,7 +35415,7 @@ if __name__ == "__main__":
     main()
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/resolve_endpoint_publications.py","mode":420,"size":4340,"sha256":"df2b574a754fb67a7374d8d409d4ecdeeec90270a598bb8f3b8822e1b9058a82","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4340}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/modules/resolve_endpoint_publications.py","mode":420,"size":4468,"sha256":"c1fc80a951ef064c3e89759526d7d30e77ea8ff8c1c6fce350ed0c1c31e0a168","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4468}
 #!/usr/bin/python
 """Batch the existing endpoint/DNS resolvers without changing their rules."""
 from ansible.module_utils.basic import AnsibleModule
@@ -35268,7 +35472,10 @@ def resolve_batch(desired_state, service_catalog, inventory_hosts, inventory_dep
                            probe=normalized.get('probe', {}), expectedAddresses=expected))
         if 'tcp' in normalized:
             result[-1].update(tcpPort=normalized['tcp']['publicPort'], https='probe' in normalized)
-    return dict(status='PASS', findings=[], sources=result)
+    output = dict(status='PASS', findings=[], sources=result)
+    if sources == with_dns:
+        output['publication_endpoints'] = dict(ids=sources, resolved=endpoints)
+    return output
 
 
 def main():
@@ -35780,68 +35987,47 @@ application_runtime_verify_vault: true
     not (application_container_before.stdout | from_json)[0].State.Running
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_archive.yml","mode":420,"size":3179,"sha256":"082b9cf1d7af3330f9d28c6c4bc58fc73000d7a84e5edd4001f744e30662c1ca","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3179}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_archive.yml","mode":420,"size":2237,"sha256":"1fac23b0c4048d2645709c6c01f356e76297aff402d5eb2b65416d963439b2cd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2237}
 ---
-- name: Проверка любой прерванной замены архива
+- name: Проверка установленного каталога, маркера дайджеста и резерва архива
   ansible.builtin.stat:
     path: "{{ item }}"
     follow: false
-  loop:
-    - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
-    - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
-  register: application_archive_recovery
-  no_log: true
-
-- name: Удаление неполного нового архива перед восстановлением предыдущего
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
-    state: absent
-  when: >-
-    (application_archive_recovery.results[1].stat.isdir | default(false)) and
-    (application_archive_recovery.results[0].stat.exists | default(false))
-  no_log: true
-
-- name: Восстановление предыдущего архива после прерванной замены
-  ansible.builtin.command:
-    argv:
-      - mv
-      - -T
-      - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
-      - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
-  when: application_archive_recovery.results[1].stat.isdir | default(false)
-  no_log: true
-
-- name: Сброс маркера контрольной суммы после восстановления
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
-    state: absent
-  when: application_archive_recovery.results[1].stat.isdir | default(false)
-  no_log: true
-
-- name: Проверка установленного каталога архива и маркера дайджеста
-  ansible.builtin.stat:
-    path: "{{ item }}"
-    follow: false
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
   loop:
     - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
     - "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
-  register: application_archive_installed
+    - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
+  register: application_archive_observed
   no_log: true
 
-- name: Чтение установленного маркера дайджеста архива
-  ansible.builtin.slurp:
-    src: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
-  when: application_archive_installed.results[1].stat.isreg | default(false)
-  register: application_archive_marker
+- name: Восстановление только прерванной замены архива
+  ansible.builtin.include_tasks: recover_archive.yml
+  when: application_archive_observed.results[2].stat.isdir | default(false)
   no_log: true
 
-- name: Замена содержимого архива только при изменении его дайджеста или каталога
-  ansible.builtin.include_tasks: replace_archive.yml
-  when: >-
-    not (application_archive_installed.results[0].stat.isdir | default(false)) or
-    not (application_archive_installed.results[1].stat.isreg | default(false)) or
-    (application_archive_marker.content | default('') | b64decode | trim) != application_runtime_job.archiveChecksums[application_archive.destination]
-  no_log: true
+- name: Проверка необходимости замены архива конфигурации
+  vars:
+    application_archive_installed: >-
+      {{ application_archive_recovered_state if application_archive_observed.results[2].stat.isdir | default(false)
+         else application_archive_observed }}
+  block:
+    - name: Чтение установленного маркера дайджеста архива
+      ansible.builtin.slurp:
+        src: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
+      when: application_archive_installed.results[1].stat.isreg | default(false)
+      register: application_archive_marker
+      no_log: true
+
+    - name: Замена содержимого архива только при изменении его дайджеста или каталога
+      ansible.builtin.include_tasks: replace_archive.yml
+      when: >-
+        not (application_archive_installed.results[0].stat.isdir | default(false)) or
+        not (application_archive_installed.results[1].stat.isreg | default(false)) or
+        (application_archive_marker.content | default('') | b64decode | trim) != application_runtime_job.archiveChecksums[application_archive.destination]
+      no_log: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_instance.yml","mode":420,"size":5562,"sha256":"01f204c2cea6620499ec7c8fe12126e450547e419134619816fea1726b0a67bf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5562}
@@ -35940,7 +36126,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":8203,"sha256":"09a3a1cb18da843374b72268d06aefdddd16b339a8ddf7d98949fc5533f3037a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8203}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":7868,"sha256":"f6701f75483a4d06d72e2ba96d15001955c6252e586b9023718cb1e9e5749678","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7868}
 ---
 - name: Привязка всех размещений с общей проекцией узла библиотеки
   ansible.builtin.set_fact:
@@ -35987,12 +36173,13 @@ application_runtime_verify_vault: true
       no_log: true
     - name: Учёт изменённых общих файлов библиотеки
       ansible.builtin.set_fact:
+        application_changed_config_paths: []
         application_library_changed_paths: "{{ application_shared_compose_files.results | selectattr('changed') | map(attribute='dest') | list }}"
       no_log: true
     - name: Выбор размещений для пакетной подготовки на узле
       ansible.builtin.set_fact:
         application_bulk_jobs: >-
-          {{ application_library_jobs | selectattr('archiveConfigs', 'equalto', []) |
+          {{ application_library_jobs |
              rejectattr('instanceId', 'in', application_pending_instance_ids) | list }}
       vars:
         application_pending_instance_ids: >-
@@ -36026,6 +36213,16 @@ application_runtime_verify_vault: true
       loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
       register: application_bulk_preparation
       no_log: true
+    - name: Замена архивов подготовленных размещений
+      ansible.builtin.include_tasks: apply_archive.yml
+      vars:
+        application_runtime_job: "{{ archive_pair.0 }}"
+        application_archive: "{{ archive_pair.1 }}"
+      loop: "{{ application_bulk_jobs | subelements('archiveConfigs') }}"
+      loop_control:
+        loop_var: archive_pair
+        label: "{{ archive_pair.0.instanceId }}"
+      no_log: true
     - name: Пакетное чтение конфигураций Compose отдельных проектов
       platform.core.application_docker_batch:
         compose: >-
@@ -36044,7 +36241,7 @@ application_runtime_verify_vault: true
       ansible.builtin.set_fact:
         application_bulk_compose_check: >-
           {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
-               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths) }}
+               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths + (application_changed_config_paths | default([]))) }}
       when: application_bulk_jobs | length > 0 and not ansible_check_mode
       no_log: true
     - name: Сообщение об ошибке проверки Compose экземпляра
@@ -36054,19 +36251,6 @@ application_runtime_verify_vault: true
         - application_bulk_jobs | length > 0
         - not ansible_check_mode
         - application_bulk_compose_check.failure is not none
-    - name: Подготовка размещений с восстановлением архивов конфигурации
-      ansible.builtin.include_tasks: apply_instance.yml
-      vars:
-        application_archive_jobs: >-
-          {{ application_library_jobs | selectattr('instanceId', 'equalto', application_archive_instance_id) |
-             selectattr('archiveConfigs') | list }}
-        application_runtime_job: "{{ application_archive_jobs | first }}"
-      loop: "{{ application_library_job_order | default(application_library_jobs | map(attribute='instanceId') | list) }}"
-      when:
-        - application_archive_jobs | length > 0
-        - (application_library_id ~ '/' ~ application_archive_instance_id) not in application_library_pending_instances
-      loop_control:
-        loop_var: application_archive_instance_id
 
 - name: Фиксация успешно подготовленных размещений текущей библиотеки
   ansible.builtin.set_fact:
@@ -36734,6 +36918,45 @@ application_runtime_verify_vault: true
         state: absent
       when: application_registry_auth_stage.path is defined
       changed_when: false
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/recover_archive.yml","mode":420,"size":1656,"sha256":"b16987085fcb0d0336540426c579b7b052369d74c41dbe278e45c8dfe6ba0eac","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1656}
+---
+- name: Удаление неполного нового архива перед восстановлением предыдущего
+  ansible.builtin.file:
+    path: "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
+    state: absent
+  when: >-
+    application_archive_observed.results[0].stat.exists | default(false)
+  no_log: true
+
+- name: Восстановление предыдущего архива после прерванной замены
+  ansible.builtin.command:
+    argv:
+      - mv
+      - -T
+      - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
+      - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
+  no_log: true
+
+- name: Сброс маркера контрольной суммы после восстановления
+  ansible.builtin.file:
+    path: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
+    state: absent
+  no_log: true
+
+- name: Проверка установленного каталога архива и маркера дайджеста
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop:
+    - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
+    - "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
+  register: application_archive_recovered_state
+  no_log: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/registry_auth.yml","mode":420,"size":3555,"sha256":"3521f21e537c4498592799e77bddde7fc71f1f712a8e8c1e8f65658b1d6a2f42","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3555}
@@ -37685,7 +37908,7 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
     - not (platform_managed_data_root_verify_only | default(false))
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/main.yml","mode":420,"size":6101,"sha256":"11d1a7c9a1cfac8168c4709dac692feda79bec0ed615dfdbacb9fccf48e965ac","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6101}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/controller.yml","mode":420,"size":1903,"sha256":"1a61ca77f8c6d425f89e3500a6773af6892f9ddcfa20e68df3073627e4d29a56","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1903}
 ---
 - name: Проверка защиты входных данных сценария
   ansible.builtin.assert:
@@ -37694,15 +37917,6 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
         platform_script_job.secretInputs.values() | list) }}
     fail_msg: APPLICATION_SCRIPT_RUNTIME_SECRET_REQUIRED
   when: platform_script_job.secretInputs | length > 0
-  no_log: true
-
-- name: "Создание защищённого каталога сценариев пакета"
-  ansible.builtin.file:
-    path: "{{ platform_script_directory }}"
-    state: directory
-    owner: "{{ platform_script_job.account }}"
-    mode: '0700'
-  when: not (platform_script_on_controller | default(false) | bool)
   no_log: true
 
 - name: Подготовка исполняемого файла сценария на контроллере
@@ -37721,7 +37935,6 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
     SCRIPT_DESTINATION: "{{ platform_script_directory }}/{{ platform_script_job.id }}"
   register: _platform_script_local_delivery
   changed_when: _platform_script_local_delivery.stdout | length > 0
-  when: platform_script_on_controller | default(false) | bool
   no_log: true
 
 - name: Удаление временных входных файлов прерванного сценария пакета перед повторным запуском
@@ -37731,45 +37944,19 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
   changed_when: false
   no_log: true
 
+- name: Пакетная подготовка временных входов сценария на узле исполнения
+  platform.core.package_script_inputs:
+    directory: "{{ platform_script_secret_directory }}"
+    files: "{{ _platform_script_delivery_files | selectattr('temporary') | list }}"
+  no_log: true
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/main.yml","mode":420,"size":2116,"sha256":"db3b43a45215473ba4d025fcf7c646b6ee051aadc8c24446cd0e426c99bbdc24","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2116}
+---
 - name: Запуск сценария пакета с защищёнными входными файлами и последующей очисткой
   block:
-    - name: Создание временного каталога секретов сценария пакета
-      ansible.builtin.file:
-        path: "{{ platform_script_secret_directory ~ ('/assets' if platform_script_job.assetFiles | default([]) else '') }}"
-        state: directory
-        owner: "{{ platform_script_job.account }}"
-        mode: '0700'
-      when:
-        - not (platform_script_on_controller | default(false) | bool)
-        - platform_script_job.secretInputs | length > 0 or platform_script_job.invocations | default([]) | length > 0 or platform_script_job.fileArgumentIndexes | default([]) | length > 0 or platform_script_job.assetFiles | default([]) | length > 0
-      changed_when: false
-      no_log: true
-
-    - name: Доставка сценария и выбранных входных файлов штатным копированием
-      ansible.builtin.copy:
-        src: "{{ _platform_script_delivery_file.src | default(omit) }}"
-        content: "{{ _platform_script_delivery_file.content | default(omit) }}"
-        decrypt: "{{ _platform_script_delivery_file.decrypt | default(omit) }}"
-        remote_src: "{{ (platform_script_on_controller | default(false) | bool) and _platform_script_delivery_file.src is defined }}"
-        dest: "{{ _platform_script_delivery_file.dest }}"
-        owner: "{{ platform_script_job.account }}"
-        mode: "{{ _platform_script_delivery_file.mode }}"
-      loop: >-
-        {{ (_platform_script_delivery_files | selectattr('temporary') | list)
-           if (platform_script_on_controller | default(false) | bool) else _platform_script_delivery_files }}
-      loop_control:
-        loop_var: _platform_script_delivery_file
-      register: _platform_script_copied_file
-      changed_when: not _platform_script_delivery_file.temporary and _platform_script_copied_file.changed
-      when: not (platform_script_on_controller | default(false) | bool)
-      no_log: true
-
-    - name: Пакетная подготовка временных входов сценария на узле исполнения
-      platform.core.package_script_inputs:
-        directory: "{{ platform_script_secret_directory }}"
-        files: "{{ _platform_script_delivery_files | selectattr('temporary') | list }}"
-      when: platform_script_on_controller | default(false) | bool
-      no_log: true
+    - name: Подготовка файлов сценария для выбранного места запуска
+      ansible.builtin.include_tasks: "{{ 'controller.yml' if platform_script_on_controller | default(false) | bool else 'target.yml' }}"
 
     - name: Выполнение точного сценария пакета без оболочки или неограниченной среды выполнения
       ansible.builtin.command:
@@ -37786,7 +37973,7 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
       ansible.builtin.fail:
         msg: "{{ _platform_script_failure }}"
       vars:
-        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure }}"
+        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure(platform_script_job.secretInputs.values() | map('extract', platform_script_secret_files) | list) }}"
       when: _platform_script_failure | length > 0
 
     - name: "Вывод признака изменения состояния сценарием пакета"
@@ -37800,6 +37987,22 @@ platform_execution_ssh_key_path: "{{ platform_execution_identity_root }}/id_ed25
         state: absent
       changed_when: false
       no_log: true
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/tasks/target.yml","mode":420,"size":713,"sha256":"5c70fd1e71c8adb580c565bbe59bed21e92ac8019b4466c1e45605449a5f0f5c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":713}
+---
+- name: Подготовка каталога, сценария и временных входов размещения
+  platform.core.prepare_placement_script:
+    account: "{{ platform_script_job.account }}"
+    directory: "{{ platform_script_directory }}"
+    private: "{{ platform_script_secret_directory }}"
+    inputs: >-
+      {{ (platform_script_secret_directory ~ ('/assets' if platform_script_job.assetFiles | default([]) else ''))
+         if _platform_script_delivery_files | length > 1 else '' }}
+    delivery: "{{ _platform_script_delivery_files }}"
+    files: "{{ platform_script_secret_files | default({}) }}"
+    refs: "{{ platform_script_job.secretInputs.values() | list }}"
+  no_log: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/package_script/vars/main.yml","mode":420,"size":2424,"sha256":"2bc39e197a574868fb12514b114a249c3261cf75407bca8e48ea23d020f7ddae","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2424}
@@ -41763,7 +41966,7 @@ artifactLock:
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":10060,"sha256":"908965422f55ca259d149cb955227b4695922dfdde3f7c73d7951ab179fd0b47","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10060}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":10380,"sha256":"712e619735eabc35a242fe4b6ca34e209bdee4414e2d4e37e8862a7c02a4cb49","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10380}
 ---
 - name: Фиксация начала установки библиотеки
   ansible.builtin.debug:
@@ -41829,8 +42032,11 @@ artifactLock:
       {{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_library_hook_instance_id) |
          platform.core.application_script_jobs(application_script_phase, application_script_scope) }}
     application_runtime_job: "{{ application_library_hook_jobs | first }}"
-  loop: "{{ application_library_job_order }}"
-  when: application_library_hook_jobs | length > 0
+  loop: >-
+    {{ application_library_job_order | select('in',
+       application_library_runtime_jobs |
+       platform.core.application_script_jobs(application_script_phase, application_script_scope) |
+       map(attribute='instanceId') | list) | list }}
   loop_control:
     loop_var: application_library_hook_instance_id
 
@@ -41876,8 +42082,11 @@ artifactLock:
       {{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_library_hook_instance_id) |
          platform.core.application_script_jobs(application_script_phase, application_script_scope) }}
     application_runtime_job: "{{ application_library_hook_jobs | first }}"
-  loop: "{{ application_library_job_order }}"
-  when: application_library_hook_jobs | length > 0
+  loop: >-
+    {{ application_library_job_order | select('in',
+       application_library_runtime_jobs |
+       platform.core.application_script_jobs(application_script_phase, application_script_scope) |
+       map(attribute='instanceId') | list) | list }}
   loop_control:
     loop_var: application_library_hook_instance_id
 
@@ -41953,29 +42162,111 @@ artifactLock:
     application_provider_script_host: "{{ application_post_install_script.target.hostId | default(application_post_install_script.hostId) }}"
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/provider-batch.yml","mode":420,"size":4692,"sha256":"6c95af572291b29f79fe3b03a33e5bb59c3b134d8d3dc9c74e9c194f2c902dbb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4692}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/provider-batch.yml","mode":420,"size":2925,"sha256":"474cee5873cf9559ee70d8febc9e4d9c818ee43e24702edf792c84595bf55f75","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2925}
 ---
+- name: "Определение обработчика учётных записей из пакета провайдера"
+  platform.core.prepare_application_account_batch:
+    batch: "{{ application_provider_batch }}"
+    project_root: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
+  delegate_to: localhost
+  become: false
+  register: application_account_callback
+  no_log: true
+  when: application_provider_batch.accounts | length > 0
+
+- name: Выполнение очереди сценариев готового провайдера
+  vars:
+    controller_queue: >-
+      {{ (application_provider_batch.hooks | length > 0 or application_provider_batch.accounts | length > 0)
+         and application_provider_batch.hooks | selectattr('runOn', 'defined') |
+             selectattr('runOn', 'equalto', 'execution_node') | list | length == application_provider_batch.hooks | length
+         and (application_provider_batch.accounts | length == 0 or application_account_callback.script.runOn == 'execution_node') }}
+  block:
+    - name: Последовательное выполнение интеграций и учётных записей на узле исполнения
+      platform.core.provider_script_queue:
+        project_root: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
+        batch_id: "{{ application_provider_batch.id }}"
+        hooks: "{{ application_provider_batch.hooks }}"
+        account: "{{ application_account_callback if application_provider_batch.accounts | length > 0 else {} }}"
+        files: >-
+          {{ hostvars['localhost'].platform_application_secret_files |
+             combine(hostvars['localhost'].platform_application_credential_files | default({})) |
+             combine(application_provider_private_files | default({})) }}
+      register: platform_script_result
+      delegate_to: localhost
+      become: false
+      no_log: true
+      when: controller_queue | bool
+
+    - name: "Вывод ошибки сценария пакета {{ platform_script_result.script | default('provider') }}"
+      ansible.builtin.fail:
+        msg: "{{ platform_script_result.diagnostic }}"
+      when: platform_script_result.diagnostic is defined
+
+    - name: Обработка очереди с размещениями на целевых узлах
+      ansible.builtin.include_tasks: provider-mixed.yml
+      when: not (controller_queue | bool)
+
+- name: Запись только успешно завершенных пакетов провайдера в текущем вызове
+  ansible.builtin.set_fact:
+    platform_application_completed_batches: "{{ hostvars['localhost'].platform_application_completed_batches + [application_provider_batch.id] }}"
+  delegate_to: localhost
+  delegate_facts: true
+  no_log: true
+
+@@END
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/provider-controller-hook.yml","mode":420,"size":1063,"sha256":"4b01bc05a30838ac397c90a5ed38aaf6977a2405984325fa031560dc7cc81c0e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1063}
+---
+- name: Запуск сценария интеграции на узле исполнения
+  ansible.builtin.include_role:
+    name: platform.core.package_script
+    apply:
+      delegate_to: localhost
+      connection: local
+      become: false
+  vars:
+    platform_script_on_controller: true
+    platform_script_job:
+      id: "{{ application_provider_hook.id }}"
+      path: "{{ application_provider_hook.path }}"
+      argv: "{{ application_provider_hook.argv }}"
+      fileArgumentIndexes: "{{ application_provider_hook.fileArgumentIndexes | default([]) }}"
+      secretInputs: "{{ application_provider_hook.secretInputs }}"
+      invocations: "{{ application_provider_hook.invocations | default([]) }}"
+      account: "{{ _application_provider_controller_context.account }}"
+      workingDirectory: "{{ _application_provider_controller_context.workingDirectory }}"
+    platform_script_secret_files: "{{ _application_provider_controller_context.files }}"
+    platform_script_secret_root: "{{ hostvars['localhost'].platform_application_secret_root }}"
+
+@@END
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/provider-mixed.yml","mode":420,"size":4781,"sha256":"d1c92456610e8315ffec0221b7de73e983ef01a648371a91f79f8e39c7376f1e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4781}
+---
+- name: Подготовка общего контекста сценариев на узле исполнения
+  ansible.builtin.set_fact:
+    _application_provider_controller_context:
+      account: "{{ lookup('ansible.builtin.pipe', 'id -un') }}"
+      workingDirectory: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
+      files: >-
+        {{ hostvars['localhost'].platform_application_secret_files |
+           combine(hostvars['localhost'].platform_application_credential_files | default({})) |
+           combine(application_provider_private_files | default({})) }}
+  when: application_provider_batch.hooks | selectattr('runOn', 'defined') | selectattr('runOn', 'equalto', 'execution_node') | list | length > 0
+  no_log: true
+
 - name: Выполнение обработчиков интеграции в заданном порядке перед обработкой учётных записей
-  ansible.builtin.include_tasks: provider-script.yml
+  ansible.builtin.include_tasks:
+    file: "{{ 'provider-controller-hook.yml' if application_provider_hook.runOn | default('target') == 'execution_node' else 'provider-script.yml' }}"
   vars:
     application_provider_script: "{{ application_provider_hook }}"
     application_provider_script_host: "{{ application_provider_hook.target.hostId }}"
   loop: "{{ application_provider_batch.hooks }}"
   loop_control:
     loop_var: application_provider_hook
+  no_log: true
 
 - name: Согласование пакета учётных записей провайдера через защищённые файлы
   when: application_provider_batch.accounts | length > 0
   block:
-    - name: "Определение обработчика учётных записей из пакета провайдера"
-      platform.core.prepare_application_account_batch:
-        batch: "{{ application_provider_batch }}"
-        project_root: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
-      delegate_to: localhost
-      become: false
-      register: application_account_callback
-      no_log: true
-
     - name: Проверка защищённых исходных файлов всех паролей пакета учётных записей провайдера
       ansible.builtin.assert:
         that: >-
@@ -42025,13 +42316,6 @@ artifactLock:
       ansible.builtin.set_fact:
         application_batch_passwords: {}
       no_log: true
-
-- name: Запись только успешно завершенных пакетов провайдера в текущем вызове
-  ansible.builtin.set_fact:
-    platform_application_completed_batches: "{{ hostvars['localhost'].platform_application_completed_batches + [application_provider_batch.id] }}"
-  delegate_to: localhost
-  delegate_facts: true
-  no_log: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/provider-script.yml","mode":420,"size":3766,"sha256":"3ce23e002a896222edfd76482e61fbdf0ccb762922bc3c57619d77098159e771","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3766}

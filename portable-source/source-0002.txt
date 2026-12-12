@@ -32584,7 +32584,7 @@ services:
 spi-events-listener--dmz-provision--enabled=false
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/bootstrap-admin.sh","mode":420,"size":6496,"sha256":"8603b8fd950b035ecfa815b86a308457d69f6cda0bc824d95e47312420830b0d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6496}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/bootstrap-admin.sh","mode":420,"size":6406,"sha256":"eee8a96259c965ca451f5b5fb36b25921ff0121d2a7fedc0009fcd91a3ae182e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6406}
 #!/bin/sh
 set -eu
 umask 077
@@ -32620,13 +32620,6 @@ compose() {
     --env-file "$library_path/.env" \
     -f "$instance_path/compose.yml" "$@"
 }
-label() { docker container inspect --format "{{ index .Config.Labels \"$1\" }}" "$2"; }
-owned() {
-  [ "$(label platform.installer.project "$1")" = "$project_id" ] &&
-  [ "$(label platform.installer.library "$1")" = "$library_id" ] &&
-  [ "$(label platform.installer.instance "$1")" = "$instance_id" ] &&
-  [ "$(label platform.installer.host "$1")" = "$host_id" ]
-}
 
 [ "$#" -eq 10 ] && [ "$1" = '--realm' ] && [ "$2" = 'master' ] &&
   [ "$3" = '--project' ] && [ "$5" = '--library' ] && [ "$7" = '--instance' ] &&
@@ -32643,6 +32636,8 @@ instance_path=$(pwd -P) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIRECTORY_INVALID
 library_path=$(dirname "$instance_path") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIRECTORY_INVALID
 compose_project="$project_id-$library_id-$instance_id-$host_id"
 container_name="$instance_id-$host_id"
+owner_format='{{ index .Config.Labels "platform.installer.project" }}|{{ index .Config.Labels "platform.installer.library" }}|{{ index .Config.Labels "platform.installer.instance" }}|{{ index .Config.Labels "platform.installer.host" }}|'
+expected_owner="$project_id|$library_id|$instance_id|$host_id|"
 runtime_uid=$(id -u) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_RUNTIME_USER_INVALID
 export XDG_RUNTIME_DIR="/run/user/$runtime_uid"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
@@ -32652,17 +32647,16 @@ step=31
 [ -n "${PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE-}" ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_PASSWORD_FILE_MISSING
 
 step=40
-if docker container inspect "$container_name" >/dev/null 2>&1; then
-  owned "$container_name" || fail APPLICATION_KEYCLOAK_CONTAINER_OWNERSHIP_INVALID
+if owner=$(docker container inspect --format "$owner_format" "$container_name" 2>/dev/null); then
+  [ "$owner" = "$expected_owner" ] || fail APPLICATION_KEYCLOAK_CONTAINER_OWNERSHIP_INVALID
   printf '{"status":"ok","changed":false}\n'
   exit 0
 fi
 
 step=50
 temporary_name="${instance_id}-platform-bootstrap"
-if docker container inspect "$temporary_name" >/dev/null 2>&1; then
-  owned "$temporary_name" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CONTAINER_CONFLICT
-  [ "$(docker container inspect --format '{{.State.Running}}' "$temporary_name")" = false ] ||
+if temporary_state=$(docker container inspect --format "$owner_format{{.State.Running}}" "$temporary_name" 2>/dev/null); then
+  [ "$temporary_state" = "${expected_owner}false" ] ||
     fail APPLICATION_KEYCLOAK_BOOTSTRAP_CONTAINER_CONFLICT
   docker container rm "$temporary_name" >/dev/null || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CLEANUP_FAILED
 fi
@@ -32745,7 +32739,7 @@ cat "$diagnostic_log" >&2
 printf '{"status":"ok","changed":true}\n'
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/create-admin.sh","mode":420,"size":9563,"sha256":"3777fd48c9d3b88334946353d4fae8d4ea9fcca4d52f279fb23c34aac6bc8afd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9563}
+@@PORTABLE {"path":"examples/szi/application-packages/keycloak/1.0.0/assets/scripts/create-admin.sh","mode":420,"size":9523,"sha256":"86bdc2d1b0d6358548461d4b5e815c88946b686994128f2df0e12d5d4216cc6b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9523}
 #!/bin/sh
 set -eu
 umask 077
@@ -32864,10 +32858,10 @@ fill_admin_profile() {
 keytool -importcert -noprompt -alias platform-ca -file /opt/application/pki/ca-chain.pem \
   -keystore /run/platform-admin-work/truststore.p12 -storetype PKCS12 \
   -storepass platform-trust || fail 20
-for client_config in "$config" /run/platform-admin-work/permanent.config; do
-  "$kc" config truststore --trustpass platform-trust \
-    /run/platform-admin-work/truststore.p12 --config "$client_config" || fail 30
-done
+"$kc" config truststore --trustpass platform-trust \
+  /run/platform-admin-work/truststore.p12 --config "$config" || fail 30
+# Give each login its own config; only the initial truststore settings are shared.
+cp "$config" /run/platform-admin-work/permanent.config || fail 30
 
 if ! KC_CLI_CLIENT_SECRET="$(cat /run/platform-bootstrap-secret)" \
   "$kc" config credentials --server "$url" --realm master --client temp-admin \
@@ -32901,12 +32895,11 @@ case "$users" in *'
 new_admin=false
 if [ -z "$users" ]; then
   new_admin=true
-  "$kc" create users -r master -f /run/platform-admin-work/admin.json \
-    --config "$config" || fail 80
-  raw_users=$("$kc" get users -r master -q username=admin -q exact=true --fields id \
-    --format csv --noquotes --config "$config") || fail 90
-  users=$(printf '%s\n' "$raw_users" | grep -E '^[0-9a-fA-F-]{36}$' || true)
-  [ -n "$users" ] || fail 91
+  users=$("$kc" create users -i -r master -f /run/platform-admin-work/admin.json \
+    --config "$config") || fail 80
+  case "$users" in *'
+'*) fail 91;; esac
+  printf '%s\n' "$users" | grep -Eq '^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$' || fail 91
 else
   if ! KC_CLI_PASSWORD=$password "$kc" config credentials --server "$url" --realm master \
     --client admin-cli --user admin --config /run/platform-admin-work/permanent.config; then
