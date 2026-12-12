@@ -702,7 +702,11 @@ Application overrides may declare independent `endpoints.https` and
 `endpoints.tcp` routes. Each route declares `enabled`. An enabled route selects
 one ordinary application `listener`; its targets use that listener's published
 port on each placement. HTTPS accepts `protocol: http|https` for the upstream
-and the existing backend and probe settings. TCP requires `public_port` and
+and the existing backend and probe settings. The optional HTTPS setting
+`backend_directive` is one literal HAProxy line, for example
+`http-request set-header X-Forwarded-Proto https`. It is appended to the
+application backend. Section headers and configuration preprocessing lines
+are rejected. HAProxy validates the directive syntax before activation. TCP requires `public_port` and
 forwards the stream through a dedicated HAProxy TCP listener. Both routes use
 the effective endpoint group and DNS name already defined for the application.
 If `endpoints.https` is absent, the legacy `endpoint` supplies the HTTPS route.

@@ -3,9 +3,9 @@ import ipaddress
 import re
 
 try:
-    from .haproxy_resolution import normalize_backend_settings
+    from .haproxy_resolution import backend_directive_is_local, normalize_backend_settings
 except ImportError:
-    from haproxy_resolution import normalize_backend_settings
+    from haproxy_resolution import backend_directive_is_local, normalize_backend_settings
 
 
 def https_endpoint(settings):
@@ -83,7 +83,7 @@ def project_endpoint_sources(rows, desired, hosts):
             record['tcp'] = {'publicPort': port, 'targets': [
                 _published_target(settings, host, hosts, tcp.get('listener'))]}
         existing = sources.setdefault(source_id, record)
-        if (any(existing.get(key) != record.get(key) for key in ('endpoint', 'settings', 'probe')) or
+        if (any(existing.get(key) != record.get(key) for key in ('endpoint', 'settings', 'probe', 'backendDirective')) or
                 existing.get('tcp', {}).get('publicPort') != record.get('tcp', {}).get('publicPort')):
             raise ValueError('APPLICATION_HOST_ENDPOINT_CONFLICT')
         if existing is not record:
@@ -116,4 +116,10 @@ def _https_route(row, endpoint, settings, host, hosts):
             type(probe['timeout']) is not int or not 1 <= probe['timeout'] <= 60):
         raise ValueError('APPLICATION_ENDPOINT_PROBE_INVALID')
     probe['validate_certs'] = True
-    return {'settings': backend, 'probe': probe, 'targets': [target]}
+    result = {'settings': backend, 'probe': probe, 'targets': [target]}
+    directive = endpoint.get('backend_directive', '')
+    if directive != '' and not backend_directive_is_local(directive):
+        raise ValueError('APPLICATION_ENDPOINT_BACKEND_DIRECTIVE_INVALID')
+    if directive:
+        result['backendDirective'] = directive
+    return result

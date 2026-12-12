@@ -177,8 +177,22 @@ class ActionModule(ActionBase):
         library = self._loader.load_from_file(path, unsafe=True)['platform_library_definition']
         return library['slots'][job['slotId']].get('overrides', {})
 
+    @staticmethod
+    def _literal_backend_directive(settings):
+        legacy = settings.get('endpoint')
+        endpoints = settings.get('endpoints')
+        https = endpoints.get('https') if isinstance(endpoints, dict) else None
+        if isinstance(legacy, dict) and 'backend_directive' in legacy:
+            settings = dict(settings, endpoint=dict(legacy, backend_directive=wrap_var(legacy['backend_directive'])))
+        if isinstance(https, dict) and 'backend_directive' in https:
+            settings = dict(settings, endpoints=dict(endpoints, https=dict(https,
+                backend_directive=wrap_var(https['backend_directive']))))
+        return settings
+
     def _render_slot_value(self, value, higher, templar, path=()):
         """Skip shadowed leaves without changing Ansible's merge precedence."""
+        if path in (('endpoint', 'backend_directive'), ('endpoints', 'https', 'backend_directive')):
+            return wrap_var(value)
         if higher and (not isinstance(value, dict) or any(not isinstance(item, dict) for item in higher)
                        or (path[:1] == ('accounts',) and len(path) == 5 and path[-1] == 'source')):
             return value
@@ -208,7 +222,7 @@ class ActionModule(ActionBase):
     def _application_values(self, args, task_vars, memo=None):
         defaults_path = args.get('defaults_path') or task_vars['application_job']['application']['defaultsPath']
         definition = self._loader.load_from_file(defaults_path)['platform_application_definition']
-        defaults = definition['defaults']
+        defaults = self._literal_backend_directive(definition['defaults'])
         variables = self._placement_variables(task_vars)
         if args.get('placement') or args.get('application_parameters'):
             job = task_vars['application_job']
@@ -267,6 +281,9 @@ class ActionModule(ActionBase):
         if field == 'defaults' and scenario_settings and 'parameters' in overrides:
             overrides = dict(overrides, parameters={key: value for key, value in overrides['parameters'].items()
                                                     if key not in scenario_settings})
+        if field == 'defaults':
+            defaults = self._literal_backend_directive(defaults)
+            overrides = self._literal_backend_directive(overrides)
         defaults, overrides = templar.template(defaults), templar.template(overrides)
         if field == 'resource_defaults':
             merged = merge_hash(defaults, overrides, recursive=True, list_merge='replace')
@@ -533,10 +550,11 @@ class ActionModule(ActionBase):
             name: library[name] for name in (
                 'runtime_directory', 'connections', 'shared_secrets', 'connection_defaults') if name in library
         })
-        settings = merge_hash(inherited, instance.get('overrides', {}), recursive=True, list_merge='replace')
+        settings = merge_hash(inherited, self._literal_backend_directive(instance.get('overrides', {})),
+                              recursive=True, list_merge='replace')
         if 'accounts' in instance:
             settings = merge_hash(settings, {'accounts': instance['accounts']}, recursive=True, list_merge='replace')
-        settings = merge_hash(settings, job['hostOverride'], recursive=True, list_merge='replace')
+        settings = merge_hash(settings, self._literal_backend_directive(job['hostOverride']), recursive=True, list_merge='replace')
         settings = account_policies(settings, [defaults['defaults'], slot_overrides,
             instance.get('overrides', {}), {'accounts': instance.get('accounts', {})}, job['hostOverride']])
         exports = {} if job['skipConnectionTopology'] else next(

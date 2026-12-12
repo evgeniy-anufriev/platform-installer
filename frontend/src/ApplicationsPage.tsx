@@ -1664,6 +1664,7 @@ export function ApplicationsPage({
                           compact
                           value={objectValue(overrides.endpoint)}
                           defaults={objectValue(defaults.endpoint)}
+                          stringKeys={["backend_directive"]}
                           disabled={busy}
                           onDirtyChange={(v) => markChildDirty(v, "endpoint")}
                           onSave={(value) =>
@@ -1682,7 +1683,7 @@ export function ApplicationsPage({
                             ? { ...objectValue(defaults.endpoint), ...objectValue(overrides.endpoint) }
                             : inheritedRoute;
                           const routeDefaults = route === "https"
-                            ? { enabled: false, listener: "", protocol: "http", ...existingRoute }
+                            ? { enabled: false, listener: "", protocol: "http", backend_directive: "", ...existingRoute }
                             : { enabled: false, listener: "", public_port: "", ...existingRoute };
                           delete (routeDefaults as ObjectValue).endpoint_group;
                           const label = `Маршрут ${route.toUpperCase()}`;
@@ -1694,6 +1695,7 @@ export function ApplicationsPage({
                                 compact
                                 value={authoredRoute}
                                 defaults={routeDefaults}
+                                stringKeys={route === "https" ? ["backend_directive"] : undefined}
                                 disabled={busy}
                                 onDirtyChange={(dirty) => markChildDirty(dirty, route)}
                                 onSave={(value) => {

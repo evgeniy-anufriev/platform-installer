@@ -17,6 +17,7 @@ export function ApplicationValueFields({
   compact = false,
   addControl,
   resolvedValues = {},
+  stringKeys = [],
 }: {
   label: string;
   value: Obj;
@@ -30,6 +31,7 @@ export function ApplicationValueFields({
   compact?: boolean;
   addControl?: { adding: boolean; setAdding: (adding: boolean) => void };
   resolvedValues?: Obj;
+  stringKeys?: string[];
 }) {
   const dirtyFields = useRef(new Set<string>());
   const mark = (key: string, dirty: boolean) => {
@@ -118,6 +120,7 @@ export function ApplicationValueFields({
             resolvedValue={resolvedValues[key]}
             defaultValue={inherited}
             inferType={inherited === undefined && current === ""}
+            forceString={stringKeys.includes(key)}
             explicit={Object.hasOwn(value, key)}
             defaultLabel={defaultLabel}
             disabled={disabled}
@@ -301,6 +304,7 @@ function ScalarValue({
   onReset,
   onDirtyChange,
   inferType = false,
+  forceString = false,
   defaultLabel = "Из пакета · без вычисления Ansible",
   compact = false,
   resolvedValue,
@@ -314,6 +318,7 @@ function ScalarValue({
   onReset: () => Promise<boolean>;
   onDirtyChange: (dirty: boolean) => void;
   inferType?: boolean;
+  forceString?: boolean;
   defaultLabel?: string;
   compact?: boolean;
   resolvedValue?: unknown;
@@ -328,10 +333,12 @@ function ScalarValue({
     !dirty &&
     ["string", "number", "boolean"].includes(typeof resolvedValue);
   const [manualType, setManualType] = useState("auto");
-  const inferred = inferParameterValue(text);
+  const inferred = forceString ? text : inferParameterValue(text);
   const originalType = typeof value;
-  const type = compact
-    ? typeof inferred
+  const type = forceString
+    ? "string"
+    : compact
+      ? typeof inferred
     : manualType !== "auto"
       ? manualType
       : inferType
