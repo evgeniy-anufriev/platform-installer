@@ -1,3 +1,2870 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/style.go","mode":420,"size":12951,"sha256":"e94db409323da0d720763eded0e0eb433ac427cf1eb0708d046baa80de97bda9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12951}
+package lipgloss
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+)
+
+const tabWidthDefault = 4
+
+// Property for a key.
+type propKey int64
+
+// Available properties.
+const (
+	// Boolean props come first.
+	boldKey propKey = 1 << iota
+	italicKey
+	underlineKey
+	strikethroughKey
+	reverseKey
+	blinkKey
+	faintKey
+	underlineSpacesKey
+	strikethroughSpacesKey
+	colorWhitespaceKey
+
+	// Non-boolean props.
+	foregroundKey
+	backgroundKey
+	widthKey
+	heightKey
+	alignHorizontalKey
+	alignVerticalKey
+
+	// Padding.
+	paddingTopKey
+	paddingRightKey
+	paddingBottomKey
+	paddingLeftKey
+
+	// Margins.
+	marginTopKey
+	marginRightKey
+	marginBottomKey
+	marginLeftKey
+	marginBackgroundKey
+
+	// Border runes.
+	borderStyleKey
+
+	// Border edges.
+	borderTopKey
+	borderRightKey
+	borderBottomKey
+	borderLeftKey
+
+	// Border foreground colors.
+	borderTopForegroundKey
+	borderRightForegroundKey
+	borderBottomForegroundKey
+	borderLeftForegroundKey
+
+	// Border background colors.
+	borderTopBackgroundKey
+	borderRightBackgroundKey
+	borderBottomBackgroundKey
+	borderLeftBackgroundKey
+
+	inlineKey
+	maxWidthKey
+	maxHeightKey
+	tabWidthKey
+
+	transformKey
+)
+
+// props is a set of properties.
+type props int64
+
+// set sets a property.
+func (p props) set(k propKey) props {
+	return p | props(k)
+}
+
+// unset unsets a property.
+func (p props) unset(k propKey) props {
+	return p &^ props(k)
+}
+
+// has checks if a property is set.
+func (p props) has(k propKey) bool {
+	return p&props(k) != 0
+}
+
+// NewStyle returns a new, empty Style. While it's syntactic sugar for the
+// Style{} primitive, it's recommended to use this function for creating styles
+// in case the underlying implementation changes. It takes an optional string
+// value to be set as the underlying string value for this style.
+func NewStyle() Style {
+	return renderer.NewStyle()
+}
+
+// NewStyle returns a new, empty Style. While it's syntactic sugar for the
+// Style{} primitive, it's recommended to use this function for creating styles
+// in case the underlying implementation changes. It takes an optional string
+// value to be set as the underlying string value for this style.
+func (r *Renderer) NewStyle() Style {
+	s := Style{r: r}
+	return s
+}
+
+// Style contains a set of rules that comprise a style as a whole.
+type Style struct {
+	r     *Renderer
+	props props
+	value string
+
+	// we store bool props values here
+	attrs int
+
+	// props that have values
+	fgColor TerminalColor
+	bgColor TerminalColor
+
+	width  int
+	height int
+
+	alignHorizontal Position
+	alignVertical   Position
+
+	paddingTop    int
+	paddingRight  int
+	paddingBottom int
+	paddingLeft   int
+
+	marginTop     int
+	marginRight   int
+	marginBottom  int
+	marginLeft    int
+	marginBgColor TerminalColor
+
+	borderStyle         Border
+	borderTopFgColor    TerminalColor
+	borderRightFgColor  TerminalColor
+	borderBottomFgColor TerminalColor
+	borderLeftFgColor   TerminalColor
+	borderTopBgColor    TerminalColor
+	borderRightBgColor  TerminalColor
+	borderBottomBgColor TerminalColor
+	borderLeftBgColor   TerminalColor
+
+	maxWidth  int
+	maxHeight int
+	tabWidth  int
+
+	transform func(string) string
+}
+
+// joinString joins a list of strings into a single string separated with a
+// space.
+func joinString(strs ...string) string {
+	return strings.Join(strs, " ")
+}
+
+// SetString sets the underlying string value for this style. To render once
+// the underlying string is set, use the Style.String. This method is
+// a convenience for cases when having a stringer implementation is handy, such
+// as when using fmt.Sprintf. You can also simply define a style and render out
+// strings directly with Style.Render.
+func (s Style) SetString(strs ...string) Style {
+	s.value = joinString(strs...)
+	return s
+}
+
+// Value returns the raw, unformatted, underlying string value for this style.
+func (s Style) Value() string {
+	return s.value
+}
+
+// String implements stringer for a Style, returning the rendered result based
+// on the rules in this style. An underlying string value must be set with
+// Style.SetString prior to using this method.
+func (s Style) String() string {
+	return s.Render()
+}
+
+// Copy returns a copy of this style, including any underlying string values.
+//
+// Deprecated: to copy just use assignment (i.e. a := b). All methods also
+// return a new style.
+func (s Style) Copy() Style {
+	return s
+}
+
+// Inherit overlays the style in the argument onto this style by copying each explicitly
+// set value from the argument style onto this style if it is not already explicitly set.
+// Existing set values are kept intact and not overwritten.
+//
+// Margins, padding, and underlying string values are not inherited.
+func (s Style) Inherit(i Style) Style {
+	for k := boldKey; k <= transformKey; k <<= 1 {
+		if !i.isSet(k) {
+			continue
+		}
+
+		switch k { //nolint:exhaustive
+		case marginTopKey, marginRightKey, marginBottomKey, marginLeftKey:
+			// Margins are not inherited
+			continue
+		case paddingTopKey, paddingRightKey, paddingBottomKey, paddingLeftKey:
+			// Padding is not inherited
+			continue
+		case backgroundKey:
+			// The margins also inherit the background color
+			if !s.isSet(marginBackgroundKey) && !i.isSet(marginBackgroundKey) {
+				s.set(marginBackgroundKey, i.bgColor)
+			}
+		}
+
+		if s.isSet(k) {
+			continue
+		}
+
+		s.setFrom(k, i)
+	}
+	return s
+}
+
+// Render applies the defined style formatting to a given string.
+func (s Style) Render(strs ...string) string {
+	if s.r == nil {
+		s.r = renderer
+	}
+	if s.value != "" {
+		strs = append([]string{s.value}, strs...)
+	}
+
+	var (
+		str = joinString(strs...)
+
+		p            = s.r.ColorProfile()
+		te           = p.String()
+		teSpace      = p.String()
+		teWhitespace = p.String()
+
+		bold          = s.getAsBool(boldKey, false)
+		italic        = s.getAsBool(italicKey, false)
+		underline     = s.getAsBool(underlineKey, false)
+		strikethrough = s.getAsBool(strikethroughKey, false)
+		reverse       = s.getAsBool(reverseKey, false)
+		blink         = s.getAsBool(blinkKey, false)
+		faint         = s.getAsBool(faintKey, false)
+
+		fg = s.getAsColor(foregroundKey)
+		bg = s.getAsColor(backgroundKey)
+
+		width           = s.getAsInt(widthKey)
+		height          = s.getAsInt(heightKey)
+		horizontalAlign = s.getAsPosition(alignHorizontalKey)
+		verticalAlign   = s.getAsPosition(alignVerticalKey)
+
+		topPadding    = s.getAsInt(paddingTopKey)
+		rightPadding  = s.getAsInt(paddingRightKey)
+		bottomPadding = s.getAsInt(paddingBottomKey)
+		leftPadding   = s.getAsInt(paddingLeftKey)
+
+		colorWhitespace = s.getAsBool(colorWhitespaceKey, true)
+		inline          = s.getAsBool(inlineKey, false)
+		maxWidth        = s.getAsInt(maxWidthKey)
+		maxHeight       = s.getAsInt(maxHeightKey)
+
+		underlineSpaces     = s.getAsBool(underlineSpacesKey, false) || (underline && s.getAsBool(underlineSpacesKey, true))
+		strikethroughSpaces = s.getAsBool(strikethroughSpacesKey, false) || (strikethrough && s.getAsBool(strikethroughSpacesKey, true))
+
+		// Do we need to style whitespace (padding and space outside
+		// paragraphs) separately?
+		styleWhitespace = reverse
+
+		// Do we need to style spaces separately?
+		useSpaceStyler = (underline && !underlineSpaces) || (strikethrough && !strikethroughSpaces) || underlineSpaces || strikethroughSpaces
+
+		transform = s.getAsTransform(transformKey)
+	)
+
+	if transform != nil {
+		str = transform(str)
+	}
+
+	if s.props == 0 {
+		return s.maybeConvertTabs(str)
+	}
+
+	// Enable support for ANSI on the legacy Windows cmd.exe console. This is a
+	// no-op on non-Windows systems and on Windows runs only once.
+	enableLegacyWindowsANSI()
+
+	if bold {
+		te = te.Bold()
+	}
+	if italic {
+		te = te.Italic()
+	}
+	if underline {
+		te = te.Underline()
+	}
+	if reverse {
+		if reverse {
+			teWhitespace = teWhitespace.Reverse()
+		}
+		te = te.Reverse()
+	}
+	if blink {
+		te = te.Blink()
+	}
+	if faint {
+		te = te.Faint()
+	}
+
+	if fg != noColor {
+		te = te.Foreground(fg.color(s.r))
+		if styleWhitespace {
+			teWhitespace = teWhitespace.Foreground(fg.color(s.r))
+		}
+		if useSpaceStyler {
+			teSpace = teSpace.Foreground(fg.color(s.r))
+		}
+	}
+
+	if bg != noColor {
+		te = te.Background(bg.color(s.r))
+		if colorWhitespace {
+			teWhitespace = teWhitespace.Background(bg.color(s.r))
+		}
+		if useSpaceStyler {
+			teSpace = teSpace.Background(bg.color(s.r))
+		}
+	}
+
+	if underline {
+		te = te.Underline()
+	}
+	if strikethrough {
+		te = te.CrossOut()
+	}
+
+	if underlineSpaces {
+		teSpace = teSpace.Underline()
+	}
+	if strikethroughSpaces {
+		teSpace = teSpace.CrossOut()
+	}
+
+	// Potentially convert tabs to spaces
+	str = s.maybeConvertTabs(str)
+
+	// Strip newlines in single line mode
+	if inline {
+		str = strings.ReplaceAll(str, "\n", "")
+	}
+
+	// Word wrap
+	if !inline && width > 0 {
+		wrapAt := width - leftPadding - rightPadding
+		str = ansi.Wrap(str, wrapAt, "")
+	}
+
+	// Render core text
+	{
+		var b strings.Builder
+
+		l := strings.Split(str, "\n")
+		for i := range l {
+			if useSpaceStyler {
+				// Look for spaces and apply a different styler
+				for _, r := range l[i] {
+					if unicode.IsSpace(r) {
+						b.WriteString(teSpace.Styled(string(r)))
+						continue
+					}
+					b.WriteString(te.Styled(string(r)))
+				}
+			} else {
+				b.WriteString(te.Styled(l[i]))
+			}
+			if i != len(l)-1 {
+				b.WriteRune('\n')
+			}
+		}
+
+		str = b.String()
+	}
+
+	// Padding
+	if !inline { //nolint:nestif
+		if leftPadding > 0 {
+			var st *termenv.Style
+			if colorWhitespace || styleWhitespace {
+				st = &teWhitespace
+			}
+			str = padLeft(str, leftPadding, st)
+		}
+
+		if rightPadding > 0 {
+			var st *termenv.Style
+			if colorWhitespace || styleWhitespace {
+				st = &teWhitespace
+			}
+			str = padRight(str, rightPadding, st)
+		}
+
+		if topPadding > 0 {
+			str = strings.Repeat("\n", topPadding) + str
+		}
+
+		if bottomPadding > 0 {
+			str += strings.Repeat("\n", bottomPadding)
+		}
+	}
+
+	// Height
+	if height > 0 {
+		str = alignTextVertical(str, verticalAlign, height, nil)
+	}
+
+	// Set alignment. This will also pad short lines with spaces so that all
+	// lines are the same length, so we run it under a few different conditions
+	// beyond alignment.
+	{
+		numLines := strings.Count(str, "\n")
+
+		if !(numLines == 0 && width == 0) {
+			var st *termenv.Style
+			if colorWhitespace || styleWhitespace {
+				st = &teWhitespace
+			}
+			str = alignTextHorizontal(str, horizontalAlign, width, st)
+		}
+	}
+
+	if !inline {
+		str = s.applyBorder(str)
+		str = s.applyMargins(str, inline)
+	}
+
+	// Truncate according to MaxWidth
+	if maxWidth > 0 {
+		lines := strings.Split(str, "\n")
+
+		for i := range lines {
+			lines[i] = ansi.Truncate(lines[i], maxWidth, "")
+		}
+
+		str = strings.Join(lines, "\n")
+	}
+
+	// Truncate according to MaxHeight
+	if maxHeight > 0 {
+		lines := strings.Split(str, "\n")
+		height := min(maxHeight, len(lines))
+		if len(lines) > 0 {
+			str = strings.Join(lines[:height], "\n")
+		}
+	}
+
+	return str
+}
+
+func (s Style) maybeConvertTabs(str string) string {
+	tw := tabWidthDefault
+	if s.isSet(tabWidthKey) {
+		tw = s.getAsInt(tabWidthKey)
+	}
+	switch tw {
+	case -1:
+		return str
+	case 0:
+		return strings.ReplaceAll(str, "\t", "")
+	default:
+		return strings.ReplaceAll(str, "\t", strings.Repeat(" ", tw))
+	}
+}
+
+func (s Style) applyMargins(str string, inline bool) string {
+	var (
+		topMargin    = s.getAsInt(marginTopKey)
+		rightMargin  = s.getAsInt(marginRightKey)
+		bottomMargin = s.getAsInt(marginBottomKey)
+		leftMargin   = s.getAsInt(marginLeftKey)
+
+		styler termenv.Style
+	)
+
+	bgc := s.getAsColor(marginBackgroundKey)
+	if bgc != noColor {
+		styler = styler.Background(bgc.color(s.r))
+	}
+
+	// Add left and right margin
+	str = padLeft(str, leftMargin, &styler)
+	str = padRight(str, rightMargin, &styler)
+
+	// Top/bottom margin
+	if !inline {
+		_, width := getLines(str)
+		spaces := strings.Repeat(" ", width)
+
+		if topMargin > 0 {
+			str = styler.Styled(strings.Repeat(spaces+"\n", topMargin)) + str
+		}
+		if bottomMargin > 0 {
+			str += styler.Styled(strings.Repeat("\n"+spaces, bottomMargin))
+		}
+	}
+
+	return str
+}
+
+// Apply left padding.
+func padLeft(str string, n int, style *termenv.Style) string {
+	return pad(str, -n, style)
+}
+
+// Apply right padding.
+func padRight(str string, n int, style *termenv.Style) string {
+	return pad(str, n, style)
+}
+
+// pad adds padding to either the left or right side of a string.
+// Positive values add to the right side while negative values
+// add to the left side.
+func pad(str string, n int, style *termenv.Style) string {
+	if n == 0 {
+		return str
+	}
+
+	sp := strings.Repeat(" ", abs(n))
+	if style != nil {
+		sp = style.Styled(sp)
+	}
+
+	b := strings.Builder{}
+	l := strings.Split(str, "\n")
+
+	for i := range l {
+		switch {
+		// pad right
+		case n > 0:
+			b.WriteString(l[i])
+			b.WriteString(sp)
+		// pad left
+		default:
+			b.WriteString(sp)
+			b.WriteString(l[i])
+		}
+
+		if i != len(l)-1 {
+			b.WriteRune('\n')
+		}
+	}
+
+	return b.String()
+}
+
+func max(a, b int) int { //nolint:unparam
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func abs(a int) int {
+	if a < 0 {
+		return -a
+	}
+
+	return a
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/table/rows.go","mode":420,"size":2376,"sha256":"ead9fd3ed574de1c6d63b518cbb7384011dba8e96a8283416bb22381acd377e1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2376}
+package table
+
+// Data is the interface that wraps the basic methods of a table model.
+type Data interface {
+	// At returns the contents of the cell at the given index.
+	At(row, cell int) string
+
+	// Rows returns the number of rows in the table.
+	Rows() int
+
+	// Columns returns the number of columns in the table.
+	Columns() int
+}
+
+// StringData is a string-based implementation of the Data interface.
+type StringData struct {
+	rows    [][]string
+	columns int
+}
+
+// NewStringData creates a new StringData with the given number of columns.
+func NewStringData(rows ...[]string) *StringData {
+	m := StringData{columns: 0}
+
+	for _, row := range rows {
+		m.columns = max(m.columns, len(row))
+		m.rows = append(m.rows, row)
+	}
+
+	return &m
+}
+
+// Append appends the given row to the table.
+func (m *StringData) Append(row []string) {
+	m.columns = max(m.columns, len(row))
+	m.rows = append(m.rows, row)
+}
+
+// At returns the contents of the cell at the given index.
+func (m *StringData) At(row, cell int) string {
+	if row >= len(m.rows) || cell >= len(m.rows[row]) {
+		return ""
+	}
+
+	return m.rows[row][cell]
+}
+
+// Columns returns the number of columns in the table.
+func (m *StringData) Columns() int {
+	return m.columns
+}
+
+// Item appends the given row to the table.
+func (m *StringData) Item(rows ...string) *StringData {
+	m.columns = max(m.columns, len(rows))
+	m.rows = append(m.rows, rows)
+	return m
+}
+
+// Rows returns the number of rows in the table.
+func (m *StringData) Rows() int {
+	return len(m.rows)
+}
+
+// Filter applies a filter on some data.
+type Filter struct {
+	data   Data
+	filter func(row int) bool
+}
+
+// NewFilter initializes a new Filter.
+func NewFilter(data Data) *Filter {
+	return &Filter{data: data}
+}
+
+// Filter applies the given filter function to the data.
+func (m *Filter) Filter(f func(row int) bool) *Filter {
+	m.filter = f
+	return m
+}
+
+// At returns the row at the given index.
+func (m *Filter) At(row, cell int) string {
+	j := 0
+	for i := 0; i < m.data.Rows(); i++ {
+		if m.filter(i) {
+			if j == row {
+				return m.data.At(i, cell)
+			}
+
+			j++
+		}
+	}
+
+	return ""
+}
+
+// Columns returns the number of columns in the table.
+func (m *Filter) Columns() int {
+	return m.data.Columns()
+}
+
+// Rows returns the number of rows in the table.
+func (m *Filter) Rows() int {
+	j := 0
+	for i := 0; i < m.data.Rows(); i++ {
+		if m.filter(i) {
+			j++
+		}
+	}
+
+	return j
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/table/table.go","mode":420,"size":14117,"sha256":"e528c4a5446072d0067425d77e3f2184908fee32da0a5364be662ca4a01c66b3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14117}
+package table
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// StyleFunc is the style function that determines the style of a Cell.
+//
+// It takes the row and column of the cell as an input and determines the
+// lipgloss Style to use for that cell position.
+//
+// Example:
+//
+//	t := table.New().
+//	    Headers("Name", "Age").
+//	    Row("Kini", 4).
+//	    Row("Eli", 1).
+//	    Row("Iris", 102).
+//	    StyleFunc(func(row, col int) lipgloss.Style {
+//	        switch {
+//	           case row == 0:
+//	               return HeaderStyle
+//	           case row%2 == 0:
+//	               return EvenRowStyle
+//	           default:
+//	               return OddRowStyle
+//	           }
+//	    })
+type StyleFunc func(row, col int) lipgloss.Style
+
+// DefaultStyles is a TableStyleFunc that returns a new Style with no attributes.
+func DefaultStyles(_, _ int) lipgloss.Style {
+	return lipgloss.NewStyle()
+}
+
+// Table is a type for rendering tables.
+type Table struct {
+	styleFunc StyleFunc
+	border    lipgloss.Border
+
+	borderTop    bool
+	borderBottom bool
+	borderLeft   bool
+	borderRight  bool
+	borderHeader bool
+	borderColumn bool
+	borderRow    bool
+
+	borderStyle lipgloss.Style
+	headers     []string
+	data        Data
+
+	width  int
+	height int
+	offset int
+
+	// widths tracks the width of each column.
+	widths []int
+
+	// heights tracks the height of each row.
+	heights []int
+}
+
+// New returns a new Table that can be modified through different
+// attributes.
+//
+// By default, a table has no border, no styling, and no rows.
+func New() *Table {
+	return &Table{
+		styleFunc:    DefaultStyles,
+		border:       lipgloss.RoundedBorder(),
+		borderBottom: true,
+		borderColumn: true,
+		borderHeader: true,
+		borderLeft:   true,
+		borderRight:  true,
+		borderTop:    true,
+		data:         NewStringData(),
+	}
+}
+
+// ClearRows clears the table rows.
+func (t *Table) ClearRows() *Table {
+	t.data = nil
+	return t
+}
+
+// StyleFunc sets the style for a cell based on it's position (row, column).
+func (t *Table) StyleFunc(style StyleFunc) *Table {
+	t.styleFunc = style
+	return t
+}
+
+// style returns the style for a cell based on it's position (row, column).
+func (t *Table) style(row, col int) lipgloss.Style {
+	if t.styleFunc == nil {
+		return lipgloss.NewStyle()
+	}
+	return t.styleFunc(row, col)
+}
+
+// Data sets the table data.
+func (t *Table) Data(data Data) *Table {
+	t.data = data
+	return t
+}
+
+// Rows appends rows to the table data.
+func (t *Table) Rows(rows ...[]string) *Table {
+	for _, row := range rows {
+		switch t.data.(type) {
+		case *StringData:
+			t.data.(*StringData).Append(row)
+		}
+	}
+	return t
+}
+
+// Row appends a row to the table data.
+func (t *Table) Row(row ...string) *Table {
+	switch t.data.(type) {
+	case *StringData:
+		t.data.(*StringData).Append(row)
+	}
+	return t
+}
+
+// Headers sets the table headers.
+func (t *Table) Headers(headers ...string) *Table {
+	t.headers = headers
+	return t
+}
+
+// Border sets the table border.
+func (t *Table) Border(border lipgloss.Border) *Table {
+	t.border = border
+	return t
+}
+
+// BorderTop sets the top border.
+func (t *Table) BorderTop(v bool) *Table {
+	t.borderTop = v
+	return t
+}
+
+// BorderBottom sets the bottom border.
+func (t *Table) BorderBottom(v bool) *Table {
+	t.borderBottom = v
+	return t
+}
+
+// BorderLeft sets the left border.
+func (t *Table) BorderLeft(v bool) *Table {
+	t.borderLeft = v
+	return t
+}
+
+// BorderRight sets the right border.
+func (t *Table) BorderRight(v bool) *Table {
+	t.borderRight = v
+	return t
+}
+
+// BorderHeader sets the header separator border.
+func (t *Table) BorderHeader(v bool) *Table {
+	t.borderHeader = v
+	return t
+}
+
+// BorderColumn sets the column border separator.
+func (t *Table) BorderColumn(v bool) *Table {
+	t.borderColumn = v
+	return t
+}
+
+// BorderRow sets the row border separator.
+func (t *Table) BorderRow(v bool) *Table {
+	t.borderRow = v
+	return t
+}
+
+// BorderStyle sets the style for the table border.
+func (t *Table) BorderStyle(style lipgloss.Style) *Table {
+	t.borderStyle = style
+	return t
+}
+
+// Width sets the table width, this auto-sizes the columns to fit the width by
+// either expanding or contracting the widths of each column as a best effort
+// approach.
+func (t *Table) Width(w int) *Table {
+	t.width = w
+	return t
+}
+
+// Height sets the table height.
+func (t *Table) Height(h int) *Table {
+	t.height = h
+	return t
+}
+
+// Offset sets the table rendering offset.
+func (t *Table) Offset(o int) *Table {
+	t.offset = o
+	return t
+}
+
+// String returns the table as a string.
+func (t *Table) String() string {
+	hasHeaders := t.headers != nil && len(t.headers) > 0
+	hasRows := t.data != nil && t.data.Rows() > 0
+
+	if !hasHeaders && !hasRows {
+		return ""
+	}
+
+	var s strings.Builder
+
+	// Add empty cells to the headers, until it's the same length as the longest
+	// row (only if there are at headers in the first place).
+	if hasHeaders {
+		for i := len(t.headers); i < t.data.Columns(); i++ {
+			t.headers = append(t.headers, "")
+		}
+	}
+
+	// Initialize the widths.
+	t.widths = make([]int, max(len(t.headers), t.data.Columns()))
+	t.heights = make([]int, btoi(hasHeaders)+t.data.Rows())
+
+	// The style function may affect width of the table. It's possible to set
+	// the StyleFunc after the headers and rows. Update the widths for a final
+	// time.
+	for i, cell := range t.headers {
+		t.widths[i] = max(t.widths[i], lipgloss.Width(t.style(0, i).Render(cell)))
+		t.heights[0] = max(t.heights[0], lipgloss.Height(t.style(0, i).Render(cell)))
+	}
+
+	for r := 0; r < t.data.Rows(); r++ {
+		for i := 0; i < t.data.Columns(); i++ {
+			cell := t.data.At(r, i)
+
+			rendered := t.style(r+1, i).Render(cell)
+			t.heights[r+btoi(hasHeaders)] = max(t.heights[r+btoi(hasHeaders)], lipgloss.Height(rendered))
+			t.widths[i] = max(t.widths[i], lipgloss.Width(rendered))
+		}
+	}
+
+	// Table Resizing Logic.
+	//
+	// Given a user defined table width, we must ensure the table is exactly that
+	// width. This must account for all borders, column, separators, and column
+	// data.
+	//
+	// In the case where the table is narrower than the specified table width,
+	// we simply expand the columns evenly to fit the width.
+	// For example, a table with 3 columns takes up 50 characters total, and the
+	// width specified is 80, we expand each column by 10 characters, adding 30
+	// to the total width.
+	//
+	// In the case where the table is wider than the specified table width, we
+	// _could_ simply shrink the columns evenly but this would result in data
+	// being truncated (perhaps unnecessarily). The naive approach could result
+	// in very poor cropping of the table data. So, instead of shrinking columns
+	// evenly, we calculate the median non-whitespace length of each column, and
+	// shrink the columns based on the largest median.
+	//
+	// For example,
+	//  ┌──────┬───────────────┬──────────┐
+	//  │ Name │ Age of Person │ Location │
+	//  ├──────┼───────────────┼──────────┤
+	//  │ Kini │ 40            │ New York │
+	//  │ Eli  │ 30            │ London   │
+	//  │ Iris │ 20            │ Paris    │
+	//  └──────┴───────────────┴──────────┘
+	//
+	// Median non-whitespace length  vs column width of each column:
+	//
+	// Name: 4 / 5
+	// Age of Person: 2 / 15
+	// Location: 6 / 10
+	//
+	// The biggest difference is 15 - 2, so we can shrink the 2nd column by 13.
+
+	width := t.computeWidth()
+
+	if width < t.width && t.width > 0 {
+		// Table is too narrow, expand the columns evenly until it reaches the
+		// desired width.
+		var i int
+		for width < t.width {
+			t.widths[i]++
+			width++
+			i = (i + 1) % len(t.widths)
+		}
+	} else if width > t.width && t.width > 0 {
+		// Table is too wide, calculate the median non-whitespace length of each
+		// column, and shrink the columns based on the largest difference.
+		columnMedians := make([]int, len(t.widths))
+		for c := range t.widths {
+			trimmedWidth := make([]int, t.data.Rows())
+			for r := 0; r < t.data.Rows(); r++ {
+				renderedCell := t.style(r+btoi(hasHeaders), c).Render(t.data.At(r, c))
+				nonWhitespaceChars := lipgloss.Width(strings.TrimRight(renderedCell, " "))
+				trimmedWidth[r] = nonWhitespaceChars + 1
+			}
+
+			columnMedians[c] = median(trimmedWidth)
+		}
+
+		// Find the biggest differences between the median and the column width.
+		// Shrink the columns based on the largest difference.
+		differences := make([]int, len(t.widths))
+		for i := range t.widths {
+			differences[i] = t.widths[i] - columnMedians[i]
+		}
+
+		for width > t.width {
+			index, _ := largest(differences)
+			if differences[index] < 1 {
+				break
+			}
+
+			shrink := min(differences[index], width-t.width)
+			t.widths[index] -= shrink
+			width -= shrink
+			differences[index] = 0
+		}
+
+		// Table is still too wide, begin shrinking the columns based on the
+		// largest column.
+		for width > t.width {
+			index, _ := largest(t.widths)
+			if t.widths[index] < 1 {
+				break
+			}
+			t.widths[index]--
+			width--
+		}
+	}
+
+	if t.borderTop {
+		s.WriteString(t.constructTopBorder())
+		s.WriteString("\n")
+	}
+
+	if hasHeaders {
+		s.WriteString(t.constructHeaders())
+		s.WriteString("\n")
+	}
+
+	for r := t.offset; r < t.data.Rows(); r++ {
+		s.WriteString(t.constructRow(r))
+	}
+
+	if t.borderBottom {
+		s.WriteString(t.constructBottomBorder())
+	}
+
+	return lipgloss.NewStyle().
+		MaxHeight(t.computeHeight()).
+		MaxWidth(t.width).Render(s.String())
+}
+
+// computeWidth computes the width of the table in it's current configuration.
+func (t *Table) computeWidth() int {
+	width := sum(t.widths) + btoi(t.borderLeft) + btoi(t.borderRight)
+	if t.borderColumn {
+		width += len(t.widths) - 1
+	}
+	return width
+}
+
+// computeHeight computes the height of the table in it's current configuration.
+func (t *Table) computeHeight() int {
+	hasHeaders := t.headers != nil && len(t.headers) > 0
+	return sum(t.heights) - 1 + btoi(hasHeaders) +
+		btoi(t.borderTop) + btoi(t.borderBottom) +
+		btoi(t.borderHeader) + t.data.Rows()*btoi(t.borderRow)
+}
+
+// Render returns the table as a string.
+func (t *Table) Render() string {
+	return t.String()
+}
+
+// constructTopBorder constructs the top border for the table given it's current
+// border configuration and data.
+func (t *Table) constructTopBorder() string {
+	var s strings.Builder
+	if t.borderLeft {
+		s.WriteString(t.borderStyle.Render(t.border.TopLeft))
+	}
+	for i := 0; i < len(t.widths); i++ {
+		s.WriteString(t.borderStyle.Render(strings.Repeat(t.border.Top, t.widths[i])))
+		if i < len(t.widths)-1 && t.borderColumn {
+			s.WriteString(t.borderStyle.Render(t.border.MiddleTop))
+		}
+	}
+	if t.borderRight {
+		s.WriteString(t.borderStyle.Render(t.border.TopRight))
+	}
+	return s.String()
+}
+
+// constructBottomBorder constructs the bottom border for the table given it's current
+// border configuration and data.
+func (t *Table) constructBottomBorder() string {
+	var s strings.Builder
+	if t.borderLeft {
+		s.WriteString(t.borderStyle.Render(t.border.BottomLeft))
+	}
+	for i := 0; i < len(t.widths); i++ {
+		s.WriteString(t.borderStyle.Render(strings.Repeat(t.border.Bottom, t.widths[i])))
+		if i < len(t.widths)-1 && t.borderColumn {
+			s.WriteString(t.borderStyle.Render(t.border.MiddleBottom))
+		}
+	}
+	if t.borderRight {
+		s.WriteString(t.borderStyle.Render(t.border.BottomRight))
+	}
+	return s.String()
+}
+
+// constructHeaders constructs the headers for the table given it's current
+// header configuration and data.
+func (t *Table) constructHeaders() string {
+	var s strings.Builder
+	if t.borderLeft {
+		s.WriteString(t.borderStyle.Render(t.border.Left))
+	}
+	for i, header := range t.headers {
+		s.WriteString(t.style(0, i).
+			MaxHeight(1).
+			Width(t.widths[i]).
+			MaxWidth(t.widths[i]).
+			Render(ansi.Truncate(header, t.widths[i], "…")))
+		if i < len(t.headers)-1 && t.borderColumn {
+			s.WriteString(t.borderStyle.Render(t.border.Left))
+		}
+	}
+	if t.borderHeader {
+		if t.borderRight {
+			s.WriteString(t.borderStyle.Render(t.border.Right))
+		}
+		s.WriteString("\n")
+		if t.borderLeft {
+			s.WriteString(t.borderStyle.Render(t.border.MiddleLeft))
+		}
+		for i := 0; i < len(t.headers); i++ {
+			s.WriteString(t.borderStyle.Render(strings.Repeat(t.border.Top, t.widths[i])))
+			if i < len(t.headers)-1 && t.borderColumn {
+				s.WriteString(t.borderStyle.Render(t.border.Middle))
+			}
+		}
+		if t.borderRight {
+			s.WriteString(t.borderStyle.Render(t.border.MiddleRight))
+		}
+	}
+	if t.borderRight && !t.borderHeader {
+		s.WriteString(t.borderStyle.Render(t.border.Right))
+	}
+	return s.String()
+}
+
+// constructRow constructs the row for the table given an index and row data
+// based on the current configuration.
+func (t *Table) constructRow(index int) string {
+	var s strings.Builder
+
+	hasHeaders := t.headers != nil && len(t.headers) > 0
+	height := t.heights[index+btoi(hasHeaders)]
+
+	var cells []string
+	left := strings.Repeat(t.borderStyle.Render(t.border.Left)+"\n", height)
+	if t.borderLeft {
+		cells = append(cells, left)
+	}
+
+	for c := 0; c < t.data.Columns(); c++ {
+		cell := t.data.At(index, c)
+
+		cells = append(cells, t.style(index+1, c).
+			Height(height).
+			MaxHeight(height).
+			Width(t.widths[c]).
+			MaxWidth(t.widths[c]).
+			Render(ansi.Truncate(cell, t.widths[c]*height, "…")))
+
+		if c < t.data.Columns()-1 && t.borderColumn {
+			cells = append(cells, left)
+		}
+	}
+
+	if t.borderRight {
+		right := strings.Repeat(t.borderStyle.Render(t.border.Right)+"\n", height)
+		cells = append(cells, right)
+	}
+
+	for i, cell := range cells {
+		cells[i] = strings.TrimRight(cell, "\n")
+	}
+
+	s.WriteString(lipgloss.JoinHorizontal(lipgloss.Top, cells...) + "\n")
+
+	if t.borderRow && index < t.data.Rows()-1 {
+		s.WriteString(t.borderStyle.Render(t.border.MiddleLeft))
+		for i := 0; i < len(t.widths); i++ {
+			s.WriteString(t.borderStyle.Render(strings.Repeat(t.border.Bottom, t.widths[i])))
+			if i < len(t.widths)-1 && t.borderColumn {
+				s.WriteString(t.borderStyle.Render(t.border.Middle))
+			}
+		}
+		s.WriteString(t.borderStyle.Render(t.border.MiddleRight) + "\n")
+	}
+
+	return s.String()
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/table/util.go","mode":420,"size":1038,"sha256":"ce56e988bd636e685c1a7b2f9c7b4eb2355bdf7954a8a60c1a3bfaff970d65d6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1038}
+package table
+
+import (
+	"sort"
+)
+
+// btoi converts a boolean to an integer, 1 if true, 0 if false.
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// max returns the greater of two integers.
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// min returns the greater of two integers.
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// sum returns the sum of all integers in a slice.
+func sum(n []int) int {
+	var sum int
+	for _, i := range n {
+		sum += i
+	}
+	return sum
+}
+
+// median returns the median of a slice of integers.
+func median(n []int) int {
+	sort.Ints(n)
+
+	if len(n) <= 0 {
+		return 0
+	}
+	if len(n)%2 == 0 {
+		h := len(n) / 2            //nolint:gomnd
+		return (n[h-1] + n[h]) / 2 //nolint:gomnd
+	}
+	return n[len(n)/2]
+}
+
+// largest returns the largest element and it's index from a slice of integers.
+func largest(n []int) (int, int) { //nolint:unparam
+	var largest, index int
+	for i, e := range n {
+		if n[i] > n[index] {
+			largest = e
+			index = i
+		}
+	}
+	return index, largest
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/unset.go","mode":420,"size":8184,"sha256":"6a0c12592eaefd5fc72c4d98e25e5938553de5fc8874dc4c9b344b95fe7d7079","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8184}
+package lipgloss
+
+// unset unsets a property from a style.
+func (s *Style) unset(key propKey) {
+	s.props = s.props.unset(key)
+}
+
+// UnsetBold removes the bold style rule, if set.
+func (s Style) UnsetBold() Style {
+	s.unset(boldKey)
+	return s
+}
+
+// UnsetItalic removes the italic style rule, if set.
+func (s Style) UnsetItalic() Style {
+	s.unset(italicKey)
+	return s
+}
+
+// UnsetUnderline removes the underline style rule, if set.
+func (s Style) UnsetUnderline() Style {
+	s.unset(underlineKey)
+	return s
+}
+
+// UnsetStrikethrough removes the strikethrough style rule, if set.
+func (s Style) UnsetStrikethrough() Style {
+	s.unset(strikethroughKey)
+	return s
+}
+
+// UnsetReverse removes the reverse style rule, if set.
+func (s Style) UnsetReverse() Style {
+	s.unset(reverseKey)
+	return s
+}
+
+// UnsetBlink removes the blink style rule, if set.
+func (s Style) UnsetBlink() Style {
+	s.unset(blinkKey)
+	return s
+}
+
+// UnsetFaint removes the faint style rule, if set.
+func (s Style) UnsetFaint() Style {
+	s.unset(faintKey)
+	return s
+}
+
+// UnsetForeground removes the foreground style rule, if set.
+func (s Style) UnsetForeground() Style {
+	s.unset(foregroundKey)
+	return s
+}
+
+// UnsetBackground removes the background style rule, if set.
+func (s Style) UnsetBackground() Style {
+	s.unset(backgroundKey)
+	return s
+}
+
+// UnsetWidth removes the width style rule, if set.
+func (s Style) UnsetWidth() Style {
+	s.unset(widthKey)
+	return s
+}
+
+// UnsetHeight removes the height style rule, if set.
+func (s Style) UnsetHeight() Style {
+	s.unset(heightKey)
+	return s
+}
+
+// UnsetAlign removes the horizontal and vertical text alignment style rule, if set.
+func (s Style) UnsetAlign() Style {
+	s.unset(alignHorizontalKey)
+	s.unset(alignVerticalKey)
+	return s
+}
+
+// UnsetAlignHorizontal removes the horizontal text alignment style rule, if set.
+func (s Style) UnsetAlignHorizontal() Style {
+	s.unset(alignHorizontalKey)
+	return s
+}
+
+// UnsetAlignVertical removes the vertical text alignment style rule, if set.
+func (s Style) UnsetAlignVertical() Style {
+	s.unset(alignVerticalKey)
+	return s
+}
+
+// UnsetPadding removes all padding style rules.
+func (s Style) UnsetPadding() Style {
+	s.unset(paddingLeftKey)
+	s.unset(paddingRightKey)
+	s.unset(paddingTopKey)
+	s.unset(paddingBottomKey)
+	return s
+}
+
+// UnsetPaddingLeft removes the left padding style rule, if set.
+func (s Style) UnsetPaddingLeft() Style {
+	s.unset(paddingLeftKey)
+	return s
+}
+
+// UnsetPaddingRight removes the right padding style rule, if set.
+func (s Style) UnsetPaddingRight() Style {
+	s.unset(paddingRightKey)
+	return s
+}
+
+// UnsetPaddingTop removes the top padding style rule, if set.
+func (s Style) UnsetPaddingTop() Style {
+	s.unset(paddingTopKey)
+	return s
+}
+
+// UnsetPaddingBottom removes the bottom padding style rule, if set.
+func (s Style) UnsetPaddingBottom() Style {
+	s.unset(paddingBottomKey)
+	return s
+}
+
+// UnsetColorWhitespace removes the rule for coloring padding, if set.
+func (s Style) UnsetColorWhitespace() Style {
+	s.unset(colorWhitespaceKey)
+	return s
+}
+
+// UnsetMargins removes all margin style rules.
+func (s Style) UnsetMargins() Style {
+	s.unset(marginLeftKey)
+	s.unset(marginRightKey)
+	s.unset(marginTopKey)
+	s.unset(marginBottomKey)
+	return s
+}
+
+// UnsetMarginLeft removes the left margin style rule, if set.
+func (s Style) UnsetMarginLeft() Style {
+	s.unset(marginLeftKey)
+	return s
+}
+
+// UnsetMarginRight removes the right margin style rule, if set.
+func (s Style) UnsetMarginRight() Style {
+	s.unset(marginRightKey)
+	return s
+}
+
+// UnsetMarginTop removes the top margin style rule, if set.
+func (s Style) UnsetMarginTop() Style {
+	s.unset(marginTopKey)
+	return s
+}
+
+// UnsetMarginBottom removes the bottom margin style rule, if set.
+func (s Style) UnsetMarginBottom() Style {
+	s.unset(marginBottomKey)
+	return s
+}
+
+// UnsetMarginBackground removes the margin's background color. Note that the
+// margin's background color can be set from the background color of another
+// style during inheritance.
+func (s Style) UnsetMarginBackground() Style {
+	s.unset(marginBackgroundKey)
+	return s
+}
+
+// UnsetBorderStyle removes the border style rule, if set.
+func (s Style) UnsetBorderStyle() Style {
+	s.unset(borderStyleKey)
+	return s
+}
+
+// UnsetBorderTop removes the border top style rule, if set.
+func (s Style) UnsetBorderTop() Style {
+	s.unset(borderTopKey)
+	return s
+}
+
+// UnsetBorderRight removes the border right style rule, if set.
+func (s Style) UnsetBorderRight() Style {
+	s.unset(borderRightKey)
+	return s
+}
+
+// UnsetBorderBottom removes the border bottom style rule, if set.
+func (s Style) UnsetBorderBottom() Style {
+	s.unset(borderBottomKey)
+	return s
+}
+
+// UnsetBorderLeft removes the border left style rule, if set.
+func (s Style) UnsetBorderLeft() Style {
+	s.unset(borderLeftKey)
+	return s
+}
+
+// UnsetBorderForeground removes all border foreground color styles, if set.
+func (s Style) UnsetBorderForeground() Style {
+	s.unset(borderTopForegroundKey)
+	s.unset(borderRightForegroundKey)
+	s.unset(borderBottomForegroundKey)
+	s.unset(borderLeftForegroundKey)
+	return s
+}
+
+// UnsetBorderTopForeground removes the top border foreground color rule,
+// if set.
+func (s Style) UnsetBorderTopForeground() Style {
+	s.unset(borderTopForegroundKey)
+	return s
+}
+
+// UnsetBorderRightForeground removes the right border foreground color rule,
+// if set.
+func (s Style) UnsetBorderRightForeground() Style {
+	s.unset(borderRightForegroundKey)
+	return s
+}
+
+// UnsetBorderBottomForeground removes the bottom border foreground color
+// rule, if set.
+func (s Style) UnsetBorderBottomForeground() Style {
+	s.unset(borderBottomForegroundKey)
+	return s
+}
+
+// UnsetBorderLeftForeground removes the left border foreground color rule,
+// if set.
+func (s Style) UnsetBorderLeftForeground() Style {
+	s.unset(borderLeftForegroundKey)
+	return s
+}
+
+// UnsetBorderBackground removes all border background color styles, if
+// set.
+func (s Style) UnsetBorderBackground() Style {
+	s.unset(borderTopBackgroundKey)
+	s.unset(borderRightBackgroundKey)
+	s.unset(borderBottomBackgroundKey)
+	s.unset(borderLeftBackgroundKey)
+	return s
+}
+
+// UnsetBorderTopBackgroundColor removes the top border background color rule,
+// if set.
+//
+// Deprecated: This function simply calls Style.UnsetBorderTopBackground.
+func (s Style) UnsetBorderTopBackgroundColor() Style {
+	return s.UnsetBorderTopBackground()
+}
+
+// UnsetBorderTopBackground removes the top border background color rule,
+// if set.
+func (s Style) UnsetBorderTopBackground() Style {
+	s.unset(borderTopBackgroundKey)
+	return s
+}
+
+// UnsetBorderRightBackground removes the right border background color
+// rule, if set.
+func (s Style) UnsetBorderRightBackground() Style {
+	s.unset(borderRightBackgroundKey)
+	return s
+}
+
+// UnsetBorderBottomBackground removes the bottom border background color
+// rule, if set.
+func (s Style) UnsetBorderBottomBackground() Style {
+	s.unset(borderBottomBackgroundKey)
+	return s
+}
+
+// UnsetBorderLeftBackground removes the left border color rule, if set.
+func (s Style) UnsetBorderLeftBackground() Style {
+	s.unset(borderLeftBackgroundKey)
+	return s
+}
+
+// UnsetInline removes the inline style rule, if set.
+func (s Style) UnsetInline() Style {
+	s.unset(inlineKey)
+	return s
+}
+
+// UnsetMaxWidth removes the max width style rule, if set.
+func (s Style) UnsetMaxWidth() Style {
+	s.unset(maxWidthKey)
+	return s
+}
+
+// UnsetMaxHeight removes the max height style rule, if set.
+func (s Style) UnsetMaxHeight() Style {
+	s.unset(maxHeightKey)
+	return s
+}
+
+// UnsetTabWidth removes the tab width style rule, if set.
+func (s Style) UnsetTabWidth() Style {
+	s.unset(tabWidthKey)
+	return s
+}
+
+// UnsetUnderlineSpaces removes the value set by UnderlineSpaces.
+func (s Style) UnsetUnderlineSpaces() Style {
+	s.unset(underlineSpacesKey)
+	return s
+}
+
+// UnsetStrikethroughSpaces removes the value set by StrikethroughSpaces.
+func (s Style) UnsetStrikethroughSpaces() Style {
+	s.unset(strikethroughSpacesKey)
+	return s
+}
+
+// UnsetTransform removes the value set by Transform.
+func (s Style) UnsetTransform() Style {
+	s.unset(transformKey)
+	return s
+}
+
+// UnsetString sets the underlying string value to the empty string.
+func (s Style) UnsetString() Style {
+	s.value = ""
+	return s
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/lipgloss/whitespace.go","mode":420,"size":1993,"sha256":"945148cd41f2ee768316847b6d630ac5e37bf6f38c314d4debf4d522304146f8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1993}
+package lipgloss
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+)
+
+// whitespace is a whitespace renderer.
+type whitespace struct {
+	re    *Renderer
+	style termenv.Style
+	chars string
+}
+
+// newWhitespace creates a new whitespace renderer. The order of the options
+// matters, if you're using WithWhitespaceRenderer, make sure it comes first as
+// other options might depend on it.
+func newWhitespace(r *Renderer, opts ...WhitespaceOption) *whitespace {
+	w := &whitespace{
+		re:    r,
+		style: r.ColorProfile().String(),
+	}
+	for _, opt := range opts {
+		opt(w)
+	}
+	return w
+}
+
+// Render whitespaces.
+func (w whitespace) render(width int) string {
+	if w.chars == "" {
+		w.chars = " "
+	}
+
+	r := []rune(w.chars)
+	j := 0
+	b := strings.Builder{}
+
+	// Cycle through runes and print them into the whitespace.
+	for i := 0; i < width; {
+		b.WriteRune(r[j])
+		j++
+		if j >= len(r) {
+			j = 0
+		}
+		i += ansi.StringWidth(string(r[j]))
+	}
+
+	// Fill any extra gaps white spaces. This might be necessary if any runes
+	// are more than one cell wide, which could leave a one-rune gap.
+	short := width - ansi.StringWidth(b.String())
+	if short > 0 {
+		b.WriteString(strings.Repeat(" ", short))
+	}
+
+	return w.style.Styled(b.String())
+}
+
+// WhitespaceOption sets a styling rule for rendering whitespace.
+type WhitespaceOption func(*whitespace)
+
+// WithWhitespaceForeground sets the color of the characters in the whitespace.
+func WithWhitespaceForeground(c TerminalColor) WhitespaceOption {
+	return func(w *whitespace) {
+		w.style = w.style.Foreground(c.color(w.re))
+	}
+}
+
+// WithWhitespaceBackground sets the background color of the whitespace.
+func WithWhitespaceBackground(c TerminalColor) WhitespaceOption {
+	return func(w *whitespace) {
+		w.style = w.style.Background(c.color(w.re))
+	}
+}
+
+// WithWhitespaceChars sets the characters to be rendered in the whitespace.
+func WithWhitespaceChars(s string) WhitespaceOption {
+	return func(w *whitespace) {
+		w.chars = s
+	}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/LICENSE","mode":420,"size":1076,"sha256":"0baa4a5942a801d93f4050d2bc0039d8c037105fcd335230d118eec99a11782b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1076}
+MIT License
+
+Copyright (c) 2023 Charmbracelet, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/ansi.go","mode":420,"size":279,"sha256":"37d543a3cfb07ba8c55af3d170b74cdd8afd567bedff54c82f657343bcfbfa2f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":279}
+package ansi
+
+import "io"
+
+// Execute is a function that "execute" the given escape sequence by writing it
+// to the provided output writter.
+//
+// This is a syntactic sugar over [io.WriteString].
+func Execute(w io.Writer, s string) (int, error) {
+	return io.WriteString(w, s)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/ascii.go","mode":420,"size":148,"sha256":"73ecda317a2e5169e2f4d67a3df61f42cd61bddef0ba5770357ad35445115285","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":148}
+package ansi
+
+const (
+	// SP is the space character (Char: \x20).
+	SP = 0x20
+	// DEL is the delete character (Caret: ^?, Char: \x7f).
+	DEL = 0x7F
+)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/background.go","mode":420,"size":1890,"sha256":"755a9ed61db4bb9b128749d4a9494e4459b42c41d0484b2f33e4aa760cb48038","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1890}
+package ansi
+
+import (
+	"image/color"
+)
+
+// SetForegroundColor returns a sequence that sets the default terminal
+// foreground color.
+//
+//	OSC 10 ; color ST
+//	OSC 10 ; color BEL
+//
+// Where color is the encoded color number.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+func SetForegroundColor(c color.Color) string {
+	return "\x1b]10;" + colorToHexString(c) + "\x07"
+}
+
+// RequestForegroundColor is a sequence that requests the current default
+// terminal foreground color.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+const RequestForegroundColor = "\x1b]10;?\x07"
+
+// SetBackgroundColor returns a sequence that sets the default terminal
+// background color.
+//
+//	OSC 11 ; color ST
+//	OSC 11 ; color BEL
+//
+// Where color is the encoded color number.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+func SetBackgroundColor(c color.Color) string {
+	return "\x1b]11;" + colorToHexString(c) + "\x07"
+}
+
+// RequestBackgroundColor is a sequence that requests the current default
+// terminal background color.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+const RequestBackgroundColor = "\x1b]11;?\x07"
+
+// SetCursorColor returns a sequence that sets the terminal cursor color.
+//
+//	OSC 12 ; color ST
+//	OSC 12 ; color BEL
+//
+// Where color is the encoded color number.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+func SetCursorColor(c color.Color) string {
+	return "\x1b]12;" + colorToHexString(c) + "\x07"
+}
+
+// RequestCursorColor is a sequence that requests the current terminal cursor
+// color.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+const RequestCursorColor = "\x1b]12;?\x07"
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/c0.go","mode":420,"size":2279,"sha256":"35ecba00012baa9094e8abce32acad7a332396185f282bb09d5fc257f92ca329","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2279}
+package ansi
+
+// C0 control characters.
+//
+// These range from (0x00-0x1F) as defined in ISO 646 (ASCII).
+// See: https://en.wikipedia.org/wiki/C0_and_C1_control_codes
+const (
+	// NUL is the null character (Caret: ^@, Char: \0).
+	NUL = 0x00
+	// SOH is the start of heading character (Caret: ^A).
+	SOH = 0x01
+	// STX is the start of text character (Caret: ^B).
+	STX = 0x02
+	// ETX is the end of text character (Caret: ^C).
+	ETX = 0x03
+	// EOT is the end of transmission character (Caret: ^D).
+	EOT = 0x04
+	// ENQ is the enquiry character (Caret: ^E).
+	ENQ = 0x05
+	// ACK is the acknowledge character (Caret: ^F).
+	ACK = 0x06
+	// BEL is the bell character (Caret: ^G, Char: \a).
+	BEL = 0x07
+	// BS is the backspace character (Caret: ^H, Char: \b).
+	BS = 0x08
+	// HT is the horizontal tab character (Caret: ^I, Char: \t).
+	HT = 0x09
+	// LF is the line feed character (Caret: ^J, Char: \n).
+	LF = 0x0A
+	// VT is the vertical tab character (Caret: ^K, Char: \v).
+	VT = 0x0B
+	// FF is the form feed character (Caret: ^L, Char: \f).
+	FF = 0x0C
+	// CR is the carriage return character (Caret: ^M, Char: \r).
+	CR = 0x0D
+	// SO is the shift out character (Caret: ^N).
+	SO = 0x0E
+	// SI is the shift in character (Caret: ^O).
+	SI = 0x0F
+	// DLE is the data link escape character (Caret: ^P).
+	DLE = 0x10
+	// DC1 is the device control 1 character (Caret: ^Q).
+	DC1 = 0x11
+	// DC2 is the device control 2 character (Caret: ^R).
+	DC2 = 0x12
+	// DC3 is the device control 3 character (Caret: ^S).
+	DC3 = 0x13
+	// DC4 is the device control 4 character (Caret: ^T).
+	DC4 = 0x14
+	// NAK is the negative acknowledge character (Caret: ^U).
+	NAK = 0x15
+	// SYN is the synchronous idle character (Caret: ^V).
+	SYN = 0x16
+	// ETB is the end of transmission block character (Caret: ^W).
+	ETB = 0x17
+	// CAN is the cancel character (Caret: ^X).
+	CAN = 0x18
+	// EM is the end of medium character (Caret: ^Y).
+	EM = 0x19
+	// SUB is the substitute character (Caret: ^Z).
+	SUB = 0x1A
+	// ESC is the escape character (Caret: ^[, Char: \e).
+	ESC = 0x1B
+	// FS is the file separator character (Caret: ^\).
+	FS = 0x1C
+	// GS is the group separator character (Caret: ^]).
+	GS = 0x1D
+	// RS is the record separator character (Caret: ^^).
+	RS = 0x1E
+	// US is the unit separator character (Caret: ^_).
+	US = 0x1F
+)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/c1.go","mode":420,"size":1998,"sha256":"da57cdbf0c9bb141e4dc2e6993585e69f56fdec7ece9f0cf3e23579b37237659","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1998}
+package ansi
+
+// C1 control characters.
+//
+// These range from (0x80-0x9F) as defined in ISO 6429 (ECMA-48).
+// See: https://en.wikipedia.org/wiki/C0_and_C1_control_codes
+const (
+	// PAD is the padding character.
+	PAD = 0x80
+	// HOP is the high octet preset character.
+	HOP = 0x81
+	// BPH is the break permitted here character.
+	BPH = 0x82
+	// NBH is the no break here character.
+	NBH = 0x83
+	// IND is the index character.
+	IND = 0x84
+	// NEL is the next line character.
+	NEL = 0x85
+	// SSA is the start of selected area character.
+	SSA = 0x86
+	// ESA is the end of selected area character.
+	ESA = 0x87
+	// HTS is the horizontal tab set character.
+	HTS = 0x88
+	// HTJ is the horizontal tab with justification character.
+	HTJ = 0x89
+	// VTS is the vertical tab set character.
+	VTS = 0x8A
+	// PLD is the partial line forward character.
+	PLD = 0x8B
+	// PLU is the partial line backward character.
+	PLU = 0x8C
+	// RI is the reverse index character.
+	RI = 0x8D
+	// SS2 is the single shift 2 character.
+	SS2 = 0x8E
+	// SS3 is the single shift 3 character.
+	SS3 = 0x8F
+	// DCS is the device control string character.
+	DCS = 0x90
+	// PU1 is the private use 1 character.
+	PU1 = 0x91
+	// PU2 is the private use 2 character.
+	PU2 = 0x92
+	// STS is the set transmit state character.
+	STS = 0x93
+	// CCH is the cancel character.
+	CCH = 0x94
+	// MW is the message waiting character.
+	MW = 0x95
+	// SPA is the start of guarded area character.
+	SPA = 0x96
+	// EPA is the end of guarded area character.
+	EPA = 0x97
+	// SOS is the start of string character.
+	SOS = 0x98
+	// SGCI is the single graphic character introducer character.
+	SGCI = 0x99
+	// SCI is the single character introducer character.
+	SCI = 0x9A
+	// CSI is the control sequence introducer character.
+	CSI = 0x9B
+	// ST is the string terminator character.
+	ST = 0x9C
+	// OSC is the operating system command character.
+	OSC = 0x9D
+	// PM is the privacy message character.
+	PM = 0x9E
+	// APC is the application program command character.
+	APC = 0x9F
+)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/clipboard.go","mode":420,"size":2365,"sha256":"bb87dc116892d4026d5428bf5ecc43b7c24096a2b62dc07056db42b91d5da706","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2365}
+package ansi
+
+import "encoding/base64"
+
+// Clipboard names.
+const (
+	SystemClipboard  = 'c'
+	PrimaryClipboard = 'p'
+)
+
+// SetClipboard returns a sequence for manipulating the clipboard.
+//
+//	OSC 52 ; Pc ; Pd ST
+//	OSC 52 ; Pc ; Pd BEL
+//
+// Where Pc is the clipboard name and Pd is the base64 encoded data.
+// Empty data or invalid base64 data will reset the clipboard.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+func SetClipboard(c byte, d string) string {
+	if d != "" {
+		d = base64.StdEncoding.EncodeToString([]byte(d))
+	}
+	return "\x1b]52;" + string(c) + ";" + d + "\x07"
+}
+
+// SetSystemClipboard returns a sequence for setting the system clipboard.
+//
+// This is equivalent to SetClipboard(SystemClipboard, d).
+func SetSystemClipboard(d string) string {
+	return SetClipboard(SystemClipboard, d)
+}
+
+// SetPrimaryClipboard returns a sequence for setting the primary clipboard.
+//
+// This is equivalent to SetClipboard(PrimaryClipboard, d).
+func SetPrimaryClipboard(d string) string {
+	return SetClipboard(PrimaryClipboard, d)
+}
+
+// ResetClipboard returns a sequence for resetting the clipboard.
+//
+// This is equivalent to SetClipboard(c, "").
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+func ResetClipboard(c byte) string {
+	return SetClipboard(c, "")
+}
+
+// ResetSystemClipboard is a sequence for resetting the system clipboard.
+//
+// This is equivalent to ResetClipboard(SystemClipboard).
+const ResetSystemClipboard = "\x1b]52;c;\x07"
+
+// ResetPrimaryClipboard is a sequence for resetting the primary clipboard.
+//
+// This is equivalent to ResetClipboard(PrimaryClipboard).
+const ResetPrimaryClipboard = "\x1b]52;p;\x07"
+
+// RequestClipboard returns a sequence for requesting the clipboard.
+//
+// See: https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-Operating-System-Commands
+func RequestClipboard(c byte) string {
+	return "\x1b]52;" + string(c) + ";?\x07"
+}
+
+// RequestSystemClipboard is a sequence for requesting the system clipboard.
+//
+// This is equivalent to RequestClipboard(SystemClipboard).
+const RequestSystemClipboard = "\x1b]52;c;?\x07"
+
+// RequestPrimaryClipboard is a sequence for requesting the primary clipboard.
+//
+// This is equivalent to RequestClipboard(PrimaryClipboard).
+const RequestPrimaryClipboard = "\x1b]52;p;?\x07"
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/color.go","mode":420,"size":4417,"sha256":"659720ce6edc2f808ba0985eae23f86a189acdf27c83344fa845be500e6bf087","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4417}
+package ansi
+
+import (
+	"image/color"
+)
+
+// Technically speaking, the 16 basic ANSI colors are arbitrary and can be
+// customized at the terminal level. Given that, we're returning what we feel
+// are good defaults.
+//
+// This could also be a slice, but we use a map to make the mappings very
+// explicit.
+//
+// See: https://www.ditig.com/publications/256-colors-cheat-sheet
+var lowANSI = map[uint32]uint32{
+	0:  0x000000, // black
+	1:  0x800000, // red
+	2:  0x008000, // green
+	3:  0x808000, // yellow
+	4:  0x000080, // blue
+	5:  0x800080, // magenta
+	6:  0x008080, // cyan
+	7:  0xc0c0c0, // white
+	8:  0x808080, // bright black
+	9:  0xff0000, // bright red
+	10: 0x00ff00, // bright green
+	11: 0xffff00, // bright yellow
+	12: 0x0000ff, // bright blue
+	13: 0xff00ff, // bright magenta
+	14: 0x00ffff, // bright cyan
+	15: 0xffffff, // bright white
+}
+
+// Color is a color that can be used in a terminal. ANSI (including
+// ANSI256) and 24-bit "true colors" fall under this category.
+type Color interface {
+	color.Color
+}
+
+// BasicColor is an ANSI 3-bit or 4-bit color with a value from 0 to 15.
+type BasicColor uint8
+
+var _ Color = BasicColor(0)
+
+const (
+	// Black is the ANSI black color.
+	Black BasicColor = iota
+
+	// Red is the ANSI red color.
+	Red
+
+	// Green is the ANSI green color.
+	Green
+
+	// Yellow is the ANSI yellow color.
+	Yellow
+
+	// Blue is the ANSI blue color.
+	Blue
+
+	// Magenta is the ANSI magenta color.
+	Magenta
+
+	// Cyan is the ANSI cyan color.
+	Cyan
+
+	// White is the ANSI white color.
+	White
+
+	// BrightBlack is the ANSI bright black color.
+	BrightBlack
+
+	// BrightRed is the ANSI bright red color.
+	BrightRed
+
+	// BrightGreen is the ANSI bright green color.
+	BrightGreen
+
+	// BrightYellow is the ANSI bright yellow color.
+	BrightYellow
+
+	// BrightBlue is the ANSI bright blue color.
+	BrightBlue
+
+	// BrightMagenta is the ANSI bright magenta color.
+	BrightMagenta
+
+	// BrightCyan is the ANSI bright cyan color.
+	BrightCyan
+
+	// BrightWhite is the ANSI bright white color.
+	BrightWhite
+)
+
+// RGBA returns the red, green, blue and alpha components of the color. It
+// satisfies the color.Color interface.
+func (c BasicColor) RGBA() (uint32, uint32, uint32, uint32) {
+	ansi := uint32(c)
+	if ansi > 15 {
+		return 0, 0, 0, 0xffff
+	}
+
+	r, g, b := ansiToRGB(ansi)
+	return toRGBA(r, g, b)
+}
+
+// ExtendedColor is an ANSI 256 (8-bit) color with a value from 0 to 255.
+type ExtendedColor uint8
+
+var _ Color = ExtendedColor(0)
+
+// RGBA returns the red, green, blue and alpha components of the color. It
+// satisfies the color.Color interface.
+func (c ExtendedColor) RGBA() (uint32, uint32, uint32, uint32) {
+	r, g, b := ansiToRGB(uint32(c))
+	return toRGBA(r, g, b)
+}
+
+// TrueColor is a 24-bit color that can be used in the terminal.
+// This can be used to represent RGB colors.
+//
+// For example, the color red can be represented as:
+//
+//	TrueColor(0xff0000)
+type TrueColor uint32
+
+var _ Color = TrueColor(0)
+
+// RGBA returns the red, green, blue and alpha components of the color. It
+// satisfies the color.Color interface.
+func (c TrueColor) RGBA() (uint32, uint32, uint32, uint32) {
+	r, g, b := hexToRGB(uint32(c))
+	return toRGBA(r, g, b)
+}
+
+// ansiToRGB converts an ANSI color to a 24-bit RGB color.
+//
+//	r, g, b := ansiToRGB(57)
+func ansiToRGB(ansi uint32) (uint32, uint32, uint32) {
+	// For out-of-range values return black.
+	if ansi > 255 {
+		return 0, 0, 0
+	}
+
+	// Low ANSI.
+	if ansi < 16 {
+		h, ok := lowANSI[ansi]
+		if !ok {
+			return 0, 0, 0
+		}
+		r, g, b := hexToRGB(h)
+		return r, g, b
+	}
+
+	// Grays.
+	if ansi > 231 {
+		s := (ansi-232)*10 + 8
+		return s, s, s
+	}
+
+	// ANSI256.
+	n := ansi - 16
+	b := n % 6
+	g := (n - b) / 6 % 6
+	r := (n - b - g*6) / 36 % 6
+	for _, v := range []*uint32{&r, &g, &b} {
+		if *v > 0 {
+			c := *v*40 + 55
+			*v = c
+		}
+	}
+
+	return r, g, b
+}
+
+// hexToRGB converts a number in hexadecimal format to red, green, and blue
+// values.
+//
+//	r, g, b := hexToRGB(0x0000FF)
+func hexToRGB(hex uint32) (uint32, uint32, uint32) {
+	return hex >> 16, hex >> 8 & 0xff, hex & 0xff
+}
+
+// toRGBA converts an RGB 8-bit color values to 32-bit color values suitable
+// for color.Color.
+//
+// color.Color requires 16-bit color values, so we duplicate the 8-bit values
+// to fill the 16-bit values.
+//
+// This always returns 0xffff (opaque) for the alpha channel.
+func toRGBA(r, g, b uint32) (uint32, uint32, uint32, uint32) {
+	r |= r << 8
+	g |= g << 8
+	b |= b << 8
+	return r, g, b, 0xffff
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/csi.go","mode":420,"size":4137,"sha256":"2a3ddc4c3beaad913077d83c4103a199584ac6e88885a35b95df405a312103bf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4137}
+package ansi
+
+import (
+	"bytes"
+	"strconv"
+
+	"github.com/charmbracelet/x/ansi/parser"
+)
+
+// CsiSequence represents a control sequence introducer (CSI) sequence.
+//
+// The sequence starts with a CSI sequence, CSI (0x9B) in a 8-bit environment
+// or ESC [ (0x1B 0x5B) in a 7-bit environment, followed by any number of
+// parameters in the range of 0x30-0x3F, then by any number of intermediate
+// byte in the range of 0x20-0x2F, then finally with a single final byte in the
+// range of 0x20-0x7E.
+//
+//	CSI P..P I..I F
+//
+// See ECMA-48 § 5.4.
+type CsiSequence struct {
+	// Params contains the raw parameters of the sequence.
+	// This is a slice of integers, where each integer is a 32-bit integer
+	// containing the parameter value in the lower 31 bits and a flag in the
+	// most significant bit indicating whether there are more sub-parameters.
+	Params []int
+
+	// Cmd contains the raw command of the sequence.
+	// The command is a 32-bit integer containing the CSI command byte in the
+	// lower 8 bits, the private marker in the next 8 bits, and the intermediate
+	// byte in the next 8 bits.
+	//
+	//  CSI ? u
+	//
+	// Is represented as:
+	//
+	//  'u' | '?' << 8
+	Cmd int
+}
+
+var _ Sequence = CsiSequence{}
+
+// Marker returns the marker byte of the CSI sequence.
+// This is always gonna be one of the following '<' '=' '>' '?' and in the
+// range of 0x3C-0x3F.
+// Zero is returned if the sequence does not have a marker.
+func (s CsiSequence) Marker() int {
+	return parser.Marker(s.Cmd)
+}
+
+// Intermediate returns the intermediate byte of the CSI sequence.
+// An intermediate byte is in the range of 0x20-0x2F. This includes these
+// characters from ' ', '!', '"', '#', '$', '%', '&', ”', '(', ')', '*', '+',
+// ',', '-', '.', '/'.
+// Zero is returned if the sequence does not have an intermediate byte.
+func (s CsiSequence) Intermediate() int {
+	return parser.Intermediate(s.Cmd)
+}
+
+// Command returns the command byte of the CSI sequence.
+func (s CsiSequence) Command() int {
+	return parser.Command(s.Cmd)
+}
+
+// Param returns the parameter at the given index.
+// It returns -1 if the parameter does not exist.
+func (s CsiSequence) Param(i int) int {
+	return parser.Param(s.Params, i)
+}
+
+// HasMore returns true if the parameter has more sub-parameters.
+func (s CsiSequence) HasMore(i int) bool {
+	return parser.HasMore(s.Params, i)
+}
+
+// Subparams returns the sub-parameters of the given parameter.
+// It returns nil if the parameter does not exist.
+func (s CsiSequence) Subparams(i int) []int {
+	return parser.Subparams(s.Params, i)
+}
+
+// Len returns the number of parameters in the sequence.
+// This will return the number of parameters in the sequence, excluding any
+// sub-parameters.
+func (s CsiSequence) Len() int {
+	return parser.Len(s.Params)
+}
+
+// Range iterates over the parameters of the sequence and calls the given
+// function for each parameter.
+// The function should return false to stop the iteration.
+func (s CsiSequence) Range(fn func(i int, param int, hasMore bool) bool) {
+	parser.Range(s.Params, fn)
+}
+
+// Clone returns a copy of the CSI sequence.
+func (s CsiSequence) Clone() Sequence {
+	return CsiSequence{
+		Params: append([]int(nil), s.Params...),
+		Cmd:    s.Cmd,
+	}
+}
+
+// String returns a string representation of the sequence.
+// The string will always be in the 7-bit format i.e (ESC [ P..P I..I F).
+func (s CsiSequence) String() string {
+	return s.buffer().String()
+}
+
+// buffer returns a buffer containing the sequence.
+func (s CsiSequence) buffer() *bytes.Buffer {
+	var b bytes.Buffer
+	b.WriteString("\x1b[")
+	if m := s.Marker(); m != 0 {
+		b.WriteByte(byte(m))
+	}
+	s.Range(func(i, param int, hasMore bool) bool {
+		if param >= 0 {
+			b.WriteString(strconv.Itoa(param))
+		}
+		if i < len(s.Params)-1 {
+			if hasMore {
+				b.WriteByte(':')
+			} else {
+				b.WriteByte(';')
+			}
+		}
+		return true
+	})
+	if i := s.Intermediate(); i != 0 {
+		b.WriteByte(byte(i))
+	}
+	b.WriteByte(byte(s.Command()))
+	return &b
+}
+
+// Bytes returns the byte representation of the sequence.
+// The bytes will always be in the 7-bit format i.e (ESC [ P..P I..I F).
+func (s CsiSequence) Bytes() []byte {
+	return s.buffer().Bytes()
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/ctrl.go","mode":420,"size":550,"sha256":"2f7b0be118661e094b1176b3eae1a1b553e977b31b486986845a67dea78d0ab8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":550}
+package ansi
+
+// RequestXTVersion is a control sequence that requests the terminal's XTVERSION. It responds with a DSR sequence identifying the version.
+//
+//	CSI > Ps q
+//	DCS > | text ST
+//
+// See https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h3-PC-Style-Function-Keys
+const RequestXTVersion = "\x1b[>0q"
+
+// RequestPrimaryDeviceAttributes is a control sequence that requests the
+// terminal's primary device attributes (DA1).
+//
+//	CSI c
+//
+// See https://vt100.net/docs/vt510-rm/DA1.html
+const RequestPrimaryDeviceAttributes = "\x1b[c"
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/cursor.go","mode":420,"size":4494,"sha256":"14f0378379659855da2f82bc285340577fd6e926499e4b3f472916d14c05657a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4494}
+package ansi
+
+import "strconv"
+
+// SaveCursor (DECSC) is an escape sequence that saves the current cursor
+// position.
+//
+//	ESC 7
+//
+// See: https://vt100.net/docs/vt510-rm/DECSC.html
+const SaveCursor = "\x1b7"
+
+// RestoreCursor (DECRC) is an escape sequence that restores the cursor
+// position.
+//
+//	ESC 8
+//
+// See: https://vt100.net/docs/vt510-rm/DECRC.html
+const RestoreCursor = "\x1b8"
+
+// RequestCursorPosition (CPR) is an escape sequence that requests the current
+// cursor position.
+//
+//	CSI 6 n
+//
+// The terminal will report the cursor position as a CSI sequence in the
+// following format:
+//
+//	CSI Pl ; Pc R
+//
+// Where Pl is the line number and Pc is the column number.
+// See: https://vt100.net/docs/vt510-rm/CPR.html
+const RequestCursorPosition = "\x1b[6n"
+
+// RequestExtendedCursorPosition (DECXCPR) is a sequence for requesting the
+// cursor position report including the current page number.
+//
+//	CSI ? 6 n
+//
+// The terminal will report the cursor position as a CSI sequence in the
+// following format:
+//
+//	CSI ? Pl ; Pc ; Pp R
+//
+// Where Pl is the line number, Pc is the column number, and Pp is the page
+// number.
+// See: https://vt100.net/docs/vt510-rm/DECXCPR.html
+const RequestExtendedCursorPosition = "\x1b[?6n"
+
+// CursorUp (CUU) returns a sequence for moving the cursor up n cells.
+//
+//	CSI n A
+//
+// See: https://vt100.net/docs/vt510-rm/CUU.html
+func CursorUp(n int) string {
+	var s string
+	if n > 1 {
+		s = strconv.Itoa(n)
+	}
+	return "\x1b[" + s + "A"
+}
+
+// CursorUp1 is a sequence for moving the cursor up one cell.
+//
+// This is equivalent to CursorUp(1).
+const CursorUp1 = "\x1b[A"
+
+// CursorDown (CUD) returns a sequence for moving the cursor down n cells.
+//
+//	CSI n B
+//
+// See: https://vt100.net/docs/vt510-rm/CUD.html
+func CursorDown(n int) string {
+	var s string
+	if n > 1 {
+		s = strconv.Itoa(n)
+	}
+	return "\x1b[" + s + "B"
+}
+
+// CursorDown1 is a sequence for moving the cursor down one cell.
+//
+// This is equivalent to CursorDown(1).
+const CursorDown1 = "\x1b[B"
+
+// CursorRight (CUF) returns a sequence for moving the cursor right n cells.
+//
+//	CSI n C
+//
+// See: https://vt100.net/docs/vt510-rm/CUF.html
+func CursorRight(n int) string {
+	var s string
+	if n > 1 {
+		s = strconv.Itoa(n)
+	}
+	return "\x1b[" + s + "C"
+}
+
+// CursorRight1 is a sequence for moving the cursor right one cell.
+//
+// This is equivalent to CursorRight(1).
+const CursorRight1 = "\x1b[C"
+
+// CursorLeft (CUB) returns a sequence for moving the cursor left n cells.
+//
+//	CSI n D
+//
+// See: https://vt100.net/docs/vt510-rm/CUB.html
+func CursorLeft(n int) string {
+	var s string
+	if n > 1 {
+		s = strconv.Itoa(n)
+	}
+	return "\x1b[" + s + "D"
+}
+
+// CursorLeft1 is a sequence for moving the cursor left one cell.
+//
+// This is equivalent to CursorLeft(1).
+const CursorLeft1 = "\x1b[D"
+
+// CursorNextLine (CNL) returns a sequence for moving the cursor to the
+// beginning of the next line n times.
+//
+//	CSI n E
+//
+// See: https://vt100.net/docs/vt510-rm/CNL.html
+func CursorNextLine(n int) string {
+	var s string
+	if n > 1 {
+		s = strconv.Itoa(n)
+	}
+	return "\x1b[" + s + "E"
+}
+
+// CursorPreviousLine (CPL) returns a sequence for moving the cursor to the
+// beginning of the previous line n times.
+//
+//	CSI n F
+//
+// See: https://vt100.net/docs/vt510-rm/CPL.html
+func CursorPreviousLine(n int) string {
+	var s string
+	if n > 1 {
+		s = strconv.Itoa(n)
+	}
+	return "\x1b[" + s + "F"
+}
+
+// MoveCursor (CUP) returns a sequence for moving the cursor to the given row
+// and column.
+//
+//	CSI n ; m H
+//
+// See: https://vt100.net/docs/vt510-rm/CUP.html
+func MoveCursor(row, col int) string {
+	if row < 0 {
+		row = 0
+	}
+	if col < 0 {
+		col = 0
+	}
+	return "\x1b[" + strconv.Itoa(row) + ";" + strconv.Itoa(col) + "H"
+}
+
+// MoveCursorOrigin is a sequence for moving the cursor to the upper left
+// corner of the screen. This is equivalent to MoveCursor(1, 1).
+const MoveCursorOrigin = "\x1b[1;1H"
+
+// SaveCursorPosition (SCP or SCOSC) is a sequence for saving the cursor
+// position.
+//
+//	CSI s
+//
+// This acts like Save, except the page number where the cursor is located is
+// not saved.
+//
+// See: https://vt100.net/docs/vt510-rm/SCOSC.html
+const SaveCursorPosition = "\x1b[s"
+
+// RestoreCursorPosition (RCP or SCORC) is a sequence for restoring the cursor
+// position.
+//
+//	CSI u
+//
+// This acts like Restore, except the cursor stays on the same page where the
+// cursor was saved.
+//
+// See: https://vt100.net/docs/vt510-rm/SCORC.html
+const RestoreCursorPosition = "\x1b[u"
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/dcs.go","mode":420,"size":4494,"sha256":"d1ec4eb67cadde1ebd4125c5557f98b8acceb7bb63bead73a1bf55d60eea4072","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4494}
+package ansi
+
+import (
+	"bytes"
+	"strconv"
+
+	"github.com/charmbracelet/x/ansi/parser"
+)
+
+// DcsSequence represents a Device Control String (DCS) escape sequence.
+//
+// The DCS sequence is used to send device control strings to the terminal. The
+// sequence starts with the C1 control code character DCS (0x9B) or ESC P in
+// 7-bit environments, followed by parameter bytes, intermediate bytes, a
+// command byte, followed by data bytes, and ends with the C1 control code
+// character ST (0x9C) or ESC \ in 7-bit environments.
+//
+// This follows the parameter string format.
+// See ECMA-48 § 5.4.1
+type DcsSequence struct {
+	// Params contains the raw parameters of the sequence.
+	// This is a slice of integers, where each integer is a 32-bit integer
+	// containing the parameter value in the lower 31 bits and a flag in the
+	// most significant bit indicating whether there are more sub-parameters.
+	Params []int
+
+	// Data contains the string raw data of the sequence.
+	// This is the data between the final byte and the escape sequence terminator.
+	Data []byte
+
+	// Cmd contains the raw command of the sequence.
+	// The command is a 32-bit integer containing the DCS command byte in the
+	// lower 8 bits, the private marker in the next 8 bits, and the intermediate
+	// byte in the next 8 bits.
+	//
+	//  DCS > 0 ; 1 $ r <data> ST
+	//
+	// Is represented as:
+	//
+	//  'r' | '>' << 8 | '$' << 16
+	Cmd int
+}
+
+var _ Sequence = DcsSequence{}
+
+// Marker returns the marker byte of the DCS sequence.
+// This is always gonna be one of the following '<' '=' '>' '?' and in the
+// range of 0x3C-0x3F.
+// Zero is returned if the sequence does not have a marker.
+func (s DcsSequence) Marker() int {
+	return parser.Marker(s.Cmd)
+}
+
+// Intermediate returns the intermediate byte of the DCS sequence.
+// An intermediate byte is in the range of 0x20-0x2F. This includes these
+// characters from ' ', '!', '"', '#', '$', '%', '&', ”', '(', ')', '*', '+',
+// ',', '-', '.', '/'.
+// Zero is returned if the sequence does not have an intermediate byte.
+func (s DcsSequence) Intermediate() int {
+	return parser.Intermediate(s.Cmd)
+}
+
+// Command returns the command byte of the CSI sequence.
+func (s DcsSequence) Command() int {
+	return parser.Command(s.Cmd)
+}
+
+// Param returns the parameter at the given index.
+// It returns -1 if the parameter does not exist.
+func (s DcsSequence) Param(i int) int {
+	return parser.Param(s.Params, i)
+}
+
+// HasMore returns true if the parameter has more sub-parameters.
+func (s DcsSequence) HasMore(i int) bool {
+	return parser.HasMore(s.Params, i)
+}
+
+// Subparams returns the sub-parameters of the given parameter.
+// It returns nil if the parameter does not exist.
+func (s DcsSequence) Subparams(i int) []int {
+	return parser.Subparams(s.Params, i)
+}
+
+// Len returns the number of parameters in the sequence.
+// This will return the number of parameters in the sequence, excluding any
+// sub-parameters.
+func (s DcsSequence) Len() int {
+	return parser.Len(s.Params)
+}
+
+// Range iterates over the parameters of the sequence and calls the given
+// function for each parameter.
+// The function should return false to stop the iteration.
+func (s DcsSequence) Range(fn func(i int, param int, hasMore bool) bool) {
+	parser.Range(s.Params, fn)
+}
+
+// Clone returns a copy of the DCS sequence.
+func (s DcsSequence) Clone() Sequence {
+	return DcsSequence{
+		Params: append([]int(nil), s.Params...),
+		Data:   append([]byte(nil), s.Data...),
+		Cmd:    s.Cmd,
+	}
+}
+
+// String returns a string representation of the sequence.
+// The string will always be in the 7-bit format i.e (ESC P p..p i..i f <data> ESC \).
+func (s DcsSequence) String() string {
+	return s.buffer().String()
+}
+
+// buffer returns a buffer containing the sequence.
+func (s DcsSequence) buffer() *bytes.Buffer {
+	var b bytes.Buffer
+	b.WriteString("\x1bP")
+	if m := s.Marker(); m != 0 {
+		b.WriteByte(byte(m))
+	}
+	s.Range(func(i, param int, hasMore bool) bool {
+		if param >= -1 {
+			b.WriteString(strconv.Itoa(param))
+		}
+		if i < len(s.Params)-1 {
+			if hasMore {
+				b.WriteByte(':')
+			} else {
+				b.WriteByte(';')
+			}
+		}
+		return true
+	})
+	if i := s.Intermediate(); i != 0 {
+		b.WriteByte(byte(i))
+	}
+	b.WriteByte(byte(s.Command()))
+	b.Write(s.Data)
+	b.WriteByte(ESC)
+	b.WriteByte('\\')
+	return &b
+}
+
+// Bytes returns the byte representation of the sequence.
+// The bytes will always be in the 7-bit format i.e (ESC P p..p i..i F <data> ESC \).
+func (s DcsSequence) Bytes() []byte {
+	return s.buffer().Bytes()
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/doc.go","mode":420,"size":277,"sha256":"f6c0cb6dfe33843e1d421266432b0c5df4ff561885db767f61df65e84a1de773","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":277}
+// Package ansi defines common ANSI escape sequences based on the ECMA-48
+// specs.
+//
+// All sequences use 7-bit C1 control codes, which are supported by most
+// terminal emulators. OSC sequences are terminated by a BEL for wider
+// compatibility with terminals.
+package ansi
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/hyperlink.go","mode":420,"size":733,"sha256":"50eac72ba5b4a32dbc6d450b73da2066cf926db7918bedddd152038edbe5b795","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":733}
+package ansi
+
+import "strings"
+
+// SetHyperlink returns a sequence for starting a hyperlink.
+//
+//	OSC 8 ; Params ; Uri ST
+//	OSC 8 ; Params ; Uri BEL
+//
+// To reset the hyperlink, omit the URI.
+//
+// See: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda
+func SetHyperlink(uri string, params ...string) string {
+	var p string
+	if len(params) > 0 {
+		p = strings.Join(params, ":")
+	}
+	return "\x1b]8;" + p + ";" + uri + "\x07"
+}
+
+// ResetHyperlink returns a sequence for resetting the hyperlink.
+//
+// This is equivalent to SetHyperlink("", params...).
+//
+// See: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda
+func ResetHyperlink(params ...string) string {
+	return SetHyperlink("", params...)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/kitty.go","mode":420,"size":1566,"sha256":"7d91c9a23bb693f2021c6ed8d8215f9971f6f86556a049558dc9830ce0d544ab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1566}
+package ansi
+
+import "strconv"
+
+// Kitty keyboard protocol progressive enhancement flags.
+// See: https://sw.kovidgoyal.net/kitty/keyboard-protocol/#progressive-enhancement
+const (
+	KittyDisambiguateEscapeCodes = 1 << iota
+	KittyReportEventTypes
+	KittyReportAlternateKeys
+	KittyReportAllKeys
+	KittyReportAssociatedKeys
+
+	KittyAllFlags = KittyDisambiguateEscapeCodes | KittyReportEventTypes |
+		KittyReportAlternateKeys | KittyReportAllKeys | KittyReportAssociatedKeys
+)
+
+// RequestKittyKeyboard is a sequence to request the terminal Kitty keyboard
+// protocol enabled flags.
+//
+// See: https://sw.kovidgoyal.net/kitty/keyboard-protocol/
+const RequestKittyKeyboard = "\x1b[?u"
+
+// PushKittyKeyboard returns a sequence to push the given flags to the terminal
+// Kitty Keyboard stack.
+//
+//	CSI > flags u
+//
+// See https://sw.kovidgoyal.net/kitty/keyboard-protocol/#progressive-enhancement
+func PushKittyKeyboard(flags int) string {
+	var f string
+	if flags > 0 {
+		f = strconv.Itoa(flags)
+	}
+
+	return "\x1b[>" + f + "u"
+}
+
+// DisableKittyKeyboard is a sequence to push zero into the terminal Kitty
+// Keyboard stack to disable the protocol.
+//
+// This is equivalent to PushKittyKeyboard(0).
+const DisableKittyKeyboard = "\x1b[>0u"
+
+// PopKittyKeyboard returns a sequence to pop n number of flags from the
+// terminal Kitty Keyboard stack.
+//
+//	CSI < flags u
+//
+// See https://sw.kovidgoyal.net/kitty/keyboard-protocol/#progressive-enhancement
+func PopKittyKeyboard(n int) string {
+	var num string
+	if n > 0 {
+		num = strconv.Itoa(n)
+	}
+
+	return "\x1b[<" + num + "u"
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/x/ansi/mode.go","mode":420,"size":4174,"sha256":"0b8a5519988b06ec788d768ac25154a87cf096122a2139d27322186c2866bfc1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4174}
 package ansi
 
@@ -155253,1956 +158120,6 @@ func (s *Uint64Slicer) Join(separator string) string {
 // Sort the slice values
 func (s *Uint64Slicer) Sort() {
 	sort.Slice(s.slice, func(i, j int) bool { return s.slice[i] < s.slice[j] })
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/slicer/uint8.go","mode":420,"size":2964,"sha256":"e272b8e448d3a4f394dc8aaca8a5cf9100a3061b71f72ba986102d51a8db9f10","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2964}
-// Package slicer contains utility classes for handling slices
-package slicer
-
-// Imports
-import "sort"
-import "fmt"
-import "strings"
-
-// Uint8Slicer handles slices of uint8
-type Uint8Slicer struct {
-	slice []uint8
-}
-
-// Uint8 creates a new Uint8Slicer
-func Uint8(slice ...[]uint8) *Uint8Slicer {
-	if len(slice) > 0 {
-		return &Uint8Slicer{slice: slice[0]}
-	}
-	return &Uint8Slicer{}
-}
-
-// Add a uint8 value to the slicer
-func (s *Uint8Slicer) Add(value uint8, additional ...uint8) {
-	s.slice = append(s.slice, value)
-	s.slice = append(s.slice, additional...)
-}
-
-// AddUnique adds a uint8 value to the slicer if it does not already exist
-func (s *Uint8Slicer) AddUnique(value uint8, additional ...uint8) {
-
-	if !s.Contains(value) {
-		s.slice = append(s.slice, value)
-	}
-
-	// Add additional values
-	for _, value := range additional {
-		if !s.Contains(value) {
-			s.slice = append(s.slice, value)
-		}
-	}
-}
-
-// AddSlice adds a uint8 slice to the slicer
-func (s *Uint8Slicer) AddSlice(value []uint8) {
-	s.slice = append(s.slice, value...)
-}
-
-// AsSlice returns the slice
-func (s *Uint8Slicer) AsSlice() []uint8 {
-	return s.slice
-}
-
-// AddSlicer appends a Uint8Slicer to the slicer
-func (s *Uint8Slicer) AddSlicer(value *Uint8Slicer) {
-	s.slice = append(s.slice, value.AsSlice()...)
-}
-
-// Filter the slice based on the given function
-func (s *Uint8Slicer) Filter(fn func(uint8) bool) *Uint8Slicer {
-	result := &Uint8Slicer{}
-	for _, elem := range s.slice {
-		if fn(elem) {
-			result.Add(elem)
-		}
-	}
-	return result
-}
-
-// Each runs a function on every element of the slice
-func (s *Uint8Slicer) Each(fn func(uint8)) {
-	for _, elem := range s.slice {
-		fn(elem)
-	}
-}
-
-// Contains indicates if the given value is in the slice
-func (s *Uint8Slicer) Contains(matcher uint8) bool {
-	result := false
-	for _, elem := range s.slice {
-		if elem == matcher {
-			result = true
-		}
-	}
-	return result
-}
-
-// Length returns the number of elements in the slice
-func (s *Uint8Slicer) Length() int {
-	return len(s.slice)
-}
-
-// Clear all elements in the slice
-func (s *Uint8Slicer) Clear() {
-	s.slice = []uint8{}
-}
-
-// Deduplicate removes duplicate values from the slice
-func (s *Uint8Slicer) Deduplicate() {
-
-	result := &Uint8Slicer{}
-
-	for _, elem := range s.slice {
-		if !result.Contains(elem) {
-			result.Add(elem)
-		}
-	}
-
-	s.slice = result.AsSlice()
-}
-
-// Join returns a string with the slicer elements separated by the given separator
-func (s *Uint8Slicer) Join(separator string) string {
-	var builder strings.Builder
-
-	// Shortcut no elements
-	if len(s.slice) == 0 {
-		return ""
-	}
-
-	// Iterate over length - 1
-	index := 0
-	for index = 0; index < len(s.slice)-1; index++ {
-		builder.WriteString(fmt.Sprintf("%v%s", s.slice[index], separator))
-	}
-	builder.WriteString(fmt.Sprintf("%v", s.slice[index]))
-	result := builder.String()
-	return result
-}
-
-// Sort the slice values
-func (s *Uint8Slicer) Sort() {
-	sort.Slice(s.slice, func(i, j int) bool { return s.slice[i] < s.slice[j] })
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/u/.gitignore","mode":420,"size":6,"sha256":"4073be0dd9e3ae38beba97eed085d5f023a5f2cdc101ec35f2877b185b1f1193","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6}
-.idea/
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/u/LICENSE","mode":420,"size":1076,"sha256":"ff3448b5ffd013b261466bb5d7898094a845756f8a69773331ebbf66518f4109","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1076}
-MIT License
-
-Copyright (c) 2023-Present Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/u/README.md","mode":420,"size":3034,"sha256":"52b64b218bbf1042804bee23767ed8c676f00d798e09abb9bdd800850dec6aec","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3034}
-# u
-
-u provides a simple way to create variables that are "unset" by default.
-
-u is dependency free and has 100% test coverage.
-
-## Why?
-
-Go's default values are great most of the time, but sometimes you want to know if a value has been set or not. This is especially true when you want to know if a value has been set to its zero value or not.
-
-For example, let's say you had a preferences struct like this:
-
-```go
-type Preferences struct {
-    UseFeatureX bool
-    Threshold int
-}
-
-func processPreferences(prefs Preferences) {
-    // Uh oh...we're in a heap of trouble here...
-    thirdPartyLibrary.EnableFeatureX(prefs.UseFeatureX)
-    thirdPartyLibrary.SetThreshold(prefs.Threshold)
-}
-
-func main() {
-    var prefs Preferences
-    processPreferences(prefs)
-}
-```
-
-There is no real way to know if `UseFeatureX` or `Threshold` have been set or not.
-
-Using this library we can *eliminate* this problem:
-
-```go
-type Preferences struct {
-    UseFeatureX u.Bool
-    Threshold u.Int
-}
-
-func processPreferences(prefs Preferences) {
-    // #winning
-    if prefs.UseFeatureX.IsSet() {
-        thirdPartyLibrary.EnableFeatureX(prefs.UseFeatureX.Get())
-    }
-    if prefs.Threshold.IsSet() {
-        thirdPartyLibrary.SetThreshold(prefs.Threshold.Get())
-    }
-}
-
-func main() {
-    var prefs Preferences
-    processPreferences(prefs)
-}
-
-```
-
-## Why should any of this matter? 
-
-It matters when you are working with third party libraries or frameworks that have default values that may not be the same as the Zero Go values. 
-Perhaps the default value for a preference is `true` and you only want to set it if an explicit value has been specified.
-
-## Usage
-
-### Basic Usage
-
-```go
-var myVar u.Int
-
-// Set the value
-myVar.Set(10)
-
-// Get the value
-fmt.Println(myVar.Get()) // 10
-
-// Check if the value has been set
-fmt.Println(myVar.IsSet()) // true
-
-// Unset the value
-myVar.Unset()
-
-// Check if the value has been set
-fmt.Println(myVar.IsSet()) // false
-```
-
-### Structs
-
-`New` methods are provided for setting values in structs.
-
-```go
-    type MyStruct struct {
-        MyVar u.Int
-        MyOption u.Bool
-    }
-	
-    myStruct := MyStruct{
-        MyVar: u.NewInt(42),
-        MyOption: u.True,
-    }
-```
-
-## Why not use pointer values?
-
-Yes, that's one way you can solve this issue. Personally, I try to avoid having pointer values as it increases the chance of dereferencing errors. It also feels like a hacky approach to the problem which is one missed test away from a runtime error. 
-
-## Supported types
-
-- `u.Bool`
-- `u.Int`
-- `u.Int8`
-- `u.Int16`
-- `u.Int32`
-- `u.Int64`
-- `u.Uint`
-- `u.Uint8`
-- `u.Uint16`
-- `u.Uint32`
-- `u.Uint64`
-- `u.Float32`
-- `u.Float64`
-- `u.Complex64`
-- `u.Complex128`
-- `u.String`
-- `u.Byte`
-- `u.Rune`
-
-## Values
-
-- `u.True`
-- `u.False`
-
-## Custom types
-
-Any type can be used with this library by creating a `u.Var` of that type. For example:
-
-```go
-
-type MyCustomType struct {
-    value string
-}
-
-var myVar u.Var[MyCustomType]
-
-// Set the value
-myVar.Set(MyCustomType{value: "hello"})
-```
-
-## License
-
-MIT
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/u/u.go","mode":420,"size":4062,"sha256":"1c47db29a83c332a2851dc534ada31c32fddbdaa71632e2201dd13be8516de13","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4062}
-package u
-
-// True is a `bool` that is set to true
-var True = NewBool(true)
-
-// False is a `bool` that is set to false
-var False = NewBool(false)
-
-// Bool is a `bool` that can be unset
-type Bool = Var[bool]
-
-// NewBool creates a new Bool with the given value
-func NewBool(val bool) Bool {
-	return NewVar(val)
-}
-
-// String is a `string` that can be unset
-type String = Var[string]
-
-// NewString creates a new String with the given value
-func NewString(val string) String {
-	return NewVar(val)
-}
-
-// Float64 is a `float64` that can be unset
-type Float64 = Var[float64]
-
-// NewFloat64 creates a new Float64 with the given value
-func NewFloat64(val float64) Float64 {
-	return NewVar(val)
-}
-
-// Float32 is a `float32` that can be unset
-type Float32 = Var[float32]
-
-// NewFloat32 creates a new Float32 with the given value
-func NewFloat32(val float32) Float32 {
-	return NewVar(val)
-}
-
-// Uint is a `uint` that can be unset
-type Uint = Var[uint]
-
-// NewUint creates a new Uint with the given value
-func NewUint(val uint) Uint {
-	return NewVar(val)
-}
-
-// Uint8 is a `uint8` that can be unset
-type Uint8 = Var[uint8]
-
-// NewUint8 creates a new Uint8 with the given value
-func NewUint8(val uint8) Uint8 {
-	return NewVar(val)
-}
-
-// Uint16 is a `uint16` that can be unset
-type Uint16 = Var[uint16]
-
-// NewUint16 creates a new Uint16 with the given value
-func NewUint16(val uint16) Uint16 {
-	return NewVar(val)
-}
-
-// Uint32 is a `uint32` that can be unset
-type Uint32 = Var[uint32]
-
-// NewUint32 creates a new Uint32 with the given value
-func NewUint32(val uint32) Uint32 {
-	return NewVar(val)
-}
-
-// Uint64 is a `uint64` that can be unset
-type Uint64 = Var[uint64]
-
-// NewUint64 creates a new Uint64 with the given value
-func NewUint64(val uint64) Uint64 {
-	return NewVar(val)
-}
-
-// Byte is a `byte` that can be unset
-type Byte = Var[byte]
-
-// NewByte creates a new Byte with the given value
-func NewByte(val byte) Byte {
-	return NewVar(val)
-}
-
-// Rune is a `rune` that can be unset
-type Rune = Var[rune]
-
-// NewRune creates a new Rune with the given value
-func NewRune(val rune) Rune {
-	return NewVar(val)
-}
-
-// Complex64 is a `complex64` that can be unset
-type Complex64 = Var[complex64]
-
-// NewComplex64 creates a new Complex64 with the given value
-func NewComplex64(val complex64) Complex64 {
-	return NewVar(val)
-}
-
-// Complex128 is a `complex128` that can be unset
-type Complex128 = Var[complex128]
-
-// NewComplex128 creates a new Complex128 with the given value
-func NewComplex128(val complex128) Complex128 {
-	return NewVar(val)
-}
-
-// Int is an `int` that can be unset
-type Int = Var[int]
-
-// NewInt creates a new Int with the given value
-func NewInt(val int) Int {
-	return NewVar(val)
-}
-
-// Int8 is an `int8` that can be unset
-type Int8 = Var[int8]
-
-// NewInt8 creates a new Int8 with the given value
-func NewInt8(val int8) Int8 {
-	return NewVar(val)
-}
-
-// Int16 is an `int16` that can be unset
-type Int16 = Var[int16]
-
-// NewInt16 creates a new Int16 with the given value
-func NewInt16(val int16) Int16 {
-	return NewVar(val)
-}
-
-// Int32 is an `int32` that can be unset
-type Int32 = Var[int32]
-
-// NewInt32 creates a new Int32 with the given value
-func NewInt32(val int32) Int32 {
-	return NewVar(val)
-}
-
-// Int64 is an `int64` that can be unset
-type Int64 = Var[int64]
-
-// NewInt64 creates a new Int64 with the given value
-func NewInt64(val int64) Int64 {
-	return NewVar(val)
-}
-
-// Var is a variable that can be set, unset and queried for its state.
-type Var[T any] struct {
-	val T
-	set bool
-}
-
-// Get the value of the variable
-// Returns the zero value if unset
-func (v *Var[T]) Get() T {
-	return v.val
-}
-
-// Set the value of the variable
-func (v *Var[T]) Set(val T) {
-	v.val = val
-	v.set = true
-}
-
-// IsSet returns true when a value has been set
-func (v *Var[T]) IsSet() bool {
-	return v.set
-}
-
-// Unset resets the value to the zero value and sets the variable to "unset"
-func (v *Var[T]) Unset() {
-	v.set = false
-	var temp T
-	v.val = temp
-}
-
-// NewVar creates a new Var with the given value
-func NewVar[T any](val T) Var[T] {
-	return Var[T]{val: val, set: true}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/.gitignore","mode":420,"size":310,"sha256":"da866292d877f47e12922fa813022cf61ce723f35dbd5e5d0c226686e84fb224","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":310}
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, built with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-
-# Dependency directories (remove the comment below to include it)
-# vendor/
-cmd/winicon/icon.ico
-cmd/winicon/winicon
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/LICENSE","mode":420,"size":1068,"sha256":"6a7f27c96cea5c27269731cdf448f912624ec1475db0651ef48d61b75c28d71c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
-MIT License
-
-Copyright (c) 2020 Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/README.md","mode":420,"size":4999,"sha256":"26fbff4f0578d78b49482b4bc0f8f75b63e5546c31b74182e3c9f04187280225","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4999}
-<p align="center" style="text-align: center">
-   <img src="logo.png" width="40%"><br/>
-</p>
-<p align="center">
-   Windows .ico file generation library + cli. Works on all platforms supported by Go.<br/><br/>
-   <a href="https://github.com/leaanthony/winicon/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-   <a href="https://goreportcard.com/report/github.com/leaanthony/winicon"><img src="https://goreportcard.com/badge/github.com/leaanthony/winicon"/></a>
-   <a href="http://godoc.org/github.com/leaanthony/winicon"><img src="https://img.shields.io/badge/godoc-reference-blue.svg"/></a>
-   <a href="https://www.codefactor.io/repository/github/leaanthony/winicon"><img src="https://www.codefactor.io/repository/github/leaanthony/winicon/badge" alt="CodeFactor" /></a>
-   <a href="https://github.com/leaanthony/winicon/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat" /></a>
-   <a href="https://app.fossa.io/projects/git%2Bgithub.com%2Fleaanthony%2Fwinicon?ref=badge_shield" alt="FOSSA Status"><img src="https://app.fossa.io/api/projects/git%2Bgithub.com%2Fleaanthony%2Fwinicon.svg?type=shield"/></a>
-</p>
-
-Features:
-
-* Provide information about an .ico file
-* Generate an .ico file at multiple sizes from a PNG 
-* Extract PNG images from an existing .ico file
-
-## Installation
-
-To install the cli tool:
-`go get github.com/leaanthony/winicon/cmd/winicon`
-
-To use the library:
-`go get github.com/leaanthony/winicon`
-
-## CLI Usage
-
-The cli has 3 commands: info (i), generate (g) and extract (x).
-
-### Info
-
-You can get information about an .ico file by issuing the following command:
-
-`winicon i <myicon.png>`. 
-
-Example:
-
-```bash
-$ winicon i wails.ico 
-WinIcon v1.0.0  (c) 2020-Present Lea Anthony
-
-Filename:        /home/lea/Data/projects/winicon/examples/wails.ico
-File Size:       322799 bytes
-Icon Count:      9
-
-Icon 1: Size: 16x16     Format: BMP     Bits Per Pixel: 32      Offset: 150
-Icon 2: Size: 24x24     Format: BMP     Bits Per Pixel: 32      Offset: 1278
-Icon 3: Size: 32x32     Format: BMP     Bits Per Pixel: 32      Offset: 3718
-Icon 4: Size: 48x48     Format: BMP     Bits Per Pixel: 32      Offset: 7982
-Icon 5: Size: 64x64     Format: BMP     Bits Per Pixel: 32      Offset: 17622
-Icon 6: Size: 96x96     Format: BMP     Bits Per Pixel: 32      Offset: 34558
-Icon 7: Size: 128x128   Format: BMP     Bits Per Pixel: 32      Offset: 72614
-Icon 8: Size: 192x192   Format: BMP     Bits Per Pixel: 32      Offset: 140238
-Icon 9: Size: 256x256   Format: PNG     Bits Per Pixel: 32      Offset: 292342
-```
-
-Winicon can return you detailed information in json format using the `-json` flag:
-
-```bash
-$ winicon i -json wails.ico 
-{"Filename":"/home/lea/Data/projects/winicon/examples/wails.ico","FileSize":322799,"NumberOfIcons":9,"Icons":[{"Width":16,"Height":16,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":150},{"Width":24,"Height":24,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":1278},{"Width":32,"Height":32,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":3718},{"Width":48,"Height":48,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":7982},{"Width":64,"Height":64,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":17622},{"Width":96,"Height":96,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":34558},{"Width":128,"Height":128,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":72614},{"Width":192,"Height":192,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"BMP","Offset":140238},{"Width":256,"Height":256,"Colours":0,"Planes":1,"BitsPerPixel":32,"Format":"PNG","Offset":292342}]}
-```
-
-### Generate
-
-Generate an .ico file from a PNG image:
-
-```
-$ winicon g icon.png 
-WinIcon v0.0.1  (c) 2020-Present Lea Anthony
-
-Generated icon file: icon.ico at sizes [256]
-```
-
-By default, this will generate an .ico with a single icon at 256x256. To set other sizes, use the `-sizes` flag:
-
-```
-$ winicon g -sizes 16,32,48 icon.png 
-WinIcon v0.0.1  (c) 2020-Present Lea Anthony
-
-Generated icon file: icon.ico at sizes [16 32 48]
-```
-
-Running `winicon i icon.ico` produces the following results:
-
-```
-$ winicon i icon.ico 
-WinIcon v0.0.1  (c) 2020-Present Lea Anthony
-
-Filename:        /home/lea/Data/projects/winicon/testdata/icon.ico
-File Size:       4670 bytes
-Icon Count:      3
-
-Icon 1: Size: 16x16     Format: PNG     Bits Per Pixel: 32      Offset: 54
-Icon 2: Size: 32x32     Format: PNG     Bits Per Pixel: 32      Offset: 774
-Icon 3: Size: 48x48     Format: PNG     Bits Per Pixel: 32      Offset: 2266
-```
-
-### Extract images
-
-You can extract images from .ico files using the following command:
-
-```
-$ winicon x icon.ico 
-WinIcon v0.0.1  (c) 2020-Present Lea Anthony
-
-Extracted 16x16 image to file: icon.16x16.png
-Extracted 32x32 image to file: icon.32x32.png
-Extracted 48x48 image to file: icon.48x48.png
-
-Extracted 3 images
-```
-
-NOTE: Currently BMP images are not supported.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/generate.go","mode":420,"size":2245,"sha256":"7303d8087e5332072793899605e6d4acbc61228cf3336731682a5d207a6804c2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2245}
-package winicon
-
-import (
-	"bufio"
-	"bytes"
-	"encoding/binary"
-	"fmt"
-	"image"
-	"image/png"
-	"io"
-
-	"github.com/leaanthony/winicon/internal/winicon"
-	"golang.org/x/image/draw"
-)
-
-// GenerateIcon reads image data from the given reader and generates
-// a .ico file that is written to the given writer. The .ico file will include
-// a number of icons at the sizes given.
-func GenerateIcon(r io.Reader, w io.Writer, sizes []int) error {
-	header := &winicon.IconFileHeader{
-		ImageType:  1,
-		ImageCount: uint16(len(sizes)),
-	}
-
-	iconheaders := make([]winicon.IconHeader, len(sizes))
-
-	var imageData bytes.Buffer
-
-	// Decode to internal image
-	imagedata, _, err := image.Decode(r)
-	if err != nil {
-		return err
-	}
-
-	// Loop over sizes desired
-	for index, size := range sizes {
-
-		// Check target size
-		if size == 0 {
-			return fmt.Errorf("a size of 0 is not valid")
-		}
-
-		// Scale image
-		rect := image.Rect(0, 0, size, size)
-		rawdata := image.NewRGBA(rect)
-		scale := draw.CatmullRom
-		scale.Scale(rawdata, rect, imagedata, imagedata.Bounds(), draw.Over, nil)
-
-		// Convert back to PNG
-		icondata := new(bytes.Buffer)
-		writer := bufio.NewWriter(icondata)
-		err = png.Encode(writer, rawdata)
-		if err != nil {
-			return err
-		}
-		err = writer.Flush()
-		if err != nil {
-			return err
-		}
-
-		// Save image data
-		imageData.Write(icondata.Bytes())
-
-		// Save header information
-		if size >= 256 {
-			size = 0
-		}
-		iconheaders[index].Width = (uint8)(size)
-		iconheaders[index].Height = (uint8)(size)
-		iconheaders[index].BitsPerPixel = 32
-		iconheaders[index].Size = uint32(len(icondata.Bytes()))
-	}
-
-	// Update the offsets. Start by skipping header+icon headers
-	var currentOffset uint32 = (uint32)(6 + (16 * len(iconheaders)))
-
-	for index := range iconheaders {
-		iconheaders[index].Offset = currentOffset
-		currentOffset += iconheaders[index].Size
-	}
-
-	// Write out the header
-	err = binary.Write(w, binary.LittleEndian, header)
-	if err != nil {
-		return err
-	}
-
-	// Write out the icon headers
-	for _, iconheader := range iconheaders {
-		err = binary.Write(w, binary.LittleEndian, iconheader)
-		if err != nil {
-			return err
-		}
-	}
-
-	// Write out the image data
-	_, err = w.Write(imageData.Bytes())
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/info.go","mode":420,"size":1689,"sha256":"372eea4acef52d191a5deaa237de48629b64b06fcba467d8f4b83320dfff1143","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1689}
-package winicon
-
-import (
-	"encoding/binary"
-	"io"
-
-	"github.com/leaanthony/winicon/internal/winicon"
-)
-
-// Icon stores the data for a single icon
-type Icon struct {
-	Width        uint16
-	Height       uint16
-	Colours      uint8
-	Planes       uint16
-	BitsPerPixel uint16
-	Data         []byte `json:"-"`
-	Format       string
-	Offset       uint32
-	size         uint32
-}
-
-// GetFileData reads in the given .ico filename and returns information
-// about the icon/icons
-func GetFileData(r io.Reader) ([]*Icon, error) {
-
-	var result []*Icon
-
-	// Parse the .ico file
-	var header winicon.IconFileHeader
-	err := binary.Read(r, binary.LittleEndian, &header)
-	if err != nil {
-		return nil, err
-	}
-
-	// Loop over icons
-	for index := 0; index < (int)(header.ImageCount); index++ {
-		// Read in icon headers
-		var iconHeader winicon.IconHeader
-		err = binary.Read(r, binary.LittleEndian, &iconHeader)
-		if err != nil {
-			return nil, err
-		}
-		icon := Icon{
-			Width:        (uint16)(iconHeader.Width),
-			Height:       (uint16)(iconHeader.Height),
-			BitsPerPixel: iconHeader.BitsPerPixel,
-			Planes:       iconHeader.Planes,
-			Offset:       iconHeader.Offset,
-			size:         iconHeader.Size,
-		}
-
-		// Width/Height of 256 is encoded as 0 in the icon header
-		if icon.Width == 0 {
-			icon.Width = 256
-		}
-		if icon.Height == 0 {
-			icon.Height = 256
-		}
-
-		result = append(result, &icon)
-	}
-
-	// Loop over Icons to read in image data
-	for _, icon := range result {
-		icon.Data = make([]byte, icon.size)
-		_, err := r.Read(icon.Data)
-		if err != nil {
-			return nil, err
-		}
-		if string(icon.Data[1:4]) == "PNG" {
-			icon.Format = "PNG"
-		} else {
-			icon.Format = "BMP"
-		}
-	}
-
-	return result, nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/internal/winicon/structs.go","mode":420,"size":393,"sha256":"87aef8425ec412a5391a40915918746eb87b17e9b118e8004b98485dc0f05286","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":393}
-package winicon
-
-// IconFileHeader is the icon file's 48bit header
-type IconFileHeader struct {
-	_          uint16
-	ImageType  uint16
-	ImageCount uint16
-}
-
-// IconHeader is the header for the icon data
-type IconHeader struct {
-	Width        uint8
-	Height       uint8
-	Colours      uint8
-	_            uint8
-	Planes       uint16
-	BitsPerPixel uint16
-	Size         uint32
-	Offset       uint32
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/winicon/logo.png","mode":420,"size":3579,"sha256":"5c735aed85d65a05145545ae0f0d69118b166cb1325945ad2cb85f6b452b6c6c","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":4772}
-iVBORw0KGgoAAAANSUhEUgAAAXoAAABoCAMAAADIF8uGAAAC91BMVEUkKS4lKi8mKzAnLDEoLTIpLjIqLjMqLzQrMDUsMTYtMjcuMzcvMzgwNToxNjsyNzszODw0OD01OT42Oj82O0A3PEA4PUE5PUI6PkM7P0Q8QEQ8QUU9QkY+Q0c/Q0hARElBRUlCRkpCR0tDSExESE1FSU1GSk5HS09ITFBITVFJTVJKTlJLT1NMUFRNUVVOUlZOUldPU1dQVFhRVVlSVlpTV1tUWFtUWFxVWV1WWl5XW19YXGBZXWBaXWFbXmJbX2NcPEFcYGRdYWReYmVfYmZgY2dhZGhhZWliZmljZ2pkZ2tlaGxmaW1nam1obG9pbXBqbXFrbnJsb3JtcHNtcXRvcnZwc3dxdHdydXhzdnlzd3p0d3t1eHt2eXx3en14e355fH95fIB6fYB7foF8f4J9gIN+gYR/goR/goWAg4aBhIeChYiDhomEh4mFNjuFh4qFiIuGiYyHio2Ii42JjI6KjI+LjZCLjpGMj5KNkJKOkZOPkZSQkpWRk5aSlJeSlZeTlpiUl5mVl5qWmJuXmZuYmpyYm52ZnJ6anJ+bnaCcnqCdn6GeoKKeoaOfoaSgoqSho6WiMTWipKajpaekpqikpqmlp6mmqKqnqauoqqyqrK2qrK6rra+srrCtr7GusLKvsbKwsbOytLaztba0tre2t7m2uLq3ubu4uru5u7y6u727vL68vb+8vsC9v8C+wMG/wcLAwcPBwsTCw8TCxMXDxcbExsfFxsjGx8nHyMnIycrJysvJy8zKy83LzM3Mzc7Nzs/OIyfOJCfOz9DP0NLR0tPS09TT1NXU1dbV1tbW19jX2NnY2drZ2tva29vb29zb3N3cGLDc3d7d3t/e3+Df4ODgGx7g4OHh4eLh4uPi4+Tj5OTk5eXl5ebm5ufn5+jn6Ono6enp6urq6+vr6+zs7O3t7e3t7u7u7+/v8PDw8PHx8fLy8vLz8/Pz9PT09fX19fb29vb39/f4+Pj5+fn5+vr6+vv7+/v8/Pz9/f3+/v7/AAD////wS8THAAAKv0lEQVR42u2de0AVVRrArwSZkbqbkJXKipaPtARSfLK7FmVorQ8iU1LbdcnwbZm6iChrsUqutcVmiIq2srmSWGptvtbnWiTmLi6RuCCJTxAIRC4y548l4N75zmvmDIwzrJ3vv/u97pnfvcyc853zXRxIik3ikAgkeoleikQv0UuR6CV6KRK9RC9FopfopUj0Er0UiV6ilyLR/xjQf5uxaeNHp2608JS3IPrUbo56uS/BaV5KpV5MTHkrok90uCXCrJSKWyIkeq4Ut1HRO/aYk1IBskei58kHgLwj2pyUEH20RM+ThRB9iDkpIfoQiZ4nL0H0fc1JCdH3leh5Mh2iDzInJUQfJNHzZAVEP8qclBD9KImeJ0cg+gRzUkL0CRI9VwJU8t4XTEoJ0F+Q6Lly8l4X+bY7zEr5Szf5HUii58vl10N8vLx8hv3+vJkpDyvKYTNT3pLopUj0Er0UiV6il+hvQan6Im3lK9MmTZm+YFX6iWqBgNrsjKRFM34TOXXm4uSdZ3506J37Fz/Trb1H67sfCV+R1Yw8x2MGKJgMX/ovzYBvVwzHAw4/k3zR4Jt+nfhcnw5eXu16hMXsdhpHn7ZElVW0/4cuWxr9LQORca53nvuyKpegdz4wxLiUWdHtYeWhdwpr+5Wb0i3VGx5SGPLIe9c5FG5sGcQKUEYfYfuzhlC0vCscu8+SUqPoE2D8FWqMHd2pa0jbARD4kEt5J1DmQu9jwHBfgypzpIOUftn0kCGbXNY1ffIzhSNdUpkQDvThBSgj81gB9FUVRXuRY/f9yCD6L2H0NtK6W7Xt1PrQZhlHX/KigyHee4yir5igaMiYYvoeN0srQFkrgL4msQ1r8CuNoa/tAGJfJa1TVVskaXsaBG43jH7HPQ6mtMkyhr6wnyZIxb+QCCgdrh2gzKjVQ58bxB67I8XYYzYChAaTN9Gfqra7KgkjsHmWG0RfG9+KM3pHz2oj6Iu664BUup/DAiqH6gUo03XQZ7Tjjb11riH0KSDUswK3fQzzEg/abGAagoyhd4538GW1AfQVfXVBKiHYs3uMfoCyQhP9uxpj/5Uh9Gdh6G7cNkEj7VpgijOG3mekxugdnWvE0b8gAFJJBAHviAQoRzXQT9Yau+M/hub1PUDkUsxy7S6Y9fYSzDgJmA4YQ68ju4TRp4lwHFagBvxXiLzyYDUfvbYsNIQebmWH4pN6PC3+7O8OHgNOU9FHiaL//n4BjMvg/WasGHrlzaai72EIfQac22GLsrF42uHQdhEYnkZNR991cFBHQtVLFP0yAlhQ3L6cEmdpdvrMP7lUftgiKZMIODQl/cTF6qLjaRP/TVgqRND79h/UldRdMIK+3BNEHgOGsjvwrK3gXGErMLzVVPSDUurXhl+F4+oyMfSV32C0Hj4IpmaN9/SIq1iq8Tjf2Cr1D+gV3JSki77r8vrBFMbchqkzDNVwhoJIWEvYSL4bNM4D+pNNQ99fXT7NxwzHxNC/j8GagD+dc/zrdOvwC72E4/0CM36O2XrpoL93vZM5DdRYVrHQx4PI0UAfRr4fPIAUDIaBmoLe+z1wE67pDU2bxdAPgZYRZP2q8P7AHEK1BqP7GWHdjFmzNNFPh3+Yv9V4UOmgPwoiO6jqK57UZ61eyzVQwpjYFPRBOJdV0Pa2EPoCDBV9j82jCsePw4DXqIBwaF6sgd4XL6pkQtsYQ+hrYPlQrV+9T98i1Pn7fqBNbQL6yCqi6AuNsULok7HbtkhBH/us6OJOFjQP4qMPPMtf1zuGGavXw5lMslv7Cxr9g27jG0D7nXH0b1Af/+3cUhIPfQQ0FAqg3wcDfs1weBQ6VPLQj66k/pqA9VFj6Nc4GHePc6wqi/vJNJIzFxRC77GeHkMvYJ8hhL4T0A8W2dlYCTPtYjgshw4HOVc1laqeo2lCx6uZ6PNAqJ9LuZo1G5zrqnf+hAPKSL0ek1Bgf1kEfYnR+w2axPtSu+QgdEgWuarGjwxu9xjcIPQHsWepKYwvgNY4KznJK/I3GX2EUfQHoD5DBD3cQgxgOXwPU84RR7+mGeijQOwHDaozqiY+gKqvJaua28pMQR9lFP1GqM8TQT8bBEQyPboAj7Hi6Dc3A/0WEPsS9Rw9DdoCG59OkWBFikxBP9co+j9AvUhXZ63+HWoo5/Ghg35bM9Bf9aC2WR8G+yeF6hO3/XXyDhVrDvrXjKKfA08TiHzpsbXsn5kusLrWTRz9jmagh2tTRzGxEVK3wAlRX6X/YD0P3Pebg36RUfSTgbqHCPozMNFmpsuLwGO2OPpPm4N+MVkAilVnghew1dWzxA3Ku9oc9L8zih6WwvqJoD8FE7FPD0RDF3H0nzUH/T9A8PwfFA+4Xz5R96pYLRvcUY7fmMOQTejhzaG/CHpssfoJ02WODeidYD9qIH5EJJU4fbCx7mV/9eUfWwJ6ocbCr2Gi7UyXmTagh2w961Ybr6rf8vq5419U8wiEKkFh7QRqATccoXbaXJjob0wX2KN7yCr072C/bVDb2f0ivGHn31udx19Ee1Xfe5Bd6KcAtZ8I+rMw0Qamy/PAo5NV6E+B6GXwTN/WxkGpmnfhwvl529Dz7stcKdPYfG2Up+Cml1XoUWe4Nx5NzuPRdriGekp9sd429Fgrc4kIexgwi+nRG3g8aRl6cALSu8qXXL0i592qPa8dXfGxHv0mqP+nCHp/eKyV5XADppxsGXpYh3idcSYK1FjGswr4lqPHusjXiKAPBQGsIaAcXmP6zUV/GZTnvalKJb4txYNkKfpSqH9OBD12wvg0wyEFOmyzDD0KZKGdpxafOrPs6fahR37QINLAsxYGvK1TwlHyrUO/gIX2S9U+n2H2uGojeuxc/V8F0GfDgEDafkXhzVdvMvrPHVp7sQh9xbAHIxvRb4CGAEYrUK1WwV75lPJfAs0vWIj+OqNRYilv97RRYuxEX6RoT9SP9j6itUPYs1zrIatstRA9GkGjxd4mnrbvtRM9ehJjRbZNZR5SlDh8C3sXFvA43uR2Du/IqrIS/Zv0yTzMfpqy33ndVvT4cTFlPtbCl1qvG4hNZGpm46e/Yc/cXrw9ZRqyEv0Jvf6OAaR9BLIVfY0/cW540f7GjcKTSYHMP4YE4jxx1K6GL0/5lnGEJcdS9Ig8bO1RhNvfItEn2oserWN0Tg0M+znemvlsCWct0CAPDA4b6E9pI5C16CcSZEMJ+3kPwuG4zehvBIu0KXQC/aBJgq0NBRaj30SQpc6IheJ2n1qb0eO7H3zJNPhhUX1sNx19EdGJSHWer8MdWKt3a9Hjh3F4Ao9X5h8SCHii1mr0qA9GdixlL22t26BrMXoUqw9yyDUYsE8/oNdlZDn6eRhZxh7aGMwhvwWgR/F6IIcSS6fdegHdvkPWo98Jwbatoh2wlsLuqCWg12vgjKwgA45rN5g/dgXZgL4SHnKfwnC41pY+IWg3epQ3SgMk4zg5Kp2m9YStQXagR4+BHH9nOcA+5S0tBH3dpfN+cWIuZ+MwaxwnIKoAIXvQg99Z6cj8pyzgiFurkhaDvm6WuaAnhTE46Sr/SvPjA+inwupLHG8L0P8/S8GHC8cNqG8f/8Zv8MS4j8v0AorSY8KDG1pTugwZv2xn8U0eoPzFP9tEopfoJXopEr1EL0Wil+ilSPQSvRSJXqKXItFL9FIkeoleilv+B/VDY61tzDfVAAAAAElFTkSuQmCC
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lithammer/fuzzysearch/LICENSE","mode":420,"size":1082,"sha256":"d2e98cf1530c13d97df36a890831a2a1adb0a4580af192b6477bdac7f7af2461","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1082}
-The MIT License (MIT)
-
-Copyright (c) 2018 Peter Lithammer
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lithammer/fuzzysearch/fuzzy/fuzzy.go","mode":420,"size":8211,"sha256":"eba24e05b1cb5e665e1dda3e9c6e3f783a6e46a7b5301a21b3d8dfa0add2603c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8211}
-// Fuzzy searching allows for flexibly matching a string with partial input,
-// useful for filtering data very quickly based on lightweight user input.
-package fuzzy
-
-import (
-	"unicode"
-	"unicode/utf8"
-
-	"golang.org/x/text/runes"
-	"golang.org/x/text/transform"
-	"golang.org/x/text/unicode/norm"
-)
-
-func noopTransformer() transform.Transformer {
-	return nopTransformer{}
-}
-
-func foldTransformer() transform.Transformer {
-	return unicodeFoldTransformer{}
-}
-
-func normalizeTransformer() transform.Transformer {
-	return transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-}
-
-func normalizedFoldTransformer() transform.Transformer {
-	return transform.Chain(normalizeTransformer(), foldTransformer())
-}
-
-// Match returns true if source matches target using a fuzzy-searching
-// algorithm. Note that it doesn't implement Levenshtein distance (see
-// RankMatch instead), but rather a simplified version where there's no
-// approximation. The method will return true only if each character in the
-// source can be found in the target and occurs after the preceding matches.
-func Match(source, target string) bool {
-	return match(source, target, noopTransformer())
-}
-
-// MatchFold is a case-insensitive version of Match.
-func MatchFold(source, target string) bool {
-	return match(source, target, foldTransformer())
-}
-
-// MatchNormalized is a unicode-normalized version of Match.
-func MatchNormalized(source, target string) bool {
-	return match(source, target, normalizeTransformer())
-}
-
-// MatchNormalizedFold is a unicode-normalized and case-insensitive version of Match.
-func MatchNormalizedFold(source, target string) bool {
-	return match(source, target, normalizedFoldTransformer())
-}
-
-func match(source, target string, transformer transform.Transformer) bool {
-	sourceT := stringTransform(source, transformer)
-	targetT := stringTransform(target, transformer)
-	return matchTransformed(sourceT, targetT)
-}
-
-func matchTransformed(source, target string) bool {
-	lenDiff := len(target) - len(source)
-
-	if lenDiff < 0 {
-		return false
-	}
-
-	if lenDiff == 0 && source == target {
-		return true
-	}
-
-Outer:
-	for _, r1 := range source {
-		for i, r2 := range target {
-			if r1 == r2 {
-				target = target[i+utf8.RuneLen(r2):]
-				continue Outer
-			}
-		}
-		return false
-	}
-
-	return true
-}
-
-// Find will return a list of strings in targets that fuzzy matches source.
-func Find(source string, targets []string) []string {
-	return find(source, targets, noopTransformer())
-}
-
-// FindFold is a case-insensitive version of Find.
-func FindFold(source string, targets []string) []string {
-	return find(source, targets, foldTransformer())
-}
-
-// FindNormalized is a unicode-normalized version of Find.
-func FindNormalized(source string, targets []string) []string {
-	return find(source, targets, normalizeTransformer())
-}
-
-// FindNormalizedFold is a unicode-normalized and case-insensitive version of Find.
-func FindNormalizedFold(source string, targets []string) []string {
-	return find(source, targets, normalizedFoldTransformer())
-}
-
-func find(source string, targets []string, transformer transform.Transformer) []string {
-	sourceT := stringTransform(source, transformer)
-
-	var matches []string
-
-	for _, target := range targets {
-		targetT := stringTransform(target, transformer)
-		if matchTransformed(sourceT, targetT) {
-			matches = append(matches, target)
-		}
-	}
-
-	return matches
-}
-
-// RankMatch is similar to Match except it will measure the Levenshtein
-// distance between the source and the target and return its result. If there
-// was no match, it will return -1.
-// Given the requirements of match, RankMatch only needs to perform a subset of
-// the Levenshtein calculation, only deletions need be considered, required
-// additions and substitutions would fail the match test.
-func RankMatch(source, target string) int {
-	return rank(source, target, noopTransformer())
-}
-
-// RankMatchFold is a case-insensitive version of RankMatch.
-func RankMatchFold(source, target string) int {
-	return rank(source, target, foldTransformer())
-}
-
-// RankMatchNormalized is a unicode-normalized version of RankMatch.
-func RankMatchNormalized(source, target string) int {
-	return rank(source, target, normalizeTransformer())
-}
-
-// RankMatchNormalizedFold is a unicode-normalized and case-insensitive version of RankMatch.
-func RankMatchNormalizedFold(source, target string) int {
-	return rank(source, target, normalizedFoldTransformer())
-}
-
-func rank(source, target string, transformer transform.Transformer) int {
-	lenDiff := len(target) - len(source)
-
-	if lenDiff < 0 {
-		return -1
-	}
-
-	source = stringTransform(source, transformer)
-	target = stringTransform(target, transformer)
-
-	if lenDiff == 0 && source == target {
-		return 0
-	}
-
-	runeDiff := 0
-
-Outer:
-	for _, r1 := range source {
-		for i, r2 := range target {
-			if r1 == r2 {
-				target = target[i+utf8.RuneLen(r2):]
-				continue Outer
-			} else {
-				runeDiff++
-			}
-		}
-		return -1
-	}
-
-	// Count up remaining char
-	runeDiff += utf8.RuneCountInString(target)
-
-	return runeDiff
-}
-
-// RankFind is similar to Find, except it will also rank all matches using
-// Levenshtein distance.
-func RankFind(source string, targets []string) Ranks {
-	return rankFind(source, targets, noopTransformer())
-}
-
-// RankFindFold is a case-insensitive version of RankFind.
-func RankFindFold(source string, targets []string) Ranks {
-	return rankFind(source, targets, foldTransformer())
-}
-
-// RankFindNormalized is a unicode-normalized version of RankFind.
-func RankFindNormalized(source string, targets []string) Ranks {
-	return rankFind(source, targets, normalizeTransformer())
-}
-
-// RankFindNormalizedFold is a unicode-normalized and case-insensitive version of RankFind.
-func RankFindNormalizedFold(source string, targets []string) Ranks {
-	return rankFind(source, targets, normalizedFoldTransformer())
-}
-
-func rankFind(source string, targets []string, transformer transform.Transformer) Ranks {
-	sourceT := stringTransform(source, transformer)
-
-	var r Ranks
-
-	for index, target := range targets {
-		targetT := stringTransform(target, transformer)
-		if matchTransformed(sourceT, targetT) {
-			distance := LevenshteinDistance(source, target)
-			r = append(r, Rank{source, target, distance, index})
-		}
-	}
-	return r
-}
-
-type Rank struct {
-	// Source is used as the source for matching.
-	Source string
-
-	// Target is the word matched against.
-	Target string
-
-	// Distance is the Levenshtein distance between Source and Target.
-	Distance int
-
-	// Location of Target in original list
-	OriginalIndex int
-}
-
-type Ranks []Rank
-
-func (r Ranks) Len() int {
-	return len(r)
-}
-
-func (r Ranks) Swap(i, j int) {
-	r[i], r[j] = r[j], r[i]
-}
-
-func (r Ranks) Less(i, j int) bool {
-	return r[i].Distance < r[j].Distance
-}
-
-func stringTransform(s string, t transform.Transformer) (transformed string) {
-	// Fast path for the nop transformer to prevent unnecessary allocations.
-	if _, ok := t.(nopTransformer); ok {
-		return s
-	}
-
-	var err error
-	transformed, _, err = transform.String(t, s)
-	if err != nil {
-		transformed = s
-	}
-
-	return
-}
-
-type unicodeFoldTransformer struct{ transform.NopResetter }
-
-func (unicodeFoldTransformer) Transform(dst, src []byte, atEOF bool) (nDst, nSrc int, err error) {
-	// Converting src to a string allocates.
-	// In theory, it need not; see https://go.dev/issue/27148.
-	// It is possible to write this loop using utf8.DecodeRune
-	// and thereby avoid allocations, but it is noticeably slower.
-	// So just let's wait for the compiler to get smarter.
-	for _, r := range string(src) {
-		if r == utf8.RuneError {
-			// Go spec for ranging over a string says:
-			// If the iteration encounters an invalid UTF-8 sequence,
-			// the second value will be 0xFFFD, the Unicode replacement character,
-			// and the next iteration will advance a single byte in the string.
-			nSrc++
-		} else {
-			nSrc += utf8.RuneLen(r)
-		}
-		r = unicode.ToLower(r)
-		x := utf8.RuneLen(r)
-		if x > len(dst[nDst:]) {
-			err = transform.ErrShortDst
-			break
-		}
-		nDst += utf8.EncodeRune(dst[nDst:], r)
-	}
-	return nDst, nSrc, err
-}
-
-type nopTransformer struct{ transform.NopResetter }
-
-func (nopTransformer) Transform(dst []byte, src []byte, atEOF bool) (int, int, error) {
-	return 0, len(src), nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lithammer/fuzzysearch/fuzzy/levenshtein.go","mode":420,"size":1074,"sha256":"38c0cd63a02e5f1a5522eefe5b8ac9f43f5a636b18ab7b4bb71fadd04e6fcdb6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1074}
-package fuzzy
-
-// LevenshteinDistance measures the difference between two strings.
-// The Levenshtein distance between two words is the minimum number of
-// single-character edits (i.e. insertions, deletions or substitutions)
-// required to change one word into the other.
-//
-// This implemention is optimized to use O(min(m,n)) space and is based on the
-// optimized C version found here:
-// http://en.wikibooks.org/wiki/Algorithm_implementation/Strings/Levenshtein_distance#C
-func LevenshteinDistance(s, t string) int {
-	r1, r2 := []rune(s), []rune(t)
-	column := make([]int, 1, 64)
-
-	for y := 1; y <= len(r1); y++ {
-		column = append(column, y)
-	}
-
-	for x := 1; x <= len(r2); x++ {
-		column[0] = x
-
-		for y, lastDiag := 1, x-1; y <= len(r1); y++ {
-			oldDiag := column[y]
-			cost := 0
-			if r1[y-1] != r2[x-1] {
-				cost = 1
-			}
-			column[y] = min(column[y]+1, column[y-1]+1, lastDiag+cost)
-			lastDiag = oldDiag
-		}
-	}
-
-	return column[len(r1)]
-}
-
-func min2(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func min(a, b, c int) int {
-	return min2(min2(a, b), c)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lucasb-eyer/go-colorful/.gitignore","mode":420,"size":1720,"sha256":"e01466644add1e223484c00ccdfa1087f43bb641ad77bfeb224780e828c28a86","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1720}
-# Created by https://www.toptal.com/developers/gitignore/api/code,go,linux,macos,windows
-# Edit at https://www.toptal.com/developers/gitignore?templates=code,go,linux,macos,windows
-
-### Code ###
-.vscode/*
-!.vscode/tasks.json
-!.vscode/launch.json
-*.code-workspace
-
-### Go ###
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, built with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
-### Go Patch ###
-/vendor/
-/Godeps/
-
-### Linux ###
-*~
-
-# temporary files which can be created if a process still has a handle open of a deleted file
-.fuse_hidden*
-
-# KDE directory preferences
-.directory
-
-# Linux trash folder which might appear on any partition or disk
-.Trash-*
-
-# .nfs files are created when an open file is removed but is still being accessed
-.nfs*
-
-### macOS ###
-# General
-.DS_Store
-.AppleDouble
-.LSOverride
-
-# Icon must end with two \r
-Icon
-
-
-# Thumbnails
-._*
-
-# Files that might appear in the root of a volume
-.DocumentRevisions-V100
-.fseventsd
-.Spotlight-V100
-.TemporaryItems
-.Trashes
-.VolumeIcon.icns
-.com.apple.timemachine.donotpresent
-
-# Directories potentially created on remote AFP share
-.AppleDB
-.AppleDesktop
-Network Trash Folder
-Temporary Items
-.apdisk
-
-### Windows ###
-# Windows thumbnail cache files
-Thumbs.db
-Thumbs.db:encryptable
-ehthumbs.db
-ehthumbs_vista.db
-
-# Dump file
-*.stackdump
-
-# Folder config file
-[Dd]esktop.ini
-
-# Recycle Bin used on file shares
-$RECYCLE.BIN/
-
-# Windows Installer files
-*.cab
-*.msi
-*.msix
-*.msm
-*.msp
-
-# Windows shortcuts
-*.lnk
-
-# End of https://www.toptal.com/developers/gitignore/api/code,go,linux,macos,windows
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lucasb-eyer/go-colorful/CHANGELOG.md","mode":420,"size":1396,"sha256":"f05013bc1f9db6e382c85c48a88357eb8717cc591f68766e95639be737293d07","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1396}
-# Changelog
-All notable changes to this project will be documented in this file.
-
-This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-The format of this file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-but only releases after v1.0.3 properly adhere to it.
-
-
-## [1.2.0] - 2021-01-27
-### Added
-- HSLuv and HPLuv color spaces (#41, #51)
-- CIE LCh(uv) color space, called `LuvLCh` in code (#51)
-- JSON and envconfig serialization support for `HexColor` (#42)
-- `DistanceLinearRGB` (#53)
-
-### Fixed
-- RGB to/from XYZ conversion is more accurate (#51)
-- A bug in `XYZToLuvWhiteRef` that only applied to very small values was fixed (#51)
-- `BlendHCL` output is clamped so that it's not invalid (#46)
-- Properly documented `DistanceCIE76` (#40)
-- Some small godoc fixes
-
-
-## [1.0.3] - 2019-11-11
-- Remove SQLMock dependency
-
-
-## [1.0.2] - 2019-04-07
-- Fixes SQLMock dependency
-
-
-## [1.0.1] - 2019-03-24
-- Adds support for Go Modules
-
-
-## [1.0.0] - 2018-05-26
-- API Breaking change in `MakeColor`: instead of `panic`ing when alpha is zero, it now returns a secondary, boolean return value indicating success. See [the color.Color interface](#the-colorcolor-interface) section and [this FAQ entry](#q-why-would-makecolor-ever-fail) for details.
-
-
-## [0.9.0] - 2018-05-26
-- Initial version number after having ignored versioning for a long time :)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lucasb-eyer/go-colorful/LICENSE","mode":420,"size":1055,"sha256":"1e4cf2a117516ec1b54041d68ed4f5d331878b04de3386f4790e7b5b9c04e1ec","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1055}
-Copyright (c) 2013 Lucas Beyer
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lucasb-eyer/go-colorful/README.md","mode":420,"size":22334,"sha256":"b51e0640c97defdb17bc1861af645b9c6b0c277d13ca0c0680fb0d4c15988901","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22334}
-go-colorful
-===========
-
-[![go reportcard](https://goreportcard.com/badge/github.com/lucasb-eyer/go-colorful)](https://goreportcard.com/report/github.com/lucasb-eyer/go-colorful)
-
-A library for playing with colors in Go. Supports Go 1.13 onwards.
-
-Why?
-====
-I love games. I make games. I love detail and I get lost in detail.
-One such detail popped up during the development of [Memory Which Does Not Suck](https://github.com/lucasb-eyer/mwdns/),
-when we wanted the server to assign the players random colors. Sometimes
-two players got very similar colors, which bugged me. The very same evening,
-[I want hue](http://tools.medialab.sciences-po.fr/iwanthue/) was the top post
-on HackerNews' frontpage and showed me how to Do It Right™. Last but not
-least, there was no library for handling color spaces available in go. Colorful
-does just that and implements Go's `color.Color` interface.
-
-What?
-=====
-Go-Colorful stores colors in RGB and provides methods from converting these to various color-spaces. Currently supported colorspaces are:
-
-- **RGB:** All three of Red, Green and Blue in [0..1].
-- **HSL:** Hue in [0..360], Saturation and Luminance in [0..1]. For legacy reasons; please forget that it exists.
-- **HSV:** Hue in [0..360], Saturation and Value in [0..1]. You're better off using HCL, see below.
-- **Hex RGB:** The "internet" color format, as in #FF00FF.
-- **Linear RGB:** See [gamma correct rendering](http://www.sjbrown.co.uk/2004/05/14/gamma-correct-rendering/).
-- **CIE-XYZ:** CIE's standard color space, almost in [0..1].
-- **CIE-xyY:** encodes chromacity in x and y and luminance in Y, all in [0..1]
-- **CIE-L\*a\*b\*:** A *perceptually uniform* color space, i.e. distances are meaningful. L\* in [0..1] and a\*, b\* almost in [-1..1].
-- **CIE-L\*u\*v\*:** Very similar to CIE-L\*a\*b\*, there is [no consensus](http://en.wikipedia.org/wiki/CIELUV#Historical_background) on which one is "better".
-- **CIE-L\*C\*h° (HCL):** This is generally the [most useful](http://vis4.net/blog/posts/avoid-equidistant-hsv-colors/) one; CIE-L\*a\*b\* space in polar coordinates, i.e. a *better* HSV. H° is in [0..360], C\* almost in [-1..1] and L\* as in CIE-L\*a\*b\*.
-- **CIE LCh(uv):** Called `LuvLCh` in code, this is a cylindrical transformation of the CIE-L\*u\*v\* color space. Like HCL above: H° is in [0..360], C\* almost in [-1..1] and L\* as in CIE-L\*u\*v\*.
-- **HSLuv:** The better alternative to HSL, see [here](https://www.hsluv.org/) and [here](https://www.kuon.ch/post/2020-03-08-hsluv/). Hue in [0..360], Saturation and Luminance in [0..1].
-- **HPLuv:** A variant of HSLuv. The color space is smoother, but only pastel colors can be included. Because the valid colors are limited, it's easy to get invalid Saturation values way above 1.0, indicating the color can't be represented in HPLuv beccause it's not pastel.
-
-For the colorspaces where it makes sense (XYZ, Lab, Luv, HCl), the
-[D65](http://en.wikipedia.org/wiki/Illuminant_D65) is used as reference white
-by default but methods for using your own reference white are provided.
-
-A coordinate being *almost in* a range means that generally it is, but for very
-bright colors and depending on the reference white, it might overflow this
-range slightly. For example, C\* of #0000ff is 1.338.
-
-Unit-tests are provided.
-
-Nice, but what's it useful for?
--------------------------------
-
-- Converting color spaces. Some people like to do that.
-- Blending (interpolating) between colors in a "natural" look by using the right colorspace.
-- Generating random colors under some constraints (e.g. colors of the same shade, or shades of one color.)
-- Generating gorgeous random palettes with distinct colors of a same temperature.
-
-What not (yet)?
-===============
-There are a few features which are currently missing and might be useful.
-I just haven't implemented them yet because I didn't have the need for it.
-Pull requests welcome.
-
-- Sorting colors (potentially using above mentioned distances)
-
-So which colorspace should I use?
-=================================
-It depends on what you want to do. I think the folks from *I want hue* are
-on-spot when they say that RGB fits to how *screens produce* color, CIE L\*a\*b\*
-fits how *humans perceive* color and HCL fits how *humans think* colors.
-
-Whenever you'd use HSV, rather go for CIE-L\*C\*h°. for fixed lightness L\* and
-chroma C\* values, the hue angle h° rotates through colors of the same
-perceived brightness and intensity.
-
-How?
-====
-
-### Installing
-Installing the library is as easy as
-
-```bash
-$ go get github.com/lucasb-eyer/go-colorful
-```
-
-The package can then be used through an
-
-```go
-import "github.com/lucasb-eyer/go-colorful"
-```
-
-### Basic usage
-
-Create a beautiful blue color using different source space:
-
-```go
-// Any of the following should be the same
-c := colorful.Color{0.313725, 0.478431, 0.721569}
-c, err := colorful.Hex("#517AB8")
-if err != nil {
-    log.Fatal(err)
-}
-c = colorful.Hsv(216.0, 0.56, 0.722)
-c = colorful.Xyz(0.189165, 0.190837, 0.480248)
-c = colorful.Xyy(0.219895, 0.221839, 0.190837)
-c = colorful.Lab(0.507850, 0.040585,-0.370945)
-c = colorful.Luv(0.507849,-0.194172,-0.567924)
-c = colorful.Hcl(276.2440, 0.373160, 0.507849)
-fmt.Printf("RGB values: %v, %v, %v", c.R, c.G, c.B)
-```
-
-And then converting this color back into various color spaces:
-
-```go
-hex := c.Hex()
-h, s, v := c.Hsv()
-x, y, z := c.Xyz()
-x, y, Y := c.Xyy()
-l, a, b := c.Lab()
-l, u, v := c.Luv()
-h, c, l := c.Hcl()
-```
-
-Note that, because of Go's unfortunate choice of requiring an initial uppercase,
-the name of the functions relating to the xyY space are just off. If you have
-any good suggestion, please open an issue. (I don't consider XyY good.)
-
-### The `color.Color` interface
-Because a `colorful.Color` implements Go's `color.Color` interface (found in the
-`image/color` package), it can be used anywhere that expects a `color.Color`.
-
-Furthermore, you can convert anything that implements the `color.Color` interface
-into a `colorful.Color` using the `MakeColor` function:
-
-```go
-c, ok := colorful.MakeColor(color.Gray16{12345})
-```
-
-**Caveat:** Be aware that this latter conversion (using `MakeColor`) hits a
-corner-case when alpha is exactly zero. Because `color.Color` uses pre-multiplied
-alpha colors, this means the RGB values are lost (set to 0) and it's impossible
-to recover them. In such a case `MakeColor` will return `false` as its second value.
-
-### Comparing colors
-In the RGB color space, the Euclidian distance between colors *doesn't* correspond
-to visual/perceptual distance. This means that two pairs of colors which have the
-same distance in RGB space can look much further apart. This is fixed by the
-CIE-L\*a\*b\*, CIE-L\*u\*v\* and CIE-L\*C\*h° color spaces.
-Thus you should only compare colors in any of these space.
-(Note that the distance in CIE-L\*a\*b\* and CIE-L\*C\*h° are the same, since it's the same space but in cylindrical coordinates)
-
-![Color distance comparison](doc/colordist/colordist.png)
-
-The two colors shown on the top look much more different than the two shown on
-the bottom. Still, in RGB space, their distance is the same.
-Here is a little example program which shows the distances between the top two
-and bottom two colors in RGB, CIE-L\*a\*b\* and CIE-L\*u\*v\* space. You can find it in `doc/colordist/colordist.go`.
-
-```go
-package main
-
-import "fmt"
-import "github.com/lucasb-eyer/go-colorful"
-
-func main() {
-	c1a := colorful.Color{150.0 / 255.0, 10.0 / 255.0, 150.0 / 255.0}
-	c1b := colorful.Color{53.0 / 255.0, 10.0 / 255.0, 150.0 / 255.0}
-	c2a := colorful.Color{10.0 / 255.0, 150.0 / 255.0, 50.0 / 255.0}
-	c2b := colorful.Color{99.9 / 255.0, 150.0 / 255.0, 10.0 / 255.0}
-
-	fmt.Printf("DistanceRgb:       c1: %v\tand c2: %v\n", c1a.DistanceRgb(c1b), c2a.DistanceRgb(c2b))
-	fmt.Printf("DistanceLab:       c1: %v\tand c2: %v\n", c1a.DistanceLab(c1b), c2a.DistanceLab(c2b))
-	fmt.Printf("DistanceLuv:       c1: %v\tand c2: %v\n", c1a.DistanceLuv(c1b), c2a.DistanceLuv(c2b))
-	fmt.Printf("DistanceCIE76:     c1: %v\tand c2: %v\n", c1a.DistanceCIE76(c1b), c2a.DistanceCIE76(c2b))
-	fmt.Printf("DistanceCIE94:     c1: %v\tand c2: %v\n", c1a.DistanceCIE94(c1b), c2a.DistanceCIE94(c2b))
-	fmt.Printf("DistanceCIEDE2000: c1: %v\tand c2: %v\n", c1a.DistanceCIEDE2000(c1b), c2a.DistanceCIEDE2000(c2b))
-}
-```
-
-Running the above program shows that you should always prefer any of the CIE distances:
-
-```bash
-$ go run colordist.go
-DistanceRgb:       c1: 0.3803921568627451	and c2: 0.3858713931171159
-DistanceLab:       c1: 0.32048458312798056	and c2: 0.24397151758565272
-DistanceLuv:       c1: 0.5134369614199698	and c2: 0.2568692839860636
-DistanceCIE76:     c1: 0.32048458312798056	and c2: 0.24397151758565272
-DistanceCIE94:     c1: 0.19799168128511324	and c2: 0.12207136371167401
-DistanceCIEDE2000: c1: 0.17274551120971166	and c2: 0.10665210031428465
-```
-
-It also shows that `DistanceLab` is more formally known as `DistanceCIE76` and
-has been superseded by the slightly more accurate, but much more expensive
-`DistanceCIE94` and `DistanceCIEDE2000`.
-
-Note that `AlmostEqualRgb` is provided mainly for (unit-)testing purposes. Use
-it only if you really know what you're doing. It will eat your cat.
-
-### Blending colors
-Blending is highly connected to distance, since it basically "walks through" the
-colorspace thus, if the colorspace maps distances well, the walk is "smooth".
-
-Colorful comes with blending functions in RGB, HSV and any of the LAB spaces.
-Of course, you'd rather want to use the blending functions of the LAB spaces since
-these spaces map distances well but, just in case, here is an example showing
-you how the blendings (`#fdffcc` to `#242a42`) are done in the various spaces:
-
-![Blending colors in different spaces.](doc/colorblend/colorblend.png)
-
-What you see is that HSV is really bad: it adds some green, which is not present
-in the original colors at all! RGB is much better, but it stays light a little
-too long. LUV and LAB both hit the right lightness but LAB has a little more
-color. HCL works in the same vein as HSV (both cylindrical interpolations) but
-it does it right in that there is no green appearing and the lighthness changes
-in a linear manner.
-
-While this seems all good, you need to know one thing: When interpolating in any
-of the CIE color spaces, you might get invalid RGB colors! This is important if
-the starting and ending colors are user-input or random. An example of where this
-happens is when blending between `#eeef61` and `#1e3140`:
-
-![Invalid RGB colors may crop up when blending in CIE spaces.](doc/colorblend/invalid.png)
-
-You can test whether a color is a valid RGB color by calling the `IsValid` method
-and indeed, calling IsValid will return false for the redish colors on the bottom.
-One way to "fix" this is to get a valid color close to the invalid one by calling
-`Clamped`, which always returns a nearby valid color. Doing this, we get the
-following result, which is satisfactory:
-
-![Fixing invalid RGB colors by clamping them to the valid range.](doc/colorblend/clamped.png)
-
-The following is the code creating the above three images; it can be found in `doc/colorblend/colorblend.go`
-
-```go
-package main
-
-import "fmt"
-import "github.com/lucasb-eyer/go-colorful"
-import "image"
-import "image/draw"
-import "image/png"
-import "os"
-
-func main() {
-    blocks := 10
-    blockw := 40
-    img := image.NewRGBA(image.Rect(0,0,blocks*blockw,200))
-
-    c1, _ := colorful.Hex("#fdffcc")
-    c2, _ := colorful.Hex("#242a42")
-
-    // Use these colors to get invalid RGB in the gradient.
-    //c1, _ := colorful.Hex("#EEEF61")
-    //c2, _ := colorful.Hex("#1E3140")
-
-    for i := 0 ; i < blocks ; i++ {
-        draw.Draw(img, image.Rect(i*blockw,  0,(i+1)*blockw, 40), &image.Uniform{c1.BlendHsv(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw, 40,(i+1)*blockw, 80), &image.Uniform{c1.BlendLuv(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw, 80,(i+1)*blockw,120), &image.Uniform{c1.BlendRgb(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw,120,(i+1)*blockw,160), &image.Uniform{c1.BlendLab(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-
-        // This can be used to "fix" invalid colors in the gradient.
-        //draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1)).Clamped()}, image.Point{}, draw.Src)
-    }
-
-    toimg, err := os.Create("colorblend.png")
-    if err != nil {
-        fmt.Printf("Error: %v", err)
-        return
-    }
-    defer toimg.Close()
-
-    png.Encode(toimg, img)
-}
-```
-
-#### Generating color gradients
-A very common reason to blend colors is creating gradients. There is an example
-program in [doc/gradientgen.go](doc/gradientgen/gradientgen.go); it doesn't use any API
-which hasn't been used in the previous example code, so I won't bother pasting
-the code in here. Just look at that gorgeous gradient it generated in HCL space:
-
-!["Spectral" colorbrewer gradient in HCL space.](doc/gradientgen/gradientgen.png)
-
-### Getting random colors
-It is sometimes necessary to generate random colors. You could simply do this
-on your own by generating colors with random values. By restricting the random
-values to a range smaller than [0..1] and using a space such as CIE-H\*C\*l° or
-HSV, you can generate both random shades of a color or random colors of a
-lightness:
-
-```go
-random_blue := colorful.Hcl(180.0+rand.Float64()*50.0, 0.2+rand.Float64()*0.8, 0.3+rand.Float64()*0.7)
-random_dark := colorful.Hcl(rand.Float64()*360.0, rand.Float64(), rand.Float64()*0.4)
-random_light := colorful.Hcl(rand.Float64()*360.0, rand.Float64(), 0.6+rand.Float64()*0.4)
-```
-
-Since getting random "warm" and "happy" colors is quite a common task, there
-are some helper functions:
-
-```go
-colorful.WarmColor()
-colorful.HappyColor()
-colorful.FastWarmColor()
-colorful.FastHappyColor()
-```
-
-The ones prefixed by `Fast` are faster but less coherent since they use the HSV
-space as opposed to the regular ones which use CIE-L\*C\*h° space. The
-following picture shows the warm colors in the top two rows and happy colors
-in the bottom two rows. Within these, the first is the regular one and the
-second is the fast one.
-
-![Warm, fast warm, happy and fast happy random colors, respectively.](doc/colorgens/colorgens.png)
-
-Don't forget to initialize the random seed! You can see the code used for
-generating this picture in `doc/colorgens/colorgens.go`.
-
-### Getting random palettes
-As soon as you need to generate more than one random color, you probably want
-them to be distinguishible. Playing against an opponent which has almost the
-same blue as I do is not fun. This is where random palettes can help.
-
-These palettes are generated using an algorithm which ensures that all colors
-on the palette are as distinguishible as possible. Again, there is a `Fast`
-method which works in HSV and is less perceptually uniform and a non-`Fast`
-method which works in CIE spaces. For more theory on `SoftPalette`, check out
-[I want hue](http://tools.medialab.sciences-po.fr/iwanthue/theory.php). Yet
-again, there is a `Happy` and a `Warm` version, which do what you expect, but
-now there is an additional `Soft` version, which is more configurable: you can
-give a constraint on the color space in order to get colors within a certain *feel*.
-
-Let's start with the simple methods first, all they take is the amount of
-colors to generate, which could, for example, be the player count. They return
-an array of `colorful.Color` objects:
-
-```go
-pal1, err1 := colorful.WarmPalette(10)
-pal2 := colorful.FastWarmPalette(10)
-pal3, err3 := colorful.HappyPalette(10)
-pal4 := colorful.FastHappyPalette(10)
-pal5, err5 := colorful.SoftPalette(10)
-```
-
-Note that the non-fast methods *may* fail if you ask for way too many colors.
-Let's move on to the advanced one, namely `SoftPaletteEx`. Besides the color
-count, this function takes a `SoftPaletteSettings` object as argument. The
-interesting part here is its `CheckColor` member, which is a boolean function
-taking three floating points as arguments: `l`, `a` and `b`. This function
-should return `true` for colors which lie within the region you want and `false`
-otherwise. The other members are `Iteration`, which should be within [5..100]
-where higher means slower but more exact palette, and `ManySamples` which you
-should set to `true` in case your `CheckColor` constraint rejects a large part
-of the color space.
-
-For example, to create a palette of 10 brownish colors, you'd call it like this:
-
-```go
-func isbrowny(l, a, b float64) bool {
-    h, c, L := colorful.LabToHcl(l, a, b)
-    return 10.0 < h && h < 50.0 && 0.1 < c && c < 0.5 && L < 0.5
-}
-// Since the above function is pretty restrictive, we set ManySamples to true.
-brownies := colorful.SoftPaletteEx(10, colorful.SoftPaletteSettings{isbrowny, 50, true})
-```
-
-The following picture shows the palettes generated by all of these methods
-(sourcecode in `doc/palettegens/palettegens.go`), in the order they were presented, i.e.
-from top to bottom: `Warm`, `FastWarm`, `Happy`, `FastHappy`, `Soft`,
-`SoftEx(isbrowny)`. All of them contain some randomness, so YMMV.
-
-![All example palettes](doc/palettegens/palettegens.png)
-
-Again, the code used for generating the above image is available as [doc/palettegens/palettegens.go](https://github.com/lucasb-eyer/go-colorful/blob/master/doc/palettegens/palettegens.go).
-
-### Sorting colors
-TODO: Sort using dist fn.
-
-### Using linear RGB for computations
-There are two methods for transforming RGB<->Linear RGB: a fast and almost precise one,
-and a slow and precise one.
-
-```go
-r, g, b := colorful.Hex("#FF0000").FastLinearRgb()
-```
-
-TODO: describe some more.
-
-### Want to use some other reference point?
-
-```go
-c := colorful.LabWhiteRef(0.507850, 0.040585,-0.370945, colorful.D50)
-l, a, b := c.LabWhiteRef(colorful.D50)
-```
-
-### Reading and writing colors from databases
-
-The type `HexColor` makes it easy to store colors as strings in a database. It
-implements the [https://godoc.org/database/sql#Scanner](database/sql.Scanner)
-and [database/sql/driver.Value](https://godoc.org/database/sql/driver.Value)
-interfaces which provide automatic type conversion.
-
-Example:
-
-```go
-var hc HexColor
-_, err := db.QueryRow("SELECT '#ff0000';").Scan(&hc)
-// hc == HexColor{R: 1, G: 0, B: 0}; err == nil
-```
-
-FAQ
-===
-
-### Q: I get all f!@#ed up values! Your library sucks!
-A: You probably provided values in the wrong range. For example, RGB values are
-expected to reside between 0 and 1, *not* between 0 and 255. Normalize your colors.
-
-### Q: Lab/Luv/HCl seem broken! Your library sucks!
-They look like this:
-
-<img height="150" src="https://user-images.githubusercontent.com/3779568/28646900-6548040c-7264-11e7-8f12-81097a97c260.png">
-
-A: You're likely trying to generate and display colors that can't be represented by RGB,
-and thus monitors. When you're trying to convert, say, `HCL(190.0, 1.0, 1.0).RGB255()`,
-you're asking for RGB values of `(-2105.254  300.680  286.185)`, which clearly don't exist,
-and the `RGB255` function just casts these numbers to `uint8`, creating wrap-around and
-what looks like a completely broken gradient. What you want to do, is either use more
-reasonable values of colors which actually exist in RGB, or just `Clamp()` the resulting
-color to its nearest existing one, living with the consequences:
-`HCL(190.0, 1.0, 1.0).Clamp().RGB255()`. It will look something like this:
-
-<img height="150" src="https://user-images.githubusercontent.com/1476029/29596343-9a8c62c6-8771-11e7-9026-b8eb8852cc4a.png">
-
-[Here's an issue going in-depth about this](https://github.com/lucasb-eyer/go-colorful/issues/14),
-as well as [my answer](https://github.com/lucasb-eyer/go-colorful/issues/14#issuecomment-324205385),
-both with code and pretty pictures. Also note that this was somewhat covered above in the
-["Blending colors" section](https://github.com/lucasb-eyer/go-colorful#blending-colors).
-
-### Q: In a tight loop, conversion to Lab/Luv/HCl/... are slooooow!
-A: Yes, they are.
-This library aims for correctness, readability, and modularity; it wasn't written with speed in mind.
-A large part of the slowness comes from these conversions going through `LinearRgb` which uses powers.
-I implemented a fast approximation to `LinearRgb` called `FastLinearRgb` by using Taylor approximations.
-The approximation is roughly 5x faster and precise up to roughly 0.5%,
-the major caveat being that if the input values are outside the range 0-1, accuracy drops dramatically.
-You can use these in your conversions as follows:
-
-```go
-col := // Get your color somehow
-l, a, b := XyzToLab(LinearRgbToXyz(col.LinearRgb()))
-```
-
-If you need faster versions of `Distance*` and `Blend*` that make use of this fast approximation,
-feel free to implement them and open a pull-request, I'll happily accept.
-
-The derivation of these functions can be followed in [this Jupyter notebook](doc/LinearRGB Approximations.ipynb).
-Here's the main figure showing the approximation quality:
-
-![approximation quality](doc/approx-quality.png)
-
-More speed could be gained by using SIMD instructions in many places.
-You can also get more speed for specific conversions by approximating the full conversion function,
-but that is outside the scope of this library.
-Thanks to [@ZirconiumX](https://github.com/ZirconiumX) for starting this investigation,
-see [issue #18](https://github.com/lucasb-eyer/go-colorful/issues/18) for details.
-
-### Q: Why would `MakeColor` ever fail!?
-A: `MakeColor` fails when the alpha channel is zero. In that case, the
-conversion is undefined. See [issue 21](https://github.com/lucasb-eyer/go-colorful/issues/21)
-as well as the short caveat note in the ["The `color.Color` interface"](README.md#the-colorcolor-interface)
-section above.
-
-Who?
-====
-
-This library was developed by Lucas Beyer with contributions from
-Bastien Dejean (@baskerville), Phil Kulak (@pkulak) and Christian Muehlhaeuser (@muesli).
-
-It is now maintained by makeworld (@makeworld-the-better-one).
-
-
-## License
-
-This repo is under the MIT license, see [LICENSE](LICENSE) for details.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/lucasb-eyer/go-colorful/colorgens.go","mode":420,"size":1317,"sha256":"99ab94fbf27a32e0263c66a5610e2ce83dea1a6682fe1cc9ca7689aa1a3009e0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1317}
-// Various ways to generate single random colors
-
-package colorful
-
-import (
-	"math/rand"
-)
-
-// Creates a random dark, "warm" color through a restricted HSV space.
-func FastWarmColor() Color {
-	return Hsv(
-		rand.Float64()*360.0,
-		0.5+rand.Float64()*0.3,
-		0.3+rand.Float64()*0.3)
-}
-
-// Creates a random dark, "warm" color through restricted HCL space.
-// This is slower than FastWarmColor but will likely give you colors which have
-// the same "warmness" if you run it many times.
-func WarmColor() (c Color) {
-	for c = randomWarm(); !c.IsValid(); c = randomWarm() {
-	}
-	return
-}
-
-func randomWarm() Color {
-	return Hcl(
-		rand.Float64()*360.0,
-		0.1+rand.Float64()*0.3,
-		0.2+rand.Float64()*0.3)
-}
-
-// Creates a random bright, "pimpy" color through a restricted HSV space.
-func FastHappyColor() Color {
-	return Hsv(
-		rand.Float64()*360.0,
-		0.7+rand.Float64()*0.3,
-		0.6+rand.Float64()*0.3)
-}
-
-// Creates a random bright, "pimpy" color through restricted HCL space.
-// This is slower than FastHappyColor but will likely give you colors which
-// have the same "brightness" if you run it many times.
-func HappyColor() (c Color) {
-	for c = randomPimp(); !c.IsValid(); c = randomPimp() {
-	}
-	return
-}
-
-func randomPimp() Color {
-	return Hcl(
-		rand.Float64()*360.0,
-		0.5+rand.Float64()*0.3,
-		0.5+rand.Float64()*0.3)
 }
 
 @@END
