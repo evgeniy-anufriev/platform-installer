@@ -1,3 +1,3015 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/bitfield/script/script.go","mode":420,"size":30859,"sha256":"a70d8f2f08b25eee62fd074077ecac9e708476c915996317d6833485b9084fe7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30859}
+package script
+
+import (
+	"bufio"
+	"container/ring"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"hash"
+	"io"
+	"io/fs"
+	"math"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"text/template"
+
+	"github.com/itchyny/gojq"
+	"mvdan.cc/sh/v3/shell"
+)
+
+// Pipe represents a pipe object with an associated [ReadAutoCloser].
+type Pipe struct {
+	// Reader is the underlying reader.
+	Reader     ReadAutoCloser
+	stdout     io.Writer
+	httpClient *http.Client
+
+	mu     *sync.Mutex
+	err    error
+	stderr io.Writer
+	env    []string
+}
+
+// Args creates a pipe containing the program's command-line arguments from
+// [os.Args], excluding the program name, one per line.
+func Args() *Pipe {
+	return Slice(os.Args[1:])
+}
+
+// Do creates a pipe that makes the HTTP request req and produces the response.
+// See [Pipe.Do] for how the HTTP response status is interpreted.
+func Do(req *http.Request) *Pipe {
+	return NewPipe().Do(req)
+}
+
+// Echo creates a pipe containing the string s.
+func Echo(s string) *Pipe {
+	return NewPipe().WithReader(strings.NewReader(s))
+}
+
+// Exec creates a pipe that runs cmdLine as an external command and produces
+// its combined output (interleaving standard output and standard error). See
+// [Pipe.Exec] for error handling details.
+//
+// Use [Pipe.Exec] to send the contents of an existing pipe to the command's
+// standard input.
+func Exec(cmdLine string) *Pipe {
+	return NewPipe().Exec(cmdLine)
+}
+
+// File creates a pipe that reads from the file path.
+func File(path string) *Pipe {
+	f, err := os.Open(path)
+	if err != nil {
+		return NewPipe().WithError(err)
+	}
+	return NewPipe().WithReader(f)
+}
+
+// FindFiles creates a pipe listing all the files in the directory dir and its
+// subdirectories recursively, one per line, like Unix find(1).
+// Errors are ignored unless no files are found (in which case the pipe's error
+// status will be set to the last error encountered).
+//
+// Each line of the output consists of a slash-separated path, starting with
+// the initial directory. For example, if the directory looks like this:
+//
+//	test/
+//	        1.txt
+//	        2.txt
+//
+// the pipe's output will be:
+//
+//	test/1.txt
+//	test/2.txt
+func FindFiles(dir string) *Pipe {
+	var paths []string
+	var innerErr error
+	fs.WalkDir(os.DirFS(dir), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			innerErr = err
+			return fs.SkipDir
+		}
+		if !d.IsDir() {
+			paths = append(paths, filepath.Join(dir, path))
+		}
+		return nil
+	})
+	if innerErr != nil && len(paths) == 0 {
+		return NewPipe().WithError(innerErr)
+	}
+	return Slice(paths)
+}
+
+// Get creates a pipe that makes an HTTP GET request to url, and produces the
+// response. See [Pipe.Do] for how the HTTP response status is interpreted.
+func Get(url string) *Pipe {
+	return NewPipe().Get(url)
+}
+
+// IfExists tests whether path exists, and creates a pipe whose error status
+// reflects the result. If the file doesn't exist, the pipe's error status will
+// be set, and if the file does exist, the pipe will have no error status. This
+// can be used to do some operation only if a given file exists:
+//
+//	IfExists("/foo/bar").Exec("/usr/bin/something")
+func IfExists(path string) *Pipe {
+	_, err := os.Stat(path)
+	if err != nil {
+		return NewPipe().WithError(err)
+	}
+	return NewPipe()
+}
+
+// ListFiles creates a pipe containing the files or directories specified by
+// path, one per line. path can be a glob expression, as for [filepath.Match].
+// For example:
+//
+//	ListFiles("/data/*").Stdout()
+//
+// ListFiles does not recurse into subdirectories; use [FindFiles] instead.
+func ListFiles(path string) *Pipe {
+	if strings.ContainsAny(path, "[]^*?\\{}!") {
+		fileNames, err := filepath.Glob(path)
+		if err != nil {
+			return NewPipe().WithError(err)
+		}
+		return Slice(fileNames)
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		// Check for the case where the path matches exactly one file
+		s, err := os.Stat(path)
+		if err != nil {
+			return NewPipe().WithError(err)
+		}
+		if !s.IsDir() {
+			return Echo(path)
+		}
+		return NewPipe().WithError(err)
+	}
+	matches := make([]string, len(entries))
+	for i, e := range entries {
+		matches[i] = filepath.Join(path, e.Name())
+	}
+	return Slice(matches)
+}
+
+// NewPipe creates a new pipe with an empty reader (use [Pipe.WithReader] to
+// attach another reader to it).
+func NewPipe() *Pipe {
+	return &Pipe{
+		Reader:     ReadAutoCloser{},
+		mu:         new(sync.Mutex),
+		stdout:     os.Stdout,
+		httpClient: http.DefaultClient,
+		env:        nil,
+	}
+}
+
+// Post creates a pipe that makes an HTTP POST request to url, with an empty
+// body, and produces the response. See [Pipe.Do] for how the HTTP response
+// status is interpreted.
+func Post(url string) *Pipe {
+	return NewPipe().Post(url)
+}
+
+// Slice creates a pipe containing each element of s, one per line. If s is
+// empty or nil, then the pipe is empty.
+func Slice(s []string) *Pipe {
+	if len(s) == 0 {
+		return NewPipe()
+	}
+	return Echo(strings.Join(s, "\n") + "\n")
+}
+
+// Stdin creates a pipe that reads from [os.Stdin].
+func Stdin() *Pipe {
+	return NewPipe().WithReader(os.Stdin)
+}
+
+// AppendFile appends the contents of the pipe to the file path, creating it if
+// necessary, and returns the number of bytes successfully written, or an
+// error.
+func (p *Pipe) AppendFile(path string) (int64, error) {
+	return p.writeOrAppendFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY)
+}
+
+// Basename reads paths from the pipe, one per line, and removes any leading
+// directory components from each. So, for example, /usr/local/bin/foo would
+// become just foo. This is the complementary operation to [Pipe.Dirname].
+//
+// If any line is empty, Basename will transform it to a single dot. Trailing
+// slashes are removed. The behaviour of Basename is the same as
+// [filepath.Base] (not by coincidence).
+func (p *Pipe) Basename() *Pipe {
+	return p.FilterLine(filepath.Base)
+}
+
+// Bytes returns the contents of the pipe as a []byte, or an error.
+func (p *Pipe) Bytes() ([]byte, error) {
+	if p.Error() != nil {
+		return nil, p.Error()
+	}
+	data, err := io.ReadAll(p)
+	if err != nil {
+		p.SetError(err)
+	}
+	return data, p.Error()
+}
+
+// Close closes the pipe's associated reader. This is a no-op if the reader is
+// not an [io.Closer].
+func (p *Pipe) Close() error {
+	return p.Reader.Close()
+}
+
+// Column produces column col of each line of input, where the first column is
+// column 1, and columns are delimited by Unicode whitespace. Lines containing
+// fewer than col columns will be skipped.
+func (p *Pipe) Column(col int) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		columns := strings.Fields(line)
+		if col > 0 && col <= len(columns) {
+			fmt.Fprintln(w, columns[col-1])
+		}
+	})
+}
+
+// Concat reads paths from the pipe, one per line, and produces the contents of
+// all the corresponding files in sequence. If there are any errors (for
+// example, non-existent files), these will be ignored, execution will
+// continue, and the pipe's error status will not be set.
+//
+// This makes it convenient to write programs that take a list of paths on the
+// command line. For example:
+//
+//	script.Args().Concat().Stdout()
+//
+// The list of paths could also come from a file:
+//
+//	script.File("filelist.txt").Concat()
+//
+// Or from the output of a command:
+//
+//	script.Exec("ls /var/app/config/").Concat().Stdout()
+//
+// Each input file will be closed once it has been fully read. If any of the
+// files can't be opened or read, Concat will simply skip these and carry on,
+// without setting the pipe's error status. This mimics the behaviour of Unix
+// cat(1).
+func (p *Pipe) Concat() *Pipe {
+	var readers []io.Reader
+	p.FilterScan(func(line string, w io.Writer) {
+		input, err := os.Open(line)
+		if err == nil {
+			readers = append(readers, NewReadAutoCloser(input))
+		}
+	}).Wait()
+	return p.WithReader(io.MultiReader(readers...))
+}
+
+// CountLines returns the number of lines of input, or an error.
+func (p *Pipe) CountLines() (lines int, err error) {
+	p.FilterScan(func(line string, w io.Writer) {
+		lines++
+	}).Wait()
+	return lines, p.Error()
+}
+
+// DecodeBase64 produces the string represented by the base64 encoded input.
+func (p *Pipe) DecodeBase64() *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		decoder := base64.NewDecoder(base64.StdEncoding, r)
+		_, err := io.Copy(w, decoder)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+// Dirname reads paths from the pipe, one per line, and produces only the
+// parent directories of each path. For example, /usr/local/bin/foo would
+// become just /usr/local/bin. This is the complementary operation to
+// [Pipe.Basename].
+//
+// If a line is empty, Dirname will transform it to a single dot. Trailing
+// slashes are removed, unless Dirname returns the root folder. Otherwise, the
+// behaviour of Dirname is the same as [filepath.Dir] (not by coincidence).
+func (p *Pipe) Dirname() *Pipe {
+	return p.FilterLine(func(line string) string {
+		// filepath.Dir() does not handle trailing slashes correctly
+		if len(line) > 1 && strings.HasSuffix(line, "/") {
+			line = line[:len(line)-1]
+		}
+		dirname := filepath.Dir(line)
+		// filepath.Dir() does not preserve a leading './'
+		if strings.HasPrefix(line, "./") {
+			return "./" + dirname
+		}
+		return dirname
+	})
+}
+
+// Do performs the HTTP request req using the pipe's configured HTTP client, as
+// set by [Pipe.WithHTTPClient], or [http.DefaultClient] otherwise. The
+// response body is streamed concurrently to the pipe's output. If the response
+// status is anything other than HTTP 200-299, the pipe's error status is set.
+func (p *Pipe) Do(req *http.Request) *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		resp, err := p.httpClient.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		_, err = io.Copy(w, resp.Body)
+		if err != nil {
+			return err
+		}
+		// Any HTTP 2xx status code is considered okay
+		if resp.StatusCode/100 != 2 {
+			return fmt.Errorf("unexpected HTTP response status: %s", resp.Status)
+		}
+		return nil
+	})
+}
+
+// EachLine calls the function process on each line of input, passing it the
+// line as a string, and a [*strings.Builder] to write its output to.
+//
+// Deprecated: use [Pipe.FilterLine] or [Pipe.FilterScan] instead, which run
+// concurrently and don't do unnecessary reads on the input.
+func (p *Pipe) EachLine(process func(string, *strings.Builder)) *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		output := new(strings.Builder)
+		for scanner.Scan() {
+			process(scanner.Text(), output)
+		}
+		fmt.Fprint(w, output.String())
+		return scanner.Err()
+	})
+}
+
+// Echo sets the pipe's reader to one that produces the string s, detaching any
+// existing reader without draining or closing it.
+func (p *Pipe) Echo(s string) *Pipe {
+	if p.Error() != nil {
+		return p
+	}
+	return p.WithReader(strings.NewReader(s))
+}
+
+// EncodeBase64 produces the base64 encoding of the input.
+func (p *Pipe) EncodeBase64() *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		encoder := base64.NewEncoder(base64.StdEncoding, w)
+		defer encoder.Close()
+		_, err := io.Copy(encoder, r)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+func (p *Pipe) environment() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.env
+}
+
+// Error returns any error present on the pipe, or nil otherwise.
+// Error is not a sink and does not wait until the pipe reaches
+// completion. To wait for completion before returning the error,
+// see [Pipe.Wait].
+func (p *Pipe) Error() error {
+	if p.mu == nil { // uninitialised pipe
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.err
+}
+
+// Exec runs cmdLine as an external command, sending it the contents of the
+// pipe as input, and produces the command's standard output (see below for
+// error output). The effect of this is to filter the contents of the pipe
+// through the external command.
+//
+// # Environment
+//
+// The command inherits the current process's environment, optionally modified
+// by [Pipe.WithEnv].
+//
+// # Error handling
+//
+// If the command had a non-zero exit status, the pipe's error status will also
+// be set to the string “exit status X”, where X is the integer exit status.
+// Even in the event of a non-zero exit status, the command's output will still
+// be available in the pipe. This is often helpful for debugging. However,
+// because [Pipe.String] is a no-op if the pipe's error status is set, if you
+// want output you will need to reset the error status before calling
+// [Pipe.String].
+//
+// If the command writes to its standard error stream, this will also go to the
+// pipe, along with its standard output. However, the standard error text can
+// instead be redirected to a supplied writer, using [Pipe.WithStderr].
+func (p *Pipe) Exec(cmdLine string) *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		args, err := shell.Fields(cmdLine, nil)
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Stdin = r
+		cmd.Stdout = w
+		cmd.Stderr = w
+		pipeStderr := p.stdErr()
+		if pipeStderr != nil {
+			cmd.Stderr = pipeStderr
+		}
+		pipeEnv := p.environment()
+		if pipeEnv != nil {
+			cmd.Env = pipeEnv
+		}
+		err = cmd.Start()
+		if err != nil {
+			fmt.Fprintln(cmd.Stderr, err)
+			return err
+		}
+		return cmd.Wait()
+	})
+}
+
+// ExecForEach renders cmdLine as a Go template for each line of input, running
+// the resulting command, and produces the combined output of all these
+// commands in sequence. See [Pipe.Exec] for details on error handling and
+// environment variables.
+//
+// This is mostly useful for substituting data into commands using Go template
+// syntax. For example:
+//
+//	ListFiles("*").ExecForEach("touch {{.}}").Wait()
+func (p *Pipe) ExecForEach(cmdLine string) *Pipe {
+	tpl, err := template.New("").Parse(cmdLine)
+	if err != nil {
+		return p.WithError(err)
+	}
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		for scanner.Scan() {
+			cmdLine := new(strings.Builder)
+			err := tpl.Execute(cmdLine, scanner.Text())
+			if err != nil {
+				return err
+			}
+			args, err := shell.Fields(cmdLine.String(), nil)
+			if err != nil {
+				return err
+			}
+			cmd := exec.Command(args[0], args[1:]...)
+			cmd.Stdout = w
+			cmd.Stderr = w
+			pipeStderr := p.stdErr()
+			if pipeStderr != nil {
+				cmd.Stderr = pipeStderr
+			}
+			if p.env != nil {
+				cmd.Env = p.env
+			}
+			err = cmd.Start()
+			if err != nil {
+				fmt.Fprintln(cmd.Stderr, err)
+				continue
+			}
+			err = cmd.Wait()
+			if err != nil {
+				fmt.Fprintln(cmd.Stderr, err)
+				continue
+			}
+		}
+		return scanner.Err()
+	})
+}
+
+var exitStatusPattern = regexp.MustCompile(`exit status (\d+)$`)
+
+// ExitStatus returns the integer exit status of a previous command (for
+// example run by [Pipe.Exec]). This will be zero unless the pipe's error
+// status is set and the error matches the pattern “exit status %d”.
+func (p *Pipe) ExitStatus() int {
+	if p.Error() == nil {
+		return 0
+	}
+	match := exitStatusPattern.FindStringSubmatch(p.Error().Error())
+	if len(match) < 2 {
+		return 0
+	}
+	status, err := strconv.Atoi(match[1])
+	if err != nil {
+		// This seems unlikely, but...
+		return 0
+	}
+	return status
+}
+
+// Filter sends the contents of the pipe to the function filter and produces
+// the result. filter takes an [io.Reader] to read its input from and an
+// [io.Writer] to write its output to, and returns an error, which will be set
+// on the pipe.
+//
+// filter runs concurrently, so its goroutine will not exit until the pipe has
+// been fully read. Use [Pipe.Wait] to wait for all concurrent filters to
+// complete.
+func (p *Pipe) Filter(filter func(io.Reader, io.Writer) error) *Pipe {
+	if p.Error() != nil {
+		return p
+	}
+	pr, pw := io.Pipe()
+	origReader := p.Reader
+	p = p.WithReader(pr)
+	go func() {
+		defer pw.Close()
+		err := filter(origReader, pw)
+		if err != nil {
+			p.SetError(err)
+		}
+	}()
+	return p
+}
+
+// FilterLine sends the contents of the pipe to the function filter, a line at
+// a time, and produces the result. filter takes each line as a string and
+// returns a string as its output. See [Pipe.Filter] for concurrency handling.
+func (p *Pipe) FilterLine(filter func(string) string) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		fmt.Fprintln(w, filter(line))
+	})
+}
+
+// FilterScan sends the contents of the pipe to the function filter, a line at
+// a time, and produces the result. filter takes each line as a string and an
+// [io.Writer] to write its output to. See [Pipe.Filter] for concurrency
+// handling.
+func (p *Pipe) FilterScan(filter func(string, io.Writer)) *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		for scanner.Scan() {
+			filter(scanner.Text(), w)
+		}
+		return scanner.Err()
+	})
+}
+
+// First produces only the first n lines of the pipe's contents, or all the
+// lines if there are less than n. If n is zero or negative, there is no output
+// at all. When n lines have been produced, First stops reading its input and
+// sends EOF to its output.
+func (p *Pipe) First(n int) *Pipe {
+	if p.Error() != nil {
+		return p
+	}
+	if n <= 0 {
+		return NewPipe()
+	}
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		for i := 0; i < n && scanner.Scan(); i++ {
+			_, err := fmt.Fprintln(w, scanner.Text())
+			if err != nil {
+				return err
+			}
+		}
+		return scanner.Err()
+	})
+}
+
+// Freq produces only the unique lines from the pipe's contents, each prefixed
+// with a frequency count, in descending numerical order (most frequent lines
+// first). Lines with equal frequency will be sorted alphabetically.
+//
+// For example, we could take a common shell pipeline like this:
+//
+//	sort input.txt |uniq -c |sort -rn
+//
+// and replace it with:
+//
+//	File("input.txt").Freq().Stdout()
+//
+// Or to get only the ten most common lines:
+//
+//	File("input.txt").Freq().First(10).Stdout()
+//
+// Like Unix uniq(1), Freq right-justifies its count values in a column for
+// readability, padding with spaces if necessary.
+func (p *Pipe) Freq() *Pipe {
+	freq := map[string]int{}
+	type frequency struct {
+		line  string
+		count int
+	}
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		for scanner.Scan() {
+			freq[scanner.Text()]++
+		}
+		freqs := make([]frequency, 0, len(freq))
+		max := 0
+		for line, count := range freq {
+			freqs = append(freqs, frequency{line, count})
+			if count > max {
+				max = count
+			}
+		}
+		sort.Slice(freqs, func(i, j int) bool {
+			x, y := freqs[i].count, freqs[j].count
+			if x == y {
+				return freqs[i].line < freqs[j].line
+			}
+			return x > y
+		})
+		fieldWidth := len(strconv.Itoa(max))
+		for _, item := range freqs {
+			fmt.Fprintf(w, "%*d %s\n", fieldWidth, item.count, item.line)
+		}
+		return nil
+	})
+}
+
+// Get makes an HTTP GET request to url, sending the contents of the pipe as
+// the request body, and produces the server's response. See [Pipe.Do] for how
+// the HTTP response status is interpreted.
+func (p *Pipe) Get(url string) *Pipe {
+	req, err := http.NewRequest(http.MethodGet, url, p.Reader)
+	if err != nil {
+		return p.WithError(err)
+	}
+	return p.Do(req)
+}
+
+// Hash returns the hex-encoded hash of the entire contents of the
+// pipe based on the provided hasher, or an error.
+// To perform hashing on files, see [Pipe.HashSums].
+func (p *Pipe) Hash(hasher hash.Hash) (string, error) {
+	if p.Error() != nil {
+		return "", p.Error()
+	}
+	_, err := io.Copy(hasher, p)
+	if err != nil {
+		p.SetError(err)
+		return "", err
+	}
+	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+// HashSums reads paths from the pipe, one per line, and produces the
+// hex-encoded hash of each corresponding file based on the provided hasher,
+// one per line. Any files that cannot be opened or read will be ignored.
+// To perform hashing on the contents of the pipe, see [Pipe.Hash].
+func (p *Pipe) HashSums(hasher hash.Hash) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		f, err := os.Open(line)
+		if err != nil {
+			return // skip unopenable files
+		}
+		defer f.Close()
+		_, err = io.Copy(hasher, f)
+		if err != nil {
+			return // skip unreadable files
+		}
+		fmt.Fprintln(w, hex.EncodeToString(hasher.Sum(nil)))
+	})
+}
+
+// Join joins all the lines in the pipe's contents into a single
+// space-separated string, which will always end with a newline.
+func (p *Pipe) Join() *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		first := true
+		for scanner.Scan() {
+			if !first {
+				fmt.Fprint(w, " ")
+			}
+			line := scanner.Text()
+			fmt.Fprint(w, line)
+			first = false
+		}
+		fmt.Fprintln(w)
+		return scanner.Err()
+	})
+}
+
+// JQ executes query on the pipe's contents (presumed to be JSON), producing
+// the result. An invalid query will set the appropriate error on the pipe.
+//
+// The exact dialect of JQ supported is that provided by
+// [github.com/itchyny/gojq], whose documentation explains the differences
+// between it and standard JQ.
+func (p *Pipe) JQ(query string) *Pipe {
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		q, err := gojq.Parse(query)
+		if err != nil {
+			return err
+		}
+		var input interface{}
+		err = json.NewDecoder(r).Decode(&input)
+		if err != nil {
+			return err
+		}
+		iter := q.Run(input)
+		for {
+			v, ok := iter.Next()
+			if !ok {
+				return nil
+			}
+			if err, ok := v.(error); ok {
+				return err
+			}
+			result, err := gojq.Marshal(v)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(w, string(result))
+		}
+	})
+}
+
+// Last produces only the last n lines of the pipe's contents, or all the lines
+// if there are less than n. If n is zero or negative, there is no output at
+// all.
+func (p *Pipe) Last(n int) *Pipe {
+	if p.Error() != nil {
+		return p
+	}
+	if n <= 0 {
+		return NewPipe()
+	}
+	return p.Filter(func(r io.Reader, w io.Writer) error {
+		scanner := newScanner(r)
+		input := ring.New(n)
+		for scanner.Scan() {
+			input.Value = scanner.Text()
+			input = input.Next()
+		}
+		input.Do(func(p interface{}) {
+			if p != nil {
+				fmt.Fprintln(w, p)
+			}
+		})
+		return scanner.Err()
+	})
+}
+
+// Match produces only the input lines that contain the string s.
+func (p *Pipe) Match(s string) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		if strings.Contains(line, s) {
+			fmt.Fprintln(w, line)
+		}
+	})
+}
+
+// MatchRegexp produces only the input lines that match the compiled regexp re.
+func (p *Pipe) MatchRegexp(re *regexp.Regexp) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		if re.MatchString(line) {
+			fmt.Fprintln(w, line)
+		}
+	})
+}
+
+// Post makes an HTTP POST request to url, using the contents of the pipe as
+// the request body, and produces the server's response. See [Pipe.Do] for how
+// the HTTP response status is interpreted.
+func (p *Pipe) Post(url string) *Pipe {
+	req, err := http.NewRequest(http.MethodPost, url, p.Reader)
+	if err != nil {
+		return p.WithError(err)
+	}
+	return p.Do(req)
+}
+
+// Reject produces only lines that do not contain the string s.
+func (p *Pipe) Reject(s string) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		if !strings.Contains(line, s) {
+			fmt.Fprintln(w, line)
+		}
+	})
+}
+
+// RejectRegexp produces only lines that don't match the compiled regexp re.
+func (p *Pipe) RejectRegexp(re *regexp.Regexp) *Pipe {
+	return p.FilterScan(func(line string, w io.Writer) {
+		if !re.MatchString(line) {
+			fmt.Fprintln(w, line)
+		}
+	})
+}
+
+// Replace replaces all occurrences of the string search with the string
+// replace.
+func (p *Pipe) Replace(search, replace string) *Pipe {
+	return p.FilterLine(func(line string) string {
+		return strings.ReplaceAll(line, search, replace)
+	})
+}
+
+// ReplaceRegexp replaces all matches of the compiled regexp re with the string
+// replace. $x variables in the replace string are interpreted as by
+// [regexp#Regexp.Expand]; for example, $1 represents the text of the first submatch.
+func (p *Pipe) ReplaceRegexp(re *regexp.Regexp, replace string) *Pipe {
+	return p.FilterLine(func(line string) string {
+		return re.ReplaceAllString(line, replace)
+	})
+}
+
+// Read reads up to len(b) bytes from the pipe into b. It returns the number of
+// bytes read and any error encountered. At end of file, or on a nil pipe, Read
+// returns 0, [io.EOF].
+func (p *Pipe) Read(b []byte) (int, error) {
+	if p.Error() != nil {
+		return 0, p.Error()
+	}
+	return p.Reader.Read(b)
+}
+
+// SetError sets the error err on the pipe.
+func (p *Pipe) SetError(err error) {
+	if p.mu == nil { // uninitialised pipe
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.err = err
+}
+
+// SHA256Sum returns the hex-encoded SHA-256 hash of the entire contents of the
+// pipe, or an error.
+// Deprecated: SHA256Sum has been deprecated by [Pipe.Hash]. To get the SHA-256
+// hash for the contents of the pipe, call `Hash(sha256.new())`
+func (p *Pipe) SHA256Sum() (string, error) {
+	return p.Hash(sha256.New())
+}
+
+// SHA256Sums reads paths from the pipe, one per line, and produces the
+// hex-encoded SHA-256 hash of each corresponding file, one per line. Any files
+// that cannot be opened or read will be ignored.
+// Deprecated: SHA256Sums has been deprecated by [Pipe.HashSums]. To get the SHA-256
+// hash for each file path in the pipe, call `HashSums(sha256.new())`
+func (p *Pipe) SHA256Sums() *Pipe {
+	return p.HashSums(sha256.New())
+}
+
+// Slice returns the pipe's contents as a slice of strings, one element per
+// line, or an error.
+//
+// An empty pipe will produce an empty slice. A pipe containing a single empty
+// line (that is, a single \n character) will produce a slice containing the
+// empty string as its single element.
+func (p *Pipe) Slice() ([]string, error) {
+	result := []string{}
+	p.FilterScan(func(line string, w io.Writer) {
+		result = append(result, line)
+	}).Wait()
+	return result, p.Error()
+}
+
+// stdErr returns the pipe's configured standard error writer for commands run
+// via [Pipe.Exec] and [Pipe.ExecForEach]. The default is nil, which means that
+// error output will go to the pipe.
+func (p *Pipe) stdErr() io.Writer {
+	if p.mu == nil { // uninitialised pipe
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.stderr
+}
+
+// Stdout copies the pipe's contents to its configured standard output (using
+// [Pipe.WithStdout]), or to [os.Stdout] otherwise, and returns the number of
+// bytes successfully written, together with any error.
+func (p *Pipe) Stdout() (int, error) {
+	if p.Error() != nil {
+		return 0, p.Error()
+	}
+	n64, err := io.Copy(p.stdout, p)
+	if err != nil {
+		return 0, err
+	}
+	n := int(n64)
+	if int64(n) != n64 {
+		return 0, fmt.Errorf("length %d overflows int", n64)
+	}
+	return n, p.Error()
+}
+
+// String returns the pipe's contents as a string, together with any error.
+func (p *Pipe) String() (string, error) {
+	data, err := p.Bytes()
+	if err != nil {
+		p.SetError(err)
+	}
+	return string(data), p.Error()
+}
+
+// Tee copies the pipe's contents to each of the supplied writers, like Unix
+// tee(1). If no writers are supplied, the default is the pipe's standard
+// output.
+func (p *Pipe) Tee(writers ...io.Writer) *Pipe {
+	teeWriter := p.stdout
+	if len(writers) > 0 {
+		teeWriter = io.MultiWriter(writers...)
+	}
+	return p.WithReader(io.TeeReader(p.Reader, teeWriter))
+}
+
+// Wait reads the pipe to completion and returns any error present on
+// the pipe, or nil otherwise. This is mostly useful for waiting until
+// concurrent filters have completed (see [Pipe.Filter]).
+func (p *Pipe) Wait() error {
+	_, err := io.Copy(io.Discard, p)
+	if err != nil {
+		p.SetError(err)
+	}
+	return p.Error()
+}
+
+// WithEnv sets the environment for subsequent [Pipe.Exec] and [Pipe.ExecForEach]
+// commands to the string slice env, using the same format as [os/exec.Cmd.Env].
+// An empty slice unsets all existing environment variables.
+func (p *Pipe) WithEnv(env []string) *Pipe {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.env = env
+	return p
+}
+
+// WithError sets the error err on the pipe.
+func (p *Pipe) WithError(err error) *Pipe {
+	p.SetError(err)
+	return p
+}
+
+// WithHTTPClient sets the HTTP client c for use with subsequent requests via
+// [Pipe.Do], [Pipe.Get], or [Pipe.Post]. For example, to make a request using
+// a client with a timeout:
+//
+//	NewPipe().WithHTTPClient(&http.Client{
+//	        Timeout: 10 * time.Second,
+//	}).Get("https://example.com").Stdout()
+func (p *Pipe) WithHTTPClient(c *http.Client) *Pipe {
+	p.httpClient = c
+	return p
+}
+
+// WithReader sets the pipe's input reader to r. Once r has been completely
+// read, it will be closed if necessary.
+func (p *Pipe) WithReader(r io.Reader) *Pipe {
+	p.Reader = NewReadAutoCloser(r)
+	return p
+}
+
+// WithStderr sets the standard error output for [Pipe.Exec] or
+// [Pipe.ExecForEach] commands to w, instead of the pipe.
+func (p *Pipe) WithStderr(w io.Writer) *Pipe {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stderr = w
+	return p
+}
+
+// WithStdout sets the pipe's standard output to the writer w, instead of the
+// default [os.Stdout].
+func (p *Pipe) WithStdout(w io.Writer) *Pipe {
+	p.stdout = w
+	return p
+}
+
+// WriteFile writes the pipe's contents to the file path, truncating it if it
+// exists, and returns the number of bytes successfully written, or an error.
+func (p *Pipe) WriteFile(path string) (int64, error) {
+	return p.writeOrAppendFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC)
+}
+
+func (p *Pipe) writeOrAppendFile(path string, mode int) (int64, error) {
+	if p.Error() != nil {
+		return 0, p.Error()
+	}
+	out, err := os.OpenFile(path, mode, 0o666)
+	if err != nil {
+		p.SetError(err)
+		return 0, err
+	}
+	defer out.Close()
+	wrote, err := io.Copy(out, p)
+	if err != nil {
+		p.SetError(err)
+	}
+	return wrote, p.Error()
+}
+
+// ReadAutoCloser wraps an [io.ReadCloser] so that it will be automatically
+// closed once it has been fully read.
+type ReadAutoCloser struct {
+	r io.ReadCloser
+}
+
+// NewReadAutoCloser returns a [ReadAutoCloser] wrapping the reader r.
+func NewReadAutoCloser(r io.Reader) ReadAutoCloser {
+	if _, ok := r.(io.Closer); !ok {
+		return ReadAutoCloser{io.NopCloser(r)}
+	}
+	rc, ok := r.(io.ReadCloser)
+	if !ok {
+		// This can never happen, but just in case it does...
+		panic("internal error: type assertion to io.ReadCloser failed")
+	}
+	return ReadAutoCloser{rc}
+}
+
+// Close closes ra's reader, returning any resulting error.
+func (ra ReadAutoCloser) Close() error {
+	if ra.r == nil {
+		return nil
+	}
+	return ra.r.Close()
+}
+
+// Read reads up to len(b) bytes from ra's reader into b. It returns the number
+// of bytes read and any error encountered. At end of file, Read returns 0,
+// [io.EOF]. If end-of-file is reached, the reader will be closed.
+func (ra ReadAutoCloser) Read(b []byte) (n int, err error) {
+	if ra.r == nil {
+		return 0, io.EOF
+	}
+	n, err = ra.r.Read(b)
+	if err == io.EOF {
+		ra.Close()
+	}
+	return n, err
+}
+
+func newScanner(r io.Reader) *bufio.Scanner {
+	scanner := bufio.NewScanner(r)
+	scanner.Buffer(make([]byte, 4096), math.MaxInt)
+	return scanner
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/.gitattributes","mode":420,"size":28,"sha256":"186e36bc13ebb1031bb9be6a6aca8eae9202c2912d2c5fb806cceb604a5a0123","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":28}
+*.golden linguist-generated
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/.gitignore","mode":420,"size":13,"sha256":"66f1ab6443c2a54dad71c969a7c47d49931a87bc818b64169fcb22a199b9d941","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13}
+cmd/
+!*.test
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/.golangci.yml","mode":420,"size":359,"sha256":"55c422cacb7ed9d87e5d4e5c677b3587e89082be93fa295011f4ebe63575b0dc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":359}
+run:
+  tests: false
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  enable:
+    - bodyclose
+    - dupl
+    - exportloopref
+    - goconst
+    - godot
+    - godox
+    - goimports
+    - mnd
+    - goprintffuncname
+    - gosec
+    - misspell
+    - prealloc
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+    - whitespace
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/CONTRIBUTING.md","mode":420,"size":504,"sha256":"f20577802e8eb888a62e5bac619f243987fddd4883ab9c70100e24e22ec55762","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":504}
+# Contributing
+
+Contributions are welcome!
+
+Please submit a pull request for minor changes and submit issues for major changes for discussions.
+
+## Testing
+
+When providing a new feature or bug fix, please provide tests that demonstrate the issue along with your fix.
+
+## Themes
+
+New styles need to be implemented in `styles/<style-name>.go`, and then `go generate
+./...` will create the JSON files from it.
+
+You can look up all references of another theme (e.g. Dracula), and add your
+theme accordingly.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/LICENSE","mode":420,"size":1080,"sha256":"30bf812ed0c30e86192cb609b74cf5f2a7303553f7e10ddbfc926172af115b89","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1080}
+MIT License
+
+Copyright (c) 2019-2023 Charmbracelet, Inc
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/README.md","mode":420,"size":3822,"sha256":"ecdf0c1ed00898eef74cc75b4e6a6fcdae98643374d033435cee6932a030bfc6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3822}
+# Glamour
+
+<p>
+    <img src="https://stuff.charm.sh/glamour/glamour-github-header.png" width="245" alt="Glamour Title Treatment"><br>
+    <a href="https://github.com/charmbracelet/glamour/releases"><img src="https://img.shields.io/github/release/charmbracelet/glamour.svg" alt="Latest Release"></a>
+    <a href="https://pkg.go.dev/github.com/charmbracelet/glamour?tab=doc"><img src="https://godoc.org/github.com/golang/gddo?status.svg" alt="GoDoc"></a>
+    <a href="https://github.com/charmbracelet/glamour/actions"><img src="https://github.com/charmbracelet/glamour/workflows/build/badge.svg" alt="Build Status"></a>
+    <a href="https://coveralls.io/github/charmbracelet/glamour?branch=master"><img src="https://coveralls.io/repos/github/charmbracelet/glamour/badge.svg?branch=master" alt="Coverage Status"></a>
+    <a href="https://goreportcard.com/report/charmbracelet/glamour"><img src="https://goreportcard.com/badge/charmbracelet/glamour" alt="Go ReportCard"></a>
+</p>
+
+Stylesheet-based markdown rendering for your CLI apps.
+
+![Glamour dark style example](https://stuff.charm.sh/glamour/glamour-example.png)
+
+`glamour` lets you render [markdown](https://en.wikipedia.org/wiki/Markdown)
+documents & templates on [ANSI](https://en.wikipedia.org/wiki/ANSI_escape_code)
+compatible terminals. You can create your own stylesheet or simply use one of
+the stylish defaults.
+
+## Usage
+
+```go
+import "github.com/charmbracelet/glamour"
+
+in := `# Hello World
+
+This is a simple example of Markdown rendering with Glamour!
+Check out the [other examples](https://github.com/charmbracelet/glamour/tree/master/examples) too.
+
+Bye!
+`
+
+out, err := glamour.Render(in, "dark")
+fmt.Print(out)
+```
+
+<img src="https://github.com/charmbracelet/glamour/raw/master/examples/helloworld/helloworld.png" width="600" alt="Hello World example">
+
+### Custom Renderer
+
+```go
+import "github.com/charmbracelet/glamour"
+
+r, _ := glamour.NewTermRenderer(
+    // detect background color and pick either the default dark or light theme
+    glamour.WithAutoStyle(),
+    // wrap output at specific width (default is 80)
+    glamour.WithWordWrap(40),
+)
+
+out, err := r.Render(in)
+fmt.Print(out)
+```
+
+## Styles
+
+You can find all available default styles in our [gallery](https://github.com/charmbracelet/glamour/tree/master/styles/gallery).
+Want to create your own style? [Learn how!](https://github.com/charmbracelet/glamour/tree/master/styles)
+
+There are a few options for using a custom style:
+1. Call `glamour.Render(inputText, "desiredStyle")`
+1. Set the `GLAMOUR_STYLE` environment variable to your desired default style or a file location for a style and call `glamour.RenderWithEnvironmentConfig(inputText)`
+1. Set the `GLAMOUR_STYLE` environment variable and pass `glamour.WithEnvironmentConfig()` to your custom renderer
+
+## Glamourous Projects
+
+Check out these projects, which use `glamour`:
+- [Glow](https://github.com/charmbracelet/glow), a markdown renderer for
+the command-line.
+- [GitHub CLI](https://github.com/cli/cli), GitHub’s official command line tool.
+- [GitLab CLI](https://gitlab.com/gitlab-org/cli), GitLab's official command line tool.
+- [Gitea CLI](https://gitea.com/gitea/tea), Gitea's official command line tool.
+- [Meteor](https://github.com/odpf/meteor), an easy-to-use, plugin-driven metadata collection framework.
+
+## Feedback
+
+We’d love to hear your thoughts on this project. Feel free to drop us a note!
+
+* [Twitter](https://twitter.com/charmcli)
+* [The Fediverse](https://mastodon.social/@charmcli)
+* [Discord](https://charm.sh/chat)
+
+## License
+
+[MIT](https://github.com/charmbracelet/glamour/raw/master/LICENSE)
+
+***
+
+Part of [Charm](https://charm.sh).
+
+<a href="https://charm.sh/"><img alt="The Charm logo" src="https://stuff.charm.sh/charm-badge.jpg" width="400"></a>
+
+Charm热爱开源 • Charm loves open source
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/baseelement.go","mode":420,"size":3185,"sha256":"3338e51065aa8171babcb2c9a9527630dcde8992bfdb548b6f69810a31a8f763","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3185}
+package ansi
+
+import (
+	"bytes"
+	"io"
+	"strings"
+	"text/template"
+
+	"github.com/muesli/termenv"
+)
+
+// BaseElement renders a styled primitive element.
+type BaseElement struct {
+	Token  string
+	Prefix string
+	Suffix string
+	Style  StylePrimitive
+}
+
+func formatToken(format string, token string) (string, error) {
+	var b bytes.Buffer
+
+	v := make(map[string]interface{})
+	v["text"] = token
+
+	tmpl, err := template.New(format).Funcs(TemplateFuncMap).Parse(format)
+	if err != nil {
+		return "", err
+	}
+
+	err = tmpl.Execute(&b, v)
+	return b.String(), err
+}
+
+func renderText(w io.Writer, p termenv.Profile, rules StylePrimitive, s string) {
+	if len(s) == 0 {
+		return
+	}
+
+	out := termenv.String(s)
+	if rules.Upper != nil && *rules.Upper {
+		out = termenv.String(strings.ToUpper(s))
+	}
+	if rules.Lower != nil && *rules.Lower {
+		out = termenv.String(strings.ToLower(s))
+	}
+	if rules.Title != nil && *rules.Title {
+		out = termenv.String(strings.Title(s))
+	}
+	if rules.Color != nil {
+		out = out.Foreground(p.Color(*rules.Color))
+	}
+	if rules.BackgroundColor != nil {
+		out = out.Background(p.Color(*rules.BackgroundColor))
+	}
+	if rules.Underline != nil && *rules.Underline {
+		out = out.Underline()
+	}
+	if rules.Bold != nil && *rules.Bold {
+		out = out.Bold()
+	}
+	if rules.Italic != nil && *rules.Italic {
+		out = out.Italic()
+	}
+	if rules.CrossedOut != nil && *rules.CrossedOut {
+		out = out.CrossOut()
+	}
+	if rules.Overlined != nil && *rules.Overlined {
+		out = out.Overline()
+	}
+	if rules.Inverse != nil && *rules.Inverse {
+		out = out.Reverse()
+	}
+	if rules.Blink != nil && *rules.Blink {
+		out = out.Blink()
+	}
+
+	_, _ = io.WriteString(w, out.String())
+}
+
+func (e *BaseElement) StyleOverrideRender(w io.Writer, ctx RenderContext, style StylePrimitive) error {
+	bs := ctx.blockStack
+	st1 := cascadeStylePrimitives(bs.Current().Style.StylePrimitive, style)
+	st2 := cascadeStylePrimitives(bs.With(e.Style), style)
+
+	return e.doRender(w, ctx.options.ColorProfile, st1, st2)
+}
+
+func (e *BaseElement) Render(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+	st1 := bs.Current().Style.StylePrimitive
+	st2 := bs.With(e.Style)
+	return e.doRender(w, ctx.options.ColorProfile, st1, st2)
+}
+
+func (e *BaseElement) doRender(w io.Writer, p termenv.Profile, st1, st2 StylePrimitive) error {
+	renderText(w, p, st1, e.Prefix)
+	defer func() {
+		renderText(w, p, st1, e.Suffix)
+	}()
+
+	// render unstyled prefix/suffix
+	renderText(w, p, st1, st2.BlockPrefix)
+	defer func() {
+		renderText(w, p, st1, st2.BlockSuffix)
+	}()
+
+	// render styled prefix/suffix
+	renderText(w, p, st2, st2.Prefix)
+	defer func() {
+		renderText(w, p, st2, st2.Suffix)
+	}()
+
+	s := e.Token
+	if len(st2.Format) > 0 {
+		var err error
+		s, err = formatToken(st2.Format, s)
+		if err != nil {
+			return err
+		}
+	}
+	renderText(w, p, st2, escapeReplacer.Replace(s))
+	return nil
+}
+
+// https://www.markdownguide.org/basic-syntax/#characters-you-can-escape
+var escapeReplacer = strings.NewReplacer(
+	"\\\\", "\\",
+	"\\`", "`",
+	"\\*", "*",
+	"\\_", "_",
+	"\\{", "{",
+	"\\}", "}",
+	"\\[", "[",
+	"\\]", "]",
+	"\\<", "<",
+	"\\>", ">",
+	"\\(", "(",
+	"\\)", ")",
+	"\\#", "#",
+	"\\+", "+",
+	"\\-", "-",
+	"\\.", ".",
+	"\\!", "!",
+	"\\|", "|",
+)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/blockelement.go","mode":420,"size":1509,"sha256":"95675171ea8ce5162d2e3084ba68827b14acac601720033fb5c14eaf8ec6f9d1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1509}
+package ansi
+
+import (
+	"bytes"
+	"io"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+// BlockElement provides a render buffer for children of a block element.
+// After all children have been rendered into it, it applies indentation and
+// margins around them and writes everything to the parent rendering buffer.
+type BlockElement struct {
+	Block   *bytes.Buffer
+	Style   StyleBlock
+	Margin  bool
+	Newline bool
+}
+
+func (e *BlockElement) Render(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+	bs.Push(*e)
+
+	renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, e.Style.BlockPrefix)
+	renderText(bs.Current().Block, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, e.Style.Prefix)
+	return nil
+}
+
+func (e *BlockElement) Finish(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+
+	if e.Margin {
+		s := ansi.Wordwrap(
+			bs.Current().Block.String(),
+			int(bs.Width(ctx)),
+			" ,.;-+|",
+		)
+
+		mw := NewMarginWriter(ctx, w, bs.Current().Style)
+		if _, err := io.WriteString(mw, s); err != nil {
+			return err
+		}
+
+		if e.Newline {
+			if _, err := io.WriteString(mw, "\n"); err != nil {
+				return err
+			}
+		}
+	} else {
+		_, err := bs.Parent().Block.Write(bs.Current().Block.Bytes())
+		if err != nil {
+			return err
+		}
+	}
+
+	renderText(w, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, e.Style.Suffix)
+	renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, e.Style.BlockSuffix)
+
+	bs.Current().Block.Reset()
+	bs.Pop()
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/blockstack.go","mode":420,"size":1909,"sha256":"5b000525909e515a1d09271c141283290833520e11dd75bfbaf2b1d4b90f5ce5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1909}
+package ansi
+
+import (
+	"bytes"
+)
+
+// BlockStack is a stack of block elements, used to calculate the current
+// indentation & margin level during the rendering process.
+type BlockStack []BlockElement
+
+// Len returns the length of the stack.
+func (s *BlockStack) Len() int {
+	return len(*s)
+}
+
+// Push appends an item to the stack.
+func (s *BlockStack) Push(e BlockElement) {
+	*s = append(*s, e)
+}
+
+// Pop removes the last item on the stack.
+func (s *BlockStack) Pop() {
+	stack := *s
+	if len(stack) == 0 {
+		return
+	}
+
+	stack = stack[0 : len(stack)-1]
+	*s = stack
+}
+
+// Indent returns the current indentation level of all elements in the stack.
+func (s BlockStack) Indent() uint {
+	var i uint
+
+	for _, v := range s {
+		if v.Style.Indent == nil {
+			continue
+		}
+		i += *v.Style.Indent
+	}
+
+	return i
+}
+
+// Margin returns the current margin level of all elements in the stack.
+func (s BlockStack) Margin() uint {
+	var i uint
+
+	for _, v := range s {
+		if v.Style.Margin == nil {
+			continue
+		}
+		i += *v.Style.Margin
+	}
+
+	return i
+}
+
+// Width returns the available rendering width.
+func (s BlockStack) Width(ctx RenderContext) uint {
+	if s.Indent()*s.Margin() > uint(ctx.options.WordWrap) {
+		return 0
+	}
+	return uint(ctx.options.WordWrap) - s.Indent()*s.Margin()
+}
+
+// Parent returns the current BlockElement's parent.
+func (s BlockStack) Parent() BlockElement {
+	if len(s) == 1 {
+		return BlockElement{
+			Block: &bytes.Buffer{},
+		}
+	}
+
+	return s[len(s)-2]
+}
+
+// Current returns the current BlockElement.
+func (s BlockStack) Current() BlockElement {
+	if len(s) == 0 {
+		return BlockElement{
+			Block: &bytes.Buffer{},
+		}
+	}
+
+	return s[len(s)-1]
+}
+
+// With returns a StylePrimitive that inherits the current BlockElement's style.
+func (s BlockStack) With(child StylePrimitive) StylePrimitive {
+	sb := StyleBlock{}
+	sb.StylePrimitive = child
+	return cascadeStyle(s.Current().Style, sb, false).StylePrimitive
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/codeblock.go","mode":420,"size":4585,"sha256":"5ae26f435304c7b4f69e9c6b473b372deb37c9aa812eb0ff2bc4eba23e2f6ab1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4585}
+package ansi
+
+import (
+	"io"
+	"sync"
+
+	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/quick"
+	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/muesli/reflow/indent"
+	"github.com/muesli/termenv"
+)
+
+const (
+	// The chroma style theme name used for rendering.
+	chromaStyleTheme = "charm"
+)
+
+// mutex for synchronizing access to the chroma style registry.
+// Related https://github.com/alecthomas/chroma/pull/650
+var mutex = sync.Mutex{}
+
+// A CodeBlockElement is used to render code blocks.
+type CodeBlockElement struct {
+	Code     string
+	Language string
+}
+
+func chromaStyle(style StylePrimitive) string {
+	var s string
+
+	if style.Color != nil {
+		s = *style.Color
+	}
+	if style.BackgroundColor != nil {
+		if s != "" {
+			s += " "
+		}
+		s += "bg:" + *style.BackgroundColor
+	}
+	if style.Italic != nil && *style.Italic {
+		if s != "" {
+			s += " "
+		}
+		s += "italic"
+	}
+	if style.Bold != nil && *style.Bold {
+		if s != "" {
+			s += " "
+		}
+		s += "bold"
+	}
+	if style.Underline != nil && *style.Underline {
+		if s != "" {
+			s += " "
+		}
+		s += "underline"
+	}
+
+	return s
+}
+
+func (e *CodeBlockElement) Render(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+
+	var indentation uint
+	var margin uint
+	rules := ctx.options.Styles.CodeBlock
+	if rules.Indent != nil {
+		indentation = *rules.Indent
+	}
+	if rules.Margin != nil {
+		margin = *rules.Margin
+	}
+	theme := rules.Theme
+
+	if rules.Chroma != nil && ctx.options.ColorProfile != termenv.Ascii {
+		theme = chromaStyleTheme
+		mutex.Lock()
+		// Don't register the style if it's already registered.
+		_, ok := styles.Registry[theme]
+		if !ok {
+			styles.Register(chroma.MustNewStyle(theme,
+				chroma.StyleEntries{
+					chroma.Text:                chromaStyle(rules.Chroma.Text),
+					chroma.Error:               chromaStyle(rules.Chroma.Error),
+					chroma.Comment:             chromaStyle(rules.Chroma.Comment),
+					chroma.CommentPreproc:      chromaStyle(rules.Chroma.CommentPreproc),
+					chroma.Keyword:             chromaStyle(rules.Chroma.Keyword),
+					chroma.KeywordReserved:     chromaStyle(rules.Chroma.KeywordReserved),
+					chroma.KeywordNamespace:    chromaStyle(rules.Chroma.KeywordNamespace),
+					chroma.KeywordType:         chromaStyle(rules.Chroma.KeywordType),
+					chroma.Operator:            chromaStyle(rules.Chroma.Operator),
+					chroma.Punctuation:         chromaStyle(rules.Chroma.Punctuation),
+					chroma.Name:                chromaStyle(rules.Chroma.Name),
+					chroma.NameBuiltin:         chromaStyle(rules.Chroma.NameBuiltin),
+					chroma.NameTag:             chromaStyle(rules.Chroma.NameTag),
+					chroma.NameAttribute:       chromaStyle(rules.Chroma.NameAttribute),
+					chroma.NameClass:           chromaStyle(rules.Chroma.NameClass),
+					chroma.NameConstant:        chromaStyle(rules.Chroma.NameConstant),
+					chroma.NameDecorator:       chromaStyle(rules.Chroma.NameDecorator),
+					chroma.NameException:       chromaStyle(rules.Chroma.NameException),
+					chroma.NameFunction:        chromaStyle(rules.Chroma.NameFunction),
+					chroma.NameOther:           chromaStyle(rules.Chroma.NameOther),
+					chroma.Literal:             chromaStyle(rules.Chroma.Literal),
+					chroma.LiteralNumber:       chromaStyle(rules.Chroma.LiteralNumber),
+					chroma.LiteralDate:         chromaStyle(rules.Chroma.LiteralDate),
+					chroma.LiteralString:       chromaStyle(rules.Chroma.LiteralString),
+					chroma.LiteralStringEscape: chromaStyle(rules.Chroma.LiteralStringEscape),
+					chroma.GenericDeleted:      chromaStyle(rules.Chroma.GenericDeleted),
+					chroma.GenericEmph:         chromaStyle(rules.Chroma.GenericEmph),
+					chroma.GenericInserted:     chromaStyle(rules.Chroma.GenericInserted),
+					chroma.GenericStrong:       chromaStyle(rules.Chroma.GenericStrong),
+					chroma.GenericSubheading:   chromaStyle(rules.Chroma.GenericSubheading),
+					chroma.Background:          chromaStyle(rules.Chroma.Background),
+				}))
+		}
+		mutex.Unlock()
+	}
+
+	iw := indent.NewWriterPipe(w, indentation+margin, func(wr io.Writer) {
+		renderText(w, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, " ")
+	})
+
+	if len(theme) > 0 {
+		renderText(iw, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, rules.BlockPrefix)
+
+		err := quick.Highlight(iw, e.Code, e.Language, "terminal256", theme)
+		if err != nil {
+			return err
+		}
+		renderText(iw, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, rules.BlockSuffix)
+		return nil
+	}
+
+	// fallback rendering
+	el := &BaseElement{
+		Token: e.Code,
+		Style: rules.StylePrimitive,
+	}
+
+	return el.Render(iw, ctx)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/codespan.go","mode":420,"size":320,"sha256":"5295e7bd86b575ce93293f55fb5e19baa6d88b078ede3d26227621c77133f4c2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":320}
+package ansi
+
+import "io"
+
+// A CodeSpanElement is used to render codespan.
+type CodeSpanElement struct {
+	Text  string
+	Style StylePrimitive
+}
+
+func (e *CodeSpanElement) Render(w io.Writer, ctx RenderContext) error {
+	renderText(w, ctx.options.ColorProfile, e.Style, e.Style.Prefix+e.Text+e.Style.Suffix)
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/context.go","mode":420,"size":759,"sha256":"d088d9ef795bed34ea9bafc8aed3865bf0d55252f9a7c299aed0bf50262374c8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":759}
+package ansi
+
+import (
+	"html"
+	"strings"
+
+	"github.com/microcosm-cc/bluemonday"
+)
+
+// RenderContext holds the current rendering options and state.
+type RenderContext struct {
+	options Options
+
+	blockStack *BlockStack
+	table      *TableElement
+
+	stripper *bluemonday.Policy
+}
+
+// NewRenderContext returns a new RenderContext.
+func NewRenderContext(options Options) RenderContext {
+	return RenderContext{
+		options:    options,
+		blockStack: &BlockStack{},
+		table:      &TableElement{},
+		stripper:   bluemonday.StrictPolicy(),
+	}
+}
+
+// SanitizeHTML sanitizes HTML content.
+func (ctx RenderContext) SanitizeHTML(s string, trimSpaces bool) string {
+	s = ctx.stripper.Sanitize(s)
+	if trimSpaces {
+		s = strings.TrimSpace(s)
+	}
+
+	return html.UnescapeString(s)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/elements.go","mode":420,"size":8901,"sha256":"bd0863b5fbb686980e36e44239d660724fc318614deee428bfc46f39e5954b00","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8901}
+package ansi
+
+import (
+	"bytes"
+	"fmt"
+	"html"
+	"io"
+	"strings"
+
+	east "github.com/yuin/goldmark-emoji/ast"
+	"github.com/yuin/goldmark/ast"
+	astext "github.com/yuin/goldmark/extension/ast"
+)
+
+// ElementRenderer is called when entering a markdown node.
+type ElementRenderer interface {
+	Render(w io.Writer, ctx RenderContext) error
+}
+
+type StyleOverriderElementRenderer interface {
+	StyleOverrideRender(w io.Writer, ctx RenderContext, style StylePrimitive) error
+}
+
+// ElementFinisher is called when leaving a markdown node.
+type ElementFinisher interface {
+	Finish(w io.Writer, ctx RenderContext) error
+}
+
+// An Element is used to instruct the renderer how to handle individual markdown
+// nodes.
+type Element struct {
+	Entering string
+	Exiting  string
+	Renderer ElementRenderer
+	Finisher ElementFinisher
+}
+
+// NewElement returns the appropriate render Element for a given node.
+func (tr *ANSIRenderer) NewElement(node ast.Node, source []byte) Element {
+	ctx := tr.context
+
+	switch node.Kind() {
+	// Document
+	case ast.KindDocument:
+		e := &BlockElement{
+			Block:  &bytes.Buffer{},
+			Style:  ctx.options.Styles.Document,
+			Margin: true,
+		}
+		return Element{
+			Renderer: e,
+			Finisher: e,
+		}
+
+	// Heading
+	case ast.KindHeading:
+		n := node.(*ast.Heading)
+		he := &HeadingElement{
+			Level: n.Level,
+			First: node.PreviousSibling() == nil,
+		}
+		return Element{
+			Exiting:  "",
+			Renderer: he,
+			Finisher: he,
+		}
+
+	// Paragraph
+	case ast.KindParagraph:
+		if node.Parent() != nil {
+			kind := node.Parent().Kind()
+			if kind == ast.KindListItem {
+				return Element{}
+			}
+		}
+		return Element{
+			Renderer: &ParagraphElement{
+				First: node.PreviousSibling() == nil,
+			},
+			Finisher: &ParagraphElement{},
+		}
+
+	// Blockquote
+	case ast.KindBlockquote:
+		e := &BlockElement{
+			Block:  &bytes.Buffer{},
+			Style:  cascadeStyle(ctx.blockStack.Current().Style, ctx.options.Styles.BlockQuote, false),
+			Margin: true,
+		}
+		return Element{
+			Entering: "\n",
+			Renderer: e,
+			Finisher: e,
+		}
+
+	// Lists
+	case ast.KindList:
+		s := ctx.options.Styles.List.StyleBlock
+		if s.Indent == nil {
+			var i uint
+			s.Indent = &i
+		}
+		n := node.Parent()
+		for n != nil {
+			if n.Kind() == ast.KindList {
+				i := ctx.options.Styles.List.LevelIndent
+				s.Indent = &i
+				break
+			}
+			n = n.Parent()
+		}
+
+		e := &BlockElement{
+			Block:   &bytes.Buffer{},
+			Style:   cascadeStyle(ctx.blockStack.Current().Style, s, false),
+			Margin:  true,
+			Newline: true,
+		}
+		return Element{
+			Entering: "\n",
+			Renderer: e,
+			Finisher: e,
+		}
+
+	case ast.KindListItem:
+		var l uint
+		var e uint
+		l = 1
+		n := node
+		for n.PreviousSibling() != nil && (n.PreviousSibling().Kind() == ast.KindListItem) {
+			l++
+			n = n.PreviousSibling()
+		}
+		if node.Parent().(*ast.List).IsOrdered() {
+			e = l
+			if node.Parent().(*ast.List).Start != 1 {
+				e += uint(node.Parent().(*ast.List).Start) - 1
+			}
+		}
+
+		post := "\n"
+		if (node.LastChild() != nil && node.LastChild().Kind() == ast.KindList) ||
+			node.NextSibling() == nil {
+			post = ""
+		}
+
+		if node.FirstChild() != nil &&
+			node.FirstChild().FirstChild() != nil &&
+			node.FirstChild().FirstChild().Kind() == astext.KindTaskCheckBox {
+			nc := node.FirstChild().FirstChild().(*astext.TaskCheckBox)
+
+			return Element{
+				Exiting: post,
+				Renderer: &TaskElement{
+					Checked: nc.IsChecked,
+				},
+			}
+		}
+
+		return Element{
+			Exiting: post,
+			Renderer: &ItemElement{
+				IsOrdered:   node.Parent().(*ast.List).IsOrdered(),
+				Enumeration: e,
+			},
+		}
+
+	// Text Elements
+	case ast.KindText:
+		n := node.(*ast.Text)
+		s := string(n.Segment.Value(source))
+
+		if n.HardLineBreak() || (n.SoftLineBreak()) {
+			s += "\n"
+		}
+		return Element{
+			Renderer: &BaseElement{
+				Token: html.UnescapeString(s),
+				Style: ctx.options.Styles.Text,
+			},
+		}
+
+	case ast.KindEmphasis:
+		n := node.(*ast.Emphasis)
+		var children []ElementRenderer
+		nn := n.FirstChild()
+		for nn != nil {
+			children = append(children, tr.NewElement(nn, source).Renderer)
+			nn = nn.NextSibling()
+		}
+		return Element{
+			Renderer: &EmphasisElement{
+				Level:    n.Level,
+				Children: children,
+			},
+		}
+
+	case astext.KindStrikethrough:
+		n := node.(*astext.Strikethrough)
+		s := string(n.Text(source))
+		style := ctx.options.Styles.Strikethrough
+
+		return Element{
+			Renderer: &BaseElement{
+				Token: html.UnescapeString(s),
+				Style: style,
+			},
+		}
+
+	case ast.KindThematicBreak:
+		return Element{
+			Entering: "",
+			Exiting:  "",
+			Renderer: &BaseElement{
+				Style: ctx.options.Styles.HorizontalRule,
+			},
+		}
+
+	// Links
+	case ast.KindLink:
+		n := node.(*ast.Link)
+		var children []ElementRenderer
+		nn := n.FirstChild()
+		for nn != nil {
+			children = append(children, tr.NewElement(nn, source).Renderer)
+			nn = nn.NextSibling()
+		}
+		return Element{
+			Renderer: &LinkElement{
+				BaseURL:  ctx.options.BaseURL,
+				URL:      string(n.Destination),
+				Children: children,
+			},
+		}
+	case ast.KindAutoLink:
+		n := node.(*ast.AutoLink)
+		u := string(n.URL(source))
+
+		var children []ElementRenderer
+		nn := n.FirstChild()
+		for nn != nil {
+			children = append(children, tr.NewElement(nn, source).Renderer)
+			nn = nn.NextSibling()
+		}
+
+		if len(children) == 0 {
+			children = append(children, &BaseElement{
+				Token: u,
+			})
+		}
+
+		if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(u), "mailto:") {
+			u = "mailto:" + u
+		}
+
+		return Element{
+			Renderer: &LinkElement{
+				Children: children,
+				BaseURL:  ctx.options.BaseURL,
+				URL:      u,
+			},
+		}
+
+	// Images
+	case ast.KindImage:
+		n := node.(*ast.Image)
+		text := string(n.Text(source))
+		return Element{
+			Renderer: &ImageElement{
+				Text:    text,
+				BaseURL: ctx.options.BaseURL,
+				URL:     string(n.Destination),
+			},
+		}
+
+	// Code
+	case ast.KindFencedCodeBlock:
+		n := node.(*ast.FencedCodeBlock)
+		l := n.Lines().Len()
+		s := ""
+		for i := 0; i < l; i++ {
+			line := n.Lines().At(i)
+			s += string(line.Value(source))
+		}
+		return Element{
+			Entering: "\n",
+			Renderer: &CodeBlockElement{
+				Code:     s,
+				Language: string(n.Language(source)),
+			},
+		}
+
+	case ast.KindCodeBlock:
+		n := node.(*ast.CodeBlock)
+		l := n.Lines().Len()
+		s := ""
+		for i := 0; i < l; i++ {
+			line := n.Lines().At(i)
+			s += string(line.Value(source))
+		}
+		return Element{
+			Entering: "\n",
+			Renderer: &CodeBlockElement{
+				Code: s,
+			},
+		}
+
+	case ast.KindCodeSpan:
+		n := node.(*ast.CodeSpan)
+		s := string(n.Text(source))
+		return Element{
+			Renderer: &CodeSpanElement{
+				Text:  html.UnescapeString(s),
+				Style: cascadeStyle(ctx.blockStack.Current().Style, ctx.options.Styles.Code, false).StylePrimitive,
+			},
+		}
+
+	// Tables
+	case astext.KindTable:
+		table := node.(*astext.Table)
+		te := &TableElement{
+			table: table,
+		}
+		return Element{
+			Entering: "\n",
+			Exiting:  "\n",
+			Renderer: te,
+			Finisher: te,
+		}
+
+	case astext.KindTableCell:
+		n := node.(*astext.TableCell)
+		var children []ElementRenderer
+		nn := n.FirstChild()
+		for nn != nil {
+			children = append(children, tr.NewElement(nn, source).Renderer)
+			nn = nn.NextSibling()
+		}
+
+		r := &TableCellElement{
+			Children: children,
+			Head:     node.Parent().Kind() == astext.KindTableHeader,
+		}
+		return Element{
+			Renderer: r,
+		}
+
+	case astext.KindTableHeader:
+		return Element{
+			Finisher: &TableHeadElement{},
+		}
+	case astext.KindTableRow:
+		return Element{
+			Finisher: &TableRowElement{},
+		}
+
+	// HTML Elements
+	case ast.KindHTMLBlock:
+		n := node.(*ast.HTMLBlock)
+		return Element{
+			Renderer: &BaseElement{
+				Token: ctx.SanitizeHTML(string(n.Text(source)), true),
+				Style: ctx.options.Styles.HTMLBlock.StylePrimitive,
+			},
+		}
+	case ast.KindRawHTML:
+		n := node.(*ast.RawHTML)
+		return Element{
+			Renderer: &BaseElement{
+				Token: ctx.SanitizeHTML(string(n.Text(source)), true),
+				Style: ctx.options.Styles.HTMLSpan.StylePrimitive,
+			},
+		}
+
+	// Definition Lists
+	case astext.KindDefinitionList:
+		e := &BlockElement{
+			Block:   &bytes.Buffer{},
+			Style:   cascadeStyle(ctx.blockStack.Current().Style, ctx.options.Styles.DefinitionList, false),
+			Margin:  true,
+			Newline: true,
+		}
+		return Element{
+			Renderer: e,
+			Finisher: e,
+		}
+
+	case astext.KindDefinitionTerm:
+		return Element{
+			Entering: "\n",
+			Renderer: &BaseElement{
+				Style: ctx.options.Styles.DefinitionTerm,
+			},
+		}
+
+	case astext.KindDefinitionDescription:
+		return Element{
+			Exiting: "\n",
+			Renderer: &BaseElement{
+				Style: ctx.options.Styles.DefinitionDescription,
+			},
+		}
+
+	// Handled by parents
+	case astext.KindTaskCheckBox:
+		// handled by KindListItem
+		return Element{}
+	case ast.KindTextBlock:
+		return Element{}
+
+	case east.KindEmoji:
+		n := node.(*east.Emoji)
+		return Element{
+			Renderer: &BaseElement{
+				Token: string(n.Value.Unicode),
+			},
+		}
+
+	// Unknown case
+	default:
+		fmt.Println("Warning: unhandled element", node.Kind().String())
+		return Element{}
+	}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/emphasis.go","mode":420,"size":998,"sha256":"5e93c2dac31379da46fd33194dd971bbc08d8d92d4cd13d2e97419b01170474c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":998}
+package ansi
+
+import (
+	"io"
+)
+
+// A EmphasisElement is used to render emphasis.
+type EmphasisElement struct {
+	Children []ElementRenderer
+	Level    int
+}
+
+func (e *EmphasisElement) Render(w io.Writer, ctx RenderContext) error {
+	style := ctx.options.Styles.Emph
+	if e.Level > 1 {
+		style = ctx.options.Styles.Strong
+	}
+
+	return e.doRender(w, ctx, style)
+}
+
+func (e *EmphasisElement) StyleOverrideRender(w io.Writer, ctx RenderContext, style StylePrimitive) error {
+	base := ctx.options.Styles.Emph
+	if e.Level > 1 {
+		base = ctx.options.Styles.Strong
+	}
+	return e.doRender(w, ctx, cascadeStylePrimitives(base, style))
+}
+
+func (e *EmphasisElement) doRender(w io.Writer, ctx RenderContext, style StylePrimitive) error {
+	for _, child := range e.Children {
+		if r, ok := child.(StyleOverriderElementRenderer); ok {
+			if err := r.StyleOverrideRender(w, ctx, style); err != nil {
+				return err
+			}
+		} else {
+			if err := child.Render(w, ctx); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/heading.go","mode":420,"size":2150,"sha256":"c3dfcc2ae7ae84dea5315eb2649103f0a62ffd9b818c86ee024f15edcba16f1e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2150}
+package ansi
+
+import (
+	"bytes"
+	"io"
+
+	"github.com/muesli/reflow/indent"
+	"github.com/muesli/reflow/wordwrap"
+)
+
+// A HeadingElement is used to render headings.
+type HeadingElement struct {
+	Level int
+	First bool
+}
+
+const (
+	h1 = iota + 1
+	h2
+	h3
+	h4
+	h5
+	h6
+)
+
+func (e *HeadingElement) Render(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+	rules := ctx.options.Styles.Heading
+
+	switch e.Level {
+	case h1:
+		rules = cascadeStyles(rules, ctx.options.Styles.H1)
+	case h2:
+		rules = cascadeStyles(rules, ctx.options.Styles.H2)
+	case h3:
+		rules = cascadeStyles(rules, ctx.options.Styles.H3)
+	case h4:
+		rules = cascadeStyles(rules, ctx.options.Styles.H4)
+	case h5:
+		rules = cascadeStyles(rules, ctx.options.Styles.H5)
+	case h6:
+		rules = cascadeStyles(rules, ctx.options.Styles.H6)
+	}
+
+	if !e.First {
+		renderText(w, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, "\n")
+	}
+
+	be := BlockElement{
+		Block: &bytes.Buffer{},
+		Style: cascadeStyle(bs.Current().Style, rules, false),
+	}
+	bs.Push(be)
+
+	renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, rules.BlockPrefix)
+	renderText(bs.Current().Block, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, rules.Prefix)
+	return nil
+}
+
+func (e *HeadingElement) Finish(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+	rules := bs.Current().Style
+
+	var indentation uint
+	var margin uint
+	if rules.Indent != nil {
+		indentation = *rules.Indent
+	}
+	if rules.Margin != nil {
+		margin = *rules.Margin
+	}
+
+	iw := indent.NewWriterPipe(w, indentation+margin, func(wr io.Writer) {
+		renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, " ")
+	})
+
+	flow := wordwrap.NewWriter(int(bs.Width(ctx) - indentation - margin*2))
+	_, err := flow.Write(bs.Current().Block.Bytes())
+	if err != nil {
+		return err
+	}
+	flow.Close()
+
+	_, err = iw.Write(flow.Bytes())
+	if err != nil {
+		return err
+	}
+
+	renderText(w, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, rules.Suffix)
+	renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, rules.BlockSuffix)
+
+	bs.Current().Block.Reset()
+	bs.Pop()
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/image.go","mode":420,"size":661,"sha256":"5c685c962942fa2e0f8d2d66f3863da155301b6f0f91128d625655d452ddef1c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":661}
+package ansi
+
+import (
+	"io"
+)
+
+// An ImageElement is used to render images elements.
+type ImageElement struct {
+	Text    string
+	BaseURL string
+	URL     string
+	Child   ElementRenderer
+}
+
+func (e *ImageElement) Render(w io.Writer, ctx RenderContext) error {
+	if len(e.Text) > 0 {
+		el := &BaseElement{
+			Token: e.Text,
+			Style: ctx.options.Styles.ImageText,
+		}
+		err := el.Render(w, ctx)
+		if err != nil {
+			return err
+		}
+	}
+	if len(e.URL) > 0 {
+		el := &BaseElement{
+			Token:  resolveRelativeURL(e.BaseURL, e.URL),
+			Prefix: " ",
+			Style:  ctx.options.Styles.Image,
+		}
+		err := el.Render(w, ctx)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/link.go","mode":420,"size":1068,"sha256":"03bc81599788dd616c171739c8583e0c4815226ddec66ab568e1eab39d22a903","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
+package ansi
+
+import (
+	"bytes"
+	"io"
+	"net/url"
+)
+
+// A LinkElement is used to render hyperlinks.
+type LinkElement struct {
+	BaseURL  string
+	URL      string
+	Children []ElementRenderer
+}
+
+func (e *LinkElement) Render(w io.Writer, ctx RenderContext) error {
+	for _, child := range e.Children {
+		if r, ok := child.(StyleOverriderElementRenderer); ok {
+			st := ctx.options.Styles.LinkText
+			if err := r.StyleOverrideRender(w, ctx, st); err != nil {
+				return err
+			}
+		} else {
+			var b bytes.Buffer
+			if err := child.Render(&b, ctx); err != nil {
+				return err
+			}
+			el := &BaseElement{
+				Token: b.String(),
+				Style: ctx.options.Styles.LinkText,
+			}
+			if err := el.Render(w, ctx); err != nil {
+				return err
+			}
+		}
+	}
+
+	u, err := url.Parse(e.URL)
+	if err == nil && "#"+u.Fragment != e.URL { // if the URL only consists of an anchor, ignore it
+		el := &BaseElement{
+			Token:  resolveRelativeURL(e.BaseURL, e.URL),
+			Prefix: " ",
+			Style:  ctx.options.Styles.Link,
+		}
+		if err := el.Render(w, ctx); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/listitem.go","mode":420,"size":499,"sha256":"3968067bc754dfad55ca5ec9873566f8de01a14560362b3ec8bbfc03aff174e2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":499}
+package ansi
+
+import (
+	"io"
+	"strconv"
+)
+
+// An ItemElement is used to render items inside a list.
+type ItemElement struct {
+	IsOrdered   bool
+	Enumeration uint
+}
+
+func (e *ItemElement) Render(w io.Writer, ctx RenderContext) error {
+	var el *BaseElement
+	if e.IsOrdered {
+		el = &BaseElement{
+			Style:  ctx.options.Styles.Enumeration,
+			Prefix: strconv.FormatInt(int64(e.Enumeration), 10),
+		}
+	} else {
+		el = &BaseElement{
+			Style: ctx.options.Styles.Item,
+		}
+	}
+
+	return el.Render(w, ctx)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/margin.go","mode":420,"size":1105,"sha256":"84d653171c536a1603f1655e8013141c7b6b22fdb67b1b6ab2dbb0ed0f318a27","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1105}
+package ansi
+
+import (
+	"io"
+
+	"github.com/muesli/reflow/indent"
+	"github.com/muesli/reflow/padding"
+)
+
+// MarginWriter is a Writer that applies indentation and padding around
+// whatever you write to it.
+type MarginWriter struct {
+	w  io.Writer
+	pw *padding.Writer
+	iw *indent.Writer
+}
+
+// NewMarginWriter returns a new MarginWriter.
+func NewMarginWriter(ctx RenderContext, w io.Writer, rules StyleBlock) *MarginWriter {
+	bs := ctx.blockStack
+
+	var indentation uint
+	var margin uint
+	if rules.Indent != nil {
+		indentation = *rules.Indent
+	}
+	if rules.Margin != nil {
+		margin = *rules.Margin
+	}
+
+	pw := padding.NewWriterPipe(w, bs.Width(ctx), func(wr io.Writer) {
+		renderText(w, ctx.options.ColorProfile, rules.StylePrimitive, " ")
+	})
+
+	ic := " "
+	if rules.IndentToken != nil {
+		ic = *rules.IndentToken
+	}
+	iw := indent.NewWriterPipe(pw, indentation+margin, func(wr io.Writer) {
+		renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, ic)
+	})
+
+	return &MarginWriter{
+		w:  w,
+		pw: pw,
+		iw: iw,
+	}
+}
+
+func (w *MarginWriter) Write(b []byte) (int, error) {
+	return w.iw.Write(b)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/paragraph.go","mode":420,"size":1459,"sha256":"633344dd69b1d472b7145c9d5573a501cff5d8582ed19148bb51f09538eef998","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1459}
+package ansi
+
+import (
+	"bytes"
+	"io"
+	"strings"
+
+	"github.com/muesli/reflow/wordwrap"
+)
+
+// A ParagraphElement is used to render individual paragraphs.
+type ParagraphElement struct {
+	First bool
+}
+
+func (e *ParagraphElement) Render(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+	rules := ctx.options.Styles.Paragraph
+
+	if !e.First {
+		_, _ = io.WriteString(w, "\n")
+	}
+	be := BlockElement{
+		Block: &bytes.Buffer{},
+		Style: cascadeStyle(bs.Current().Style, rules, false),
+	}
+	bs.Push(be)
+
+	renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, rules.BlockPrefix)
+	renderText(bs.Current().Block, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, rules.Prefix)
+	return nil
+}
+
+func (e *ParagraphElement) Finish(w io.Writer, ctx RenderContext) error {
+	bs := ctx.blockStack
+	rules := bs.Current().Style
+
+	mw := NewMarginWriter(ctx, w, rules)
+	if len(strings.TrimSpace(bs.Current().Block.String())) > 0 {
+		flow := wordwrap.NewWriter(int(bs.Width(ctx)))
+		flow.KeepNewlines = ctx.options.PreserveNewLines
+		_, _ = flow.Write(bs.Current().Block.Bytes())
+		flow.Close()
+
+		_, err := mw.Write(flow.Bytes())
+		if err != nil {
+			return err
+		}
+		_, _ = io.WriteString(mw, "\n")
+	}
+
+	renderText(w, ctx.options.ColorProfile, bs.Current().Style.StylePrimitive, rules.Suffix)
+	renderText(w, ctx.options.ColorProfile, bs.Parent().Style.StylePrimitive, rules.BlockSuffix)
+
+	bs.Current().Block.Reset()
+	bs.Pop()
+	return nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/renderer.go","mode":420,"size":4505,"sha256":"fc723e4ed4b6ba879279656e5e964f2801715e9a0c5e6ee4335d034b0c441a89","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4505}
+package ansi
+
+import (
+	"io"
+	"net/url"
+	"strings"
+
+	"github.com/muesli/termenv"
+	east "github.com/yuin/goldmark-emoji/ast"
+	"github.com/yuin/goldmark/ast"
+	astext "github.com/yuin/goldmark/extension/ast"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/util"
+)
+
+// Options is used to configure an ANSIRenderer.
+type Options struct {
+	BaseURL          string
+	WordWrap         int
+	PreserveNewLines bool
+	ColorProfile     termenv.Profile
+	Styles           StyleConfig
+}
+
+// ANSIRenderer renders markdown content as ANSI escaped sequences.
+type ANSIRenderer struct {
+	context RenderContext
+}
+
+// NewRenderer returns a new ANSIRenderer with style and options set.
+func NewRenderer(options Options) *ANSIRenderer {
+	return &ANSIRenderer{
+		context: NewRenderContext(options),
+	}
+}
+
+// RegisterFuncs implements NodeRenderer.RegisterFuncs.
+func (r *ANSIRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	// blocks
+	reg.Register(ast.KindDocument, r.renderNode)
+	reg.Register(ast.KindHeading, r.renderNode)
+	reg.Register(ast.KindBlockquote, r.renderNode)
+	reg.Register(ast.KindCodeBlock, r.renderNode)
+	reg.Register(ast.KindFencedCodeBlock, r.renderNode)
+	reg.Register(ast.KindHTMLBlock, r.renderNode)
+	reg.Register(ast.KindList, r.renderNode)
+	reg.Register(ast.KindListItem, r.renderNode)
+	reg.Register(ast.KindParagraph, r.renderNode)
+	reg.Register(ast.KindTextBlock, r.renderNode)
+	reg.Register(ast.KindThematicBreak, r.renderNode)
+
+	// inlines
+	reg.Register(ast.KindAutoLink, r.renderNode)
+	reg.Register(ast.KindCodeSpan, r.renderNode)
+	reg.Register(ast.KindEmphasis, r.renderNode)
+	reg.Register(ast.KindImage, r.renderNode)
+	reg.Register(ast.KindLink, r.renderNode)
+	reg.Register(ast.KindRawHTML, r.renderNode)
+	reg.Register(ast.KindText, r.renderNode)
+	reg.Register(ast.KindString, r.renderNode)
+
+	// tables
+	reg.Register(astext.KindTable, r.renderNode)
+	reg.Register(astext.KindTableHeader, r.renderNode)
+	reg.Register(astext.KindTableRow, r.renderNode)
+	reg.Register(astext.KindTableCell, r.renderNode)
+
+	// definitions
+	reg.Register(astext.KindDefinitionList, r.renderNode)
+	reg.Register(astext.KindDefinitionTerm, r.renderNode)
+	reg.Register(astext.KindDefinitionDescription, r.renderNode)
+
+	// footnotes
+	reg.Register(astext.KindFootnote, r.renderNode)
+	reg.Register(astext.KindFootnoteList, r.renderNode)
+	reg.Register(astext.KindFootnoteLink, r.renderNode)
+	reg.Register(astext.KindFootnoteBacklink, r.renderNode)
+
+	// checkboxes
+	reg.Register(astext.KindTaskCheckBox, r.renderNode)
+
+	// strikethrough
+	reg.Register(astext.KindStrikethrough, r.renderNode)
+
+	// emoji
+	reg.Register(east.KindEmoji, r.renderNode)
+}
+
+func (r *ANSIRenderer) renderNode(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	// _, _ = w.Write([]byte(node.Type.String()))
+	writeTo := io.Writer(w)
+	bs := r.context.blockStack
+
+	// children get rendered by their parent
+	if isChild(node) {
+		return ast.WalkContinue, nil
+	}
+
+	e := r.NewElement(node, source)
+	if entering {
+		// everything below the Document element gets rendered into a block buffer
+		if bs.Len() > 0 {
+			writeTo = io.Writer(bs.Current().Block)
+		}
+
+		_, _ = io.WriteString(writeTo, e.Entering)
+		if e.Renderer != nil {
+			err := e.Renderer.Render(writeTo, r.context)
+			if err != nil {
+				return ast.WalkStop, err
+			}
+		}
+	} else {
+		// everything below the Document element gets rendered into a block buffer
+		if bs.Len() > 0 {
+			writeTo = io.Writer(bs.Parent().Block)
+		}
+
+		// if we're finished rendering the entire document,
+		// flush to the real writer
+		if node.Type() == ast.TypeDocument {
+			writeTo = w
+		}
+
+		if e.Finisher != nil {
+			err := e.Finisher.Finish(writeTo, r.context)
+			if err != nil {
+				return ast.WalkStop, err
+			}
+		}
+
+		_, _ = io.WriteString(bs.Current().Block, e.Exiting)
+	}
+
+	return ast.WalkContinue, nil
+}
+
+func isChild(node ast.Node) bool {
+	for n := node.Parent(); n != nil; n = n.Parent() {
+		// These types are already rendered by their parent
+		switch n.Kind() {
+		case ast.KindCodeSpan, ast.KindAutoLink, ast.KindLink, ast.KindImage, ast.KindEmphasis, astext.KindStrikethrough, astext.KindTableCell:
+			return true
+		}
+	}
+
+	return false
+}
+
+func resolveRelativeURL(baseURL string, rel string) string {
+	u, err := url.Parse(rel)
+	if err != nil {
+		return rel
+	}
+	if u.IsAbs() {
+		return rel
+	}
+	u.Path = strings.TrimPrefix(u.Path, "/")
+
+	base, err := url.Parse(baseURL)
+	if err != nil {
+		return rel
+	}
+	return base.ResolveReference(u).String()
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/style.go","mode":420,"size":8454,"sha256":"86ed14e528a101d86a027d69d6ecfd34915ef055c8e899dd48a6519d5f22a847","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8454}
+package ansi
+
+// Chroma holds all the chroma settings.
+type Chroma struct {
+	Text                StylePrimitive `json:"text,omitempty"`
+	Error               StylePrimitive `json:"error,omitempty"`
+	Comment             StylePrimitive `json:"comment,omitempty"`
+	CommentPreproc      StylePrimitive `json:"comment_preproc,omitempty"`
+	Keyword             StylePrimitive `json:"keyword,omitempty"`
+	KeywordReserved     StylePrimitive `json:"keyword_reserved,omitempty"`
+	KeywordNamespace    StylePrimitive `json:"keyword_namespace,omitempty"`
+	KeywordType         StylePrimitive `json:"keyword_type,omitempty"`
+	Operator            StylePrimitive `json:"operator,omitempty"`
+	Punctuation         StylePrimitive `json:"punctuation,omitempty"`
+	Name                StylePrimitive `json:"name,omitempty"`
+	NameBuiltin         StylePrimitive `json:"name_builtin,omitempty"`
+	NameTag             StylePrimitive `json:"name_tag,omitempty"`
+	NameAttribute       StylePrimitive `json:"name_attribute,omitempty"`
+	NameClass           StylePrimitive `json:"name_class,omitempty"`
+	NameConstant        StylePrimitive `json:"name_constant,omitempty"`
+	NameDecorator       StylePrimitive `json:"name_decorator,omitempty"`
+	NameException       StylePrimitive `json:"name_exception,omitempty"`
+	NameFunction        StylePrimitive `json:"name_function,omitempty"`
+	NameOther           StylePrimitive `json:"name_other,omitempty"`
+	Literal             StylePrimitive `json:"literal,omitempty"`
+	LiteralNumber       StylePrimitive `json:"literal_number,omitempty"`
+	LiteralDate         StylePrimitive `json:"literal_date,omitempty"`
+	LiteralString       StylePrimitive `json:"literal_string,omitempty"`
+	LiteralStringEscape StylePrimitive `json:"literal_string_escape,omitempty"`
+	GenericDeleted      StylePrimitive `json:"generic_deleted,omitempty"`
+	GenericEmph         StylePrimitive `json:"generic_emph,omitempty"`
+	GenericInserted     StylePrimitive `json:"generic_inserted,omitempty"`
+	GenericStrong       StylePrimitive `json:"generic_strong,omitempty"`
+	GenericSubheading   StylePrimitive `json:"generic_subheading,omitempty"`
+	Background          StylePrimitive `json:"background,omitempty"`
+}
+
+// StylePrimitive holds all the basic style settings.
+type StylePrimitive struct {
+	BlockPrefix     string  `json:"block_prefix,omitempty"`
+	BlockSuffix     string  `json:"block_suffix,omitempty"`
+	Prefix          string  `json:"prefix,omitempty"`
+	Suffix          string  `json:"suffix,omitempty"`
+	Color           *string `json:"color,omitempty"`
+	BackgroundColor *string `json:"background_color,omitempty"`
+	Underline       *bool   `json:"underline,omitempty"`
+	Bold            *bool   `json:"bold,omitempty"`
+	Upper           *bool   `json:"upper,omitempty"`
+	Lower           *bool   `json:"lower,omitempty"`
+	Title           *bool   `json:"title,omitempty"`
+	Italic          *bool   `json:"italic,omitempty"`
+	CrossedOut      *bool   `json:"crossed_out,omitempty"`
+	Faint           *bool   `json:"faint,omitempty"`
+	Conceal         *bool   `json:"conceal,omitempty"`
+	Overlined       *bool   `json:"overlined,omitempty"`
+	Inverse         *bool   `json:"inverse,omitempty"`
+	Blink           *bool   `json:"blink,omitempty"`
+	Format          string  `json:"format,omitempty"`
+}
+
+// StyleTask holds the style settings for a task item.
+type StyleTask struct {
+	StylePrimitive
+	Ticked   string `json:"ticked,omitempty"`
+	Unticked string `json:"unticked,omitempty"`
+}
+
+// StyleBlock holds the basic style settings for block elements.
+type StyleBlock struct {
+	StylePrimitive
+	Indent      *uint   `json:"indent,omitempty"`
+	IndentToken *string `json:"indent_token,omitempty"`
+	Margin      *uint   `json:"margin,omitempty"`
+}
+
+// StyleCodeBlock holds the style settings for a code block.
+type StyleCodeBlock struct {
+	StyleBlock
+	Theme  string  `json:"theme,omitempty"`
+	Chroma *Chroma `json:"chroma,omitempty"`
+}
+
+// StyleList holds the style settings for a list.
+type StyleList struct {
+	StyleBlock
+	LevelIndent uint `json:"level_indent,omitempty"`
+}
+
+// StyleTable holds the style settings for a table.
+type StyleTable struct {
+	StyleBlock
+	CenterSeparator *string `json:"center_separator,omitempty"`
+	ColumnSeparator *string `json:"column_separator,omitempty"`
+	RowSeparator    *string `json:"row_separator,omitempty"`
+}
+
+// StyleConfig is used to configure the styling behavior of an ANSIRenderer.
+type StyleConfig struct {
+	Document   StyleBlock `json:"document,omitempty"`
+	BlockQuote StyleBlock `json:"block_quote,omitempty"`
+	Paragraph  StyleBlock `json:"paragraph,omitempty"`
+	List       StyleList  `json:"list,omitempty"`
+
+	Heading StyleBlock `json:"heading,omitempty"`
+	H1      StyleBlock `json:"h1,omitempty"`
+	H2      StyleBlock `json:"h2,omitempty"`
+	H3      StyleBlock `json:"h3,omitempty"`
+	H4      StyleBlock `json:"h4,omitempty"`
+	H5      StyleBlock `json:"h5,omitempty"`
+	H6      StyleBlock `json:"h6,omitempty"`
+
+	Text           StylePrimitive `json:"text,omitempty"`
+	Strikethrough  StylePrimitive `json:"strikethrough,omitempty"`
+	Emph           StylePrimitive `json:"emph,omitempty"`
+	Strong         StylePrimitive `json:"strong,omitempty"`
+	HorizontalRule StylePrimitive `json:"hr,omitempty"`
+
+	Item        StylePrimitive `json:"item,omitempty"`
+	Enumeration StylePrimitive `json:"enumeration,omitempty"`
+	Task        StyleTask      `json:"task,omitempty"`
+
+	Link     StylePrimitive `json:"link,omitempty"`
+	LinkText StylePrimitive `json:"link_text,omitempty"`
+
+	Image     StylePrimitive `json:"image,omitempty"`
+	ImageText StylePrimitive `json:"image_text,omitempty"`
+
+	Code      StyleBlock     `json:"code,omitempty"`
+	CodeBlock StyleCodeBlock `json:"code_block,omitempty"`
+
+	Table StyleTable `json:"table,omitempty"`
+
+	DefinitionList        StyleBlock     `json:"definition_list,omitempty"`
+	DefinitionTerm        StylePrimitive `json:"definition_term,omitempty"`
+	DefinitionDescription StylePrimitive `json:"definition_description,omitempty"`
+
+	HTMLBlock StyleBlock `json:"html_block,omitempty"`
+	HTMLSpan  StyleBlock `json:"html_span,omitempty"`
+}
+
+func cascadeStyles(s ...StyleBlock) StyleBlock {
+	var r StyleBlock
+	for _, v := range s {
+		r = cascadeStyle(r, v, true)
+	}
+	return r
+}
+
+func cascadeStylePrimitives(s ...StylePrimitive) StylePrimitive {
+	var r StylePrimitive
+	for _, v := range s {
+		r = cascadeStylePrimitive(r, v, true)
+	}
+	return r
+}
+
+func cascadeStylePrimitive(parent, child StylePrimitive, toBlock bool) StylePrimitive {
+	s := child
+
+	s.Color = parent.Color
+	s.BackgroundColor = parent.BackgroundColor
+	s.Underline = parent.Underline
+	s.Bold = parent.Bold
+	s.Upper = parent.Upper
+	s.Title = parent.Title
+	s.Lower = parent.Lower
+	s.Italic = parent.Italic
+	s.CrossedOut = parent.CrossedOut
+	s.Faint = parent.Faint
+	s.Conceal = parent.Conceal
+	s.Overlined = parent.Overlined
+	s.Inverse = parent.Inverse
+	s.Blink = parent.Blink
+
+	if toBlock {
+		s.BlockPrefix = parent.BlockPrefix
+		s.BlockSuffix = parent.BlockSuffix
+		s.Prefix = parent.Prefix
+		s.Suffix = parent.Suffix
+	}
+
+	if child.Color != nil {
+		s.Color = child.Color
+	}
+	if child.BackgroundColor != nil {
+		s.BackgroundColor = child.BackgroundColor
+	}
+	if child.Underline != nil {
+		s.Underline = child.Underline
+	}
+	if child.Bold != nil {
+		s.Bold = child.Bold
+	}
+	if child.Upper != nil {
+		s.Upper = child.Upper
+	}
+	if child.Lower != nil {
+		s.Lower = child.Lower
+	}
+	if child.Title != nil {
+		s.Title = child.Title
+	}
+	if child.Italic != nil {
+		s.Italic = child.Italic
+	}
+	if child.CrossedOut != nil {
+		s.CrossedOut = child.CrossedOut
+	}
+	if child.Faint != nil {
+		s.Faint = child.Faint
+	}
+	if child.Conceal != nil {
+		s.Conceal = child.Conceal
+	}
+	if child.Overlined != nil {
+		s.Overlined = child.Overlined
+	}
+	if child.Inverse != nil {
+		s.Inverse = child.Inverse
+	}
+	if child.Blink != nil {
+		s.Blink = child.Blink
+	}
+	if child.BlockPrefix != "" {
+		s.BlockPrefix = child.BlockPrefix
+	}
+	if child.BlockSuffix != "" {
+		s.BlockSuffix = child.BlockSuffix
+	}
+	if child.Prefix != "" {
+		s.Prefix = child.Prefix
+	}
+	if child.Suffix != "" {
+		s.Suffix = child.Suffix
+	}
+	if child.Format != "" {
+		s.Format = child.Format
+	}
+
+	return s
+}
+
+func cascadeStyle(parent StyleBlock, child StyleBlock, toBlock bool) StyleBlock {
+	s := child
+	s.StylePrimitive = cascadeStylePrimitive(parent.StylePrimitive, child.StylePrimitive, toBlock)
+
+	if toBlock {
+		s.Indent = parent.Indent
+		s.Margin = parent.Margin
+	}
+
+	if child.Indent != nil {
+		s.Indent = child.Indent
+	}
+
+	return s
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/charmbracelet/glamour/ansi/table.go","mode":420,"size":4274,"sha256":"88f46c175d22c1e0a11b24c1351a84e8094083983e3f32cc0f750b5d0e023303","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4274}
 package ansi
 
@@ -157123,2648 +160135,5 @@ func (r *Response) reset(w http.ResponseWriter) {
 	r.Status = http.StatusOK
 	r.Committed = false
 }
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/echo/v4/router.go","mode":420,"size":21728,"sha256":"06a7b5d4f1fcc6962e62d259ba558abec4fe56c2a6735f236ac4a8d8f23643a6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21728}
-// SPDX-License-Identifier: MIT
-// SPDX-FileCopyrightText: © 2015 LabStack LLC and Echo contributors
-
-package echo
-
-import (
-	"bytes"
-	"fmt"
-	"net/http"
-)
-
-// Router is the registry of all registered routes for an `Echo` instance for
-// request matching and URL path parameter parsing.
-type Router struct {
-	tree   *node
-	routes map[string]*Route
-	echo   *Echo
-}
-
-type node struct {
-	methods    *routeMethods
-	parent     *node
-	paramChild *node
-	anyChild   *node
-	// notFoundHandler is handler registered with RouteNotFound method and is executed for 404 cases
-	notFoundHandler *routeMethod
-	prefix          string
-	originalPath    string
-	staticChildren  children
-	paramsCount     int
-	label           byte
-	kind            kind
-	// isLeaf indicates that node does not have child routes
-	isLeaf bool
-	// isHandler indicates that node has at least one handler registered to it
-	isHandler bool
-}
-
-type kind uint8
-type children []*node
-
-type routeMethod struct {
-	handler HandlerFunc
-	ppath   string
-	pnames  []string
-}
-
-type routeMethods struct {
-	connect     *routeMethod
-	delete      *routeMethod
-	get         *routeMethod
-	head        *routeMethod
-	options     *routeMethod
-	patch       *routeMethod
-	post        *routeMethod
-	propfind    *routeMethod
-	put         *routeMethod
-	trace       *routeMethod
-	report      *routeMethod
-	anyOther    map[string]*routeMethod
-	allowHeader string
-}
-
-const (
-	staticKind kind = iota
-	paramKind
-	anyKind
-
-	paramLabel = byte(':')
-	anyLabel   = byte('*')
-)
-
-func (m *routeMethods) isHandler() bool {
-	return m.connect != nil ||
-		m.delete != nil ||
-		m.get != nil ||
-		m.head != nil ||
-		m.options != nil ||
-		m.patch != nil ||
-		m.post != nil ||
-		m.propfind != nil ||
-		m.put != nil ||
-		m.trace != nil ||
-		m.report != nil ||
-		len(m.anyOther) != 0
-	// RouteNotFound/404 is not considered as a handler
-}
-
-func (m *routeMethods) updateAllowHeader() {
-	buf := new(bytes.Buffer)
-	buf.WriteString(http.MethodOptions)
-
-	if m.connect != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodConnect)
-	}
-	if m.delete != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodDelete)
-	}
-	if m.get != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodGet)
-	}
-	if m.head != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodHead)
-	}
-	if m.patch != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodPatch)
-	}
-	if m.post != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodPost)
-	}
-	if m.propfind != nil {
-		buf.WriteString(", PROPFIND")
-	}
-	if m.put != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodPut)
-	}
-	if m.trace != nil {
-		buf.WriteString(", ")
-		buf.WriteString(http.MethodTrace)
-	}
-	if m.report != nil {
-		buf.WriteString(", REPORT")
-	}
-	for method := range m.anyOther { // for simplicity, we use map and therefore order is not deterministic here
-		buf.WriteString(", ")
-		buf.WriteString(method)
-	}
-	m.allowHeader = buf.String()
-}
-
-// NewRouter returns a new Router instance.
-func NewRouter(e *Echo) *Router {
-	return &Router{
-		tree: &node{
-			methods: new(routeMethods),
-		},
-		routes: map[string]*Route{},
-		echo:   e,
-	}
-}
-
-// Routes returns the registered routes.
-func (r *Router) Routes() []*Route {
-	routes := make([]*Route, 0, len(r.routes))
-	for _, v := range r.routes {
-		routes = append(routes, v)
-	}
-	return routes
-}
-
-// Reverse generates a URL from route name and provided parameters.
-func (r *Router) Reverse(name string, params ...interface{}) string {
-	uri := new(bytes.Buffer)
-	ln := len(params)
-	n := 0
-	for _, route := range r.routes {
-		if route.Name == name {
-			for i, l := 0, len(route.Path); i < l; i++ {
-				hasBackslash := route.Path[i] == '\\'
-				if hasBackslash && i+1 < l && route.Path[i+1] == ':' {
-					i++ // backslash before colon escapes that colon. in that case skip backslash
-				}
-				if n < ln && (route.Path[i] == '*' || (!hasBackslash && route.Path[i] == ':')) {
-					// in case of `*` wildcard or `:` (unescaped colon) param we replace everything till next slash or end of path
-					for ; i < l && route.Path[i] != '/'; i++ {
-					}
-					uri.WriteString(fmt.Sprintf("%v", params[n]))
-					n++
-				}
-				if i < l {
-					uri.WriteByte(route.Path[i])
-				}
-			}
-			break
-		}
-	}
-	return uri.String()
-}
-
-func normalizePathSlash(path string) string {
-	if path == "" {
-		path = "/"
-	} else if path[0] != '/' {
-		path = "/" + path
-	}
-	return path
-}
-
-func (r *Router) add(method, path, name string, h HandlerFunc) *Route {
-	path = normalizePathSlash(path)
-	r.insert(method, path, h)
-
-	route := &Route{
-		Method: method,
-		Path:   path,
-		Name:   name,
-	}
-	r.routes[method+path] = route
-	return route
-}
-
-// Add registers a new route for method and path with matching handler.
-func (r *Router) Add(method, path string, h HandlerFunc) {
-	r.insert(method, normalizePathSlash(path), h)
-}
-
-func (r *Router) insert(method, path string, h HandlerFunc) {
-	path = normalizePathSlash(path)
-	pnames := []string{} // Param names
-	ppath := path        // Pristine path
-
-	if h == nil && r.echo.Logger != nil {
-		// FIXME: in future we should return error
-		r.echo.Logger.Errorf("Adding route without handler function: %v:%v", method, path)
-	}
-
-	for i, lcpIndex := 0, len(path); i < lcpIndex; i++ {
-		if path[i] == ':' {
-			if i > 0 && path[i-1] == '\\' {
-				path = path[:i-1] + path[i:]
-				i--
-				lcpIndex--
-				continue
-			}
-			j := i + 1
-
-			r.insertNode(method, path[:i], staticKind, routeMethod{})
-			for ; i < lcpIndex && path[i] != '/'; i++ {
-			}
-
-			pnames = append(pnames, path[j:i])
-			path = path[:j] + path[i:]
-			i, lcpIndex = j, len(path)
-
-			if i == lcpIndex {
-				// path node is last fragment of route path. ie. `/users/:id`
-				r.insertNode(method, path[:i], paramKind, routeMethod{ppath: ppath, pnames: pnames, handler: h})
-			} else {
-				r.insertNode(method, path[:i], paramKind, routeMethod{})
-			}
-		} else if path[i] == '*' {
-			r.insertNode(method, path[:i], staticKind, routeMethod{})
-			pnames = append(pnames, "*")
-			r.insertNode(method, path[:i+1], anyKind, routeMethod{ppath: ppath, pnames: pnames, handler: h})
-		}
-	}
-
-	r.insertNode(method, path, staticKind, routeMethod{ppath: ppath, pnames: pnames, handler: h})
-}
-
-func (r *Router) insertNode(method, path string, t kind, rm routeMethod) {
-	// Adjust max param
-	paramLen := len(rm.pnames)
-	if *r.echo.maxParam < paramLen {
-		*r.echo.maxParam = paramLen
-	}
-
-	currentNode := r.tree // Current node as root
-	if currentNode == nil {
-		panic("echo: invalid method")
-	}
-	search := path
-
-	for {
-		searchLen := len(search)
-		prefixLen := len(currentNode.prefix)
-		lcpLen := 0
-
-		// LCP - Longest Common Prefix (https://en.wikipedia.org/wiki/LCP_array)
-		max := prefixLen
-		if searchLen < max {
-			max = searchLen
-		}
-		for ; lcpLen < max && search[lcpLen] == currentNode.prefix[lcpLen]; lcpLen++ {
-		}
-
-		if lcpLen == 0 {
-			// At root node
-			currentNode.label = search[0]
-			currentNode.prefix = search
-			if rm.handler != nil {
-				currentNode.kind = t
-				currentNode.addMethod(method, &rm)
-				currentNode.paramsCount = len(rm.pnames)
-				currentNode.originalPath = rm.ppath
-			}
-			currentNode.isLeaf = currentNode.staticChildren == nil && currentNode.paramChild == nil && currentNode.anyChild == nil
-		} else if lcpLen < prefixLen {
-			// Split node into two before we insert new node.
-			// This happens when we are inserting path that is submatch of any existing inserted paths.
-			// For example, we have node `/test` and now are about to insert `/te/*`. In that case
-			// 1. overlapping part is `/te` that is used as parent node
-			// 2. `st` is part from existing node that is not matching - it gets its own node (child to `/te`)
-			// 3. `/*` is the new part we are about to insert (child to `/te`)
-			n := newNode(
-				currentNode.kind,
-				currentNode.prefix[lcpLen:],
-				currentNode,
-				currentNode.staticChildren,
-				currentNode.originalPath,
-				currentNode.methods,
-				currentNode.paramsCount,
-				currentNode.paramChild,
-				currentNode.anyChild,
-				currentNode.notFoundHandler,
-			)
-			// Update parent path for all children to new node
-			for _, child := range currentNode.staticChildren {
-				child.parent = n
-			}
-			if currentNode.paramChild != nil {
-				currentNode.paramChild.parent = n
-			}
-			if currentNode.anyChild != nil {
-				currentNode.anyChild.parent = n
-			}
-
-			// Reset parent node
-			currentNode.kind = staticKind
-			currentNode.label = currentNode.prefix[0]
-			currentNode.prefix = currentNode.prefix[:lcpLen]
-			currentNode.staticChildren = nil
-			currentNode.originalPath = ""
-			currentNode.methods = new(routeMethods)
-			currentNode.paramsCount = 0
-			currentNode.paramChild = nil
-			currentNode.anyChild = nil
-			currentNode.isLeaf = false
-			currentNode.isHandler = false
-			currentNode.notFoundHandler = nil
-
-			// Only Static children could reach here
-			currentNode.addStaticChild(n)
-
-			if lcpLen == searchLen {
-				// At parent node
-				currentNode.kind = t
-				if rm.handler != nil {
-					currentNode.addMethod(method, &rm)
-					currentNode.paramsCount = len(rm.pnames)
-					currentNode.originalPath = rm.ppath
-				}
-			} else {
-				// Create child node
-				n = newNode(t, search[lcpLen:], currentNode, nil, "", new(routeMethods), 0, nil, nil, nil)
-				if rm.handler != nil {
-					n.addMethod(method, &rm)
-					n.paramsCount = len(rm.pnames)
-					n.originalPath = rm.ppath
-				}
-				// Only Static children could reach here
-				currentNode.addStaticChild(n)
-			}
-			currentNode.isLeaf = currentNode.staticChildren == nil && currentNode.paramChild == nil && currentNode.anyChild == nil
-		} else if lcpLen < searchLen {
-			search = search[lcpLen:]
-			c := currentNode.findChildWithLabel(search[0])
-			if c != nil {
-				// Go deeper
-				currentNode = c
-				continue
-			}
-			// Create child node
-			n := newNode(t, search, currentNode, nil, rm.ppath, new(routeMethods), 0, nil, nil, nil)
-			if rm.handler != nil {
-				n.addMethod(method, &rm)
-				n.paramsCount = len(rm.pnames)
-			}
-
-			switch t {
-			case staticKind:
-				currentNode.addStaticChild(n)
-			case paramKind:
-				currentNode.paramChild = n
-			case anyKind:
-				currentNode.anyChild = n
-			}
-			currentNode.isLeaf = currentNode.staticChildren == nil && currentNode.paramChild == nil && currentNode.anyChild == nil
-		} else {
-			// Node already exists
-			if rm.handler != nil {
-				currentNode.addMethod(method, &rm)
-				currentNode.paramsCount = len(rm.pnames)
-				currentNode.originalPath = rm.ppath
-			}
-		}
-		return
-	}
-}
-
-func newNode(
-	t kind,
-	pre string,
-	p *node,
-	sc children,
-	originalPath string,
-	methods *routeMethods,
-	paramsCount int,
-	paramChildren,
-	anyChildren *node,
-	notFoundHandler *routeMethod,
-) *node {
-	return &node{
-		kind:            t,
-		label:           pre[0],
-		prefix:          pre,
-		parent:          p,
-		staticChildren:  sc,
-		originalPath:    originalPath,
-		methods:         methods,
-		paramsCount:     paramsCount,
-		paramChild:      paramChildren,
-		anyChild:        anyChildren,
-		isLeaf:          sc == nil && paramChildren == nil && anyChildren == nil,
-		isHandler:       methods.isHandler(),
-		notFoundHandler: notFoundHandler,
-	}
-}
-
-func (n *node) addStaticChild(c *node) {
-	n.staticChildren = append(n.staticChildren, c)
-}
-
-func (n *node) findStaticChild(l byte) *node {
-	for _, c := range n.staticChildren {
-		if c.label == l {
-			return c
-		}
-	}
-	return nil
-}
-
-func (n *node) findChildWithLabel(l byte) *node {
-	if c := n.findStaticChild(l); c != nil {
-		return c
-	}
-	if l == paramLabel {
-		return n.paramChild
-	}
-	if l == anyLabel {
-		return n.anyChild
-	}
-	return nil
-}
-
-func (n *node) addMethod(method string, h *routeMethod) {
-	switch method {
-	case http.MethodConnect:
-		n.methods.connect = h
-	case http.MethodDelete:
-		n.methods.delete = h
-	case http.MethodGet:
-		n.methods.get = h
-	case http.MethodHead:
-		n.methods.head = h
-	case http.MethodOptions:
-		n.methods.options = h
-	case http.MethodPatch:
-		n.methods.patch = h
-	case http.MethodPost:
-		n.methods.post = h
-	case PROPFIND:
-		n.methods.propfind = h
-	case http.MethodPut:
-		n.methods.put = h
-	case http.MethodTrace:
-		n.methods.trace = h
-	case REPORT:
-		n.methods.report = h
-	case RouteNotFound:
-		n.notFoundHandler = h
-		return // RouteNotFound/404 is not considered as a handler so no further logic needs to be executed
-	default:
-		if n.methods.anyOther == nil {
-			n.methods.anyOther = make(map[string]*routeMethod)
-		}
-		if h.handler == nil {
-			delete(n.methods.anyOther, method)
-		} else {
-			n.methods.anyOther[method] = h
-		}
-	}
-
-	n.methods.updateAllowHeader()
-	n.isHandler = true
-}
-
-func (n *node) findMethod(method string) *routeMethod {
-	switch method {
-	case http.MethodConnect:
-		return n.methods.connect
-	case http.MethodDelete:
-		return n.methods.delete
-	case http.MethodGet:
-		return n.methods.get
-	case http.MethodHead:
-		return n.methods.head
-	case http.MethodOptions:
-		return n.methods.options
-	case http.MethodPatch:
-		return n.methods.patch
-	case http.MethodPost:
-		return n.methods.post
-	case PROPFIND:
-		return n.methods.propfind
-	case http.MethodPut:
-		return n.methods.put
-	case http.MethodTrace:
-		return n.methods.trace
-	case REPORT:
-		return n.methods.report
-	default: // RouteNotFound/404 is not considered as a handler
-		return n.methods.anyOther[method]
-	}
-}
-
-func optionsMethodHandler(allowMethods string) func(c Context) error {
-	return func(c Context) error {
-		// Note: we are not handling most of the CORS headers here. CORS is handled by CORS middleware
-		// 'OPTIONS' method RFC: https://httpwg.org/specs/rfc7231.html#OPTIONS
-		// 'Allow' header RFC: https://datatracker.ietf.org/doc/html/rfc7231#section-7.4.1
-		c.Response().Header().Add(HeaderAllow, allowMethods)
-		return c.NoContent(http.StatusNoContent)
-	}
-}
-
-// Find lookup a handler registered for method and path. It also parses URL for path
-// parameters and load them into context.
-//
-// For performance:
-//
-// - Get context from `Echo#AcquireContext()`
-// - Reset it `Context#Reset()`
-// - Return it `Echo#ReleaseContext()`.
-func (r *Router) Find(method, path string, c Context) {
-	ctx := c.(*context)
-	currentNode := r.tree // Current node as root
-
-	var (
-		previousBestMatchNode *node
-		matchedRouteMethod    *routeMethod
-		// search stores the remaining path to check for match. By each iteration we move from start of path to end of the path
-		// and search value gets shorter and shorter.
-		search      = path
-		searchIndex = 0
-		paramIndex  int           // Param counter
-		paramValues = ctx.pvalues // Use the internal slice so the interface can keep the illusion of a dynamic slice
-	)
-
-	// Backtracking is needed when a dead end (leaf node) is reached in the router tree.
-	// To backtrack the current node will be changed to the parent node and the next kind for the
-	// router logic will be returned based on fromKind or kind of the dead end node (static > param > any).
-	// For example if there is no static node match we should check parent next sibling by kind (param).
-	// Backtracking itself does not check if there is a next sibling, this is done by the router logic.
-	backtrackToNextNodeKind := func(fromKind kind) (nextNodeKind kind, valid bool) {
-		previous := currentNode
-		currentNode = previous.parent
-		valid = currentNode != nil
-
-		// Next node type by priority
-		if previous.kind == anyKind {
-			nextNodeKind = staticKind
-		} else {
-			nextNodeKind = previous.kind + 1
-		}
-
-		if fromKind == staticKind {
-			// when backtracking is done from static kind block we did not change search so nothing to restore
-			return
-		}
-
-		// restore search to value it was before we move to current node we are backtracking from.
-		if previous.kind == staticKind {
-			searchIndex -= len(previous.prefix)
-		} else {
-			paramIndex--
-			// for param/any node.prefix value is always `:` so we can not deduce searchIndex from that and must use pValue
-			// for that index as it would also contain part of path we cut off before moving into node we are backtracking from
-			searchIndex -= len(paramValues[paramIndex])
-			paramValues[paramIndex] = ""
-		}
-		search = path[searchIndex:]
-		return
-	}
-
-	// Router tree is implemented by longest common prefix array (LCP array) https://en.wikipedia.org/wiki/LCP_array
-	// Tree search is implemented as for loop where one loop iteration is divided into 3 separate blocks
-	// Each of these blocks checks specific kind of node (static/param/any). Order of blocks reflex their priority in routing.
-	// Search order/priority is: static > param > any.
-	//
-	// Note: backtracking in tree is implemented by replacing/switching currentNode to previous node
-	// and hoping to (goto statement) next block by priority to check if it is the match.
-	for {
-		prefixLen := 0 // Prefix length
-		lcpLen := 0    // LCP (longest common prefix) length
-
-		if currentNode.kind == staticKind {
-			searchLen := len(search)
-			prefixLen = len(currentNode.prefix)
-
-			// LCP - Longest Common Prefix (https://en.wikipedia.org/wiki/LCP_array)
-			max := prefixLen
-			if searchLen < max {
-				max = searchLen
-			}
-			for ; lcpLen < max && search[lcpLen] == currentNode.prefix[lcpLen]; lcpLen++ {
-			}
-		}
-
-		if lcpLen != prefixLen {
-			// No matching prefix, let's backtrack to the first possible alternative node of the decision path
-			nk, ok := backtrackToNextNodeKind(staticKind)
-			if !ok {
-				return // No other possibilities on the decision path, handler will be whatever context is reset to.
-			} else if nk == paramKind {
-				goto Param
-				// NOTE: this case (backtracking from static node to previous any node) can not happen by current any matching logic. Any node is end of search currently
-				//} else if nk == anyKind {
-				//	goto Any
-			} else {
-				// Not found (this should never be possible for static node we are looking currently)
-				break
-			}
-		}
-
-		// The full prefix has matched, remove the prefix from the remaining search
-		search = search[lcpLen:]
-		searchIndex = searchIndex + lcpLen
-
-		// Finish routing if is no request path remaining to search
-		if search == "" {
-			// in case of node that is handler we have exact method type match or something for 405 to use
-			if currentNode.isHandler {
-				// check if current node has handler registered for http method we are looking for. we store currentNode as
-				// best matching in case we do no find no more routes matching this path+method
-				if previousBestMatchNode == nil {
-					previousBestMatchNode = currentNode
-				}
-				if h := currentNode.findMethod(method); h != nil {
-					matchedRouteMethod = h
-					break
-				}
-			} else if currentNode.notFoundHandler != nil {
-				matchedRouteMethod = currentNode.notFoundHandler
-				break
-			}
-		}
-
-		// Static node
-		if search != "" {
-			if child := currentNode.findStaticChild(search[0]); child != nil {
-				currentNode = child
-				continue
-			}
-		}
-
-	Param:
-		// Param node
-		if child := currentNode.paramChild; search != "" && child != nil {
-			currentNode = child
-			i := 0
-			l := len(search)
-			if currentNode.isLeaf {
-				// when param node does not have any children (path param is last piece of route path) then param node should
-				// act similarly to any node - consider all remaining search as match
-				i = l
-			} else {
-				for ; i < l && search[i] != '/'; i++ {
-				}
-			}
-
-			paramValues[paramIndex] = search[:i]
-			paramIndex++
-			search = search[i:]
-			searchIndex = searchIndex + i
-			continue
-		}
-
-	Any:
-		// Any node
-		if child := currentNode.anyChild; child != nil {
-			// If any node is found, use remaining path for paramValues
-			currentNode = child
-			paramValues[currentNode.paramsCount-1] = search
-
-			// update indexes/search in case we need to backtrack when no handler match is found
-			paramIndex++
-			searchIndex += +len(search)
-			search = ""
-
-			if h := currentNode.findMethod(method); h != nil {
-				matchedRouteMethod = h
-				break
-			}
-			// we store currentNode as best matching in case we do not find more routes matching this path+method. Needed for 405
-			if previousBestMatchNode == nil {
-				previousBestMatchNode = currentNode
-			}
-			if currentNode.notFoundHandler != nil {
-				matchedRouteMethod = currentNode.notFoundHandler
-				break
-			}
-		}
-
-		// Let's backtrack to the first possible alternative node of the decision path
-		nk, ok := backtrackToNextNodeKind(anyKind)
-		if !ok {
-			break // No other possibilities on the decision path
-		} else if nk == paramKind {
-			goto Param
-		} else if nk == anyKind {
-			goto Any
-		} else {
-			// Not found
-			break
-		}
-	}
-
-	if currentNode == nil && previousBestMatchNode == nil {
-		return // nothing matched at all
-	}
-
-	// matchedHandler could be method+path handler that we matched or notFoundHandler from node with matching path
-	// user provided not found (404) handler has priority over generic method not found (405) handler or global 404 handler
-	var rPath string
-	var rPNames []string
-	if matchedRouteMethod != nil {
-		rPath = matchedRouteMethod.ppath
-		rPNames = matchedRouteMethod.pnames
-		ctx.handler = matchedRouteMethod.handler
-	} else {
-		// use previous match as basis. although we have no matching handler we have path match.
-		// so we can send http.StatusMethodNotAllowed (405) instead of http.StatusNotFound (404)
-		currentNode = previousBestMatchNode
-
-		rPath = currentNode.originalPath
-		rPNames = nil // no params here
-		ctx.handler = NotFoundHandler
-		if currentNode.notFoundHandler != nil {
-			rPath = currentNode.notFoundHandler.ppath
-			rPNames = currentNode.notFoundHandler.pnames
-			ctx.handler = currentNode.notFoundHandler.handler
-		} else if currentNode.isHandler {
-			ctx.Set(ContextKeyHeaderAllow, currentNode.methods.allowHeader)
-			ctx.handler = MethodNotAllowedHandler
-			if method == http.MethodOptions {
-				ctx.handler = optionsMethodHandler(currentNode.methods.allowHeader)
-			}
-		}
-	}
-	ctx.path = rPath
-	ctx.pnames = rPNames
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/LICENSE","mode":420,"size":1076,"sha256":"9d05703aa2718dfafeb7ba6bbac3c3ac87ac4ae29e62a23f3f1870eeba67c7e7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1076}
-The MIT License (MIT)
-
-Copyright (c) 2018 labstack
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/color/README.md","mode":420,"size":2082,"sha256":"dc66499933f00ef3accf2f6d34cb78a6489d749617a3ec532e1b5f08c56b900e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2082}
-# Color
-
-Style terminal text.
-
-## Installation
-
-```sh
-go get github.com/labstack/gommon/color
-```
-
-## Windows?
-
-Try [cmder](http://bliker.github.io/cmder) or https://github.com/mattn/go-colorable
-
-## [Usage](https://github.com/labstack/gommon/blob/master/color/color_test.go)
-
-```sh
-import github.com/labstack/gommon/color
-```
-
-### Colored text
-
-```go
-color.Println(color.Black("black"))
-color.Println(color.Red("red"))
-color.Println(color.Green("green"))
-color.Println(color.Yellow("yellow"))
-color.Println(color.Blue("blue"))
-color.Println(color.Magenta("magenta"))
-color.Println(color.Cyan("cyan"))
-color.Println(color.White("white"))
-color.Println(color.Grey("grey"))
-```
-![Colored Text](http://i.imgur.com/8RtY1QR.png)
-
-### Colored background
-
-```go
-color.Println(color.BlackBg("black background", color.Wht))
-color.Println(color.RedBg("red background"))
-color.Println(color.GreenBg("green background"))
-color.Println(color.YellowBg("yellow background"))
-color.Println(color.BlueBg("blue background"))
-color.Println(color.MagentaBg("magenta background"))
-color.Println(color.CyanBg("cyan background"))
-color.Println(color.WhiteBg("white background"))
-```
-![Colored Background](http://i.imgur.com/SrrS6lw.png)
-
-### Emphasis
-
-```go
-color.Println(color.Bold("bold"))
-color.Println(color.Dim("dim"))
-color.Println(color.Italic("italic"))
-color.Println(color.Underline("underline"))
-color.Println(color.Inverse("inverse"))
-color.Println(color.Hidden("hidden"))
-color.Println(color.Strikeout("strikeout"))
-```
-![Emphasis](http://i.imgur.com/3RSJBbc.png)
-
-### Mix and match
-
-```go
-color.Println(color.Green("bold green with white background", color.B, color.WhtBg))
-color.Println(color.Red("underline red", color.U))
-color.Println(color.Yellow("dim yellow", color.D))
-color.Println(color.Cyan("inverse cyan", color.In))
-color.Println(color.Blue("bold underline dim blue", color.B, color.U, color.D))
-```
-![Mix and match](http://i.imgur.com/jWGq9Ca.png)
-
-### Enable/Disable the package
-
-```go
-color.Disable()
-color.Enable()
-```
-
-### New instance
-
-```go
-c := New()
-c.Green("green")
-```
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/color/color.go","mode":420,"size":8904,"sha256":"876ecafcc75ff6bdfaa923e6fc1cda8197c32cf4a1c776558744f3d54cf67ad1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8904}
-package color
-
-import (
-	"bytes"
-	"fmt"
-	"io"
-	"os"
-
-	"github.com/mattn/go-colorable"
-	"github.com/mattn/go-isatty"
-)
-
-type (
-	inner func(interface{}, []string, *Color) string
-)
-
-// Color styles
-const (
-	// Blk Black text style
-	Blk = "30"
-	// Rd red text style
-	Rd = "31"
-	// Grn green text style
-	Grn = "32"
-	// Yel yellow text style
-	Yel = "33"
-	// Blu blue text style
-	Blu = "34"
-	// Mgn magenta text style
-	Mgn = "35"
-	// Cyn cyan text style
-	Cyn = "36"
-	// Wht white text style
-	Wht = "37"
-	// Gry grey text style
-	Gry = "90"
-
-	// BlkBg black background style
-	BlkBg = "40"
-	// RdBg red background style
-	RdBg = "41"
-	// GrnBg green background style
-	GrnBg = "42"
-	// YelBg yellow background style
-	YelBg = "43"
-	// BluBg blue background style
-	BluBg = "44"
-	// MgnBg magenta background style
-	MgnBg = "45"
-	// CynBg cyan background style
-	CynBg = "46"
-	// WhtBg white background style
-	WhtBg = "47"
-
-	// R reset emphasis style
-	R = "0"
-	// B bold emphasis style
-	B = "1"
-	// D dim emphasis style
-	D = "2"
-	// I italic emphasis style
-	I = "3"
-	// U underline emphasis style
-	U = "4"
-	// In inverse emphasis style
-	In = "7"
-	// H hidden emphasis style
-	H = "8"
-	// S strikeout emphasis style
-	S = "9"
-)
-
-var (
-	black   = outer(Blk)
-	red     = outer(Rd)
-	green   = outer(Grn)
-	yellow  = outer(Yel)
-	blue    = outer(Blu)
-	magenta = outer(Mgn)
-	cyan    = outer(Cyn)
-	white   = outer(Wht)
-	grey    = outer(Gry)
-
-	blackBg   = outer(BlkBg)
-	redBg     = outer(RdBg)
-	greenBg   = outer(GrnBg)
-	yellowBg  = outer(YelBg)
-	blueBg    = outer(BluBg)
-	magentaBg = outer(MgnBg)
-	cyanBg    = outer(CynBg)
-	whiteBg   = outer(WhtBg)
-
-	reset     = outer(R)
-	bold      = outer(B)
-	dim       = outer(D)
-	italic    = outer(I)
-	underline = outer(U)
-	inverse   = outer(In)
-	hidden    = outer(H)
-	strikeout = outer(S)
-
-	global = New()
-)
-
-func outer(n string) inner {
-	return func(msg interface{}, styles []string, c *Color) string {
-		// TODO: Drop fmt to boost performance?
-		if c.disabled {
-			return fmt.Sprintf("%v", msg)
-		}
-
-		b := new(bytes.Buffer)
-		b.WriteString("\x1b[")
-		b.WriteString(n)
-		for _, s := range styles {
-			b.WriteString(";")
-			b.WriteString(s)
-		}
-		b.WriteString("m")
-		return fmt.Sprintf("%s%v\x1b[0m", b.String(), msg)
-	}
-}
-
-type (
-	Color struct {
-		output   io.Writer
-		disabled bool
-	}
-)
-
-// New creates a Color instance.
-func New() (c *Color) {
-	c = new(Color)
-	c.SetOutput(colorable.NewColorableStdout())
-	return
-}
-
-// Output returns the output.
-func (c *Color) Output() io.Writer {
-	return c.output
-}
-
-// SetOutput sets the output.
-func (c *Color) SetOutput(w io.Writer) {
-	c.output = w
-	if w, ok := w.(*os.File); !ok || !isatty.IsTerminal(w.Fd()) {
-		c.disabled = true
-	}
-}
-
-// Disable disables the colors and styles.
-func (c *Color) Disable() {
-	c.disabled = true
-}
-
-// Enable enables the colors and styles.
-func (c *Color) Enable() {
-	c.disabled = false
-}
-
-// Print is analogous to `fmt.Print` with termial detection.
-func (c *Color) Print(args ...interface{}) {
-	fmt.Fprint(c.output, args...)
-}
-
-// Println is analogous to `fmt.Println` with termial detection.
-func (c *Color) Println(args ...interface{}) {
-	fmt.Fprintln(c.output, args...)
-}
-
-// Printf is analogous to `fmt.Printf` with termial detection.
-func (c *Color) Printf(format string, args ...interface{}) {
-	fmt.Fprintf(c.output, format, args...)
-}
-
-func (c *Color) Black(msg interface{}, styles ...string) string {
-	return black(msg, styles, c)
-}
-
-func (c *Color) Red(msg interface{}, styles ...string) string {
-	return red(msg, styles, c)
-}
-
-func (c *Color) Green(msg interface{}, styles ...string) string {
-	return green(msg, styles, c)
-}
-
-func (c *Color) Yellow(msg interface{}, styles ...string) string {
-	return yellow(msg, styles, c)
-}
-
-func (c *Color) Blue(msg interface{}, styles ...string) string {
-	return blue(msg, styles, c)
-}
-
-func (c *Color) Magenta(msg interface{}, styles ...string) string {
-	return magenta(msg, styles, c)
-}
-
-func (c *Color) Cyan(msg interface{}, styles ...string) string {
-	return cyan(msg, styles, c)
-}
-
-func (c *Color) White(msg interface{}, styles ...string) string {
-	return white(msg, styles, c)
-}
-
-func (c *Color) Grey(msg interface{}, styles ...string) string {
-	return grey(msg, styles, c)
-}
-
-func (c *Color) BlackBg(msg interface{}, styles ...string) string {
-	return blackBg(msg, styles, c)
-}
-
-func (c *Color) RedBg(msg interface{}, styles ...string) string {
-	return redBg(msg, styles, c)
-}
-
-func (c *Color) GreenBg(msg interface{}, styles ...string) string {
-	return greenBg(msg, styles, c)
-}
-
-func (c *Color) YellowBg(msg interface{}, styles ...string) string {
-	return yellowBg(msg, styles, c)
-}
-
-func (c *Color) BlueBg(msg interface{}, styles ...string) string {
-	return blueBg(msg, styles, c)
-}
-
-func (c *Color) MagentaBg(msg interface{}, styles ...string) string {
-	return magentaBg(msg, styles, c)
-}
-
-func (c *Color) CyanBg(msg interface{}, styles ...string) string {
-	return cyanBg(msg, styles, c)
-}
-
-func (c *Color) WhiteBg(msg interface{}, styles ...string) string {
-	return whiteBg(msg, styles, c)
-}
-
-func (c *Color) Reset(msg interface{}, styles ...string) string {
-	return reset(msg, styles, c)
-}
-
-func (c *Color) Bold(msg interface{}, styles ...string) string {
-	return bold(msg, styles, c)
-}
-
-func (c *Color) Dim(msg interface{}, styles ...string) string {
-	return dim(msg, styles, c)
-}
-
-func (c *Color) Italic(msg interface{}, styles ...string) string {
-	return italic(msg, styles, c)
-}
-
-func (c *Color) Underline(msg interface{}, styles ...string) string {
-	return underline(msg, styles, c)
-}
-
-func (c *Color) Inverse(msg interface{}, styles ...string) string {
-	return inverse(msg, styles, c)
-}
-
-func (c *Color) Hidden(msg interface{}, styles ...string) string {
-	return hidden(msg, styles, c)
-}
-
-func (c *Color) Strikeout(msg interface{}, styles ...string) string {
-	return strikeout(msg, styles, c)
-}
-
-// Output returns the output.
-func Output() io.Writer {
-	return global.output
-}
-
-// SetOutput sets the output.
-func SetOutput(w io.Writer) {
-	global.SetOutput(w)
-}
-
-func Disable() {
-	global.Disable()
-}
-
-func Enable() {
-	global.Enable()
-}
-
-// Print is analogous to `fmt.Print` with termial detection.
-func Print(args ...interface{}) {
-	global.Print(args...)
-}
-
-// Println is analogous to `fmt.Println` with termial detection.
-func Println(args ...interface{}) {
-	global.Println(args...)
-}
-
-// Printf is analogous to `fmt.Printf` with termial detection.
-func Printf(format string, args ...interface{}) {
-	global.Printf(format, args...)
-}
-
-func Black(msg interface{}, styles ...string) string {
-	return global.Black(msg, styles...)
-}
-
-func Red(msg interface{}, styles ...string) string {
-	return global.Red(msg, styles...)
-}
-
-func Green(msg interface{}, styles ...string) string {
-	return global.Green(msg, styles...)
-}
-
-func Yellow(msg interface{}, styles ...string) string {
-	return global.Yellow(msg, styles...)
-}
-
-func Blue(msg interface{}, styles ...string) string {
-	return global.Blue(msg, styles...)
-}
-
-func Magenta(msg interface{}, styles ...string) string {
-	return global.Magenta(msg, styles...)
-}
-
-func Cyan(msg interface{}, styles ...string) string {
-	return global.Cyan(msg, styles...)
-}
-
-func White(msg interface{}, styles ...string) string {
-	return global.White(msg, styles...)
-}
-
-func Grey(msg interface{}, styles ...string) string {
-	return global.Grey(msg, styles...)
-}
-
-func BlackBg(msg interface{}, styles ...string) string {
-	return global.BlackBg(msg, styles...)
-}
-
-func RedBg(msg interface{}, styles ...string) string {
-	return global.RedBg(msg, styles...)
-}
-
-func GreenBg(msg interface{}, styles ...string) string {
-	return global.GreenBg(msg, styles...)
-}
-
-func YellowBg(msg interface{}, styles ...string) string {
-	return global.YellowBg(msg, styles...)
-}
-
-func BlueBg(msg interface{}, styles ...string) string {
-	return global.BlueBg(msg, styles...)
-}
-
-func MagentaBg(msg interface{}, styles ...string) string {
-	return global.MagentaBg(msg, styles...)
-}
-
-func CyanBg(msg interface{}, styles ...string) string {
-	return global.CyanBg(msg, styles...)
-}
-
-func WhiteBg(msg interface{}, styles ...string) string {
-	return global.WhiteBg(msg, styles...)
-}
-
-func Reset(msg interface{}, styles ...string) string {
-	return global.Reset(msg, styles...)
-}
-
-func Bold(msg interface{}, styles ...string) string {
-	return global.Bold(msg, styles...)
-}
-
-func Dim(msg interface{}, styles ...string) string {
-	return global.Dim(msg, styles...)
-}
-
-func Italic(msg interface{}, styles ...string) string {
-	return global.Italic(msg, styles...)
-}
-
-func Underline(msg interface{}, styles ...string) string {
-	return global.Underline(msg, styles...)
-}
-
-func Inverse(msg interface{}, styles ...string) string {
-	return global.Inverse(msg, styles...)
-}
-
-func Hidden(msg interface{}, styles ...string) string {
-	return global.Hidden(msg, styles...)
-}
-
-func Strikeout(msg interface{}, styles ...string) string {
-	return global.Strikeout(msg, styles...)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/log/README.md","mode":420,"size":59,"sha256":"1438c318dd4bbac1813a723fe5be29f0da152727217f5788d946ab7d9c606c40","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":59}
-## WORK IN PROGRESS
-
-### Usage
-
-[log_test.go](log_test.go)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/log/color.go","mode":420,"size":154,"sha256":"f445226e1c9618eff775660724204080e2d89c97efcfc5d79368ff210d731410","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":154}
-// +build !appengine
-
-package log
-
-import (
-	"io"
-
-	"github.com/mattn/go-colorable"
-)
-
-func output() io.Writer {
-	return colorable.NewColorableStdout()
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/log/log.go","mode":420,"size":7376,"sha256":"bfdc1ae2d00fc5601a74371d6d64d7ec1f750af151b9b9917420f62664b713f9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7376}
-package log
-
-import (
-	"bytes"
-	"encoding/json"
-	"fmt"
-	"io"
-	"os"
-	"path"
-	"runtime"
-	"strconv"
-	"sync"
-	"sync/atomic"
-	"time"
-
-	"github.com/mattn/go-isatty"
-	"github.com/valyala/fasttemplate"
-
-	"github.com/labstack/gommon/color"
-)
-
-type (
-	Logger struct {
-		prefix     string
-		level      uint32
-		skip       int
-		output     io.Writer
-		template   *fasttemplate.Template
-		levels     []string
-		color      *color.Color
-		bufferPool sync.Pool
-		mutex      sync.Mutex
-	}
-
-	Lvl uint8
-
-	JSON map[string]interface{}
-)
-
-const (
-	DEBUG Lvl = iota + 1
-	INFO
-	WARN
-	ERROR
-	OFF
-	panicLevel
-	fatalLevel
-)
-
-var (
-	global        = New("-")
-	defaultHeader = `{"time":"${time_rfc3339_nano}","level":"${level}","prefix":"${prefix}",` +
-		`"file":"${short_file}","line":"${line}"}`
-)
-
-func init() {
-	global.skip = 3
-}
-
-func New(prefix string) (l *Logger) {
-	l = &Logger{
-		level:    uint32(INFO),
-		skip:     2,
-		prefix:   prefix,
-		template: l.newTemplate(defaultHeader),
-		color:    color.New(),
-		bufferPool: sync.Pool{
-			New: func() interface{} {
-				return bytes.NewBuffer(make([]byte, 256))
-			},
-		},
-	}
-	l.initLevels()
-	l.SetOutput(output())
-	return
-}
-
-func (l *Logger) initLevels() {
-	l.levels = []string{
-		"-",
-		l.color.Blue("DEBUG"),
-		l.color.Green("INFO"),
-		l.color.Yellow("WARN"),
-		l.color.Red("ERROR"),
-		"",
-		l.color.Yellow("PANIC", color.U),
-		l.color.Red("FATAL", color.U),
-	}
-}
-
-func (l *Logger) newTemplate(format string) *fasttemplate.Template {
-	return fasttemplate.New(format, "${", "}")
-}
-
-func (l *Logger) DisableColor() {
-	l.color.Disable()
-	l.initLevels()
-}
-
-func (l *Logger) EnableColor() {
-	l.color.Enable()
-	l.initLevels()
-}
-
-func (l *Logger) Prefix() string {
-	return l.prefix
-}
-
-func (l *Logger) SetPrefix(p string) {
-	l.prefix = p
-}
-
-func (l *Logger) Level() Lvl {
-	return Lvl(atomic.LoadUint32(&l.level))
-}
-
-func (l *Logger) SetLevel(level Lvl) {
-	atomic.StoreUint32(&l.level, uint32(level))
-}
-
-func (l *Logger) Output() io.Writer {
-	return l.output
-}
-
-func (l *Logger) SetOutput(w io.Writer) {
-	l.output = w
-	if w, ok := w.(*os.File); !ok || !isatty.IsTerminal(w.Fd()) {
-		l.DisableColor()
-	}
-}
-
-func (l *Logger) Color() *color.Color {
-	return l.color
-}
-
-func (l *Logger) SetHeader(h string) {
-	l.template = l.newTemplate(h)
-}
-
-func (l *Logger) Print(i ...interface{}) {
-	l.log(0, "", i...)
-	// fmt.Fprintln(l.output, i...)
-}
-
-func (l *Logger) Printf(format string, args ...interface{}) {
-	l.log(0, format, args...)
-}
-
-func (l *Logger) Printj(j JSON) {
-	l.log(0, "json", j)
-}
-
-func (l *Logger) Debug(i ...interface{}) {
-	l.log(DEBUG, "", i...)
-}
-
-func (l *Logger) Debugf(format string, args ...interface{}) {
-	l.log(DEBUG, format, args...)
-}
-
-func (l *Logger) Debugj(j JSON) {
-	l.log(DEBUG, "json", j)
-}
-
-func (l *Logger) Info(i ...interface{}) {
-	l.log(INFO, "", i...)
-}
-
-func (l *Logger) Infof(format string, args ...interface{}) {
-	l.log(INFO, format, args...)
-}
-
-func (l *Logger) Infoj(j JSON) {
-	l.log(INFO, "json", j)
-}
-
-func (l *Logger) Warn(i ...interface{}) {
-	l.log(WARN, "", i...)
-}
-
-func (l *Logger) Warnf(format string, args ...interface{}) {
-	l.log(WARN, format, args...)
-}
-
-func (l *Logger) Warnj(j JSON) {
-	l.log(WARN, "json", j)
-}
-
-func (l *Logger) Error(i ...interface{}) {
-	l.log(ERROR, "", i...)
-}
-
-func (l *Logger) Errorf(format string, args ...interface{}) {
-	l.log(ERROR, format, args...)
-}
-
-func (l *Logger) Errorj(j JSON) {
-	l.log(ERROR, "json", j)
-}
-
-func (l *Logger) Fatal(i ...interface{}) {
-	l.log(fatalLevel, "", i...)
-	os.Exit(1)
-}
-
-func (l *Logger) Fatalf(format string, args ...interface{}) {
-	l.log(fatalLevel, format, args...)
-	os.Exit(1)
-}
-
-func (l *Logger) Fatalj(j JSON) {
-	l.log(fatalLevel, "json", j)
-	os.Exit(1)
-}
-
-func (l *Logger) Panic(i ...interface{}) {
-	l.log(panicLevel, "", i...)
-	panic(fmt.Sprint(i...))
-}
-
-func (l *Logger) Panicf(format string, args ...interface{}) {
-	l.log(panicLevel, format, args...)
-	panic(fmt.Sprintf(format, args...))
-}
-
-func (l *Logger) Panicj(j JSON) {
-	l.log(panicLevel, "json", j)
-	panic(j)
-}
-
-func DisableColor() {
-	global.DisableColor()
-}
-
-func EnableColor() {
-	global.EnableColor()
-}
-
-func Prefix() string {
-	return global.Prefix()
-}
-
-func SetPrefix(p string) {
-	global.SetPrefix(p)
-}
-
-func Level() Lvl {
-	return global.Level()
-}
-
-func SetLevel(level Lvl) {
-	global.SetLevel(level)
-}
-
-func Output() io.Writer {
-	return global.Output()
-}
-
-func SetOutput(w io.Writer) {
-	global.SetOutput(w)
-}
-
-func SetHeader(h string) {
-	global.SetHeader(h)
-}
-
-func Print(i ...interface{}) {
-	global.Print(i...)
-}
-
-func Printf(format string, args ...interface{}) {
-	global.Printf(format, args...)
-}
-
-func Printj(j JSON) {
-	global.Printj(j)
-}
-
-func Debug(i ...interface{}) {
-	global.Debug(i...)
-}
-
-func Debugf(format string, args ...interface{}) {
-	global.Debugf(format, args...)
-}
-
-func Debugj(j JSON) {
-	global.Debugj(j)
-}
-
-func Info(i ...interface{}) {
-	global.Info(i...)
-}
-
-func Infof(format string, args ...interface{}) {
-	global.Infof(format, args...)
-}
-
-func Infoj(j JSON) {
-	global.Infoj(j)
-}
-
-func Warn(i ...interface{}) {
-	global.Warn(i...)
-}
-
-func Warnf(format string, args ...interface{}) {
-	global.Warnf(format, args...)
-}
-
-func Warnj(j JSON) {
-	global.Warnj(j)
-}
-
-func Error(i ...interface{}) {
-	global.Error(i...)
-}
-
-func Errorf(format string, args ...interface{}) {
-	global.Errorf(format, args...)
-}
-
-func Errorj(j JSON) {
-	global.Errorj(j)
-}
-
-func Fatal(i ...interface{}) {
-	global.Fatal(i...)
-}
-
-func Fatalf(format string, args ...interface{}) {
-	global.Fatalf(format, args...)
-}
-
-func Fatalj(j JSON) {
-	global.Fatalj(j)
-}
-
-func Panic(i ...interface{}) {
-	global.Panic(i...)
-}
-
-func Panicf(format string, args ...interface{}) {
-	global.Panicf(format, args...)
-}
-
-func Panicj(j JSON) {
-	global.Panicj(j)
-}
-
-func (l *Logger) log(level Lvl, format string, args ...interface{}) {
-	if level >= l.Level() || level == 0 {
-		buf := l.bufferPool.Get().(*bytes.Buffer)
-		buf.Reset()
-		defer l.bufferPool.Put(buf)
-		_, file, line, _ := runtime.Caller(l.skip)
-		message := ""
-
-		if format == "" {
-			message = fmt.Sprint(args...)
-		} else if format == "json" {
-			b, err := json.Marshal(args[0])
-			if err != nil {
-				panic(err)
-			}
-			message = string(b)
-		} else {
-			message = fmt.Sprintf(format, args...)
-		}
-
-		_, err := l.template.ExecuteFunc(buf, func(w io.Writer, tag string) (int, error) {
-			switch tag {
-			case "time_rfc3339":
-				return w.Write([]byte(time.Now().Format(time.RFC3339)))
-			case "time_rfc3339_nano":
-				return w.Write([]byte(time.Now().Format(time.RFC3339Nano)))
-			case "level":
-				return w.Write([]byte(l.levels[level]))
-			case "prefix":
-				return w.Write([]byte(l.prefix))
-			case "long_file":
-				return w.Write([]byte(file))
-			case "short_file":
-				return w.Write([]byte(path.Base(file)))
-			case "line":
-				return w.Write([]byte(strconv.Itoa(line)))
-			}
-			return 0, nil
-		})
-
-		if err == nil {
-			s := buf.String()
-			i := buf.Len() - 1
-			if i >= 0 && s[i] == '}' {
-				// JSON header
-				buf.Truncate(i)
-				buf.WriteByte(',')
-				if format == "json" {
-					buf.WriteString(message[1:])
-				} else {
-					buf.WriteString(`"message":`)
-					buf.WriteString(strconv.Quote(message))
-					buf.WriteString(`}`)
-				}
-			} else {
-				// Text header
-				if len(s) > 0 {
-					buf.WriteByte(' ')
-				}
-				buf.WriteString(message)
-			}
-			buf.WriteByte('\n')
-			l.mutex.Lock()
-			defer l.mutex.Unlock()
-			l.output.Write(buf.Bytes())
-		}
-	}
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/labstack/gommon/log/white.go","mode":420,"size":104,"sha256":"75cc18fc97985133aa22ac835967a00324537d13205192440c16ba0560154ffe","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":104}
-// +build appengine
-
-package log
-
-import (
-	"io"
-	"os"
-)
-
-func output() io.Writer {
-	return os.Stdout
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/.gitignore","mode":420,"size":226,"sha256":"d23e05149b05b5f962f9e6a27a9c94f617750a3eaff79fadf23a5480fffddec5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":226}
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, build with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-examples/otherargs/otherargs
-.idea
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/LICENSE","mode":420,"size":1068,"sha256":"6ec71bfac83b3a260158e53408a81392f84982fe19c43b4c2b6e2b6f0b44457b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
-MIT License
-
-Copyright (c) 2019 Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/README.md","mode":420,"size":2697,"sha256":"3c5dae9c6f4333b48b06d0f50d0dd5d9db266466575d2bedebdd28e717a584fc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2697}
-<p align="center" style="text-align: center">
-   <img src="clir_logo.png" width="40%"><br/>
-</p>
-<p align="center">
-   A Simple and Clear CLI library. Dependency free.<br/><br/>
-   <a href="https://github.com/leaanthony/clir/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-   <a href="https://goreportcard.com/report/github.com/leaanthony/clir"><img src="https://goreportcard.com/badge/github.com/leaanthony/clir"/></a>
-   <a href="https://github.com/avelino/awesome-go" rel="nofollow"><img src="https://cdn.rawgit.com/sindresorhus/awesome/d7305f38d29fed78fa85652e3a63e154dd8e8829/media/badge.svg" alt="Awesome"></a>
-	<a href="http://godoc.org/github.com/leaanthony/clir"><img src="https://img.shields.io/badge/godoc-reference-blue.svg"/></a>
-   <a href="https://github.com/leaanthony/clir/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat" alt="CodeFactor" /></a>
-   <a href="https://app.fossa.com/projects/git%2Bgithub.com%2Fleaanthony%2Fclir?ref=badge_shield" alt="FOSSA Status"><img src="https://app.fossa.com/api/projects/git%2Bgithub.com%2Fleaanthony%2Fclir.svg?type=shield"/></a>
-   <a href="https://houndci.com"><img src="https://img.shields.io/badge/Reviewed_by-Hound-8E64B0.svg"/></a>
-   <a href='https://github.com/jpoles1/gopherbadger' target='_blank'><img src="https://img.shields.io/badge/Go%20Coverage-98%25-brightgreen.svg?longCache=true&style=flat"></a>
-	<a ><img src="https://github.com/leaanthony/clir/workflows/build/badge.svg?branch=master"/></a>
-</p>
-
-### Features
-
-  * Nested Subcommands
-  * Uses the standard library `flag` package
-  * Auto-generated help
-  * Custom banners
-  * Hidden Subcommands
-  * Default Subcommand
-  * Dependency free
-
-### Example
-
-```go
-package main
-
-import (
-   "fmt"
-   "log"
-
-	"github.com/leaanthony/clir"
-)
-
-func main() {
-
-	// Create new cli
-	cli := clir.NewCli("Flags", "A simple example", "v0.0.1")
-
-	// Name
-	name := "Anonymous"
-	cli.StringFlag("name", "Your name", &name)
-
-	// Define action for the command
-	cli.Action(func() error {
-		fmt.Printf("Hello %s!\n", name)
-		return nil
-	})
-
-	if err := cli.Run(); err != nil {
-		fmt.Printf("Error encountered: %v\n", err)
-	}
-
-}
-```
-
-#### Generated Help
-
-```shell
-$ flags --help
-Flags v0.0.1 - A simple example
-
-Flags:
-
-  -help
-        Get help on the 'flags' command.
-  -name string
-        Your name
-```
-
-#### Documentation
-
-The main documentation may be found [here](https://clir.leaanthony.com).
-
-#### License Status
-
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fleaanthony%2Fclir.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fleaanthony%2Fclir?ref=badge_large)
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/action.go","mode":420,"size":129,"sha256":"5e64d7625916536787ca224efc2cfcbffb085ddabe63cc303e8bb92db57d8daa","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":129}
-package clir
-
-// Action represents a function that gets calls when the command is called by
-// the user
-type Action func() error
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/cli.go","mode":420,"size":3903,"sha256":"9f40d25348c978c14be2d95e39ac6024bece9610cd8468f288e4e10ac19171d4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3903}
-package clir
-
-import (
-	"fmt"
-	"os"
-)
-
-// Cli - The main application object.
-type Cli struct {
-	version        string
-	rootCommand    *Command
-	defaultCommand *Command
-	preRunCommand  func(*Cli) error
-	bannerFunction func(*Cli) string
-	errorHandler   func(string, error) error
-}
-
-// Version - Get the Application version string.
-func (c *Cli) Version() string {
-	return c.version
-}
-
-// Name - Get the Application Name
-func (c *Cli) Name() string {
-	return c.rootCommand.name
-}
-
-// ShortDescription - Get the Application short description.
-func (c *Cli) ShortDescription() string {
-	return c.rootCommand.shortdescription
-}
-
-// SetBannerFunction - Set the function that is called
-// to get the banner string.
-func (c *Cli) SetBannerFunction(fn func(*Cli) string) {
-	c.bannerFunction = fn
-}
-
-// SetErrorFunction - Set custom error message when undefined
-// flags are used by the user. First argument is a string containing
-// the commnad path used. Second argument is the undefined flag error.
-func (c *Cli) SetErrorFunction(fn func(string, error) error) {
-	c.errorHandler = fn
-}
-
-// AddCommand - Adds a command to the application.
-func (c *Cli) AddCommand(command *Command) {
-	c.rootCommand.AddCommand(command)
-}
-
-// PrintBanner - Prints the application banner!
-func (c *Cli) PrintBanner() {
-	fmt.Println(c.bannerFunction(c))
-	fmt.Println("")
-}
-
-// PrintHelp - Prints the application's help.
-func (c *Cli) PrintHelp() {
-	c.rootCommand.PrintHelp()
-}
-
-// Run - Runs the application with the given arguments.
-func (c *Cli) Run(args ...string) error {
-	if c.preRunCommand != nil {
-		err := c.preRunCommand(c)
-		if err != nil {
-			return err
-		}
-	}
-	if len(args) == 0 {
-		args = os.Args[1:]
-	}
-	return c.rootCommand.run(args)
-}
-
-// DefaultCommand - Sets the given command as the command to run when
-// no other commands given.
-func (c *Cli) DefaultCommand(defaultCommand *Command) *Cli {
-	c.defaultCommand = defaultCommand
-	return c
-}
-
-// NewSubCommand - Creates a new SubCommand for the application.
-func (c *Cli) NewSubCommand(name, description string) *Command {
-	return c.rootCommand.NewSubCommand(name, description)
-}
-
-// NewSubCommandInheritFlags - Creates a new SubCommand for the application, inherit flags from parent Command
-func (c *Cli) NewSubCommandInheritFlags(name, description string) *Command {
-	return c.rootCommand.NewSubCommandInheritFlags(name, description)
-}
-
-// PreRun - Calls the given function before running the specific command.
-func (c *Cli) PreRun(callback func(*Cli) error) {
-	c.preRunCommand = callback
-}
-
-// BoolFlag - Adds a boolean flag to the root command.
-func (c *Cli) BoolFlag(name, description string, variable *bool) *Cli {
-	c.rootCommand.BoolFlag(name, description, variable)
-	return c
-}
-
-// StringFlag - Adds a string flag to the root command.
-func (c *Cli) StringFlag(name, description string, variable *string) *Cli {
-	c.rootCommand.StringFlag(name, description, variable)
-	return c
-}
-
-// IntFlag - Adds an int flag to the root command.
-func (c *Cli) IntFlag(name, description string, variable *int) *Cli {
-	c.rootCommand.IntFlag(name, description, variable)
-	return c
-}
-
-func (c *Cli) AddFlags(flags interface{}) *Cli {
-	c.rootCommand.AddFlags(flags)
-	return c
-}
-
-// Action - Define an action from this command.
-func (c *Cli) Action(callback Action) *Cli {
-	c.rootCommand.Action(callback)
-	return c
-}
-
-// LongDescription - Sets the long description for the command.
-func (c *Cli) LongDescription(longdescription string) *Cli {
-	c.rootCommand.LongDescription(longdescription)
-	return c
-}
-
-// OtherArgs - Returns the non-flag arguments passed to the cli.
-// NOTE: This should only be called within the context of an action.
-func (c *Cli) OtherArgs() []string {
-	return c.rootCommand.flags.Args()
-}
-
-func (c *Cli) NewSubCommandFunction(name string, description string, test interface{}) *Cli {
-	c.rootCommand.NewSubCommandFunction(name, description, test)
-	return c
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/clir.go","mode":420,"size":748,"sha256":"8db558780e51f99adfa40d1415710a08e02cbbd36c2b71184f5d65413bb23cb1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":748}
-// Package clir provides a simple API for creating command line apps
-package clir
-
-import (
-	"fmt"
-)
-
-// defaultBannerFunction prints a banner for the application.
-// If version is a blank string, it is ignored.
-func defaultBannerFunction(c *Cli) string {
-	version := ""
-	if len(c.Version()) > 0 {
-		version = " " + c.Version()
-	}
-	return fmt.Sprintf("%s%s - %s", c.Name(), version, c.ShortDescription())
-}
-
-// NewCli - Creates a new Cli application object
-func NewCli(name, description, version string) *Cli {
-	result := &Cli{
-		version:        version,
-		bannerFunction: defaultBannerFunction,
-	}
-	result.rootCommand = NewCommand(name, description)
-	result.rootCommand.setApp(result)
-	result.rootCommand.setParentCommandPath("")
-	return result
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/clir_logo.png","mode":420,"size":19298,"sha256":"dc9fc5d9efe9e7c3c555caead36bb278087d627e3293455fc65098563120ba06","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":25732}
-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
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/clir/command.go","mode":420,"size":9864,"sha256":"8d7ee8fd33a5168daf1d127ab0d19391126b3db0f784fe6ea15df2068b7e4b58","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9864}
-package clir
-
-import (
-	"flag"
-	"fmt"
-	"os"
-	"reflect"
-	"strings"
-)
-
-// Command represents a command that may be run by the user
-type Command struct {
-	name              string
-	commandPath       string
-	shortdescription  string
-	longdescription   string
-	subCommands       []*Command
-	subCommandsMap    map[string]*Command
-	longestSubcommand int
-	actionCallback    Action
-	app               *Cli
-	flags             *flag.FlagSet
-	flagCount         int
-	helpFlag          bool
-	hidden            bool
-}
-
-// NewCommand creates a new Command
-// func NewCommand(name string, description string, app *Cli, parentCommandPath string) *Command {
-func NewCommand(name string, description string) *Command {
-	result := &Command{
-		name:             name,
-		shortdescription: description,
-		subCommandsMap:   make(map[string]*Command),
-		hidden:           false,
-	}
-
-	return result
-}
-
-func (c *Command) setParentCommandPath(parentCommandPath string) {
-	// Set up command path
-	if parentCommandPath != "" {
-		c.commandPath += parentCommandPath + " "
-	}
-	c.commandPath += c.name
-
-	// Set up flag set
-	c.flags = flag.NewFlagSet(c.commandPath, flag.ContinueOnError)
-	c.BoolFlag("help", "Get help on the '"+strings.ToLower(c.commandPath)+"' command.", &c.helpFlag)
-
-	// result.Flags.Usage = result.PrintHelp
-
-}
-
-func (c *Command) inheritFlags(inheritFlags *flag.FlagSet) {
-	// inherit flags
-	inheritFlags.VisitAll(func(f *flag.Flag) {
-		if f.Name != "help" {
-			c.flags.Var(f.Value, f.Name, f.Usage)
-		}
-	})
-}
-
-func (c *Command) setApp(app *Cli) {
-	c.app = app
-}
-
-// parseFlags parses the given flags
-func (c *Command) parseFlags(args []string) error {
-	// Parse flags
-	tmp := os.Stderr
-	os.Stderr = nil
-	err := c.flags.Parse(args)
-	os.Stderr = tmp
-	return err
-}
-
-// Run - Runs the Command with the given arguments
-func (c *Command) run(args []string) error {
-
-	// If we have arguments, process them
-	if len(args) > 0 {
-		// Check for subcommand
-		subcommand := c.subCommandsMap[args[0]]
-		if subcommand != nil {
-			return subcommand.run(args[1:])
-		}
-
-		// Parse flags
-		err := c.parseFlags(args)
-		if err != nil {
-			if c.app.errorHandler != nil {
-				return c.app.errorHandler(c.commandPath, err)
-			}
-			return fmt.Errorf("Error: %s\nSee '%s --help' for usage", err, c.commandPath)
-		}
-
-		// Help takes precedence
-		if c.helpFlag {
-			c.PrintHelp()
-			return nil
-		}
-	}
-
-	// Do we have an action?
-	if c.actionCallback != nil {
-		return c.actionCallback()
-	}
-
-	// If we haven't specified a subcommand
-	// check for an app level default command
-	if c.app.defaultCommand != nil {
-		// Prevent recursion!
-		if c.app.defaultCommand != c {
-			// only run default command if no args passed
-			if len(args) == 0 {
-				return c.app.defaultCommand.run(args)
-			}
-		}
-	}
-
-	// Nothing left we can do
-	c.PrintHelp()
-
-	return nil
-}
-
-// Action - Define an action from this command
-func (c *Command) Action(callback Action) *Command {
-	c.actionCallback = callback
-	return c
-}
-
-// PrintHelp - Output the help text for this command
-func (c *Command) PrintHelp() {
-	c.app.PrintBanner()
-
-	commandTitle := c.commandPath
-	if c.shortdescription != "" {
-		commandTitle += " - " + c.shortdescription
-	}
-	// Ignore root command
-	if c.commandPath != c.name {
-		fmt.Println(commandTitle)
-	}
-	if c.longdescription != "" {
-		fmt.Println(c.longdescription + "\n")
-	}
-	if len(c.subCommands) > 0 {
-		fmt.Println("Available commands:")
-		fmt.Println("")
-		for _, subcommand := range c.subCommands {
-			if subcommand.isHidden() {
-				continue
-			}
-			spacer := strings.Repeat(" ", 3+c.longestSubcommand-len(subcommand.name))
-			isDefault := ""
-			if subcommand.isDefaultCommand() {
-				isDefault = "[default]"
-			}
-			fmt.Printf("   %s%s%s %s\n", subcommand.name, spacer, subcommand.shortdescription, isDefault)
-		}
-		fmt.Println("")
-	}
-	if c.flagCount > 0 {
-		fmt.Println("Flags:")
-		fmt.Println()
-		c.flags.SetOutput(os.Stdout)
-		c.flags.PrintDefaults()
-		c.flags.SetOutput(os.Stderr)
-
-	}
-	fmt.Println()
-}
-
-// isDefaultCommand returns true if called on the default command
-func (c *Command) isDefaultCommand() bool {
-	return c.app.defaultCommand == c
-}
-
-// isHidden returns true if the command is a hidden command
-func (c *Command) isHidden() bool {
-	return c.hidden
-}
-
-// Hidden hides the command from the Help system
-func (c *Command) Hidden() {
-	c.hidden = true
-}
-
-// NewSubCommand - Creates a new subcommand
-func (c *Command) NewSubCommand(name, description string) *Command {
-	result := NewCommand(name, description)
-	c.AddCommand(result)
-	return result
-}
-
-// AddCommand - Adds a subcommand
-func (c *Command) AddCommand(command *Command) {
-	command.setApp(c.app)
-	command.setParentCommandPath(c.commandPath)
-	name := command.name
-	c.subCommands = append(c.subCommands, command)
-	c.subCommandsMap[name] = command
-	if len(name) > c.longestSubcommand {
-		c.longestSubcommand = len(name)
-	}
-}
-
-// NewSubCommandInheritFlags - Creates a new subcommand, inherits flags from command
-func (c *Command) NewSubCommandInheritFlags(name, description string) *Command {
-	result := c.NewSubCommand(name, description)
-	result.inheritFlags(c.flags)
-	return result
-}
-
-// BoolFlag - Adds a boolean flag to the command
-func (c *Command) BoolFlag(name, description string, variable *bool) *Command {
-	c.flags.BoolVar(variable, name, *variable, description)
-	c.flagCount++
-	return c
-}
-
-func (c *Command) AddFlags(optionStruct interface{}) *Command {
-	// use reflection to determine if this is a pointer to a struct
-	// if not, panic
-
-	t := reflect.TypeOf(optionStruct)
-
-	// Check for a pointer to a struct
-	if t.Kind() != reflect.Ptr {
-		panic("AddFlags() requires a pointer to a struct")
-	}
-	if t.Elem().Kind() != reflect.Struct {
-		panic("AddFlags() requires a pointer to a struct")
-	}
-
-	// Iterate through the fields of the struct reading the struct tags
-	// and adding the flags
-	v := reflect.ValueOf(optionStruct).Elem()
-	for i := 0; i < v.NumField(); i++ {
-		field := v.Field(i)
-		fieldType := t.Elem().Field(i)
-		if !fieldType.IsExported() {
-			continue
-		}
-		// If this is an embedded struct, recurse
-		if fieldType.Type.Kind() == reflect.Struct {
-			c.AddFlags(field.Addr().Interface())
-			continue
-		}
-
-		tag := t.Elem().Field(i).Tag
-		name := tag.Get("name")
-		description := tag.Get("description")
-		if name == "" {
-			name = strings.ToLower(t.Elem().Field(i).Name)
-		}
-		switch field.Kind() {
-		case reflect.Bool:
-			c.BoolFlag(name, description, field.Addr().Interface().(*bool))
-		case reflect.String:
-			c.StringFlag(name, description, field.Addr().Interface().(*string))
-		case reflect.Int:
-			c.IntFlag(name, description, field.Addr().Interface().(*int))
-		}
-	}
-
-	return c
-}
-
-// StringFlag - Adds a string flag to the command
-func (c *Command) StringFlag(name, description string, variable *string) *Command {
-	c.flags.StringVar(variable, name, *variable, description)
-	c.flagCount++
-	return c
-}
-
-// IntFlag - Adds an int flag to the command
-func (c *Command) IntFlag(name, description string, variable *int) *Command {
-	c.flags.IntVar(variable, name, *variable, description)
-	c.flagCount++
-	return c
-}
-
-// LongDescription - Sets the long description for the command
-func (c *Command) LongDescription(longdescription string) *Command {
-	c.longdescription = longdescription
-	return c
-}
-
-// OtherArgs - Returns the non-flag arguments passed to the subcommand. NOTE: This should only be called within the context of an action.
-func (c *Command) OtherArgs() []string {
-	return c.flags.Args()
-}
-
-func (c *Command) NewSubCommandFunction(name string, description string, fn interface{}) *Command {
-	result := c.NewSubCommand(name, description)
-	// use reflection to determine if this is a function
-	// if not, panic
-	t := reflect.TypeOf(fn)
-	if t.Kind() != reflect.Func {
-		panic("NewSubFunction '" + name + "' requires a function with the signature 'func(*struct) error'")
-	}
-
-	// Check the function has 1 input ant it's a struct pointer
-	fnValue := reflect.ValueOf(fn)
-	if t.NumIn() != 1 {
-		panic("NewSubFunction '" + name + "' requires a function with the signature 'func(*struct) error'")
-	}
-	// Check the input is a struct pointer
-	if t.In(0).Kind() != reflect.Ptr {
-		panic("NewSubFunction '" + name + "' requires a function with the signature 'func(*struct) error'")
-	}
-	if t.In(0).Elem().Kind() != reflect.Struct {
-		panic("NewSubFunction '" + name + "' requires a function with the signature 'func(*struct) error'")
-	}
-	// Check only 1 output and it's an error
-	if t.NumOut() != 1 {
-		panic("NewSubFunction '" + name + "' requires a function with the signature 'func(*struct) error'")
-	}
-	if t.Out(0) != reflect.TypeOf((*error)(nil)).Elem() {
-		panic("NewSubFunction '" + name + "' requires a function with the signature 'func(*struct) error'")
-	}
-	flags := reflect.New(t.In(0).Elem())
-	defaultMethod, ok := t.In(0).MethodByName("Default")
-
-	if ok {
-		// Check the default method has no inputs
-		if defaultMethod.Type.NumIn() != 1 {
-			panic("'Default' method on struct '" + t.In(0).Elem().Name() + "' must have the signature 'Default() *" + t.In(0).Elem().Name() + "'")
-		}
-
-		// Check the default method has a single struct output
-		if defaultMethod.Type.NumOut() != 1 {
-			panic("'Default' method on struct '" + t.In(0).Elem().Name() + "' must have the signature 'Default() *" + t.In(0).Elem().Name() + "'")
-		}
-
-		// Check the default method has a single struct output
-		if defaultMethod.Type.Out(0) != t.In(0) {
-			panic("'Default' method on struct '" + t.In(0).Elem().Name() + "' must have the signature 'Default() *" + t.In(0).Elem().Name() + "'")
-		}
-
-		// Call defaultMethod to get default flags
-		results := defaultMethod.Func.Call([]reflect.Value{flags})
-		flags = results[0]
-	}
-	result.Action(func() error {
-		result := fnValue.Call([]reflect.Value{flags})[0].Interface()
-		if result != nil {
-			return result.(error)
-		}
-		return nil
-	})
-	result.AddFlags(flags.Interface())
-	return result
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/debme/LICENSE","mode":420,"size":1068,"sha256":"d2438f75cb7ef3dfe5b31ccbaed2b211ba44420de3f5c919a628f51ffada3cdf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
-MIT License
-
-Copyright (c) 2021 Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/debme/README.md","mode":420,"size":3107,"sha256":"cb829b110ef5ac94729426f52bf02da60017fcefcaa9e982a8ec3691e020702b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3107}
-<p align="center" style="text-align: center">
-   <img src="logo.png" width="50%"><br/>
-</p>
-
-<p align="center">
-   <code>embed.FS</code> wrapper providing additional functionality<br/><br/>
-   <a href="https://github.com/leaanthony/debme/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-   <a href="https://goreportcard.com/report/github.com/leaanthony/debme"><img src="https://goreportcard.com/badge/github.com/leaanthony/debme"/></a>
-   <a href="https://godoc.org/github.com/leaanthony/debme"><img src="https://img.shields.io/badge/godoc-reference-blue.svg"/></a>
-   <a href="https://www.codefactor.io/repository/github/leaanthony/debme"><img src="https://www.codefactor.io/repository/github/leaanthony/debme/badge" alt="CodeFactor" /></a>
-   <a href="https://github.com/leaanthony/debme/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat" alt="CodeFactor" /></a>
-   <a href="https://app.fossa.io/projects/git%2Bgithub.com%2Fleaanthony%2Fdebme?ref=badge_shield" alt="FOSSA Status"><img src="https://app.fossa.io/api/projects/git%2Bgithub.com%2Fleaanthony%2Fdebme.svg?type=shield"/></a>
-   <a href="https://github.com/avelino/awesome-go"><img src="https://awesome.re/mentioned-badge.svg" /></a>
-</p>
-
-## Features
-
-  * Get an `embed.FS` from an embedded subdirectory
-  * Handy `Copy(sourcePath, targetPath)` method to copy an embedded file to the filesystem
-  * 100% `embed.FS` compatible
-  * 100% code coverage
-
-## Example
-
-```go
-package main
-
-import (
-	"embed"
-	"github.com/leaanthony/debme"
-	"io/fs"
-)
-
-// Example Filesystem:
-//
-// fixtures/
-// ├── test1
-// |   └── onefile.txt
-// └── test2
-//     └── inner
-//         ├── deeper
-//         |   └── three.txt
-//         ├── one.txt
-//         └── two.txt
-
-//go:embed fixtures
-var fixtures embed.FS
-
-func main() {
-	root, _ := debme.FS(fixtures, "fixtures")
-
-	// Anchor to "fixtures/test1"
-	test1, _ := root.FS("test1")
-	files1, _ := test1.ReadDir(".")
-
-	println(len(files1)) // 1
-	println(files1[0].Name()) // "onefile.txt"
-
-	// Anchor to "fixtures/test2/inner"
-	inner, _ := root.FS("test2/inner")
-	one, _ := inner.ReadFile("one.txt")
-
-	println(string(one)) // "1"
-
-	// Fully compatible FS
-	fs.WalkDir(inner, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		println("Path:", path, " Name:", d.Name())
-		return nil
-	})
-
-	/*
-		Path: .  Name: inner
-		Path: deeper  Name: deeper
-		Path: deeper/three.txt  Name: three.txt
-		Path: one.txt  Name: one.txt
-		Path: two.txt  Name: two.txt
-	*/
-	
-	// Go deeper
-	deeper, _ := inner.FS("deeper")
-	deeperFiles, _ := deeper.ReadDir(".")
-
-	println(len(deeperFiles)) // 1
-	println(files1[0].Name()) // "three.txt"
-	
-	// Copy files
-	err := deeper.Copy("three.txt", "/path/to/target.txt")
-}
-```
-
-## Why
-
-Go's new embed functionality is awesome! The only thing I found a little frustrating was the need to manage base paths.
-This module was created out of the need to embed multiple templates in the [Wails](https://github.com/wailsapp/wails) CLI.
-
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/debme/debme.go","mode":420,"size":1663,"sha256":"2662957252464e7b153dec7610c08c0f1c0ae7c569bb85a246ba72c3ce39cd3f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1663}
-package debme
-
-import (
-	"embed"
-	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
-)
-
-type embedFS = embed.FS
-
-// Debme is an embed.FS compatible wrapper, providing Sub() functionality
-type Debme struct {
-	basedir string
-	embedFS
-}
-
-// FS creates an embed.FS compatible struct, anchored to the given basedir.
-func FS(fs embed.FS, basedir string) (Debme, error) {
-	result := Debme{embedFS: fs, basedir: basedir}
-	_, err := result.ReadDir(".")
-	if err != nil {
-		return Debme{}, err
-	}
-	return result, nil
-}
-
-func (d Debme) calculatePath(path string) string {
-	base := filepath.Join(d.basedir, path)
-	return filepath.ToSlash(base)
-}
-
-// Open opens the named file for reading and returns it as an fs.File.
-func (d Debme) Open(name string) (fs.File, error) {
-	path := d.calculatePath(name)
-	return d.embedFS.Open(path)
-}
-
-// ReadDir reads and returns the entire named directory.
-func (d Debme) ReadDir(name string) ([]fs.DirEntry, error) {
-	path := d.calculatePath(name)
-	return d.embedFS.ReadDir(path)
-}
-
-// ReadFile reads and returns the content of the named file.
-func (d Debme) ReadFile(name string) ([]byte, error) {
-	path := d.calculatePath(name)
-	return d.embedFS.ReadFile(path)
-}
-
-// FS returns a new Debme anchored at the given subdirectory.
-func (d Debme) FS(subDir string) (Debme, error) {
-	path := d.calculatePath(subDir)
-	return FS(d.embedFS, path)
-}
-
-func (d Debme) CopyFile(sourcePath string, target string, perm os.FileMode) error {
-	sourceFile, err := d.Open(sourcePath)
-	if err != nil {
-		return err
-	}
-	targetFile, err := os.OpenFile(target, os.O_CREATE|os.O_RDWR, perm)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(targetFile, sourceFile)
-	return err
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/debme/logo.png","mode":420,"size":1718,"sha256":"99ef05bc7ac5a1250035dd0aa79ed6494adb6435c1d24f4c9886777eab8e4ed6","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":2292}
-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
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/github.com/leaanthony/go-ansi-parser/LICENSE","mode":420,"size":1076,"sha256":"d0817a3112cb46c57b987f58db0d8c71ca99f26d448a351073e3d69b6702e541","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1076}
-MIT License
-
-Copyright (c) 2021-Present Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 @@END

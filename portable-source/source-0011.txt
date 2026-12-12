@@ -1,3 +1,2174 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/gjson/logo.png","mode":420,"size":15936,"sha256":"20cf192e5900ac049e7ffa3a535ad013d94a423cb6678fc2a89b7e47b2ef27d3","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":21248}
+iVBORw0KGgoAAAANSUhEUgAABAoAAAFTCAIAAAA/f3njAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA4JpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTExIDc5LjE1ODMyNSwgMjAxNS8wOS8xMC0wMToxMDoyMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9jdW1lbnRJRD0ieG1wLmRpZDpGNDE0ODBGRTU3RjQxMUU2OTEwNkE4NEI3QjJGNEREQiIgeG1wTU06RG9jdW1lbnRJRD0ieG1wLmRpZDo3OTA5QTk3QTYzNjIxMUU2QjkzQ0FFNUVBREYwQ0RGNCIgeG1wTU06SW5zdGFuY2VJRD0ieG1wLmlpZDo3OTA5QTk3OTYzNjIxMUU2QjkzQ0FFNUVBREYwQ0RGNCIgeG1wOkNyZWF0b3JUb29sPSJBZG9iZSBQaG90b3Nob3AgQ0MgMjAxNSAoTWFjaW50b3NoKSI+IDx4bXBNTTpEZXJpdmVkRnJvbSBzdFJlZjppbnN0YW5jZUlEPSJ4bXAuaWlkOjkzOTQ4YjQwLWYyYWMtNDI5OC1hODIwLTM5ZjZiZTExYjlhMiIgc3RSZWY6ZG9jdW1lbnRJRD0iYWRvYmU6ZG9jaWQ6cGhvdG9zaG9wOmY0MDliYzNmLWFhOGQtMTE3OS05YjMyLTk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
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/match/LICENSE","mode":420,"size":1077,"sha256":"be83ad53208d03a9fe08c7fac231cabf79422989ef5706bff217bd35104ebf07","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1077}
+The MIT License (MIT)
+
+Copyright (c) 2016 Josh Baker
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/match/README.md","mode":420,"size":557,"sha256":"6d8d1922440b25eee229d4b7214be343502d0ca10030c8bba83883d53613976d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":557}
+# Match
+
+[![GoDoc](https://godoc.org/github.com/tidwall/match?status.svg)](https://godoc.org/github.com/tidwall/match)
+
+Match is a very simple pattern matcher where '*' matches on any 
+number characters and '?' matches on any one character.
+
+## Installing
+
+```
+go get -u github.com/tidwall/match
+```
+
+## Example
+
+```go
+match.Match("hello", "*llo") 
+match.Match("jello", "?ello") 
+match.Match("hello", "h*o") 
+```
+
+
+## Contact
+
+Josh Baker [@tidwall](http://twitter.com/tidwall)
+
+## License
+
+Redcon source code is available under the MIT [License](/LICENSE).
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/match/match.go","mode":420,"size":5500,"sha256":"3e3006ae4a50368befa0be55d6c738815c65de7bd96a480f10409e8575dec9e1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5500}
+// Package match provides a simple pattern matcher with unicode support.
+package match
+
+import (
+	"unicode/utf8"
+)
+
+// Match returns true if str matches pattern. This is a very
+// simple wildcard match where '*' matches on any number characters
+// and '?' matches on any one character.
+//
+// pattern:
+// 	{ term }
+// term:
+// 	'*'         matches any sequence of non-Separator characters
+// 	'?'         matches any single non-Separator character
+// 	c           matches character c (c != '*', '?', '\\')
+// 	'\\' c      matches character c
+//
+func Match(str, pattern string) bool {
+	if pattern == "*" {
+		return true
+	}
+	return match(str, pattern, 0, nil, -1) == rMatch
+}
+
+// MatchLimit is the same as Match but will limit the complexity of the match
+// operation. This is to avoid long running matches, specifically to avoid ReDos
+// attacks from arbritary inputs.
+//
+// How it works:
+// The underlying match routine is recursive and may call itself when it
+// encounters a sandwiched wildcard pattern, such as: `user:*:name`.
+// Everytime it calls itself a counter is incremented.
+// The operation is stopped when counter > maxcomp*len(str).
+func MatchLimit(str, pattern string, maxcomp int) (matched, stopped bool) {
+	if pattern == "*" {
+		return true, false
+	}
+	counter := 0
+	r := match(str, pattern, len(str), &counter, maxcomp)
+	if r == rStop {
+		return false, true
+	}
+	return r == rMatch, false
+}
+
+type result int
+
+const (
+	rNoMatch result = iota
+	rMatch
+	rStop
+)
+
+func match(str, pat string, slen int, counter *int, maxcomp int) result {
+	// check complexity limit
+	if maxcomp > -1 {
+		if *counter > slen*maxcomp {
+			return rStop
+		}
+		*counter++
+	}
+
+	for len(pat) > 0 {
+		var wild bool
+		pc, ps := rune(pat[0]), 1
+		if pc > 0x7f {
+			pc, ps = utf8.DecodeRuneInString(pat)
+		}
+		var sc rune
+		var ss int
+		if len(str) > 0 {
+			sc, ss = rune(str[0]), 1
+			if sc > 0x7f {
+				sc, ss = utf8.DecodeRuneInString(str)
+			}
+		}
+		switch pc {
+		case '?':
+			if ss == 0 {
+				return rNoMatch
+			}
+		case '*':
+			// Ignore repeating stars.
+			for len(pat) > 1 && pat[1] == '*' {
+				pat = pat[1:]
+			}
+
+			// If this star is the last character then it must be a match.
+			if len(pat) == 1 {
+				return rMatch
+			}
+
+			// Match and trim any non-wildcard suffix characters.
+			var ok bool
+			str, pat, ok = matchTrimSuffix(str, pat)
+			if !ok {
+				return rNoMatch
+			}
+
+			// Check for single star again.
+			if len(pat) == 1 {
+				return rMatch
+			}
+
+			// Perform recursive wildcard search.
+			r := match(str, pat[1:], slen, counter, maxcomp)
+			if r != rNoMatch {
+				return r
+			}
+			if len(str) == 0 {
+				return rNoMatch
+			}
+			wild = true
+		default:
+			if ss == 0 {
+				return rNoMatch
+			}
+			if pc == '\\' {
+				pat = pat[ps:]
+				pc, ps = utf8.DecodeRuneInString(pat)
+				if ps == 0 {
+					return rNoMatch
+				}
+			}
+			if sc != pc {
+				return rNoMatch
+			}
+		}
+		str = str[ss:]
+		if !wild {
+			pat = pat[ps:]
+		}
+	}
+	if len(str) == 0 {
+		return rMatch
+	}
+	return rNoMatch
+}
+
+// matchTrimSuffix matches and trims any non-wildcard suffix characters.
+// Returns the trimed string and pattern.
+//
+// This is called because the pattern contains extra data after the wildcard
+// star. Here we compare any suffix characters in the pattern to the suffix of
+// the target string. Basically a reverse match that stops when a wildcard
+// character is reached. This is a little trickier than a forward match because
+// we need to evaluate an escaped character in reverse.
+//
+// Any matched characters will be trimmed from both the target
+// string and the pattern.
+func matchTrimSuffix(str, pat string) (string, string, bool) {
+	// It's expected that the pattern has at least two bytes and the first byte
+	// is a wildcard star '*'
+	match := true
+	for len(str) > 0 && len(pat) > 1 {
+		pc, ps := utf8.DecodeLastRuneInString(pat)
+		var esc bool
+		for i := 0; ; i++ {
+			if pat[len(pat)-ps-i-1] != '\\' {
+				if i&1 == 1 {
+					esc = true
+					ps++
+				}
+				break
+			}
+		}
+		if pc == '*' && !esc {
+			match = true
+			break
+		}
+		sc, ss := utf8.DecodeLastRuneInString(str)
+		if !((pc == '?' && !esc) || pc == sc) {
+			match = false
+			break
+		}
+		str = str[:len(str)-ss]
+		pat = pat[:len(pat)-ps]
+	}
+	return str, pat, match
+}
+
+var maxRuneBytes = [...]byte{244, 143, 191, 191}
+
+// Allowable parses the pattern and determines the minimum and maximum allowable
+// values that the pattern can represent.
+// When the max cannot be determined, 'true' will be returned
+// for infinite.
+func Allowable(pattern string) (min, max string) {
+	if pattern == "" || pattern[0] == '*' {
+		return "", ""
+	}
+
+	minb := make([]byte, 0, len(pattern))
+	maxb := make([]byte, 0, len(pattern))
+	var wild bool
+	for i := 0; i < len(pattern); i++ {
+		if pattern[i] == '*' {
+			wild = true
+			break
+		}
+		if pattern[i] == '?' {
+			minb = append(minb, 0)
+			maxb = append(maxb, maxRuneBytes[:]...)
+		} else {
+			minb = append(minb, pattern[i])
+			maxb = append(maxb, pattern[i])
+		}
+	}
+	if wild {
+		r, n := utf8.DecodeLastRune(maxb)
+		if r != utf8.RuneError {
+			if r < utf8.MaxRune {
+				r++
+				if r > 0x7f {
+					b := make([]byte, 4)
+					nn := utf8.EncodeRune(b, r)
+					maxb = append(maxb[:len(maxb)-n], b[:nn]...)
+				} else {
+					maxb = append(maxb[:len(maxb)-n], byte(r))
+				}
+			}
+		}
+	}
+	return string(minb), string(maxb)
+}
+
+// IsPattern returns true if the string is a pattern.
+func IsPattern(str string) bool {
+	for i := 0; i < len(str); i++ {
+		if str[i] == '*' || str[i] == '?' {
+			return true
+		}
+	}
+	return false
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/pretty/LICENSE","mode":420,"size":1077,"sha256":"0ca70311227fe097c662dece3f359e3317fa7f9d41f8d29eb45fc5135e216139","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1077}
+The MIT License (MIT)
+
+Copyright (c) 2017 Josh Baker
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/pretty/README.md","mode":420,"size":2924,"sha256":"e213c6e6d7b6735c4960c2ae0a695e24b567aba78e535896e67926fd3610955c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2924}
+# Pretty
+
+[![GoDoc](https://img.shields.io/badge/api-reference-blue.svg?style=flat-square)](https://pkg.go.dev/github.com/tidwall/pretty) 
+
+Pretty is a Go package that provides [fast](#performance) methods for formatting JSON for human readability, or to compact JSON for smaller payloads.
+
+Getting Started
+===============
+
+## Installing
+
+To start using Pretty, install Go and run `go get`:
+
+```sh
+$ go get -u github.com/tidwall/pretty
+```
+
+This will retrieve the library.
+
+## Pretty
+
+Using this example:
+
+```json
+{"name":  {"first":"Tom","last":"Anderson"},  "age":37,
+"children": ["Sara","Alex","Jack"],
+"fav.movie": "Deer Hunter", "friends": [
+    {"first": "Janet", "last": "Murphy", "age": 44}
+  ]}
+```
+
+The following code:
+```go
+result = pretty.Pretty(example)
+```
+
+Will format the json to:
+
+```json
+{
+  "name": {
+    "first": "Tom",
+    "last": "Anderson"
+  },
+  "age": 37,
+  "children": ["Sara", "Alex", "Jack"],
+  "fav.movie": "Deer Hunter",
+  "friends": [
+    {
+      "first": "Janet",
+      "last": "Murphy",
+      "age": 44
+    }
+  ]
+}
+```
+
+## Color
+
+Color will colorize the json for outputing to the screen. 
+
+```json
+result = pretty.Color(json, nil)
+```
+
+Will add color to the result for printing to the terminal.
+The second param is used for a customizing the style, and passing nil will use the default `pretty.TerminalStyle`.
+
+## Ugly
+
+The following code:
+```go
+result = pretty.Ugly(example)
+```
+
+Will format the json to:
+
+```json
+{"name":{"first":"Tom","last":"Anderson"},"age":37,"children":["Sara","Alex","Jack"],"fav.movie":"Deer Hunter","friends":[{"first":"Janet","last":"Murphy","age":44}]}```
+```
+
+## Customized output
+
+There's a `PrettyOptions(json, opts)` function which allows for customizing the output with the following options:
+
+```go
+type Options struct {
+	// Width is an max column width for single line arrays
+	// Default is 80
+	Width int
+	// Prefix is a prefix for all lines
+	// Default is an empty string
+	Prefix string
+	// Indent is the nested indentation
+	// Default is two spaces
+	Indent string
+	// SortKeys will sort the keys alphabetically
+	// Default is false
+	SortKeys bool
+}
+```
+## Performance
+
+Benchmarks of Pretty alongside the builtin `encoding/json` Indent/Compact methods.
+```
+BenchmarkPretty-16           1000000    1034 ns/op    720 B/op     2 allocs/op
+BenchmarkPrettySortKeys-16    586797    1983 ns/op   2848 B/op    14 allocs/op
+BenchmarkUgly-16             4652365     254 ns/op    240 B/op     1 allocs/op
+BenchmarkUglyInPlace-16      6481233     183 ns/op      0 B/op     0 allocs/op
+BenchmarkJSONIndent-16        450654    2687 ns/op   1221 B/op     0 allocs/op
+BenchmarkJSONCompact-16       685111    1699 ns/op    442 B/op     0 allocs/op
+```
+
+*These benchmarks were run on a MacBook Pro 2.4 GHz 8-Core Intel Core i9.*
+
+## Contact
+Josh Baker [@tidwall](http://twitter.com/tidwall)
+
+## License
+
+Pretty source code is available under the MIT [License](/LICENSE).
+
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/pretty/pretty.go","mode":420,"size":15428,"sha256":"63a7d9e04f6cc2b5e220eaf280b5943ddddd331bb669c5aba130efca57a0a3fb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15428}
+package pretty
+
+import (
+	"bytes"
+	"encoding/json"
+	"sort"
+	"strconv"
+)
+
+// Options is Pretty options
+type Options struct {
+	// Width is an max column width for single line arrays
+	// Default is 80
+	Width int
+	// Prefix is a prefix for all lines
+	// Default is an empty string
+	Prefix string
+	// Indent is the nested indentation
+	// Default is two spaces
+	Indent string
+	// SortKeys will sort the keys alphabetically
+	// Default is false
+	SortKeys bool
+}
+
+// DefaultOptions is the default options for pretty formats.
+var DefaultOptions = &Options{Width: 80, Prefix: "", Indent: "  ", SortKeys: false}
+
+// Pretty converts the input json into a more human readable format where each
+// element is on it's own line with clear indentation.
+func Pretty(json []byte) []byte { return PrettyOptions(json, nil) }
+
+// PrettyOptions is like Pretty but with customized options.
+func PrettyOptions(json []byte, opts *Options) []byte {
+	if opts == nil {
+		opts = DefaultOptions
+	}
+	buf := make([]byte, 0, len(json))
+	if len(opts.Prefix) != 0 {
+		buf = append(buf, opts.Prefix...)
+	}
+	buf, _, _, _ = appendPrettyAny(buf, json, 0, true,
+		opts.Width, opts.Prefix, opts.Indent, opts.SortKeys,
+		0, 0, -1)
+	if len(buf) > 0 {
+		buf = append(buf, '\n')
+	}
+	return buf
+}
+
+// Ugly removes insignificant space characters from the input json byte slice
+// and returns the compacted result.
+func Ugly(json []byte) []byte {
+	buf := make([]byte, 0, len(json))
+	return ugly(buf, json)
+}
+
+// UglyInPlace removes insignificant space characters from the input json
+// byte slice and returns the compacted result. This method reuses the
+// input json buffer to avoid allocations. Do not use the original bytes
+// slice upon return.
+func UglyInPlace(json []byte) []byte { return ugly(json, json) }
+
+func ugly(dst, src []byte) []byte {
+	dst = dst[:0]
+	for i := 0; i < len(src); i++ {
+		if src[i] > ' ' {
+			dst = append(dst, src[i])
+			if src[i] == '"' {
+				for i = i + 1; i < len(src); i++ {
+					dst = append(dst, src[i])
+					if src[i] == '"' {
+						j := i - 1
+						for ; ; j-- {
+							if src[j] != '\\' {
+								break
+							}
+						}
+						if (j-i)%2 != 0 {
+							break
+						}
+					}
+				}
+			}
+		}
+	}
+	return dst
+}
+
+func isNaNOrInf(src []byte) bool {
+	return src[0] == 'i' || //Inf
+		src[0] == 'I' || // inf
+		src[0] == '+' || // +Inf
+		src[0] == 'N' || // Nan
+		(src[0] == 'n' && len(src) > 1 && src[1] != 'u') // nan
+}
+
+func appendPrettyAny(buf, json []byte, i int, pretty bool, width int, prefix, indent string, sortkeys bool, tabs, nl, max int) ([]byte, int, int, bool) {
+	for ; i < len(json); i++ {
+		if json[i] <= ' ' {
+			continue
+		}
+		if json[i] == '"' {
+			return appendPrettyString(buf, json, i, nl)
+		}
+
+		if (json[i] >= '0' && json[i] <= '9') || json[i] == '-' || isNaNOrInf(json[i:]) {
+			return appendPrettyNumber(buf, json, i, nl)
+		}
+		if json[i] == '{' {
+			return appendPrettyObject(buf, json, i, '{', '}', pretty, width, prefix, indent, sortkeys, tabs, nl, max)
+		}
+		if json[i] == '[' {
+			return appendPrettyObject(buf, json, i, '[', ']', pretty, width, prefix, indent, sortkeys, tabs, nl, max)
+		}
+		switch json[i] {
+		case 't':
+			return append(buf, 't', 'r', 'u', 'e'), i + 4, nl, true
+		case 'f':
+			return append(buf, 'f', 'a', 'l', 's', 'e'), i + 5, nl, true
+		case 'n':
+			return append(buf, 'n', 'u', 'l', 'l'), i + 4, nl, true
+		}
+	}
+	return buf, i, nl, true
+}
+
+type pair struct {
+	kstart, kend int
+	vstart, vend int
+}
+
+type byKeyVal struct {
+	sorted bool
+	json   []byte
+	buf    []byte
+	pairs  []pair
+}
+
+func (arr *byKeyVal) Len() int {
+	return len(arr.pairs)
+}
+func (arr *byKeyVal) Less(i, j int) bool {
+	if arr.isLess(i, j, byKey) {
+		return true
+	}
+	if arr.isLess(j, i, byKey) {
+		return false
+	}
+	return arr.isLess(i, j, byVal)
+}
+func (arr *byKeyVal) Swap(i, j int) {
+	arr.pairs[i], arr.pairs[j] = arr.pairs[j], arr.pairs[i]
+	arr.sorted = true
+}
+
+type byKind int
+
+const (
+	byKey byKind = 0
+	byVal byKind = 1
+)
+
+type jtype int
+
+const (
+	jnull jtype = iota
+	jfalse
+	jnumber
+	jstring
+	jtrue
+	jjson
+)
+
+func getjtype(v []byte) jtype {
+	if len(v) == 0 {
+		return jnull
+	}
+	switch v[0] {
+	case '"':
+		return jstring
+	case 'f':
+		return jfalse
+	case 't':
+		return jtrue
+	case 'n':
+		return jnull
+	case '[', '{':
+		return jjson
+	default:
+		return jnumber
+	}
+}
+
+func (arr *byKeyVal) isLess(i, j int, kind byKind) bool {
+	k1 := arr.json[arr.pairs[i].kstart:arr.pairs[i].kend]
+	k2 := arr.json[arr.pairs[j].kstart:arr.pairs[j].kend]
+	var v1, v2 []byte
+	if kind == byKey {
+		v1 = k1
+		v2 = k2
+	} else {
+		v1 = bytes.TrimSpace(arr.buf[arr.pairs[i].vstart:arr.pairs[i].vend])
+		v2 = bytes.TrimSpace(arr.buf[arr.pairs[j].vstart:arr.pairs[j].vend])
+		if len(v1) >= len(k1)+1 {
+			v1 = bytes.TrimSpace(v1[len(k1)+1:])
+		}
+		if len(v2) >= len(k2)+1 {
+			v2 = bytes.TrimSpace(v2[len(k2)+1:])
+		}
+	}
+	t1 := getjtype(v1)
+	t2 := getjtype(v2)
+	if t1 < t2 {
+		return true
+	}
+	if t1 > t2 {
+		return false
+	}
+	if t1 == jstring {
+		s1 := parsestr(v1)
+		s2 := parsestr(v2)
+		return string(s1) < string(s2)
+	}
+	if t1 == jnumber {
+		n1, _ := strconv.ParseFloat(string(v1), 64)
+		n2, _ := strconv.ParseFloat(string(v2), 64)
+		return n1 < n2
+	}
+	return string(v1) < string(v2)
+
+}
+
+func parsestr(s []byte) []byte {
+	for i := 1; i < len(s); i++ {
+		if s[i] == '\\' {
+			var str string
+			json.Unmarshal(s, &str)
+			return []byte(str)
+		}
+		if s[i] == '"' {
+			return s[1:i]
+		}
+	}
+	return nil
+}
+
+func appendPrettyObject(buf, json []byte, i int, open, close byte, pretty bool, width int, prefix, indent string, sortkeys bool, tabs, nl, max int) ([]byte, int, int, bool) {
+	var ok bool
+	if width > 0 {
+		if pretty && open == '[' && max == -1 {
+			// here we try to create a single line array
+			max := width - (len(buf) - nl)
+			if max > 3 {
+				s1, s2 := len(buf), i
+				buf, i, _, ok = appendPrettyObject(buf, json, i, '[', ']', false, width, prefix, "", sortkeys, 0, 0, max)
+				if ok && len(buf)-s1 <= max {
+					return buf, i, nl, true
+				}
+				buf = buf[:s1]
+				i = s2
+			}
+		} else if max != -1 && open == '{' {
+			return buf, i, nl, false
+		}
+	}
+	buf = append(buf, open)
+	i++
+	var pairs []pair
+	if open == '{' && sortkeys {
+		pairs = make([]pair, 0, 8)
+	}
+	var n int
+	for ; i < len(json); i++ {
+		if json[i] <= ' ' {
+			continue
+		}
+		if json[i] == close {
+			if pretty {
+				if open == '{' && sortkeys {
+					buf = sortPairs(json, buf, pairs)
+				}
+				if n > 0 {
+					nl = len(buf)
+					if buf[nl-1] == ' ' {
+						buf[nl-1] = '\n'
+					} else {
+						buf = append(buf, '\n')
+					}
+				}
+				if buf[len(buf)-1] != open {
+					buf = appendTabs(buf, prefix, indent, tabs)
+				}
+			}
+			buf = append(buf, close)
+			return buf, i + 1, nl, open != '{'
+		}
+		if open == '[' || json[i] == '"' {
+			if n > 0 {
+				buf = append(buf, ',')
+				if width != -1 && open == '[' {
+					buf = append(buf, ' ')
+				}
+			}
+			var p pair
+			if pretty {
+				nl = len(buf)
+				if buf[nl-1] == ' ' {
+					buf[nl-1] = '\n'
+				} else {
+					buf = append(buf, '\n')
+				}
+				if open == '{' && sortkeys {
+					p.kstart = i
+					p.vstart = len(buf)
+				}
+				buf = appendTabs(buf, prefix, indent, tabs+1)
+			}
+			if open == '{' {
+				buf, i, nl, _ = appendPrettyString(buf, json, i, nl)
+				if sortkeys {
+					p.kend = i
+				}
+				buf = append(buf, ':')
+				if pretty {
+					buf = append(buf, ' ')
+				}
+			}
+			buf, i, nl, ok = appendPrettyAny(buf, json, i, pretty, width, prefix, indent, sortkeys, tabs+1, nl, max)
+			if max != -1 && !ok {
+				return buf, i, nl, false
+			}
+			if pretty && open == '{' && sortkeys {
+				p.vend = len(buf)
+				if p.kstart > p.kend || p.vstart > p.vend {
+					// bad data. disable sorting
+					sortkeys = false
+				} else {
+					pairs = append(pairs, p)
+				}
+			}
+			i--
+			n++
+		}
+	}
+	return buf, i, nl, open != '{'
+}
+func sortPairs(json, buf []byte, pairs []pair) []byte {
+	if len(pairs) == 0 {
+		return buf
+	}
+	vstart := pairs[0].vstart
+	vend := pairs[len(pairs)-1].vend
+	arr := byKeyVal{false, json, buf, pairs}
+	sort.Stable(&arr)
+	if !arr.sorted {
+		return buf
+	}
+	nbuf := make([]byte, 0, vend-vstart)
+	for i, p := range pairs {
+		nbuf = append(nbuf, buf[p.vstart:p.vend]...)
+		if i < len(pairs)-1 {
+			nbuf = append(nbuf, ',')
+			nbuf = append(nbuf, '\n')
+		}
+	}
+	return append(buf[:vstart], nbuf...)
+}
+
+func appendPrettyString(buf, json []byte, i, nl int) ([]byte, int, int, bool) {
+	s := i
+	i++
+	for ; i < len(json); i++ {
+		if json[i] == '"' {
+			var sc int
+			for j := i - 1; j > s; j-- {
+				if json[j] == '\\' {
+					sc++
+				} else {
+					break
+				}
+			}
+			if sc%2 == 1 {
+				continue
+			}
+			i++
+			break
+		}
+	}
+	return append(buf, json[s:i]...), i, nl, true
+}
+
+func appendPrettyNumber(buf, json []byte, i, nl int) ([]byte, int, int, bool) {
+	s := i
+	i++
+	for ; i < len(json); i++ {
+		if json[i] <= ' ' || json[i] == ',' || json[i] == ':' || json[i] == ']' || json[i] == '}' {
+			break
+		}
+	}
+	return append(buf, json[s:i]...), i, nl, true
+}
+
+func appendTabs(buf []byte, prefix, indent string, tabs int) []byte {
+	if len(prefix) != 0 {
+		buf = append(buf, prefix...)
+	}
+	if len(indent) == 2 && indent[0] == ' ' && indent[1] == ' ' {
+		for i := 0; i < tabs; i++ {
+			buf = append(buf, ' ', ' ')
+		}
+	} else {
+		for i := 0; i < tabs; i++ {
+			buf = append(buf, indent...)
+		}
+	}
+	return buf
+}
+
+// Style is the color style
+type Style struct {
+	Key, String, Number [2]string
+	True, False, Null   [2]string
+	Escape              [2]string
+	Append              func(dst []byte, c byte) []byte
+}
+
+func hexp(p byte) byte {
+	switch {
+	case p < 10:
+		return p + '0'
+	default:
+		return (p - 10) + 'a'
+	}
+}
+
+// TerminalStyle is for terminals
+var TerminalStyle *Style
+
+func init() {
+	TerminalStyle = &Style{
+		Key:    [2]string{"\x1B[94m", "\x1B[0m"},
+		String: [2]string{"\x1B[92m", "\x1B[0m"},
+		Number: [2]string{"\x1B[93m", "\x1B[0m"},
+		True:   [2]string{"\x1B[96m", "\x1B[0m"},
+		False:  [2]string{"\x1B[96m", "\x1B[0m"},
+		Null:   [2]string{"\x1B[91m", "\x1B[0m"},
+		Escape: [2]string{"\x1B[35m", "\x1B[0m"},
+		Append: func(dst []byte, c byte) []byte {
+			if c < ' ' && (c != '\r' && c != '\n' && c != '\t' && c != '\v') {
+				dst = append(dst, "\\u00"...)
+				dst = append(dst, hexp((c>>4)&0xF))
+				return append(dst, hexp((c)&0xF))
+			}
+			return append(dst, c)
+		},
+	}
+}
+
+// Color will colorize the json. The style parma is used for customizing
+// the colors. Passing nil to the style param will use the default
+// TerminalStyle.
+func Color(src []byte, style *Style) []byte {
+	if style == nil {
+		style = TerminalStyle
+	}
+	apnd := style.Append
+	if apnd == nil {
+		apnd = func(dst []byte, c byte) []byte {
+			return append(dst, c)
+		}
+	}
+	type stackt struct {
+		kind byte
+		key  bool
+	}
+	var dst []byte
+	var stack []stackt
+	for i := 0; i < len(src); i++ {
+		if src[i] == '"' {
+			key := len(stack) > 0 && stack[len(stack)-1].key
+			if key {
+				dst = append(dst, style.Key[0]...)
+			} else {
+				dst = append(dst, style.String[0]...)
+			}
+			dst = apnd(dst, '"')
+			esc := false
+			uesc := 0
+			for i = i + 1; i < len(src); i++ {
+				if src[i] == '\\' {
+					if key {
+						dst = append(dst, style.Key[1]...)
+					} else {
+						dst = append(dst, style.String[1]...)
+					}
+					dst = append(dst, style.Escape[0]...)
+					dst = apnd(dst, src[i])
+					esc = true
+					if i+1 < len(src) && src[i+1] == 'u' {
+						uesc = 5
+					} else {
+						uesc = 1
+					}
+				} else if esc {
+					dst = apnd(dst, src[i])
+					if uesc == 1 {
+						esc = false
+						dst = append(dst, style.Escape[1]...)
+						if key {
+							dst = append(dst, style.Key[0]...)
+						} else {
+							dst = append(dst, style.String[0]...)
+						}
+					} else {
+						uesc--
+					}
+				} else {
+					dst = apnd(dst, src[i])
+				}
+				if src[i] == '"' {
+					j := i - 1
+					for ; ; j-- {
+						if src[j] != '\\' {
+							break
+						}
+					}
+					if (j-i)%2 != 0 {
+						break
+					}
+				}
+			}
+			if esc {
+				dst = append(dst, style.Escape[1]...)
+			} else if key {
+				dst = append(dst, style.Key[1]...)
+			} else {
+				dst = append(dst, style.String[1]...)
+			}
+		} else if src[i] == '{' || src[i] == '[' {
+			stack = append(stack, stackt{src[i], src[i] == '{'})
+			dst = apnd(dst, src[i])
+		} else if (src[i] == '}' || src[i] == ']') && len(stack) > 0 {
+			stack = stack[:len(stack)-1]
+			dst = apnd(dst, src[i])
+		} else if (src[i] == ':' || src[i] == ',') && len(stack) > 0 && stack[len(stack)-1].kind == '{' {
+			stack[len(stack)-1].key = !stack[len(stack)-1].key
+			dst = apnd(dst, src[i])
+		} else {
+			var kind byte
+			if (src[i] >= '0' && src[i] <= '9') || src[i] == '-' || isNaNOrInf(src[i:]) {
+				kind = '0'
+				dst = append(dst, style.Number[0]...)
+			} else if src[i] == 't' {
+				kind = 't'
+				dst = append(dst, style.True[0]...)
+			} else if src[i] == 'f' {
+				kind = 'f'
+				dst = append(dst, style.False[0]...)
+			} else if src[i] == 'n' {
+				kind = 'n'
+				dst = append(dst, style.Null[0]...)
+			} else {
+				dst = apnd(dst, src[i])
+			}
+			if kind != 0 {
+				for ; i < len(src); i++ {
+					if src[i] <= ' ' || src[i] == ',' || src[i] == ':' || src[i] == ']' || src[i] == '}' {
+						i--
+						break
+					}
+					dst = apnd(dst, src[i])
+				}
+				if kind == '0' {
+					dst = append(dst, style.Number[1]...)
+				} else if kind == 't' {
+					dst = append(dst, style.True[1]...)
+				} else if kind == 'f' {
+					dst = append(dst, style.False[1]...)
+				} else if kind == 'n' {
+					dst = append(dst, style.Null[1]...)
+				}
+			}
+		}
+	}
+	return dst
+}
+
+// Spec strips out comments and trailing commas and convert the input to a
+// valid JSON per the official spec: https://tools.ietf.org/html/rfc8259
+//
+// The resulting JSON will always be the same length as the input and it will
+// include all of the same line breaks at matching offsets. This is to ensure
+// the result can be later processed by a external parser and that that
+// parser will report messages or errors with the correct offsets.
+func Spec(src []byte) []byte {
+	return spec(src, nil)
+}
+
+// SpecInPlace is the same as Spec, but this method reuses the input json
+// buffer to avoid allocations. Do not use the original bytes slice upon return.
+func SpecInPlace(src []byte) []byte {
+	return spec(src, src)
+}
+
+func spec(src, dst []byte) []byte {
+	dst = dst[:0]
+	for i := 0; i < len(src); i++ {
+		if src[i] == '/' {
+			if i < len(src)-1 {
+				if src[i+1] == '/' {
+					dst = append(dst, ' ', ' ')
+					i += 2
+					for ; i < len(src); i++ {
+						if src[i] == '\n' {
+							dst = append(dst, '\n')
+							break
+						} else if src[i] == '\t' || src[i] == '\r' {
+							dst = append(dst, src[i])
+						} else {
+							dst = append(dst, ' ')
+						}
+					}
+					continue
+				}
+				if src[i+1] == '*' {
+					dst = append(dst, ' ', ' ')
+					i += 2
+					for ; i < len(src)-1; i++ {
+						if src[i] == '*' && src[i+1] == '/' {
+							dst = append(dst, ' ', ' ')
+							i++
+							break
+						} else if src[i] == '\n' || src[i] == '\t' ||
+							src[i] == '\r' {
+							dst = append(dst, src[i])
+						} else {
+							dst = append(dst, ' ')
+						}
+					}
+					continue
+				}
+			}
+		}
+		dst = append(dst, src[i])
+		if src[i] == '"' {
+			for i = i + 1; i < len(src); i++ {
+				dst = append(dst, src[i])
+				if src[i] == '"' {
+					j := i - 1
+					for ; ; j-- {
+						if src[j] != '\\' {
+							break
+						}
+					}
+					if (j-i)%2 != 0 {
+						break
+					}
+				}
+			}
+		} else if src[i] == '}' || src[i] == ']' {
+			for j := len(dst) - 2; j >= 0; j-- {
+				if dst[j] <= ' ' {
+					continue
+				}
+				if dst[j] == ',' {
+					dst[j] = ' '
+				}
+				break
+			}
+		}
+	}
+	return dst
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/sjson/LICENSE","mode":420,"size":1078,"sha256":"dbf5e2aa91aee5f19a1ce2cc7891e2ac37204b6461c0adc539426636e27b208e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1078}
+The MIT License (MIT)
+
+Copyright (c) 2016 Josh Baker
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/sjson/README.md","mode":420,"size":6441,"sha256":"e20b05ab81246e7d89138737f9a20f1cd3ab1e8d2070ddeb258b52b6aaf875df","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6441}
+<p align="center">
+<img 
+    src="logo.png" 
+    width="240" height="78" border="0" alt="SJSON">
+<br>
+<a href="https://godoc.org/github.com/tidwall/sjson"><img src="https://img.shields.io/badge/api-reference-blue.svg?style=flat-square" alt="GoDoc"></a>
+</p>
+
+<p align="center">set a json value quickly</p>
+
+SJSON is a Go package that provides a [very fast](#performance) and simple way to set a value in a json document.
+For quickly retrieving json values check out [GJSON](https://github.com/tidwall/gjson).
+
+For a command line interface check out [JJ](https://github.com/tidwall/jj).
+
+Getting Started
+===============
+
+Installing
+----------
+
+To start using SJSON, install Go and run `go get`:
+
+```sh
+$ go get -u github.com/tidwall/sjson
+```
+
+This will retrieve the library.
+
+Set a value
+-----------
+Set sets the value for the specified path. 
+A path is in dot syntax, such as "name.last" or "age". 
+This function expects that the json is well-formed and validated. 
+Invalid json will not panic, but it may return back unexpected results.
+Invalid paths may return an error.
+
+```go
+package main
+
+import "github.com/tidwall/sjson"
+
+const json = `{"name":{"first":"Janet","last":"Prichard"},"age":47}`
+
+func main() {
+	value, _ := sjson.Set(json, "name.last", "Anderson")
+	println(value)
+}
+```
+
+This will print:
+
+```json
+{"name":{"first":"Janet","last":"Anderson"},"age":47}
+```
+
+Path syntax
+-----------
+
+A path is a series of keys separated by a dot.
+The dot and colon characters can be escaped with ``\``.
+
+```json
+{
+  "name": {"first": "Tom", "last": "Anderson"},
+  "age":37,
+  "children": ["Sara","Alex","Jack"],
+  "fav.movie": "Deer Hunter",
+  "friends": [
+	{"first": "James", "last": "Murphy"},
+	{"first": "Roger", "last": "Craig"}
+  ]
+}
+```
+```
+"name.last"          >> "Anderson"
+"age"                >> 37
+"children.1"         >> "Alex"
+"friends.1.last"     >> "Craig"
+```
+
+The `-1` key can be used to append a value to an existing array:
+
+```
+"children.-1"  >> appends a new value to the end of the children array
+```
+
+Normally number keys are used to modify arrays, but it's possible to force a numeric object key by using the colon character:
+
+```json
+{
+  "users":{
+    "2313":{"name":"Sara"},
+    "7839":{"name":"Andy"}
+  }
+}
+```
+
+A colon path would look like:
+
+```
+"users.:2313.name"    >> "Sara"
+```
+
+Supported types
+---------------
+
+Pretty much any type is supported:
+
+```go
+sjson.Set(`{"key":true}`, "key", nil)
+sjson.Set(`{"key":true}`, "key", false)
+sjson.Set(`{"key":true}`, "key", 1)
+sjson.Set(`{"key":true}`, "key", 10.5)
+sjson.Set(`{"key":true}`, "key", "hello")
+sjson.Set(`{"key":true}`, "key", []string{"hello", "world"})
+sjson.Set(`{"key":true}`, "key", map[string]interface{}{"hello":"world"})
+```
+
+When a type is not recognized, SJSON will fallback to the `encoding/json` Marshaller.
+
+
+Examples
+--------
+
+Set a value from empty document:
+```go
+value, _ := sjson.Set("", "name", "Tom")
+println(value)
+
+// Output:
+// {"name":"Tom"}
+```
+
+Set a nested value from empty document:
+```go
+value, _ := sjson.Set("", "name.last", "Anderson")
+println(value)
+
+// Output:
+// {"name":{"last":"Anderson"}}
+```
+
+Set a new value:
+```go
+value, _ := sjson.Set(`{"name":{"last":"Anderson"}}`, "name.first", "Sara")
+println(value)
+
+// Output:
+// {"name":{"first":"Sara","last":"Anderson"}}
+```
+
+Update an existing value:
+```go
+value, _ := sjson.Set(`{"name":{"last":"Anderson"}}`, "name.last", "Smith")
+println(value)
+
+// Output:
+// {"name":{"last":"Smith"}}
+```
+
+Set a new array value:
+```go
+value, _ := sjson.Set(`{"friends":["Andy","Carol"]}`, "friends.2", "Sara")
+println(value)
+
+// Output:
+// {"friends":["Andy","Carol","Sara"]
+```
+
+Append an array value by using the `-1` key in a path:
+```go
+value, _ := sjson.Set(`{"friends":["Andy","Carol"]}`, "friends.-1", "Sara")
+println(value)
+
+// Output:
+// {"friends":["Andy","Carol","Sara"]
+```
+
+Append an array value that is past the end:
+```go
+value, _ := sjson.Set(`{"friends":["Andy","Carol"]}`, "friends.4", "Sara")
+println(value)
+
+// Output:
+// {"friends":["Andy","Carol",null,null,"Sara"]
+```
+
+Delete a value:
+```go
+value, _ := sjson.Delete(`{"name":{"first":"Sara","last":"Anderson"}}`, "name.first")
+println(value)
+
+// Output:
+// {"name":{"last":"Anderson"}}
+```
+
+Delete an array value:
+```go
+value, _ := sjson.Delete(`{"friends":["Andy","Carol"]}`, "friends.1")
+println(value)
+
+// Output:
+// {"friends":["Andy"]}
+```
+
+Delete the last array value:
+```go
+value, _ := sjson.Delete(`{"friends":["Andy","Carol"]}`, "friends.-1")
+println(value)
+
+// Output:
+// {"friends":["Andy"]}
+```
+
+## Performance
+
+Benchmarks of SJSON alongside [encoding/json](https://golang.org/pkg/encoding/json/), 
+[ffjson](https://github.com/pquerna/ffjson), 
+[EasyJSON](https://github.com/mailru/easyjson),
+and [Gabs](https://github.com/Jeffail/gabs)
+
+```
+Benchmark_SJSON-8                  	 3000000	       805 ns/op	    1077 B/op	       3 allocs/op
+Benchmark_SJSON_ReplaceInPlace-8   	 3000000	       449 ns/op	       0 B/op	       0 allocs/op
+Benchmark_JSON_Map-8               	  300000	     21236 ns/op	    6392 B/op	     150 allocs/op
+Benchmark_JSON_Struct-8            	  300000	     14691 ns/op	    1789 B/op	      24 allocs/op
+Benchmark_Gabs-8                   	  300000	     21311 ns/op	    6752 B/op	     150 allocs/op
+Benchmark_FFJSON-8                 	  300000	     17673 ns/op	    3589 B/op	      47 allocs/op
+Benchmark_EasyJSON-8               	 1500000	      3119 ns/op	    1061 B/op	      13 allocs/op
+```
+
+JSON document used:
+
+```json
+{
+  "widget": {
+    "debug": "on",
+    "window": {
+      "title": "Sample Konfabulator Widget",
+      "name": "main_window",
+      "width": 500,
+      "height": 500
+    },
+    "image": { 
+      "src": "Images/Sun.png",
+      "hOffset": 250,
+      "vOffset": 250,
+      "alignment": "center"
+    },
+    "text": {
+      "data": "Click Here",
+      "size": 36,
+      "style": "bold",
+      "vOffset": 100,
+      "alignment": "center",
+      "onMouseUp": "sun1.opacity = (sun1.opacity / 100) * 90;"
+    }
+  }
+}    
+```
+
+Each operation was rotated though one of the following search paths:
+
+```
+widget.window.name
+widget.image.hOffset
+widget.text.onMouseUp
+```
+
+*These benchmarks were run on a MacBook Pro 15" 2.8 GHz Intel Core i7 using Go 1.7 and can be be found [here](https://github.com/tidwall/sjson-benchmarks)*.
+
+## Contact
+Josh Baker [@tidwall](http://twitter.com/tidwall)
+
+## License
+
+SJSON source code is available under the MIT [License](/LICENSE).
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/sjson/logo.png","mode":420,"size":16874,"sha256":"f8522e7a06c2e6e7a4c21c36ab13a8a0a780084f21e054316b9ef8908e60bac8","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":22500}
+iVBORw0KGgoAAAANSUhEUgAABAoAAAFTCAIAAAA/f3njAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA4JpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTExIDc5LjE1ODMyNSwgMjAxNS8wOS8xMC0wMToxMDoyMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9jdW1lbnRJRD0ieG1wLmRpZDpGNDE0ODBGRTU3RjQxMUU2OTEwNkE4NEI3QjJGNEREQiIgeG1wTU06RG9jdW1lbnRJRD0ieG1wLmRpZDpDMTZFQTFGQThEQkMxMUU2Qjk0QTlERjY3RjcxMTBFNiIgeG1wTU06SW5zdGFuY2VJRD0ieG1wLmlpZDpDMTZFQTFGOThEQkMxMUU2Qjk0QTlERjY3RjcxMTBFNiIgeG1wOkNyZWF0b3JUb29sPSJBZG9iZSBQaG90b3Nob3AgQ0MgMjAxNSAoTWFjaW50b3NoKSI+IDx4bXBNTTpEZXJpdmVkRnJvbSBzdFJlZjppbnN0YW5jZUlEPSJ4bXAuaWlkOjM5OGZkMDI2LTQ3M2EtNGYwOS04YzhhLWQ3Njk1YTFlNDJkYyIgc3RSZWY6ZG9jdW1lbnRJRD0iYWRvYmU6ZG9jaWQ6cGhvdG9zaG9wOmY0MDliYzNmLWFhOGQtMTE3OS05YjMyLTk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
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tidwall/sjson/sjson.go","mode":420,"size":18672,"sha256":"e32f0abafa09e7b259f18212a17efab7b32e8374e320a6515b79f53429c48e0f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18672}
+// Package sjson provides setting json values.
+package sjson
+
+import (
+	jsongo "encoding/json"
+	"sort"
+	"strconv"
+	"unsafe"
+
+	"github.com/tidwall/gjson"
+)
+
+type errorType struct {
+	msg string
+}
+
+func (err *errorType) Error() string {
+	return err.msg
+}
+
+// Options represents additional options for the Set and Delete functions.
+type Options struct {
+	// Optimistic is a hint that the value likely exists which
+	// allows for the sjson to perform a fast-track search and replace.
+	Optimistic bool
+	// ReplaceInPlace is a hint to replace the input json rather than
+	// allocate a new json byte slice. When this field is specified
+	// the input json will not longer be valid and it should not be used
+	// In the case when the destination slice doesn't have enough free
+	// bytes to replace the data in place, a new bytes slice will be
+	// created under the hood.
+	// The Optimistic flag must be set to true and the input must be a
+	// byte slice in order to use this field.
+	ReplaceInPlace bool
+}
+
+type pathResult struct {
+	part  string // current key part
+	gpart string // gjson get part
+	path  string // remaining path
+	force bool   // force a string key
+	more  bool   // there is more path to parse
+}
+
+func isSimpleChar(ch byte) bool {
+	switch ch {
+	case '|', '#', '@', '*', '?':
+		return false
+	default:
+		return true
+	}
+}
+
+func parsePath(path string) (res pathResult, simple bool) {
+	var r pathResult
+	if len(path) > 0 && path[0] == ':' {
+		r.force = true
+		path = path[1:]
+	}
+	for i := 0; i < len(path); i++ {
+		if path[i] == '.' {
+			r.part = path[:i]
+			r.gpart = path[:i]
+			r.path = path[i+1:]
+			r.more = true
+			return r, true
+		}
+		if !isSimpleChar(path[i]) {
+			return r, false
+		}
+		if path[i] == '\\' {
+			// go into escape mode. this is a slower path that
+			// strips off the escape character from the part.
+			epart := []byte(path[:i])
+			gpart := []byte(path[:i+1])
+			i++
+			if i < len(path) {
+				epart = append(epart, path[i])
+				gpart = append(gpart, path[i])
+				i++
+				for ; i < len(path); i++ {
+					if path[i] == '\\' {
+						gpart = append(gpart, '\\')
+						i++
+						if i < len(path) {
+							epart = append(epart, path[i])
+							gpart = append(gpart, path[i])
+						}
+						continue
+					} else if path[i] == '.' {
+						r.part = string(epart)
+						r.gpart = string(gpart)
+						r.path = path[i+1:]
+						r.more = true
+						return r, true
+					} else if !isSimpleChar(path[i]) {
+						return r, false
+					}
+					epart = append(epart, path[i])
+					gpart = append(gpart, path[i])
+				}
+			}
+			// append the last part
+			r.part = string(epart)
+			r.gpart = string(gpart)
+			return r, true
+		}
+	}
+	r.part = path
+	r.gpart = path
+	return r, true
+}
+
+func mustMarshalString(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] > 0x7f || s[i] == '"' || s[i] == '\\' {
+			return true
+		}
+	}
+	return false
+}
+
+// appendStringify makes a json string and appends to buf.
+func appendStringify(buf []byte, s string) []byte {
+	if mustMarshalString(s) {
+		b, _ := jsongo.Marshal(s)
+		return append(buf, b...)
+	}
+	buf = append(buf, '"')
+	buf = append(buf, s...)
+	buf = append(buf, '"')
+	return buf
+}
+
+// appendBuild builds a json block from a json path.
+func appendBuild(buf []byte, array bool, paths []pathResult, raw string,
+	stringify bool) []byte {
+	if !array {
+		buf = appendStringify(buf, paths[0].part)
+		buf = append(buf, ':')
+	}
+	if len(paths) > 1 {
+		n, numeric := atoui(paths[1])
+		if numeric || (!paths[1].force && paths[1].part == "-1") {
+			buf = append(buf, '[')
+			buf = appendRepeat(buf, "null,", n)
+			buf = appendBuild(buf, true, paths[1:], raw, stringify)
+			buf = append(buf, ']')
+		} else {
+			buf = append(buf, '{')
+			buf = appendBuild(buf, false, paths[1:], raw, stringify)
+			buf = append(buf, '}')
+		}
+	} else {
+		if stringify {
+			buf = appendStringify(buf, raw)
+		} else {
+			buf = append(buf, raw...)
+		}
+	}
+	return buf
+}
+
+// atoui does a rip conversion of string -> unigned int.
+func atoui(r pathResult) (n int, ok bool) {
+	if r.force {
+		return 0, false
+	}
+	for i := 0; i < len(r.part); i++ {
+		if r.part[i] < '0' || r.part[i] > '9' {
+			return 0, false
+		}
+		n = n*10 + int(r.part[i]-'0')
+	}
+	return n, true
+}
+
+// appendRepeat repeats string "n" times and appends to buf.
+func appendRepeat(buf []byte, s string, n int) []byte {
+	for i := 0; i < n; i++ {
+		buf = append(buf, s...)
+	}
+	return buf
+}
+
+// trim does a rip trim
+func trim(s string) string {
+	for len(s) > 0 {
+		if s[0] <= ' ' {
+			s = s[1:]
+			continue
+		}
+		break
+	}
+	for len(s) > 0 {
+		if s[len(s)-1] <= ' ' {
+			s = s[:len(s)-1]
+			continue
+		}
+		break
+	}
+	return s
+}
+
+// deleteTailItem deletes the previous key or comma.
+func deleteTailItem(buf []byte) ([]byte, bool) {
+loop:
+	for i := len(buf) - 1; i >= 0; i-- {
+		// look for either a ',',':','['
+		switch buf[i] {
+		case '[':
+			return buf, true
+		case ',':
+			return buf[:i], false
+		case ':':
+			// delete tail string
+			i--
+			for ; i >= 0; i-- {
+				if buf[i] == '"' {
+					i--
+					for ; i >= 0; i-- {
+						if buf[i] == '"' {
+							i--
+							if i >= 0 && buf[i] == '\\' {
+								i--
+								continue
+							}
+							for ; i >= 0; i-- {
+								// look for either a ',','{'
+								switch buf[i] {
+								case '{':
+									return buf[:i+1], true
+								case ',':
+									return buf[:i], false
+								}
+							}
+						}
+					}
+					break
+				}
+			}
+			break loop
+		}
+	}
+	return buf, false
+}
+
+var errNoChange = &errorType{"no change"}
+
+func appendRawPaths(buf []byte, jstr string, paths []pathResult, raw string,
+	stringify, del bool) ([]byte, error) {
+	var err error
+	var res gjson.Result
+	var found bool
+	if del {
+		if paths[0].part == "-1" && !paths[0].force {
+			res = gjson.Get(jstr, "#")
+			if res.Int() > 0 {
+				res = gjson.Get(jstr, strconv.FormatInt(int64(res.Int()-1), 10))
+				found = true
+			}
+		}
+	}
+	if !found {
+		res = gjson.Get(jstr, paths[0].gpart)
+	}
+	if res.Index > 0 {
+		if len(paths) > 1 {
+			buf = append(buf, jstr[:res.Index]...)
+			buf, err = appendRawPaths(buf, res.Raw, paths[1:], raw,
+				stringify, del)
+			if err != nil {
+				return nil, err
+			}
+			buf = append(buf, jstr[res.Index+len(res.Raw):]...)
+			return buf, nil
+		}
+		buf = append(buf, jstr[:res.Index]...)
+		var exidx int // additional forward stripping
+		if del {
+			var delNextComma bool
+			buf, delNextComma = deleteTailItem(buf)
+			if delNextComma {
+				i, j := res.Index+len(res.Raw), 0
+				for ; i < len(jstr); i, j = i+1, j+1 {
+					if jstr[i] <= ' ' {
+						continue
+					}
+					if jstr[i] == ',' {
+						exidx = j + 1
+					}
+					break
+				}
+			}
+		} else {
+			if stringify {
+				buf = appendStringify(buf, raw)
+			} else {
+				buf = append(buf, raw...)
+			}
+		}
+		buf = append(buf, jstr[res.Index+len(res.Raw)+exidx:]...)
+		return buf, nil
+	}
+	if del {
+		return nil, errNoChange
+	}
+	n, numeric := atoui(paths[0])
+	isempty := true
+	for i := 0; i < len(jstr); i++ {
+		if jstr[i] > ' ' {
+			isempty = false
+			break
+		}
+	}
+	if isempty {
+		if numeric {
+			jstr = "[]"
+		} else {
+			jstr = "{}"
+		}
+	}
+	jsres := gjson.Parse(jstr)
+	if jsres.Type != gjson.JSON {
+		if numeric {
+			jstr = "[]"
+		} else {
+			jstr = "{}"
+		}
+		jsres = gjson.Parse(jstr)
+	}
+	var comma bool
+	for i := 1; i < len(jsres.Raw); i++ {
+		if jsres.Raw[i] <= ' ' {
+			continue
+		}
+		if jsres.Raw[i] == '}' || jsres.Raw[i] == ']' {
+			break
+		}
+		comma = true
+		break
+	}
+	switch jsres.Raw[0] {
+	default:
+		return nil, &errorType{"json must be an object or array"}
+	case '{':
+		end := len(jsres.Raw) - 1
+		for ; end > 0; end-- {
+			if jsres.Raw[end] == '}' {
+				break
+			}
+		}
+		buf = append(buf, jsres.Raw[:end]...)
+		if comma {
+			buf = append(buf, ',')
+		}
+		buf = appendBuild(buf, false, paths, raw, stringify)
+		buf = append(buf, '}')
+		return buf, nil
+	case '[':
+		var appendit bool
+		if !numeric {
+			if paths[0].part == "-1" && !paths[0].force {
+				appendit = true
+			} else {
+				return nil, &errorType{
+					"cannot set array element for non-numeric key '" +
+						paths[0].part + "'"}
+			}
+		}
+		if appendit {
+			njson := trim(jsres.Raw)
+			if njson[len(njson)-1] == ']' {
+				njson = njson[:len(njson)-1]
+			}
+			buf = append(buf, njson...)
+			if comma {
+				buf = append(buf, ',')
+			}
+
+			buf = appendBuild(buf, true, paths, raw, stringify)
+			buf = append(buf, ']')
+			return buf, nil
+		}
+		buf = append(buf, '[')
+		ress := jsres.Array()
+		for i := 0; i < len(ress); i++ {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			buf = append(buf, ress[i].Raw...)
+		}
+		if len(ress) == 0 {
+			buf = appendRepeat(buf, "null,", n-len(ress))
+		} else {
+			buf = appendRepeat(buf, ",null", n-len(ress))
+			if comma {
+				buf = append(buf, ',')
+			}
+		}
+		buf = appendBuild(buf, true, paths, raw, stringify)
+		buf = append(buf, ']')
+		return buf, nil
+	}
+}
+
+func isOptimisticPath(path string) bool {
+	for i := 0; i < len(path); i++ {
+		if path[i] < '.' || path[i] > 'z' {
+			return false
+		}
+		if path[i] > '9' && path[i] < 'A' {
+			return false
+		}
+		if path[i] > 'z' {
+			return false
+		}
+	}
+	return true
+}
+
+// Set sets a json value for the specified path.
+// A path is in dot syntax, such as "name.last" or "age".
+// This function expects that the json is well-formed, and does not validate.
+// Invalid json will not panic, but it may return back unexpected results.
+// An error is returned if the path is not valid.
+//
+// A path is a series of keys separated by a dot.
+//
+//  {
+//    "name": {"first": "Tom", "last": "Anderson"},
+//    "age":37,
+//    "children": ["Sara","Alex","Jack"],
+//    "friends": [
+//      {"first": "James", "last": "Murphy"},
+//      {"first": "Roger", "last": "Craig"}
+//    ]
+//  }
+//  "name.last"          >> "Anderson"
+//  "age"                >> 37
+//  "children.1"         >> "Alex"
+//
+func Set(json, path string, value interface{}) (string, error) {
+	return SetOptions(json, path, value, nil)
+}
+
+// SetBytes sets a json value for the specified path.
+// If working with bytes, this method preferred over
+// Set(string(data), path, value)
+func SetBytes(json []byte, path string, value interface{}) ([]byte, error) {
+	return SetBytesOptions(json, path, value, nil)
+}
+
+// SetRaw sets a raw json value for the specified path.
+// This function works the same as Set except that the value is set as a
+// raw block of json. This allows for setting premarshalled json objects.
+func SetRaw(json, path, value string) (string, error) {
+	return SetRawOptions(json, path, value, nil)
+}
+
+// SetRawOptions sets a raw json value for the specified path with options.
+// This furnction works the same as SetOptions except that the value is set
+// as a raw block of json. This allows for setting premarshalled json objects.
+func SetRawOptions(json, path, value string, opts *Options) (string, error) {
+	var optimistic bool
+	if opts != nil {
+		optimistic = opts.Optimistic
+	}
+	res, err := set(json, path, value, false, false, optimistic, false)
+	if err == errNoChange {
+		return json, nil
+	}
+	return string(res), err
+}
+
+// SetRawBytes sets a raw json value for the specified path.
+// If working with bytes, this method preferred over
+// SetRaw(string(data), path, value)
+func SetRawBytes(json []byte, path string, value []byte) ([]byte, error) {
+	return SetRawBytesOptions(json, path, value, nil)
+}
+
+type dtype struct{}
+
+// Delete deletes a value from json for the specified path.
+func Delete(json, path string) (string, error) {
+	return Set(json, path, dtype{})
+}
+
+// DeleteBytes deletes a value from json for the specified path.
+func DeleteBytes(json []byte, path string) ([]byte, error) {
+	return SetBytes(json, path, dtype{})
+}
+
+type stringHeader struct {
+	data unsafe.Pointer
+	len  int
+}
+
+type sliceHeader struct {
+	data unsafe.Pointer
+	len  int
+	cap  int
+}
+
+func set(jstr, path, raw string,
+	stringify, del, optimistic, inplace bool) ([]byte, error) {
+	if path == "" {
+		return []byte(jstr), &errorType{"path cannot be empty"}
+	}
+	if !del && optimistic && isOptimisticPath(path) {
+		res := gjson.Get(jstr, path)
+		if res.Exists() && res.Index > 0 {
+			sz := len(jstr) - len(res.Raw) + len(raw)
+			if stringify {
+				sz += 2
+			}
+			if inplace && sz <= len(jstr) {
+				if !stringify || !mustMarshalString(raw) {
+					jsonh := *(*stringHeader)(unsafe.Pointer(&jstr))
+					jsonbh := sliceHeader{
+						data: jsonh.data, len: jsonh.len, cap: jsonh.len}
+					jbytes := *(*[]byte)(unsafe.Pointer(&jsonbh))
+					if stringify {
+						jbytes[res.Index] = '"'
+						copy(jbytes[res.Index+1:], []byte(raw))
+						jbytes[res.Index+1+len(raw)] = '"'
+						copy(jbytes[res.Index+1+len(raw)+1:],
+							jbytes[res.Index+len(res.Raw):])
+					} else {
+						copy(jbytes[res.Index:], []byte(raw))
+						copy(jbytes[res.Index+len(raw):],
+							jbytes[res.Index+len(res.Raw):])
+					}
+					return jbytes[:sz], nil
+				}
+				return []byte(jstr), nil
+			}
+			buf := make([]byte, 0, sz)
+			buf = append(buf, jstr[:res.Index]...)
+			if stringify {
+				buf = appendStringify(buf, raw)
+			} else {
+				buf = append(buf, raw...)
+			}
+			buf = append(buf, jstr[res.Index+len(res.Raw):]...)
+			return buf, nil
+		}
+	}
+	var paths []pathResult
+	r, simple := parsePath(path)
+	if simple {
+		paths = append(paths, r)
+		for r.more {
+			r, simple = parsePath(r.path)
+			if !simple {
+				break
+			}
+			paths = append(paths, r)
+		}
+	}
+	if !simple {
+		if del {
+			return []byte(jstr),
+				&errorType{"cannot delete value from a complex path"}
+		}
+		return setComplexPath(jstr, path, raw, stringify)
+	}
+	njson, err := appendRawPaths(nil, jstr, paths, raw, stringify, del)
+	if err != nil {
+		return []byte(jstr), err
+	}
+	return njson, nil
+}
+
+func setComplexPath(jstr, path, raw string, stringify bool) ([]byte, error) {
+	res := gjson.Get(jstr, path)
+	if !res.Exists() || !(res.Index != 0 || len(res.Indexes) != 0) {
+		return []byte(jstr), errNoChange
+	}
+	if res.Index != 0 {
+		njson := []byte(jstr[:res.Index])
+		if stringify {
+			njson = appendStringify(njson, raw)
+		} else {
+			njson = append(njson, raw...)
+		}
+		njson = append(njson, jstr[res.Index+len(res.Raw):]...)
+		jstr = string(njson)
+	}
+	if len(res.Indexes) > 0 {
+		type val struct {
+			index int
+			res   gjson.Result
+		}
+		vals := make([]val, 0, len(res.Indexes))
+		res.ForEach(func(_, vres gjson.Result) bool {
+			vals = append(vals, val{res: vres})
+			return true
+		})
+		if len(res.Indexes) != len(vals) {
+			return []byte(jstr), errNoChange
+		}
+		for i := 0; i < len(res.Indexes); i++ {
+			vals[i].index = res.Indexes[i]
+		}
+		sort.SliceStable(vals, func(i, j int) bool {
+			return vals[i].index > vals[j].index
+		})
+		for _, val := range vals {
+			vres := val.res
+			index := val.index
+			njson := []byte(jstr[:index])
+			if stringify {
+				njson = appendStringify(njson, raw)
+			} else {
+				njson = append(njson, raw...)
+			}
+			njson = append(njson, jstr[index+len(vres.Raw):]...)
+			jstr = string(njson)
+		}
+	}
+	return []byte(jstr), nil
+}
+
+// SetOptions sets a json value for the specified path with options.
+// A path is in dot syntax, such as "name.last" or "age".
+// This function expects that the json is well-formed, and does not validate.
+// Invalid json will not panic, but it may return back unexpected results.
+// An error is returned if the path is not valid.
+func SetOptions(json, path string, value interface{},
+	opts *Options) (string, error) {
+	if opts != nil {
+		if opts.ReplaceInPlace {
+			// it's not safe to replace bytes in-place for strings
+			// copy the Options and set options.ReplaceInPlace to false.
+			nopts := *opts
+			opts = &nopts
+			opts.ReplaceInPlace = false
+		}
+	}
+	jsonh := *(*stringHeader)(unsafe.Pointer(&json))
+	jsonbh := sliceHeader{data: jsonh.data, len: jsonh.len, cap: jsonh.len}
+	jsonb := *(*[]byte)(unsafe.Pointer(&jsonbh))
+	res, err := SetBytesOptions(jsonb, path, value, opts)
+	return string(res), err
+}
+
+// SetBytesOptions sets a json value for the specified path with options.
+// If working with bytes, this method preferred over
+// SetOptions(string(data), path, value)
+func SetBytesOptions(json []byte, path string, value interface{},
+	opts *Options) ([]byte, error) {
+	var optimistic, inplace bool
+	if opts != nil {
+		optimistic = opts.Optimistic
+		inplace = opts.ReplaceInPlace
+	}
+	jstr := *(*string)(unsafe.Pointer(&json))
+	var res []byte
+	var err error
+	switch v := value.(type) {
+	default:
+		b, merr := jsongo.Marshal(value)
+		if merr != nil {
+			return nil, merr
+		}
+		raw := *(*string)(unsafe.Pointer(&b))
+		res, err = set(jstr, path, raw, false, false, optimistic, inplace)
+	case dtype:
+		res, err = set(jstr, path, "", false, true, optimistic, inplace)
+	case string:
+		res, err = set(jstr, path, v, true, false, optimistic, inplace)
+	case []byte:
+		raw := *(*string)(unsafe.Pointer(&v))
+		res, err = set(jstr, path, raw, true, false, optimistic, inplace)
+	case bool:
+		if v {
+			res, err = set(jstr, path, "true", false, false, optimistic, inplace)
+		} else {
+			res, err = set(jstr, path, "false", false, false, optimistic, inplace)
+		}
+	case int8:
+		res, err = set(jstr, path, strconv.FormatInt(int64(v), 10),
+			false, false, optimistic, inplace)
+	case int16:
+		res, err = set(jstr, path, strconv.FormatInt(int64(v), 10),
+			false, false, optimistic, inplace)
+	case int32:
+		res, err = set(jstr, path, strconv.FormatInt(int64(v), 10),
+			false, false, optimistic, inplace)
+	case int64:
+		res, err = set(jstr, path, strconv.FormatInt(int64(v), 10),
+			false, false, optimistic, inplace)
+	case uint8:
+		res, err = set(jstr, path, strconv.FormatUint(uint64(v), 10),
+			false, false, optimistic, inplace)
+	case uint16:
+		res, err = set(jstr, path, strconv.FormatUint(uint64(v), 10),
+			false, false, optimistic, inplace)
+	case uint32:
+		res, err = set(jstr, path, strconv.FormatUint(uint64(v), 10),
+			false, false, optimistic, inplace)
+	case uint64:
+		res, err = set(jstr, path, strconv.FormatUint(uint64(v), 10),
+			false, false, optimistic, inplace)
+	case float32:
+		res, err = set(jstr, path, strconv.FormatFloat(float64(v), 'f', -1, 64),
+			false, false, optimistic, inplace)
+	case float64:
+		res, err = set(jstr, path, strconv.FormatFloat(float64(v), 'f', -1, 64),
+			false, false, optimistic, inplace)
+	}
+	if err == errNoChange {
+		return json, nil
+	}
+	return res, err
+}
+
+// SetRawBytesOptions sets a raw json value for the specified path with options.
+// If working with bytes, this method preferred over
+// SetRawOptions(string(data), path, value, opts)
+func SetRawBytesOptions(json []byte, path string, value []byte,
+	opts *Options) ([]byte, error) {
+	jstr := *(*string)(unsafe.Pointer(&json))
+	vstr := *(*string)(unsafe.Pointer(&value))
+	var optimistic, inplace bool
+	if opts != nil {
+		optimistic = opts.Optimistic
+		inplace = opts.ReplaceInPlace
+	}
+	res, err := set(jstr, path, vstr, false, false, optimistic, inplace)
+	if err == errNoChange {
+		return json, nil
+	}
+	return res, err
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/tkrajina/go-reflector/LICENSE.txt","mode":420,"size":11348,"sha256":"3f1fc64a3fded0d8c44382af796cc434fb4026a5d3d56da296dd272277dc336f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11348}
 
                                  Apache License
@@ -75894,2852 +78065,4 @@ func (l *unixListener) Addr() net.Addr {
 	}
 }
 
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/crypto/ssh/tcpip.go","mode":420,"size":14510,"sha256":"b0c6b365c4789574bda2bdeb4eb706cfc3725556629ba0383a1d6790624e3e8a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14510}
-// Copyright 2011 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package ssh
-
-import (
-	"context"
-	"errors"
-	"fmt"
-	"io"
-	"math/rand"
-	"net"
-	"net/netip"
-	"strconv"
-	"strings"
-	"sync"
-	"time"
-)
-
-// Listen requests the remote peer open a listening socket on
-// addr. Incoming connections will be available by calling Accept on
-// the returned net.Listener. The listener must be serviced, or the
-// SSH connection may hang.
-// N must be "tcp", "tcp4", "tcp6", or "unix".
-//
-// If the address is a hostname, it is sent to the remote peer as-is, without
-// being resolved locally, and the Listener Addr method will return a zero IP.
-func (c *Client) Listen(n, addr string) (net.Listener, error) {
-	switch n {
-	case "tcp", "tcp4", "tcp6":
-		host, portStr, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		port, err := strconv.ParseInt(portStr, 10, 32)
-		if err != nil {
-			return nil, err
-		}
-		return c.listenTCPInternal(host, int(port))
-	case "unix":
-		return c.ListenUnix(addr)
-	default:
-		return nil, fmt.Errorf("ssh: unsupported protocol: %s", n)
-	}
-}
-
-// Automatic port allocation is broken with OpenSSH before 6.0. See
-// also https://bugzilla.mindrot.org/show_bug.cgi?id=2017.  In
-// particular, OpenSSH 5.9 sends a channelOpenMsg with port number 0,
-// rather than the actual port number. This means you can never open
-// two different listeners with auto allocated ports. We work around
-// this by trying explicit ports until we succeed.
-
-const openSSHPrefix = "OpenSSH_"
-
-var portRandomizer = rand.New(rand.NewSource(time.Now().UnixNano()))
-
-// isBrokenOpenSSHVersion returns true if the given version string
-// specifies a version of OpenSSH that is known to have a bug in port
-// forwarding.
-func isBrokenOpenSSHVersion(versionStr string) bool {
-	i := strings.Index(versionStr, openSSHPrefix)
-	if i < 0 {
-		return false
-	}
-	i += len(openSSHPrefix)
-	j := i
-	for ; j < len(versionStr); j++ {
-		if versionStr[j] < '0' || versionStr[j] > '9' {
-			break
-		}
-	}
-	version, _ := strconv.Atoi(versionStr[i:j])
-	return version < 6
-}
-
-// autoPortListenWorkaround simulates automatic port allocation by
-// trying random ports repeatedly.
-func (c *Client) autoPortListenWorkaround(laddr *net.TCPAddr) (net.Listener, error) {
-	var sshListener net.Listener
-	var err error
-	const tries = 10
-	for i := 0; i < tries; i++ {
-		addr := *laddr
-		addr.Port = 1024 + portRandomizer.Intn(60000)
-		sshListener, err = c.ListenTCP(&addr)
-		if err == nil {
-			laddr.Port = addr.Port
-			return sshListener, err
-		}
-	}
-	return nil, fmt.Errorf("ssh: listen on random port failed after %d tries: %v", tries, err)
-}
-
-// RFC 4254 7.1
-type channelForwardMsg struct {
-	addr  string
-	rport uint32
-}
-
-// handleForwards starts goroutines handling forwarded connections.
-// It's called on first use by (*Client).ListenTCP to not launch
-// goroutines until needed.
-func (c *Client) handleForwards() {
-	go c.forwards.handleChannels(c.HandleChannelOpen("forwarded-tcpip"))
-	go c.forwards.handleChannels(c.HandleChannelOpen("forwarded-streamlocal@openssh.com"))
-}
-
-// ListenTCP requests the remote peer open a listening socket
-// on laddr. Incoming connections will be available by calling
-// Accept on the returned net.Listener.
-//
-// ListenTCP accepts an IP address, to provide a hostname use [Client.Listen]
-// with "tcp", "tcp4", or "tcp6" network instead.
-func (c *Client) ListenTCP(laddr *net.TCPAddr) (net.Listener, error) {
-	c.handleForwardsOnce.Do(c.handleForwards)
-	if laddr.Port == 0 && isBrokenOpenSSHVersion(string(c.ServerVersion())) {
-		return c.autoPortListenWorkaround(laddr)
-	}
-
-	return c.listenTCPInternal(laddr.IP.String(), laddr.Port)
-}
-
-func (c *Client) listenTCPInternal(host string, port int) (net.Listener, error) {
-	c.handleForwardsOnce.Do(c.handleForwards)
-
-	m := channelForwardMsg{
-		host,
-		uint32(port),
-	}
-	// send message
-	ok, resp, err := c.SendRequest("tcpip-forward", true, Marshal(&m))
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, errors.New("ssh: tcpip-forward request denied by peer")
-	}
-
-	// If the original port was 0, then the remote side will
-	// supply a real port number in the response.
-	if port == 0 {
-		var p struct {
-			Port uint32
-		}
-		if err := Unmarshal(resp, &p); err != nil {
-			return nil, err
-		}
-		port = int(p.Port)
-	}
-	// Construct a local address placeholder for the remote listener. If the
-	// original host is an IP address, preserve it so that Listener.Addr()
-	// reports the same IP. If the host is a hostname or cannot be parsed as an
-	// IP, fall back to IPv4zero. The port field is always set, even if the
-	// original port was 0, because in that case the remote server will assign
-	// one, allowing callers to determine which port was selected.
-	ip := net.IPv4zero
-	if parsed, err := netip.ParseAddr(host); err == nil {
-		ip = net.IP(parsed.AsSlice())
-	}
-	laddr := &net.TCPAddr{
-		IP:   ip,
-		Port: port,
-	}
-	addr := net.JoinHostPort(host, strconv.FormatInt(int64(port), 10))
-	ch := c.forwards.add("tcp", addr)
-
-	return &tcpListener{laddr, addr, c, ch}, nil
-}
-
-// forwardList stores a mapping between remote
-// forward requests and the tcpListeners.
-type forwardList struct {
-	sync.Mutex
-	entries []forwardEntry
-}
-
-// forwardEntry represents an established mapping of a laddr on a
-// remote ssh server to a channel connected to a tcpListener.
-type forwardEntry struct {
-	addr    string // host:port or socket path
-	network string // tcp or unix
-	c       chan forward
-}
-
-// forward represents an incoming forwarded tcpip connection. The
-// arguments to add/remove/lookup should be address as specified in
-// the original forward-request.
-type forward struct {
-	newCh NewChannel // the ssh client channel underlying this forward
-	raddr net.Addr   // the raddr of the incoming connection
-}
-
-func (l *forwardList) add(n, addr string) chan forward {
-	l.Lock()
-	defer l.Unlock()
-	f := forwardEntry{
-		addr:    addr,
-		network: n,
-		c:       make(chan forward, 1),
-	}
-	l.entries = append(l.entries, f)
-	return f.c
-}
-
-// See RFC 4254, section 7.2
-type forwardedTCPPayload struct {
-	Addr       string
-	Port       uint32
-	OriginAddr string
-	OriginPort uint32
-}
-
-// parseTCPAddr parses the originating address from the remote into a *net.TCPAddr.
-func parseTCPAddr(addr string, port uint32) (*net.TCPAddr, error) {
-	if port == 0 || port > 65535 {
-		return nil, fmt.Errorf("ssh: port number out of range: %d", port)
-	}
-	ip, err := netip.ParseAddr(addr)
-	if err != nil {
-		return nil, fmt.Errorf("ssh: cannot parse IP address %q", addr)
-	}
-	return &net.TCPAddr{IP: net.IP(ip.AsSlice()), Port: int(port)}, nil
-}
-
-func (l *forwardList) handleChannels(in <-chan NewChannel) {
-	for ch := range in {
-		var (
-			addr    string
-			network string
-			raddr   net.Addr
-			err     error
-		)
-		switch channelType := ch.ChannelType(); channelType {
-		case "forwarded-tcpip":
-			var payload forwardedTCPPayload
-			if err = Unmarshal(ch.ExtraData(), &payload); err != nil {
-				ch.Reject(ConnectionFailed, "could not parse forwarded-tcpip payload: "+err.Error())
-				continue
-			}
-
-			// RFC 4254 section 7.2 specifies that incoming addresses should
-			// list the address that was connected, in string format. It is the
-			// same address used in the tcpip-forward request. The originator
-			// address is an IP address instead.
-			addr = net.JoinHostPort(payload.Addr, strconv.FormatUint(uint64(payload.Port), 10))
-
-			raddr, err = parseTCPAddr(payload.OriginAddr, payload.OriginPort)
-			if err != nil {
-				ch.Reject(ConnectionFailed, err.Error())
-				continue
-			}
-			network = "tcp"
-		case "forwarded-streamlocal@openssh.com":
-			var payload forwardedStreamLocalPayload
-			if err = Unmarshal(ch.ExtraData(), &payload); err != nil {
-				ch.Reject(ConnectionFailed, "could not parse forwarded-streamlocal@openssh.com payload: "+err.Error())
-				continue
-			}
-			addr = payload.SocketPath
-			raddr = &net.UnixAddr{
-				Name: "@",
-				Net:  "unix",
-			}
-			network = "unix"
-		default:
-			panic(fmt.Errorf("ssh: unknown channel type %s", channelType))
-		}
-		if ok := l.forward(network, addr, raddr, ch); !ok {
-			// Section 7.2, implementations MUST reject spurious incoming
-			// connections.
-			ch.Reject(Prohibited, "no forward for address")
-			continue
-		}
-
-	}
-}
-
-// remove removes the forward entry, and the channel feeding its
-// listener.
-func (l *forwardList) remove(n, addr string) {
-	l.Lock()
-	defer l.Unlock()
-	for i, f := range l.entries {
-		if n == f.network && addr == f.addr {
-			l.entries = append(l.entries[:i], l.entries[i+1:]...)
-			close(f.c)
-			return
-		}
-	}
-}
-
-// closeAll closes and clears all forwards.
-func (l *forwardList) closeAll() {
-	l.Lock()
-	defer l.Unlock()
-	for _, f := range l.entries {
-		close(f.c)
-	}
-	l.entries = nil
-}
-
-func (l *forwardList) forward(n, addr string, raddr net.Addr, ch NewChannel) bool {
-	l.Lock()
-	defer l.Unlock()
-	for _, f := range l.entries {
-		if n == f.network && addr == f.addr {
-			f.c <- forward{newCh: ch, raddr: raddr}
-			return true
-		}
-	}
-	return false
-}
-
-type tcpListener struct {
-	laddr *net.TCPAddr
-	addr  string
-
-	conn *Client
-	in   <-chan forward
-}
-
-// Accept waits for and returns the next connection to the listener.
-func (l *tcpListener) Accept() (net.Conn, error) {
-	s, ok := <-l.in
-	if !ok {
-		return nil, io.EOF
-	}
-	ch, incoming, err := s.newCh.Accept()
-	if err != nil {
-		return nil, err
-	}
-	go DiscardRequests(incoming)
-
-	return &chanConn{
-		Channel: ch,
-		laddr:   l.laddr,
-		raddr:   s.raddr,
-	}, nil
-}
-
-// Close closes the listener.
-func (l *tcpListener) Close() error {
-	host, port, err := net.SplitHostPort(l.addr)
-	if err != nil {
-		return err
-	}
-	rport, err := strconv.ParseUint(port, 10, 32)
-	if err != nil {
-		return err
-	}
-	m := channelForwardMsg{
-		host,
-		uint32(rport),
-	}
-
-	// this also closes the listener.
-	l.conn.forwards.remove("tcp", l.addr)
-	ok, _, err := l.conn.SendRequest("cancel-tcpip-forward", true, Marshal(&m))
-	if err == nil && !ok {
-		err = errors.New("ssh: cancel-tcpip-forward failed")
-	}
-	return err
-}
-
-// Addr returns the listener's network address.
-func (l *tcpListener) Addr() net.Addr {
-	return l.laddr
-}
-
-// DialContext initiates a connection to the addr from the remote host.
-//
-// The provided Context must be non-nil. If the context expires before the
-// connection is complete, an error is returned. Once successfully connected,
-// any expiration of the context will not affect the connection.
-//
-// See func Dial for additional information.
-func (c *Client) DialContext(ctx context.Context, n, addr string) (net.Conn, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	type connErr struct {
-		conn net.Conn
-		err  error
-	}
-	ch := make(chan connErr)
-	go func() {
-		conn, err := c.Dial(n, addr)
-		select {
-		case ch <- connErr{conn, err}:
-		case <-ctx.Done():
-			if conn != nil {
-				conn.Close()
-			}
-		}
-	}()
-	select {
-	case res := <-ch:
-		return res.conn, res.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
-// Dial initiates a connection to the addr from the remote host.
-// The resulting connection has a zero LocalAddr() and RemoteAddr().
-func (c *Client) Dial(n, addr string) (net.Conn, error) {
-	var ch Channel
-	switch n {
-	case "tcp", "tcp4", "tcp6":
-		// Parse the address into host and numeric port.
-		host, portString, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		port, err := strconv.ParseUint(portString, 10, 16)
-		if err != nil {
-			return nil, err
-		}
-		ch, err = c.dial(net.IPv4zero.String(), 0, host, int(port))
-		if err != nil {
-			return nil, err
-		}
-		// Use a zero address for local and remote address.
-		zeroAddr := &net.TCPAddr{
-			IP:   net.IPv4zero,
-			Port: 0,
-		}
-		return &chanConn{
-			Channel: ch,
-			laddr:   zeroAddr,
-			raddr:   zeroAddr,
-		}, nil
-	case "unix":
-		var err error
-		ch, err = c.dialStreamLocal(addr)
-		if err != nil {
-			return nil, err
-		}
-		return &chanConn{
-			Channel: ch,
-			laddr: &net.UnixAddr{
-				Name: "@",
-				Net:  "unix",
-			},
-			raddr: &net.UnixAddr{
-				Name: addr,
-				Net:  "unix",
-			},
-		}, nil
-	default:
-		return nil, fmt.Errorf("ssh: unsupported protocol: %s", n)
-	}
-}
-
-// DialTCP connects to the remote address raddr on the network net,
-// which must be "tcp", "tcp4", or "tcp6".  If laddr is not nil, it is used
-// as the local address for the connection.
-func (c *Client) DialTCP(n string, laddr, raddr *net.TCPAddr) (net.Conn, error) {
-	if laddr == nil {
-		laddr = &net.TCPAddr{
-			IP:   net.IPv4zero,
-			Port: 0,
-		}
-	}
-	ch, err := c.dial(laddr.IP.String(), laddr.Port, raddr.IP.String(), raddr.Port)
-	if err != nil {
-		return nil, err
-	}
-	return &chanConn{
-		Channel: ch,
-		laddr:   laddr,
-		raddr:   raddr,
-	}, nil
-}
-
-// RFC 4254 7.2
-type channelOpenDirectMsg struct {
-	raddr string
-	rport uint32
-	laddr string
-	lport uint32
-}
-
-func (c *Client) dial(laddr string, lport int, raddr string, rport int) (Channel, error) {
-	msg := channelOpenDirectMsg{
-		raddr: raddr,
-		rport: uint32(rport),
-		laddr: laddr,
-		lport: uint32(lport),
-	}
-	ch, in, err := c.OpenChannel("direct-tcpip", Marshal(&msg))
-	if err != nil {
-		return nil, err
-	}
-	go DiscardRequests(in)
-	return ch, nil
-}
-
-type tcpChan struct {
-	Channel // the backing channel
-}
-
-// chanConn fulfills the net.Conn interface without
-// the tcpChan having to hold laddr or raddr directly.
-type chanConn struct {
-	Channel
-	laddr, raddr net.Addr
-}
-
-// LocalAddr returns the local network address.
-func (t *chanConn) LocalAddr() net.Addr {
-	return t.laddr
-}
-
-// RemoteAddr returns the remote network address.
-func (t *chanConn) RemoteAddr() net.Addr {
-	return t.raddr
-}
-
-// SetDeadline sets the read and write deadlines associated
-// with the connection.
-func (t *chanConn) SetDeadline(deadline time.Time) error {
-	if err := t.SetReadDeadline(deadline); err != nil {
-		return err
-	}
-	return t.SetWriteDeadline(deadline)
-}
-
-// SetReadDeadline sets the read deadline.
-// A zero value for t means Read will not time out.
-// After the deadline, the error from Read will implement net.Error
-// with Timeout() == true.
-func (t *chanConn) SetReadDeadline(deadline time.Time) error {
-	// for compatibility with previous version,
-	// the error message contains "tcpChan"
-	return errors.New("ssh: tcpChan: deadline not supported")
-}
-
-// SetWriteDeadline exists to satisfy the net.Conn interface
-// but is not implemented by this type.  It always returns an error.
-func (t *chanConn) SetWriteDeadline(deadline time.Time) error {
-	return errors.New("ssh: tcpChan: deadline not supported")
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/crypto/ssh/transport.go","mode":420,"size":9958,"sha256":"cccb1f1e8120dcf878778d5a4f305cb1deb346e67307aaf509c957ca0cfb8f43","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9958}
-// Copyright 2011 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package ssh
-
-import (
-	"bufio"
-	"bytes"
-	"errors"
-	"fmt"
-	"io"
-	"log"
-)
-
-// debugTransport if set, will print packet types as they go over the
-// wire. No message decoding is done, to minimize the impact on timing.
-const debugTransport = false
-
-// packetConn represents a transport that implements packet based
-// operations.
-type packetConn interface {
-	// Encrypt and send a packet of data to the remote peer.
-	writePacket(packet []byte) error
-
-	// Read a packet from the connection. The read is blocking,
-	// i.e. if error is nil, then the returned byte slice is
-	// always non-empty.
-	readPacket() ([]byte, error)
-
-	// Close closes the write-side of the connection.
-	Close() error
-}
-
-// transport is the keyingTransport that implements the SSH packet
-// protocol.
-type transport struct {
-	reader connectionState
-	writer connectionState
-
-	bufReader *bufio.Reader
-	bufWriter *bufio.Writer
-	rand      io.Reader
-	isClient  bool
-	io.Closer
-
-	strictMode     bool
-	initialKEXDone bool
-}
-
-// packetCipher represents a combination of SSH encryption/MAC
-// protocol.  A single instance should be used for one direction only.
-type packetCipher interface {
-	// writeCipherPacket encrypts the packet and writes it to w. The
-	// contents of the packet are generally scrambled.
-	writeCipherPacket(seqnum uint32, w io.Writer, rand io.Reader, packet []byte) error
-
-	// readCipherPacket reads and decrypts a packet of data. The
-	// returned packet may be overwritten by future calls of
-	// readPacket.
-	readCipherPacket(seqnum uint32, r io.Reader) ([]byte, error)
-}
-
-// connectionState represents one side (read or write) of the
-// connection. This is necessary because each direction has its own
-// keys, and can even have its own algorithms
-type connectionState struct {
-	packetCipher
-	seqNum           uint32
-	dir              direction
-	pendingKeyChange chan packetCipher
-}
-
-func (t *transport) setStrictMode() error {
-	if t.reader.seqNum != 1 {
-		return errors.New("ssh: sequence number != 1 when strict KEX mode requested")
-	}
-	t.strictMode = true
-	return nil
-}
-
-func (t *transport) setInitialKEXDone() {
-	t.initialKEXDone = true
-}
-
-// prepareKeyChange sets up key material for a keychange. The key changes in
-// both directions are triggered by reading and writing a msgNewKey packet
-// respectively.
-func (t *transport) prepareKeyChange(algs *NegotiatedAlgorithms, kexResult *kexResult) error {
-	ciph, err := newPacketCipher(t.reader.dir, algs.Read, kexResult)
-	if err != nil {
-		return err
-	}
-	t.reader.pendingKeyChange <- ciph
-
-	ciph, err = newPacketCipher(t.writer.dir, algs.Write, kexResult)
-	if err != nil {
-		return err
-	}
-	t.writer.pendingKeyChange <- ciph
-
-	return nil
-}
-
-func (t *transport) printPacket(p []byte, write bool) {
-	if len(p) == 0 {
-		return
-	}
-	who := "server"
-	if t.isClient {
-		who = "client"
-	}
-	what := "read"
-	if write {
-		what = "write"
-	}
-
-	log.Println(what, who, p[0])
-}
-
-// Read and decrypt next packet.
-func (t *transport) readPacket() (p []byte, err error) {
-	for {
-		p, err = t.reader.readPacket(t.bufReader, t.strictMode)
-		if err != nil {
-			break
-		}
-		// in strict mode we pass through DEBUG and IGNORE packets only during the initial KEX
-		if len(p) == 0 || (t.strictMode && !t.initialKEXDone) || (p[0] != msgIgnore && p[0] != msgDebug) {
-			break
-		}
-	}
-	if debugTransport {
-		t.printPacket(p, false)
-	}
-
-	return p, err
-}
-
-func (s *connectionState) readPacket(r *bufio.Reader, strictMode bool) ([]byte, error) {
-	packet, err := s.packetCipher.readCipherPacket(s.seqNum, r)
-	s.seqNum++
-	if err == nil && len(packet) == 0 {
-		err = errors.New("ssh: zero length packet")
-	}
-
-	if len(packet) > 0 {
-		switch packet[0] {
-		case msgNewKeys:
-			select {
-			case cipher := <-s.pendingKeyChange:
-				s.packetCipher = cipher
-				if strictMode {
-					s.seqNum = 0
-				}
-			default:
-				return nil, errors.New("ssh: got bogus newkeys message")
-			}
-
-		case msgDisconnect:
-			// Transform a disconnect message into an
-			// error. Since this is lowest level at which
-			// we interpret message types, doing it here
-			// ensures that we don't have to handle it
-			// elsewhere.
-			var msg disconnectMsg
-			if err := Unmarshal(packet, &msg); err != nil {
-				return nil, err
-			}
-			return nil, &msg
-		}
-	}
-
-	// The packet may point to an internal buffer, so copy the
-	// packet out here.
-	fresh := make([]byte, len(packet))
-	copy(fresh, packet)
-
-	return fresh, err
-}
-
-func (t *transport) writePacket(packet []byte) error {
-	if debugTransport {
-		t.printPacket(packet, true)
-	}
-	return t.writer.writePacket(t.bufWriter, t.rand, packet, t.strictMode)
-}
-
-func (s *connectionState) writePacket(w *bufio.Writer, rand io.Reader, packet []byte, strictMode bool) error {
-	changeKeys := len(packet) > 0 && packet[0] == msgNewKeys
-
-	err := s.packetCipher.writeCipherPacket(s.seqNum, w, rand, packet)
-	if err != nil {
-		return err
-	}
-	if err = w.Flush(); err != nil {
-		return err
-	}
-	s.seqNum++
-	if changeKeys {
-		select {
-		case cipher := <-s.pendingKeyChange:
-			s.packetCipher = cipher
-			if strictMode {
-				s.seqNum = 0
-			}
-		default:
-			panic("ssh: no key material for msgNewKeys")
-		}
-	}
-	return err
-}
-
-func newTransport(rwc io.ReadWriteCloser, rand io.Reader, isClient bool) *transport {
-	t := &transport{
-		bufReader: bufio.NewReader(rwc),
-		bufWriter: bufio.NewWriter(rwc),
-		rand:      rand,
-		reader: connectionState{
-			packetCipher:     &streamPacketCipher{cipher: noneCipher{}},
-			pendingKeyChange: make(chan packetCipher, 1),
-		},
-		writer: connectionState{
-			packetCipher:     &streamPacketCipher{cipher: noneCipher{}},
-			pendingKeyChange: make(chan packetCipher, 1),
-		},
-		Closer: rwc,
-	}
-	t.isClient = isClient
-
-	if isClient {
-		t.reader.dir = serverKeys
-		t.writer.dir = clientKeys
-	} else {
-		t.reader.dir = clientKeys
-		t.writer.dir = serverKeys
-	}
-
-	return t
-}
-
-type direction struct {
-	ivTag     []byte
-	keyTag    []byte
-	macKeyTag []byte
-}
-
-var (
-	serverKeys = direction{[]byte{'B'}, []byte{'D'}, []byte{'F'}}
-	clientKeys = direction{[]byte{'A'}, []byte{'C'}, []byte{'E'}}
-)
-
-// setupKeys sets the cipher and MAC keys from kex.K, kex.H and sessionId, as
-// described in RFC 4253, section 6.4. direction should either be serverKeys
-// (to setup server->client keys) or clientKeys (for client->server keys).
-func newPacketCipher(d direction, algs DirectionAlgorithms, kex *kexResult) (packetCipher, error) {
-	cipherMode := cipherModes[algs.Cipher]
-	if cipherMode == nil {
-		return nil, fmt.Errorf("ssh: unsupported cipher %v", algs.Cipher)
-	}
-
-	iv := make([]byte, cipherMode.ivSize)
-	key := make([]byte, cipherMode.keySize)
-
-	generateKeyMaterial(iv, d.ivTag, kex)
-	generateKeyMaterial(key, d.keyTag, kex)
-
-	var macKey []byte
-	if !aeadCiphers[algs.Cipher] {
-		macMode := macModes[algs.MAC]
-		macKey = make([]byte, macMode.keySize)
-		generateKeyMaterial(macKey, d.macKeyTag, kex)
-	}
-
-	return cipherModes[algs.Cipher].create(key, iv, macKey, algs)
-}
-
-// generateKeyMaterial fills out with key material generated from tag, K, H
-// and sessionId, as specified in RFC 4253, section 7.2.
-func generateKeyMaterial(out, tag []byte, r *kexResult) {
-	var digestsSoFar []byte
-
-	h := r.Hash.New()
-	for len(out) > 0 {
-		h.Reset()
-		h.Write(r.K)
-		h.Write(r.H)
-
-		if len(digestsSoFar) == 0 {
-			h.Write(tag)
-			h.Write(r.SessionID)
-		} else {
-			h.Write(digestsSoFar)
-		}
-
-		digest := h.Sum(nil)
-		n := copy(out, digest)
-		out = out[n:]
-		if len(out) > 0 {
-			digestsSoFar = append(digestsSoFar, digest...)
-		}
-	}
-}
-
-const packageVersion = "SSH-2.0-Go"
-
-// Sends and receives a version line.  The versionLine string should
-// be US ASCII, start with "SSH-2.0-", and should not include a
-// newline. exchangeVersions returns the other side's version line.
-func exchangeVersions(rw io.ReadWriter, versionLine []byte) (them []byte, err error) {
-	// Contrary to the RFC, we do not ignore lines that don't
-	// start with "SSH-2.0-" to make the library usable with
-	// nonconforming servers.
-	for _, c := range versionLine {
-		// The spec disallows non US-ASCII chars, and
-		// specifically forbids null chars.
-		if c < 32 {
-			return nil, errors.New("ssh: junk character in version line")
-		}
-	}
-	if _, err = rw.Write(append(versionLine, '\r', '\n')); err != nil {
-		return
-	}
-
-	them, err = readVersion(rw)
-	return them, err
-}
-
-// maxVersionStringBytes is the maximum number of bytes that we'll
-// accept as a version string. RFC 4253 section 4.2 limits this at 255
-// chars
-const maxVersionStringBytes = 255
-
-// Read version string as specified by RFC 4253, section 4.2.
-func readVersion(r io.Reader) ([]byte, error) {
-	versionString := make([]byte, 0, 64)
-	var ok bool
-	var buf [1]byte
-
-	for length := 0; length < maxVersionStringBytes; length++ {
-		_, err := io.ReadFull(r, buf[:])
-		if err != nil {
-			return nil, err
-		}
-		// The RFC says that the version should be terminated with \r\n
-		// but several SSH servers actually only send a \n.
-		if buf[0] == '\n' {
-			if !bytes.HasPrefix(versionString, []byte("SSH-")) {
-				// RFC 4253 says we need to ignore all version string lines
-				// except the one containing the SSH version (provided that
-				// all the lines do not exceed 255 bytes in total).
-				versionString = versionString[:0]
-				continue
-			}
-			ok = true
-			break
-		}
-
-		// non ASCII chars are disallowed, but we are lenient,
-		// since Go doesn't use null-terminated strings.
-
-		// The RFC allows a comment after a space, however,
-		// all of it (version and comments) goes into the
-		// session hash.
-		versionString = append(versionString, buf[0])
-	}
-
-	if !ok {
-		return nil, errors.New("ssh: overflow reading version string")
-	}
-
-	// There might be a '\r' on the end which we should remove.
-	if len(versionString) > 0 && versionString[len(versionString)-1] == '\r' {
-		versionString = versionString[:len(versionString)-1]
-	}
-	return versionString, nil
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/LICENSE","mode":420,"size":1453,"sha256":"911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1453}
-Copyright 2009 The Go Authors.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google LLC nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/PATENTS","mode":420,"size":1303,"sha256":"96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1303}
-Additional IP Rights Grant (Patents)
-
-"This implementation" means the copyrightable works distributed by
-Google as part of the Go project.
-
-Google hereby grants to You a perpetual, worldwide, non-exclusive,
-no-charge, royalty-free, irrevocable (except as stated in this section)
-patent license to make, have made, use, offer to sell, sell, import,
-transfer and otherwise run, modify and propagate the contents of this
-implementation of Go, where such license applies only to those patent
-claims, both currently owned or controlled by Google and acquired in
-the future, licensable by Google that are necessarily infringed by this
-implementation of Go.  This grant does not include claims that would be
-infringed only as a consequence of further modification of this
-implementation.  If you or your agent or exclusive licensee institute or
-order or agree to the institution of patent litigation against any
-entity (including a cross-claim or counterclaim in a lawsuit) alleging
-that this implementation of Go or any code incorporated within this
-implementation of Go constitutes direct or contributory patent
-infringement, or inducement of patent infringement, then any patent
-rights granted to you under this License for this implementation of Go
-shall terminate as of the date such litigation is filed.
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/bmp/reader.go","mode":420,"size":9239,"sha256":"710cd49e74d2d5afd26ad924f91de6ca2e6b3d7e27bb30eccaed9f474f853c5b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9239}
-// Copyright 2011 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-// Package bmp implements a BMP image decoder and encoder.
-//
-// The BMP specification is at http://www.digicamsoft.com/bmp/bmp.html.
-package bmp // import "golang.org/x/image/bmp"
-
-import (
-	"errors"
-	"image"
-	"image/color"
-	"io"
-)
-
-// ErrUnsupported means that the input BMP image uses a valid but unsupported
-// feature.
-var ErrUnsupported = errors.New("bmp: unsupported BMP image")
-
-var errInvalidPaletteIndex = errors.New("bmp: invalid palette index")
-
-func readUint16(b []byte) uint16 {
-	return uint16(b[0]) | uint16(b[1])<<8
-}
-
-func readUint32(b []byte) uint32 {
-	return uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 | uint32(b[3])<<24
-}
-
-// decodePaletted reads a 1, 2, 4 or 8 bit-per-pixel BMP image from r.
-// If topDown is false, the image rows will be read bottom-up.
-func decodePaletted(r io.Reader, c image.Config, topDown bool, bpp int) (image.Image, error) {
-	palette := c.ColorModel.(color.Palette)
-	paletted := image.NewPaletted(image.Rect(0, 0, c.Width, c.Height), palette)
-	if c.Width == 0 || c.Height == 0 {
-		return paletted, nil
-	}
-	y0, y1, yDelta := c.Height-1, -1, -1
-	if topDown {
-		y0, y1, yDelta = 0, c.Height, +1
-	}
-
-	pixelsPerByte := 8 / bpp
-	// Pad up to ensure each row is 4-bytes aligned.
-	bytesPerRow := ((c.Width+pixelsPerByte-1)/pixelsPerByte + 3) &^ 3
-	b := make([]byte, bytesPerRow)
-
-	for y := y0; y != y1; y += yDelta {
-		p := paletted.Pix[y*paletted.Stride : y*paletted.Stride+c.Width]
-		if _, err := io.ReadFull(r, b); err != nil {
-			return nil, err
-		}
-		byteIndex, bitIndex, mask := 0, 8, byte((1<<bpp)-1)
-		for pixIndex := 0; pixIndex < c.Width; pixIndex++ {
-			bitIndex -= bpp
-			paletteIndex := (b[byteIndex]) >> bitIndex & mask
-			if int(paletteIndex) >= len(palette) {
-				return nil, errInvalidPaletteIndex
-			}
-			p[pixIndex] = paletteIndex
-			if bitIndex == 0 {
-				byteIndex++
-				bitIndex = 8
-			}
-		}
-	}
-	return paletted, nil
-}
-
-// decodeRGB reads a 24 bit-per-pixel BMP image from r.
-// If topDown is false, the image rows will be read bottom-up.
-func decodeRGB(r io.Reader, c image.Config, topDown bool) (image.Image, error) {
-	rgba := image.NewRGBA(image.Rect(0, 0, c.Width, c.Height))
-	if c.Width == 0 || c.Height == 0 {
-		return rgba, nil
-	}
-	// There are 3 bytes per pixel, and each row is 4-byte aligned.
-	b := make([]byte, (3*c.Width+3)&^3)
-	y0, y1, yDelta := c.Height-1, -1, -1
-	if topDown {
-		y0, y1, yDelta = 0, c.Height, +1
-	}
-	for y := y0; y != y1; y += yDelta {
-		if _, err := io.ReadFull(r, b); err != nil {
-			return nil, err
-		}
-		p := rgba.Pix[y*rgba.Stride : y*rgba.Stride+c.Width*4]
-		for i, j := 0, 0; i < len(p); i, j = i+4, j+3 {
-			// BMP images are stored in BGR order rather than RGB order.
-			p[i+0] = b[j+2]
-			p[i+1] = b[j+1]
-			p[i+2] = b[j+0]
-			p[i+3] = 0xFF
-		}
-	}
-	return rgba, nil
-}
-
-// decodeNRGBA reads a 32 bit-per-pixel BMP image from r.
-// If topDown is false, the image rows will be read bottom-up.
-func decodeNRGBA(r io.Reader, c image.Config, topDown, allowAlpha bool) (image.Image, error) {
-	rgba := image.NewNRGBA(image.Rect(0, 0, c.Width, c.Height))
-	if c.Width == 0 || c.Height == 0 {
-		return rgba, nil
-	}
-	y0, y1, yDelta := c.Height-1, -1, -1
-	if topDown {
-		y0, y1, yDelta = 0, c.Height, +1
-	}
-	for y := y0; y != y1; y += yDelta {
-		p := rgba.Pix[y*rgba.Stride : y*rgba.Stride+c.Width*4]
-		if _, err := io.ReadFull(r, p); err != nil {
-			return nil, err
-		}
-		for i := 0; i < len(p); i += 4 {
-			// BMP images are stored in BGRA order rather than RGBA order.
-			p[i+0], p[i+2] = p[i+2], p[i+0]
-			if !allowAlpha {
-				p[i+3] = 0xFF
-			}
-		}
-	}
-	return rgba, nil
-}
-
-// Decode reads a BMP image from r and returns it as an image.Image.
-// Limitation: The file must be 8, 24 or 32 bits per pixel.
-func Decode(r io.Reader) (image.Image, error) {
-	c, bpp, topDown, allowAlpha, err := decodeConfig(r)
-	if err != nil {
-		return nil, err
-	}
-	switch bpp {
-	case 1, 2, 4, 8:
-		return decodePaletted(r, c, topDown, bpp)
-	case 24:
-		return decodeRGB(r, c, topDown)
-	case 32:
-		return decodeNRGBA(r, c, topDown, allowAlpha)
-	}
-	panic("unreachable")
-}
-
-// DecodeConfig returns the color model and dimensions of a BMP image without
-// decoding the entire image.
-// Limitation: The file must be 8, 24 or 32 bits per pixel.
-func DecodeConfig(r io.Reader) (image.Config, error) {
-	config, _, _, _, err := decodeConfig(r)
-	return config, err
-}
-
-func decodeConfig(r io.Reader) (config image.Config, bitsPerPixel int, topDown bool, allowAlpha bool, err error) {
-	// We only support those BMP images with one of the following DIB headers:
-	// - BITMAPINFOHEADER (40 bytes)
-	// - BITMAPV4HEADER (108 bytes)
-	// - BITMAPV5HEADER (124 bytes)
-	const (
-		fileHeaderLen   = 14
-		infoHeaderLen   = 40
-		v4InfoHeaderLen = 108
-		v5InfoHeaderLen = 124
-	)
-	var b [1024]byte
-	if _, err := io.ReadFull(r, b[:fileHeaderLen+4]); err != nil {
-		if err == io.EOF {
-			err = io.ErrUnexpectedEOF
-		}
-		return image.Config{}, 0, false, false, err
-	}
-	if string(b[:2]) != "BM" {
-		return image.Config{}, 0, false, false, errors.New("bmp: invalid format")
-	}
-	offset := readUint32(b[10:14])
-	infoLen := readUint32(b[14:18])
-	if infoLen != infoHeaderLen && infoLen != v4InfoHeaderLen && infoLen != v5InfoHeaderLen {
-		return image.Config{}, 0, false, false, ErrUnsupported
-	}
-	if _, err := io.ReadFull(r, b[fileHeaderLen+4:fileHeaderLen+infoLen]); err != nil {
-		if err == io.EOF {
-			err = io.ErrUnexpectedEOF
-		}
-		return image.Config{}, 0, false, false, err
-	}
-	width := int(int32(readUint32(b[18:22])))
-	height := int(int32(readUint32(b[22:26])))
-	if height < 0 {
-		height, topDown = -height, true
-	}
-	if width < 0 || height < 0 {
-		return image.Config{}, 0, false, false, ErrUnsupported
-	}
-	// We only support 1 plane and 8, 24 or 32 bits per pixel and no
-	// compression.
-	planes, bpp, compression := readUint16(b[26:28]), readUint16(b[28:30]), readUint32(b[30:34])
-	// if compression is set to BI_BITFIELDS, but the bitmask is set to the default bitmask
-	// that would be used if compression was set to 0, we can continue as if compression was 0
-	if compression == 3 && infoLen > infoHeaderLen &&
-		readUint32(b[54:58]) == 0xff0000 && readUint32(b[58:62]) == 0xff00 &&
-		readUint32(b[62:66]) == 0xff && readUint32(b[66:70]) == 0xff000000 {
-		compression = 0
-	}
-	if planes != 1 || compression != 0 {
-		return image.Config{}, 0, false, false, ErrUnsupported
-	}
-	switch bpp {
-	case 1, 2, 4, 8:
-		colorUsed := readUint32(b[46:50])
-
-		if colorUsed == 0 {
-			colorUsed = 1 << bpp
-		} else if colorUsed > (1 << bpp) {
-			return image.Config{}, 0, false, false, ErrUnsupported
-		}
-
-		if offset != fileHeaderLen+infoLen+colorUsed*4 {
-			return image.Config{}, 0, false, false, ErrUnsupported
-		}
-		_, err = io.ReadFull(r, b[:colorUsed*4])
-		if err != nil {
-			return image.Config{}, 0, false, false, err
-		}
-		pcm := make(color.Palette, colorUsed)
-		for i := range pcm {
-			// BMP images are stored in BGR order rather than RGB order.
-			// Every 4th byte is padding.
-			pcm[i] = color.RGBA{b[4*i+2], b[4*i+1], b[4*i+0], 0xFF}
-		}
-		return image.Config{ColorModel: pcm, Width: width, Height: height}, int(bpp), topDown, false, nil
-	case 24:
-		if offset != fileHeaderLen+infoLen {
-			return image.Config{}, 0, false, false, ErrUnsupported
-		}
-		return image.Config{ColorModel: color.RGBAModel, Width: width, Height: height}, 24, topDown, false, nil
-	case 32:
-		if offset != fileHeaderLen+infoLen {
-			return image.Config{}, 0, false, false, ErrUnsupported
-		}
-		// 32 bits per pixel is possibly RGBX (X is padding) or RGBA (A is
-		// alpha transparency). However, for BMP images, "Alpha is a
-		// poorly-documented and inconsistently-used feature" says
-		// https://source.chromium.org/chromium/chromium/src/+/bc0a792d7ebc587190d1a62ccddba10abeea274b:third_party/blink/renderer/platform/image-decoders/bmp/bmp_image_reader.cc;l=621
-		//
-		// That goes on to say "BITMAPV3HEADER+ have an alpha bitmask in the
-		// info header... so we respect it at all times... [For earlier
-		// (smaller) headers we] ignore alpha in Windows V3 BMPs except inside
-		// ICO files".
-		//
-		// "Ignore" means to always set alpha to 0xFF (fully opaque):
-		// https://source.chromium.org/chromium/chromium/src/+/bc0a792d7ebc587190d1a62ccddba10abeea274b:third_party/blink/renderer/platform/image-decoders/bmp/bmp_image_reader.h;l=272
-		//
-		// Confusingly, "Windows V3" does not correspond to BITMAPV3HEADER, but
-		// instead corresponds to the earlier (smaller) BITMAPINFOHEADER:
-		// https://source.chromium.org/chromium/chromium/src/+/bc0a792d7ebc587190d1a62ccddba10abeea274b:third_party/blink/renderer/platform/image-decoders/bmp/bmp_image_reader.cc;l=258
-		//
-		// This Go package does not support ICO files and the (infoLen >
-		// infoHeaderLen) condition distinguishes BITMAPINFOHEADER (40 bytes)
-		// vs later (larger) headers.
-		allowAlpha = infoLen > infoHeaderLen
-		return image.Config{ColorModel: color.RGBAModel, Width: width, Height: height}, 32, topDown, allowAlpha, nil
-	}
-	return image.Config{}, 0, false, false, ErrUnsupported
-}
-
-func init() {
-	image.RegisterFormat("bmp", "BM????\x00\x00\x00\x00", Decode, DecodeConfig)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/bmp/writer.go","mode":420,"size":5818,"sha256":"20c02a61fb63ca5e62f14d6b5a1f62a4bb46a726fb69cccdfe684d6cb12d7460","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5818}
-// Copyright 2013 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-package bmp
-
-import (
-	"encoding/binary"
-	"errors"
-	"image"
-	"io"
-)
-
-type header struct {
-	sigBM           [2]byte
-	fileSize        uint32
-	resverved       [2]uint16
-	pixOffset       uint32
-	dibHeaderSize   uint32
-	width           uint32
-	height          uint32
-	colorPlane      uint16
-	bpp             uint16
-	compression     uint32
-	imageSize       uint32
-	xPixelsPerMeter uint32
-	yPixelsPerMeter uint32
-	colorUse        uint32
-	colorImportant  uint32
-}
-
-func encodePaletted(w io.Writer, pix []uint8, dx, dy, stride, step int) error {
-	var padding []byte
-	if dx < step {
-		padding = make([]byte, step-dx)
-	}
-	for y := dy - 1; y >= 0; y-- {
-		min := y*stride + 0
-		max := y*stride + dx
-		if _, err := w.Write(pix[min:max]); err != nil {
-			return err
-		}
-		if padding != nil {
-			if _, err := w.Write(padding); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func encodeRGBA(w io.Writer, pix []uint8, dx, dy, stride, step int, opaque bool) error {
-	buf := make([]byte, step)
-	if opaque {
-		for y := dy - 1; y >= 0; y-- {
-			min := y*stride + 0
-			max := y*stride + dx*4
-			off := 0
-			for i := min; i < max; i += 4 {
-				buf[off+2] = pix[i+0]
-				buf[off+1] = pix[i+1]
-				buf[off+0] = pix[i+2]
-				off += 3
-			}
-			if _, err := w.Write(buf); err != nil {
-				return err
-			}
-		}
-	} else {
-		for y := dy - 1; y >= 0; y-- {
-			min := y*stride + 0
-			max := y*stride + dx*4
-			off := 0
-			for i := min; i < max; i += 4 {
-				a := uint32(pix[i+3])
-				if a == 0 {
-					buf[off+2] = 0
-					buf[off+1] = 0
-					buf[off+0] = 0
-					buf[off+3] = 0
-					off += 4
-					continue
-				} else if a == 0xff {
-					buf[off+2] = pix[i+0]
-					buf[off+1] = pix[i+1]
-					buf[off+0] = pix[i+2]
-					buf[off+3] = 0xff
-					off += 4
-					continue
-				}
-				buf[off+2] = uint8(((uint32(pix[i+0]) * 0xffff) / a) >> 8)
-				buf[off+1] = uint8(((uint32(pix[i+1]) * 0xffff) / a) >> 8)
-				buf[off+0] = uint8(((uint32(pix[i+2]) * 0xffff) / a) >> 8)
-				buf[off+3] = uint8(a)
-				off += 4
-			}
-			if _, err := w.Write(buf); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func encodeNRGBA(w io.Writer, pix []uint8, dx, dy, stride, step int, opaque bool) error {
-	buf := make([]byte, step)
-	if opaque {
-		for y := dy - 1; y >= 0; y-- {
-			min := y*stride + 0
-			max := y*stride + dx*4
-			off := 0
-			for i := min; i < max; i += 4 {
-				buf[off+2] = pix[i+0]
-				buf[off+1] = pix[i+1]
-				buf[off+0] = pix[i+2]
-				off += 3
-			}
-			if _, err := w.Write(buf); err != nil {
-				return err
-			}
-		}
-	} else {
-		for y := dy - 1; y >= 0; y-- {
-			min := y*stride + 0
-			max := y*stride + dx*4
-			off := 0
-			for i := min; i < max; i += 4 {
-				buf[off+2] = pix[i+0]
-				buf[off+1] = pix[i+1]
-				buf[off+0] = pix[i+2]
-				buf[off+3] = pix[i+3]
-				off += 4
-			}
-			if _, err := w.Write(buf); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func encode(w io.Writer, m image.Image, step int) error {
-	b := m.Bounds()
-	buf := make([]byte, step)
-	for y := b.Max.Y - 1; y >= b.Min.Y; y-- {
-		off := 0
-		for x := b.Min.X; x < b.Max.X; x++ {
-			r, g, b, _ := m.At(x, y).RGBA()
-			buf[off+2] = byte(r >> 8)
-			buf[off+1] = byte(g >> 8)
-			buf[off+0] = byte(b >> 8)
-			off += 3
-		}
-		if _, err := w.Write(buf); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Encode writes the image m to w in BMP format.
-func Encode(w io.Writer, m image.Image) error {
-	d := m.Bounds().Size()
-	if d.X < 0 || d.Y < 0 {
-		return errors.New("bmp: negative bounds")
-	}
-	h := &header{
-		sigBM:         [2]byte{'B', 'M'},
-		fileSize:      14 + 40,
-		pixOffset:     14 + 40,
-		dibHeaderSize: 40,
-		width:         uint32(d.X),
-		height:        uint32(d.Y),
-		colorPlane:    1,
-	}
-
-	var step int
-	var palette []byte
-	var opaque bool
-	switch m := m.(type) {
-	case *image.Gray:
-		step = (d.X + 3) &^ 3
-		palette = make([]byte, 1024)
-		for i := 0; i < 256; i++ {
-			palette[i*4+0] = uint8(i)
-			palette[i*4+1] = uint8(i)
-			palette[i*4+2] = uint8(i)
-			palette[i*4+3] = 0xFF
-		}
-		h.imageSize = uint32(d.Y * step)
-		h.fileSize += uint32(len(palette)) + h.imageSize
-		h.pixOffset += uint32(len(palette))
-		h.bpp = 8
-
-	case *image.Paletted:
-		step = (d.X + 3) &^ 3
-		palette = make([]byte, 1024)
-		for i := 0; i < len(m.Palette) && i < 256; i++ {
-			r, g, b, _ := m.Palette[i].RGBA()
-			palette[i*4+0] = uint8(b >> 8)
-			palette[i*4+1] = uint8(g >> 8)
-			palette[i*4+2] = uint8(r >> 8)
-			palette[i*4+3] = 0xFF
-		}
-		h.imageSize = uint32(d.Y * step)
-		h.fileSize += uint32(len(palette)) + h.imageSize
-		h.pixOffset += uint32(len(palette))
-		h.bpp = 8
-	case *image.RGBA:
-		opaque = m.Opaque()
-		if opaque {
-			step = (3*d.X + 3) &^ 3
-			h.bpp = 24
-		} else {
-			step = 4 * d.X
-			h.bpp = 32
-		}
-		h.imageSize = uint32(d.Y * step)
-		h.fileSize += h.imageSize
-	case *image.NRGBA:
-		opaque = m.Opaque()
-		if opaque {
-			step = (3*d.X + 3) &^ 3
-			h.bpp = 24
-		} else {
-			step = 4 * d.X
-			h.bpp = 32
-		}
-		h.imageSize = uint32(d.Y * step)
-		h.fileSize += h.imageSize
-	default:
-		step = (3*d.X + 3) &^ 3
-		h.imageSize = uint32(d.Y * step)
-		h.fileSize += h.imageSize
-		h.bpp = 24
-	}
-
-	if err := binary.Write(w, binary.LittleEndian, h); err != nil {
-		return err
-	}
-	if palette != nil {
-		if err := binary.Write(w, binary.LittleEndian, palette); err != nil {
-			return err
-		}
-	}
-
-	if d.X == 0 || d.Y == 0 {
-		return nil
-	}
-
-	switch m := m.(type) {
-	case *image.Gray:
-		return encodePaletted(w, m.Pix, d.X, d.Y, m.Stride, step)
-	case *image.Paletted:
-		return encodePaletted(w, m.Pix, d.X, d.Y, m.Stride, step)
-	case *image.RGBA:
-		return encodeRGBA(w, m.Pix, d.X, d.Y, m.Stride, step, opaque)
-	case *image.NRGBA:
-		return encodeNRGBA(w, m.Pix, d.X, d.Y, m.Stride, step, opaque)
-	}
-	return encode(w, m, step)
-}
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/draw/draw.go","mode":420,"size":2239,"sha256":"78ea13baad5e523f1bc2e213848e46622a22a1324c9e8cf4a944ee0c85ab168d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2239}
-// Copyright 2015 The Go Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style
-// license that can be found in the LICENSE file.
-
-// Package draw provides image composition functions.
-//
-// See "The Go image/draw package" for an introduction to this package:
-// http://golang.org/doc/articles/image_draw.html
-//
-// This package is a superset of and a drop-in replacement for the image/draw
-// package in the standard library.
-package draw
-
-// This file just contains the API exported by the image/draw package in the
-// standard library. Other files in this package provide additional features.
-
-import (
-	"image"
-	"image/draw"
-)
-
-// Draw calls DrawMask with a nil mask.
-func Draw(dst Image, r image.Rectangle, src image.Image, sp image.Point, op Op) {
-	draw.Draw(dst, r, src, sp, draw.Op(op))
-}
-
-// DrawMask aligns r.Min in dst with sp in src and mp in mask and then
-// replaces the rectangle r in dst with the result of a Porter-Duff
-// composition. A nil mask is treated as opaque.
-func DrawMask(dst Image, r image.Rectangle, src image.Image, sp image.Point, mask image.Image, mp image.Point, op Op) {
-	draw.DrawMask(dst, r, src, sp, mask, mp, draw.Op(op))
-}
-
-// Drawer contains the Draw method.
-type Drawer = draw.Drawer
-
-// FloydSteinberg is a Drawer that is the Src Op with Floyd-Steinberg error
-// diffusion.
-var FloydSteinberg Drawer = floydSteinberg{}
-
-type floydSteinberg struct{}
-
-func (floydSteinberg) Draw(dst Image, r image.Rectangle, src image.Image, sp image.Point) {
-	draw.FloydSteinberg.Draw(dst, r, src, sp)
-}
-
-// Image is an image.Image with a Set method to change a single pixel.
-type Image = draw.Image
-
-// RGBA64Image extends both the Image and image.RGBA64Image interfaces with a
-// SetRGBA64 method to change a single pixel. SetRGBA64 is equivalent to
-// calling Set, but it can avoid allocations from converting concrete color
-// types to the color.Color interface type.
-type RGBA64Image = draw.RGBA64Image
-
-// Op is a Porter-Duff compositing operator.
-type Op = draw.Op
-
-const (
-	// Over specifies ``(src in mask) over dst''.
-	Over Op = draw.Over
-	// Src specifies ``src in mask''.
-	Src Op = draw.Src
-)
-
-// Quantizer produces a palette for an image.
-type Quantizer = draw.Quantizer
-
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/draw/impl.go","mode":420,"size":279380,"sha256":"75c28b0ebb1b30c61ef9a5ffeefb7a695191aaa07a1664bc7c56f912643b56a0","index":0,"count":6,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
-// generated by "go run gen.go". DO NOT EDIT.
-
-package draw
-
-import (
-	"image"
-	"image/color"
-	"math"
-
-	"golang.org/x/image/math/f64"
-)
-
-func (z nnInterpolator) Scale(dst Image, dr image.Rectangle, src image.Image, sr image.Rectangle, op Op, opts *Options) {
-	// Try to simplify a Scale to a Copy when DstMask is not specified.
-	// If DstMask is not nil, Copy will call Scale back with same dr and sr, and cause stack overflow.
-	if dr.Size() == sr.Size() && (opts == nil || opts.DstMask == nil) {
-		Copy(dst, dr.Min, src, sr, op, opts)
-		return
-	}
-
-	var o Options
-	if opts != nil {
-		o = *opts
-	}
-
-	// adr is the affected destination pixels.
-	adr := dst.Bounds().Intersect(dr)
-	adr, o.DstMask = clipAffectedDestRect(adr, o.DstMask, o.DstMaskP)
-	if adr.Empty() || sr.Empty() {
-		return
-	}
-	// Make adr relative to dr.Min.
-	adr = adr.Sub(dr.Min)
-	if op == Over && o.SrcMask == nil && opaque(src) {
-		op = Src
-	}
-
-	// sr is the source pixels. If it extends beyond the src bounds,
-	// we cannot use the type-specific fast paths, as they access
-	// the Pix fields directly without bounds checking.
-	//
-	// Similarly, the fast paths assume that the masks are nil.
-	if o.DstMask != nil || o.SrcMask != nil || !sr.In(src.Bounds()) {
-		switch op {
-		case Over:
-			z.scale_Image_Image_Over(dst, dr, adr, src, sr, &o)
-		case Src:
-			z.scale_Image_Image_Src(dst, dr, adr, src, sr, &o)
-		}
-	} else if _, ok := src.(*image.Uniform); ok {
-		Draw(dst, dr, src, src.Bounds().Min, op)
-	} else {
-		switch op {
-		case Over:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.NRGBA:
-					z.scale_RGBA_NRGBA_Over(dst, dr, adr, src, sr, &o)
-				case *image.RGBA:
-					z.scale_RGBA_RGBA_Over(dst, dr, adr, src, sr, &o)
-				case image.RGBA64Image:
-					z.scale_RGBA_RGBA64Image_Over(dst, dr, adr, src, sr, &o)
-				default:
-					z.scale_RGBA_Image_Over(dst, dr, adr, src, sr, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.scale_RGBA64Image_RGBA64Image_Over(dst, dr, adr, src, sr, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.scale_Image_Image_Over(dst, dr, adr, src, sr, &o)
-				}
-			}
-		case Src:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.Gray:
-					z.scale_RGBA_Gray_Src(dst, dr, adr, src, sr, &o)
-				case *image.NRGBA:
-					z.scale_RGBA_NRGBA_Src(dst, dr, adr, src, sr, &o)
-				case *image.RGBA:
-					z.scale_RGBA_RGBA_Src(dst, dr, adr, src, sr, &o)
-				case *image.YCbCr:
-					switch src.SubsampleRatio {
-					default:
-						z.scale_RGBA_Image_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio444:
-						z.scale_RGBA_YCbCr444_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio422:
-						z.scale_RGBA_YCbCr422_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio420:
-						z.scale_RGBA_YCbCr420_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio440:
-						z.scale_RGBA_YCbCr440_Src(dst, dr, adr, src, sr, &o)
-					}
-				case image.RGBA64Image:
-					z.scale_RGBA_RGBA64Image_Src(dst, dr, adr, src, sr, &o)
-				default:
-					z.scale_RGBA_Image_Src(dst, dr, adr, src, sr, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.scale_RGBA64Image_RGBA64Image_Src(dst, dr, adr, src, sr, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.scale_Image_Image_Src(dst, dr, adr, src, sr, &o)
-				}
-			}
-		}
-	}
-}
-
-func (z nnInterpolator) Transform(dst Image, s2d f64.Aff3, src image.Image, sr image.Rectangle, op Op, opts *Options) {
-	// Try to simplify a Transform to a Copy.
-	if s2d[0] == 1 && s2d[1] == 0 && s2d[3] == 0 && s2d[4] == 1 {
-		dx := int(s2d[2])
-		dy := int(s2d[5])
-		if float64(dx) == s2d[2] && float64(dy) == s2d[5] {
-			Copy(dst, image.Point{X: sr.Min.X + dx, Y: sr.Min.X + dy}, src, sr, op, opts)
-			return
-		}
-	}
-
-	var o Options
-	if opts != nil {
-		o = *opts
-	}
-
-	dr := transformRect(&s2d, &sr)
-	// adr is the affected destination pixels.
-	adr := dst.Bounds().Intersect(dr)
-	adr, o.DstMask = clipAffectedDestRect(adr, o.DstMask, o.DstMaskP)
-	if adr.Empty() || sr.Empty() {
-		return
-	}
-	if op == Over && o.SrcMask == nil && opaque(src) {
-		op = Src
-	}
-
-	d2s := invert(&s2d)
-	// bias is a translation of the mapping from dst coordinates to src
-	// coordinates such that the latter temporarily have non-negative X
-	// and Y coordinates. This allows us to write int(f) instead of
-	// int(math.Floor(f)), since "round to zero" and "round down" are
-	// equivalent when f >= 0, but the former is much cheaper. The X--
-	// and Y-- are because the TransformLeaf methods have a "sx -= 0.5"
-	// adjustment.
-	bias := transformRect(&d2s, &adr).Min
-	bias.X--
-	bias.Y--
-	d2s[2] -= float64(bias.X)
-	d2s[5] -= float64(bias.Y)
-	// Make adr relative to dr.Min.
-	adr = adr.Sub(dr.Min)
-	// sr is the source pixels. If it extends beyond the src bounds,
-	// we cannot use the type-specific fast paths, as they access
-	// the Pix fields directly without bounds checking.
-	//
-	// Similarly, the fast paths assume that the masks are nil.
-	if o.DstMask != nil || o.SrcMask != nil || !sr.In(src.Bounds()) {
-		switch op {
-		case Over:
-			z.transform_Image_Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-		case Src:
-			z.transform_Image_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-		}
-	} else if u, ok := src.(*image.Uniform); ok {
-		transform_Uniform(dst, dr, adr, &d2s, u, sr, bias, op)
-	} else {
-		switch op {
-		case Over:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.NRGBA:
-					z.transform_RGBA_NRGBA_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.RGBA:
-					z.transform_RGBA_RGBA_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case image.RGBA64Image:
-					z.transform_RGBA_RGBA64Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				default:
-					z.transform_RGBA_Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.transform_RGBA64Image_RGBA64Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.transform_Image_Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			}
-		case Src:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.Gray:
-					z.transform_RGBA_Gray_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.NRGBA:
-					z.transform_RGBA_NRGBA_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.RGBA:
-					z.transform_RGBA_RGBA_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.YCbCr:
-					switch src.SubsampleRatio {
-					default:
-						z.transform_RGBA_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio444:
-						z.transform_RGBA_YCbCr444_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio422:
-						z.transform_RGBA_YCbCr422_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio420:
-						z.transform_RGBA_YCbCr420_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio440:
-						z.transform_RGBA_YCbCr440_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					}
-				case image.RGBA64Image:
-					z.transform_RGBA_RGBA64Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				default:
-					z.transform_RGBA_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.transform_RGBA64Image_RGBA64Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.transform_Image_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			}
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_Gray_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.Gray, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.Stride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-			pr := uint32(src.Pix[pi]) * 0x101
-			out := uint8(pr >> 8)
-			dst.Pix[d+0] = out
-			dst.Pix[d+1] = out
-			dst.Pix[d+2] = out
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_NRGBA_Over(dst *image.RGBA, dr, adr image.Rectangle, src *image.NRGBA, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx)-src.Rect.Min.X)*4
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			pr := uint32(src.Pix[pi+0]) * pa / 0xff
-			pg := uint32(src.Pix[pi+1]) * pa / 0xff
-			pb := uint32(src.Pix[pi+2]) * pa / 0xff
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_NRGBA_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.NRGBA, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx)-src.Rect.Min.X)*4
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			pr := uint32(src.Pix[pi+0]) * pa / 0xff
-			pg := uint32(src.Pix[pi+1]) * pa / 0xff
-			pb := uint32(src.Pix[pi+2]) * pa / 0xff
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_RGBA_Over(dst *image.RGBA, dr, adr image.Rectangle, src *image.RGBA, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx)-src.Rect.Min.X)*4
-			pr := uint32(src.Pix[pi+0]) * 0x101
-			pg := uint32(src.Pix[pi+1]) * 0x101
-			pb := uint32(src.Pix[pi+2]) * 0x101
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_RGBA_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.RGBA, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx)-src.Rect.Min.X)*4
-			pr := uint32(src.Pix[pi+0]) * 0x101
-			pg := uint32(src.Pix[pi+1]) * 0x101
-			pb := uint32(src.Pix[pi+2]) * 0x101
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_YCbCr444_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-			pj := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.CStride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_YCbCr422_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-			pj := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.CStride + ((sr.Min.X+int(sx))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_YCbCr420_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-			pj := ((sr.Min.Y+int(sy))/2-src.Rect.Min.Y/2)*src.CStride + ((sr.Min.X+int(sx))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_YCbCr440_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pi := (sr.Min.Y+int(sy)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-			pj := ((sr.Min.Y+int(sy))/2-src.Rect.Min.Y/2)*src.CStride + (sr.Min.X + int(sx) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_RGBA64Image_Over(dst *image.RGBA, dr, adr image.Rectangle, src image.RGBA64Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			p := src.RGBA64At(sr.Min.X+int(sx), sr.Min.Y+int(sy))
-			pa1 := (0xffff - uint32(p.A)) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + uint32(p.R)) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + uint32(p.G)) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + uint32(p.B)) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + uint32(p.A)) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_RGBA64Image_Src(dst *image.RGBA, dr, adr image.Rectangle, src image.RGBA64Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			p := src.RGBA64At(sr.Min.X+int(sx), sr.Min.Y+int(sy))
-			dst.Pix[d+0] = uint8(p.R >> 8)
-			dst.Pix[d+1] = uint8(p.G >> 8)
-			dst.Pix[d+2] = uint8(p.B >> 8)
-			dst.Pix[d+3] = uint8(p.A >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_Image_Over(dst *image.RGBA, dr, adr image.Rectangle, src image.Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pr, pg, pb, pa := src.At(sr.Min.X+int(sx), sr.Min.Y+int(sy)).RGBA()
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA_Image_Src(dst *image.RGBA, dr, adr image.Rectangle, src image.Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pr, pg, pb, pa := src.At(sr.Min.X+int(sx), sr.Min.Y+int(sy)).RGBA()
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA64Image_RGBA64Image_Over(dst RGBA64Image, dr, adr image.Rectangle, src image.RGBA64Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := color.RGBA64{}
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			p := src.RGBA64At(sr.Min.X+int(sx), sr.Min.Y+int(sy))
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sr.Min.X+int(sx), smp.Y+sr.Min.Y+int(sy)).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-			}
-			q := dst.RGBA64At(dr.Min.X+int(dx), dr.Min.Y+int(dy))
-			if dstMask != nil {
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-			}
-			pa1 := 0xffff - uint32(p.A)
-			dstColorRGBA64.R = uint16(uint32(q.R)*pa1/0xffff + uint32(p.R))
-			dstColorRGBA64.G = uint16(uint32(q.G)*pa1/0xffff + uint32(p.G))
-			dstColorRGBA64.B = uint16(uint32(q.B)*pa1/0xffff + uint32(p.B))
-			dstColorRGBA64.A = uint16(uint32(q.A)*pa1/0xffff + uint32(p.A))
-			dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColorRGBA64)
-		}
-	}
-}
-
-func (nnInterpolator) scale_RGBA64Image_RGBA64Image_Src(dst RGBA64Image, dr, adr image.Rectangle, src image.RGBA64Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := color.RGBA64{}
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			p := src.RGBA64At(sr.Min.X+int(sx), sr.Min.Y+int(sy))
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sr.Min.X+int(sx), smp.Y+sr.Min.Y+int(sy)).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-			}
-			if dstMask != nil {
-				q := dst.RGBA64At(dr.Min.X+int(dx), dr.Min.Y+int(dy))
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-				pa1 := 0xffff - ma
-				dstColorRGBA64.R = uint16(uint32(q.R)*pa1/0xffff + uint32(p.R))
-				dstColorRGBA64.G = uint16(uint32(q.G)*pa1/0xffff + uint32(p.G))
-				dstColorRGBA64.B = uint16(uint32(q.B)*pa1/0xffff + uint32(p.B))
-				dstColorRGBA64.A = uint16(uint32(q.A)*pa1/0xffff + uint32(p.A))
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColorRGBA64)
-			} else {
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), p)
-			}
-		}
-	}
-}
-
-func (nnInterpolator) scale_Image_Image_Over(dst Image, dr, adr image.Rectangle, src image.Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := &color.RGBA64{}
-	dstColor := color.Color(dstColorRGBA64)
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pr, pg, pb, pa := src.At(sr.Min.X+int(sx), sr.Min.Y+int(sy)).RGBA()
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sr.Min.X+int(sx), smp.Y+sr.Min.Y+int(sy)).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-			}
-			qr, qg, qb, qa := dst.At(dr.Min.X+int(dx), dr.Min.Y+int(dy)).RGBA()
-			if dstMask != nil {
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-			}
-			pa1 := 0xffff - pa
-			dstColorRGBA64.R = uint16(qr*pa1/0xffff + pr)
-			dstColorRGBA64.G = uint16(qg*pa1/0xffff + pg)
-			dstColorRGBA64.B = uint16(qb*pa1/0xffff + pb)
-			dstColorRGBA64.A = uint16(qa*pa1/0xffff + pa)
-			dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColor)
-		}
-	}
-}
-
-func (nnInterpolator) scale_Image_Image_Src(dst Image, dr, adr image.Rectangle, src image.Image, sr image.Rectangle, opts *Options) {
-	dw2 := uint64(dr.Dx()) * 2
-	dh2 := uint64(dr.Dy()) * 2
-	sw := uint64(sr.Dx())
-	sh := uint64(sr.Dy())
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := &color.RGBA64{}
-	dstColor := color.Color(dstColorRGBA64)
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := (2*uint64(dy) + 1) * sh / dh2
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			sx := (2*uint64(dx) + 1) * sw / dw2
-			pr, pg, pb, pa := src.At(sr.Min.X+int(sx), sr.Min.Y+int(sy)).RGBA()
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sr.Min.X+int(sx), smp.Y+sr.Min.Y+int(sy)).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-			}
-			if dstMask != nil {
-				qr, qg, qb, qa := dst.At(dr.Min.X+int(dx), dr.Min.Y+int(dy)).RGBA()
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-				pa1 := 0xffff - ma
-				dstColorRGBA64.R = uint16(qr*pa1/0xffff + pr)
-				dstColorRGBA64.G = uint16(qg*pa1/0xffff + pg)
-				dstColorRGBA64.B = uint16(qb*pa1/0xffff + pb)
-				dstColorRGBA64.A = uint16(qa*pa1/0xffff + pa)
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColor)
-			} else {
-				dstColorRGBA64.R = uint16(pr)
-				dstColorRGBA64.G = uint16(pg)
-				dstColorRGBA64.B = uint16(pb)
-				dstColorRGBA64.A = uint16(pa)
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColor)
-			}
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_Gray_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.Gray, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.Stride + (sx0 - src.Rect.Min.X)
-			pr := uint32(src.Pix[pi]) * 0x101
-			out := uint8(pr >> 8)
-			dst.Pix[d+0] = out
-			dst.Pix[d+1] = out
-			dst.Pix[d+2] = out
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_NRGBA_Over(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.NRGBA, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.Stride + (sx0-src.Rect.Min.X)*4
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			pr := uint32(src.Pix[pi+0]) * pa / 0xff
-			pg := uint32(src.Pix[pi+1]) * pa / 0xff
-			pb := uint32(src.Pix[pi+2]) * pa / 0xff
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_NRGBA_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.NRGBA, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.Stride + (sx0-src.Rect.Min.X)*4
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			pr := uint32(src.Pix[pi+0]) * pa / 0xff
-			pg := uint32(src.Pix[pi+1]) * pa / 0xff
-			pb := uint32(src.Pix[pi+2]) * pa / 0xff
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_RGBA_Over(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.RGBA, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.Stride + (sx0-src.Rect.Min.X)*4
-			pr := uint32(src.Pix[pi+0]) * 0x101
-			pg := uint32(src.Pix[pi+1]) * 0x101
-			pb := uint32(src.Pix[pi+2]) * 0x101
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_RGBA_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.RGBA, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.Stride + (sx0-src.Rect.Min.X)*4
-			pr := uint32(src.Pix[pi+0]) * 0x101
-			pg := uint32(src.Pix[pi+1]) * 0x101
-			pb := uint32(src.Pix[pi+2]) * 0x101
-			pa := uint32(src.Pix[pi+3]) * 0x101
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_YCbCr444_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.YCbCr, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.YStride + (sx0 - src.Rect.Min.X)
-			pj := (sy0-src.Rect.Min.Y)*src.CStride + (sx0 - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_YCbCr422_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.YCbCr, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.YStride + (sx0 - src.Rect.Min.X)
-			pj := (sy0-src.Rect.Min.Y)*src.CStride + ((sx0)/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_YCbCr420_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.YCbCr, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.YStride + (sx0 - src.Rect.Min.X)
-			pj := ((sy0)/2-src.Rect.Min.Y/2)*src.CStride + ((sx0)/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_YCbCr440_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src *image.YCbCr, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pi := (sy0-src.Rect.Min.Y)*src.YStride + (sx0 - src.Rect.Min.X)
-			pj := ((sy0)/2-src.Rect.Min.Y/2)*src.CStride + (sx0 - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			pyy1 := int(src.Y[pi]) * 0x10101
-			pcb1 := int(src.Cb[pj]) - 128
-			pcr1 := int(src.Cr[pj]) - 128
-			pr := (pyy1 + 91881*pcr1) >> 8
-			pg := (pyy1 - 22554*pcb1 - 46802*pcr1) >> 8
-			pb := (pyy1 + 116130*pcb1) >> 8
-			if pr < 0 {
-				pr = 0
-			} else if pr > 0xffff {
-				pr = 0xffff
-			}
-			if pg < 0 {
-				pg = 0
-			} else if pg > 0xffff {
-				pg = 0xffff
-			}
-			if pb < 0 {
-				pb = 0
-			} else if pb > 0xffff {
-				pb = 0xffff
-			}
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_RGBA64Image_Over(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src image.RGBA64Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			p := src.RGBA64At(sx0, sy0)
-			pa1 := (0xffff - uint32(p.A)) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + uint32(p.R)) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + uint32(p.G)) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + uint32(p.B)) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + uint32(p.A)) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_RGBA64Image_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src image.RGBA64Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			p := src.RGBA64At(sx0, sy0)
-			dst.Pix[d+0] = uint8(p.R >> 8)
-			dst.Pix[d+1] = uint8(p.G >> 8)
-			dst.Pix[d+2] = uint8(p.B >> 8)
-			dst.Pix[d+3] = uint8(p.A >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_Image_Over(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src image.Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pr, pg, pb, pa := src.At(sx0, sy0).RGBA()
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA_Image_Src(dst *image.RGBA, dr, adr image.Rectangle, d2s *f64.Aff3, src image.Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pr, pg, pb, pa := src.At(sx0, sy0).RGBA()
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA64Image_RGBA64Image_Over(dst RGBA64Image, dr, adr image.Rectangle, d2s *f64.Aff3, src image.RGBA64Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := color.RGBA64{}
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			p := src.RGBA64At(sx0, sy0)
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sx0, smp.Y+sy0).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-			}
-			q := dst.RGBA64At(dr.Min.X+int(dx), dr.Min.Y+int(dy))
-			if dstMask != nil {
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-			}
-			pa1 := 0xffff - uint32(p.A)
-			dstColorRGBA64.R = uint16(uint32(q.R)*pa1/0xffff + uint32(p.R))
-			dstColorRGBA64.G = uint16(uint32(q.G)*pa1/0xffff + uint32(p.G))
-			dstColorRGBA64.B = uint16(uint32(q.B)*pa1/0xffff + uint32(p.B))
-			dstColorRGBA64.A = uint16(uint32(q.A)*pa1/0xffff + uint32(p.A))
-			dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColorRGBA64)
-		}
-	}
-}
-
-func (nnInterpolator) transform_RGBA64Image_RGBA64Image_Src(dst RGBA64Image, dr, adr image.Rectangle, d2s *f64.Aff3, src image.RGBA64Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := color.RGBA64{}
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			p := src.RGBA64At(sx0, sy0)
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sx0, smp.Y+sy0).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-			}
-			if dstMask != nil {
-				q := dst.RGBA64At(dr.Min.X+int(dx), dr.Min.Y+int(dy))
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				p.R = uint16(uint32(p.R) * ma / 0xffff)
-				p.G = uint16(uint32(p.G) * ma / 0xffff)
-				p.B = uint16(uint32(p.B) * ma / 0xffff)
-				p.A = uint16(uint32(p.A) * ma / 0xffff)
-				pa1 := 0xffff - ma
-				dstColorRGBA64.R = uint16(uint32(q.R)*pa1/0xffff + uint32(p.R))
-				dstColorRGBA64.G = uint16(uint32(q.G)*pa1/0xffff + uint32(p.G))
-				dstColorRGBA64.B = uint16(uint32(q.B)*pa1/0xffff + uint32(p.B))
-				dstColorRGBA64.A = uint16(uint32(q.A)*pa1/0xffff + uint32(p.A))
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColorRGBA64)
-			} else {
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), p)
-			}
-		}
-	}
-}
-
-func (nnInterpolator) transform_Image_Image_Over(dst Image, dr, adr image.Rectangle, d2s *f64.Aff3, src image.Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := &color.RGBA64{}
-	dstColor := color.Color(dstColorRGBA64)
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pr, pg, pb, pa := src.At(sx0, sy0).RGBA()
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sx0, smp.Y+sy0).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-			}
-			qr, qg, qb, qa := dst.At(dr.Min.X+int(dx), dr.Min.Y+int(dy)).RGBA()
-			if dstMask != nil 
 @@END

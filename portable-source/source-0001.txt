@@ -42018,7 +42018,7 @@ artifactLock:
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":11079,"sha256":"01f04b54ab89ccd43ec782e7fa37f77ec12cfc717cc882053c10465273aa6d30","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11079}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":12137,"sha256":"b724f81970ea885a459da3be2c19797901c1c15af12ce61d6e9b24164bc1957b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12137}
 ---
 - name: Фиксация начала установки библиотеки
   ansible.builtin.debug:
@@ -42102,12 +42102,30 @@ artifactLock:
       {{ hostvars['localhost'].platform_endpoint_sources | default({}) | dict2items |
          selectattr('value.publishAfterReady', 'defined') | selectattr('value.publishAfterReady', 'equalto', true) |
          map(attribute='key') | intersect(application_library_instance_ids | default([])) }}
+    # include_tasks expands the loop before any consumer runs. On each host
+    # the first archive-free consumer checks its providers and prepare_deferred
+    # prepares all consumers with the same dependencies. Keep every host's
+    # first consumer on the ordered path, even when placements differ.
     application_library_unprepared_ids: >-
       {%- set extended = [] -%}
+      {%- set dependencies = hostvars['localhost'].application_runtime_inputs.integrations.dependencies -%}
       {%- for host in ansible_play_batch -%}
         {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
         {%- set prepared = hostvars[host].application_prepared_instance_ids -%}
-        {%- set _ = extended.extend(jobs | rejectattr('instanceId', 'in', prepared) | map(attribute='instanceId')) -%}
+        {%- set pending = {} -%}
+        {%- for job in jobs if job.instanceId not in prepared -%}
+          {%- set _ = pending.update({job.instanceId: job}) -%}
+        {%- endfor -%}
+        {%- set covered = [] -%}
+        {%- for instance in application_library_instance_ids | default(pending | list) if instance in pending -%}
+          {%- set required = dependencies.get(application_library_id ~ '/' ~ instance, []) -%}
+          {%- if pending[instance].archiveConfigs | default([]) or not required -%}
+            {%- set _ = extended.append(instance) -%}
+          {%- elif required not in covered -%}
+            {%- set _ = extended.append(instance) -%}
+            {%- set _ = covered.append(required) -%}
+          {%- endif -%}
+        {%- endfor -%}
       {%- endfor -%}
       {{ extended | unique(case_sensitive=true) | list }}
     application_library_extended_instance_ids: >-
