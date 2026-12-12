@@ -18,7 +18,11 @@ import tarfile
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 
+if __name__ == "__main__":
+    # This script may be running directly from the immutable base bundle.
+    sys.dont_write_bytecode = True
 import yaml
 
 
@@ -27,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from service_catalog import build_catalog, expand_artifact_references, load_yaml
 sys.path.insert(0, str(REPOSITORY / "ansible-core" / "collections"))
 from ansible_collections.platform.core.plugins.module_utils.service_configuration_preview import ordinary_presentation_value
-from ansible_collections.platform.core.plugins.module_utils.application_images import docker_save_image
+from ansible_collections.platform.core.plugins.module_utils.application_images import docker_save_image, docker_save_images
 SOURCE_ROOTS = (
     ("ansible-core", REPOSITORY / "ansible-core"),
     ("services", REPOSITORY / "services"),
@@ -473,8 +477,18 @@ def artifact_sources(root):
     return sorted(result, key=lambda item: (item["serviceType"], item["requirementId"], item["ref"]))
 
 
-def container_images(root, declarations):
+def image_index(entries):
     images = {}
+    for image in entries:
+        key = (image['reference'], json.dumps(image['platform'], sort_keys=True))
+        if key in images and images[key] != image:
+            raise ValueError('APPLICATION_IMAGE_ARCHIVE_AMBIGUOUS')
+        images[key] = image
+    return [images[key] for key in sorted(images)]
+
+
+def container_images(root, declarations):
+    images = []
     for reference, relative in declarations or []:
         path = Path(relative)
         if path.is_absolute() or any(part in ('', '.', '..') for part in relative.split('/')) or '\\' in relative:
@@ -486,11 +500,70 @@ def container_images(root, declarations):
         image = dict(docker_save_image(archive, reference), archiveRef='runtime/' + relative)
         if (before.st_size, before.st_mtime_ns) != (archive.stat().st_size, archive.stat().st_mtime_ns):
             raise ValueError('APPLICATION_IMAGE_ARCHIVE_CHANGED')
-        key = (image['reference'], json.dumps(image['platform'], sort_keys=True))
-        if key in images and images[key] != image:
-            raise ValueError('APPLICATION_IMAGE_ARCHIVE_AMBIGUOUS')
-        images[key] = image
-    return [images[key] for key in sorted(images)]
+        images.append(image)
+    return image_index(images)
+
+
+def write_manifest(root, manifest):
+    (root / "manifest.yaml").write_text(
+        yaml.safe_dump(manifest, allow_unicode=True, default_flow_style=False, sort_keys=False),
+        encoding="utf-8", newline="\n",
+    )
+
+
+def validate_bundle(validator, root):
+    result = subprocess.run([validator, "-command", "validate-bundle", "-bundle", root],
+                            stdout=subprocess.DEVNULL)
+    if result.returncode:
+        raise ValueError("bundle validation failed")
+
+
+def extend_bundle(base, images_dir, output, version, validator):
+    base = base.resolve(strict=True)
+    images_dir = images_dir.resolve(strict=True)
+    output = output.absolute()
+    if output.exists() or output.is_symlink() or output.resolve().is_relative_to(base):
+        raise ValueError("output must be a new directory outside the base bundle")
+    archives = sorted(path for path in images_dir.iterdir() if path.name.endswith((".tar", ".tar.gz", ".tgz")))
+    if not archives or any(path.is_symlink() or not path.is_file() for path in archives):
+        raise ValueError("expected regular Docker-save archives in --images-dir")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".bundle-") as work:
+        staged = Path(work) / "bundle"
+        shutil.copytree(base, staged, symlinks=True)
+        paths = set()
+        for path in staged.rglob("*"):
+            if path.is_symlink():
+                raise ValueError("base bundle contains a symlink")
+            if path.is_file():
+                paths.add(path.relative_to(staged).as_posix())
+        validate_bundle(validator, staged)
+        manifest = load_yaml(staged / "manifest.yaml")
+        if paths != {"manifest.yaml", *(item["path"] for item in manifest["components"])}:
+            raise ValueError("base bundle contains unlisted files")
+        if manifest.get("containerImages") or version == manifest["bundleVersion"]:
+            raise ValueError("use an image-free base bundle and a new bundle version")
+        target = staged / "runtime/artifacts/offline-images"
+        target.mkdir(parents=True)
+        entries = []
+        for number, source in enumerate(archives, 1):
+            # Original Linux filenames may collide or be invalid on Windows.
+            suffix = ".tar.gz" if source.name.endswith((".tar.gz", ".tgz")) else ".tar"
+            archive = target / f"{number:04d}{suffix}"
+            shutil.copyfile(source, archive)
+            relative = archive.relative_to(staged).as_posix()
+            try:
+                images = docker_save_images(archive)
+            except (ValueError, KeyError, TypeError, AttributeError, tarfile.TarError, EOFError) as error:
+                raise ValueError(f"invalid Docker-save archive: {source.name} ({error})") from error
+            entries.extend(dict(image, archiveRef=relative) for image in images)
+            manifest["components"].append(dict(path=relative, sha256=digest_file(archive), size=archive.stat().st_size))
+        manifest["components"].sort(key=lambda component: component["path"])
+        manifest["containerImages"] = image_index(entries)
+        manifest["bundleVersion"] = version
+        write_manifest(staged, manifest)
+        validate_bundle(validator, staged)
+        staged.rename(output)
 
 
 def build(output, runtime, bundle_version, core_version, platforms=None, application_images=None):
@@ -526,11 +599,7 @@ def build(output, runtime, bundle_version, core_version, platforms=None, applica
         images = container_images(temporary, application_images)
         if images:
             manifest['containerImages'] = images
-        (temporary / "manifest.yaml").write_text(
-            yaml.safe_dump(manifest, allow_unicode=True, default_flow_style=False, sort_keys=False),
-            encoding="utf-8",
-            newline="\n",
-        )
+        write_manifest(temporary, manifest)
         temporary.replace(output)
     except Exception:
         shutil.rmtree(temporary, ignore_errors=True)
@@ -557,9 +626,13 @@ def read_application_images(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--runtime-input", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--runtime-input", type=Path)
+    mode.add_argument("--base-bundle", type=Path, help="extend an unpacked image-free bundle offline")
+    parser.add_argument("--images-dir", type=Path, help="directory of tagged Docker-save .tar, .tar.gz or .tgz files")
+    parser.add_argument("--validator", type=Path, help="path to the platform-installer CLI")
     parser.add_argument("--bundle-version", required=True)
-    parser.add_argument("--core-version", default="0.1.0")
+    parser.add_argument("--core-version")
     parser.add_argument('--application-image', action='append', nargs=2, default=[], metavar=('IMAGE', 'RUNTIME_ARCHIVE'),
                         help='index an existing Docker-save archive, relative to runtime-input; repeat per image')
     parser.add_argument('--application-images-file', type=Path, metavar='FILE',
@@ -568,10 +641,20 @@ def main():
                         help="explicit platform; repeat for multiple targets, otherwise infer populated packages or Linux os-release")
     args = parser.parse_args()
     try:
-        if args.application_images_file:
-            args.application_image.extend(read_application_images(args.application_images_file))
-        build(args.output, args.runtime_input.resolve(), args.bundle_version, args.core_version, args.platform, args.application_image)
-    except ValueError as error:
+        if args.base_bundle:
+            if not args.images_dir or not args.validator:
+                parser.error("--base-bundle requires --images-dir and --validator")
+            if args.platform or args.core_version is not None or args.application_image or args.application_images_file:
+                parser.error("--base-bundle inherits platform and Core settings and reads tags from --images-dir")
+            extend_bundle(args.base_bundle, args.images_dir, args.output, args.bundle_version, args.validator.resolve())
+        else:
+            if args.images_dir or args.validator:
+                parser.error("--images-dir and --validator require --base-bundle")
+            if args.application_images_file:
+                args.application_image.extend(read_application_images(args.application_images_file))
+            build(args.output, args.runtime_input.resolve(), args.bundle_version,
+                  args.core_version if args.core_version is not None else "0.1.0", args.platform, args.application_image)
+    except (ValueError, OSError, yaml.YAMLError) as error:
         print("execution runtime bundle blocked: %s" % error, file=sys.stderr)
         return 2
     print("execution runtime bundle created: %s" % args.output)

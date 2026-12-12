@@ -38,6 +38,7 @@ build-runtime-bundle:
     paths:
       - .runtime/ci-output/execution-runtime-bundle.tar.gz
       - .runtime/ci-output/execution-runtime-bundle.tar.gz.sha256
+      - .runtime/ci-output/platform-installer
 
 frontend-dependencies:
   stage: dependencies

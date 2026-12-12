@@ -232,6 +232,11 @@ def docker_save_image(path, reference):
     # A Docker-save config digest does not prove a registry manifest digest.
     if '@' in reference:
         raise ValueError('APPLICATION_IMAGE_ARCHIVE_DIGEST_UNPROVEN')
+    return docker_save_images(path, reference)[0]
+
+
+def docker_save_images(path, reference=None):
+    """Without an explicit release reference, index every tag recorded by Docker."""
     with tarfile.open(path, 'r:*') as archive:
         members = {}
         for member in archive:
@@ -250,30 +255,49 @@ def docker_save_image(path, reference):
             return raw, json.loads(raw)
 
         _, manifest = read_json('manifest.json')
-        if not isinstance(manifest, list):
+        if not isinstance(manifest, list) or not manifest or not all(isinstance(item, dict) for item in manifest):
             raise ValueError('APPLICATION_IMAGE_ARCHIVE_INVALID')
-        matches = [item for item in manifest if isinstance(item, dict) and
-                   reference in [normalize_image(tag) for tag in item.get('RepoTags') or []]]
-        # A single-image input also permits the explicitly supplied release alias.
-        if not matches and len(manifest) == 1:
-            matches = manifest
-        if len(matches) != 1:
-            raise ValueError('APPLICATION_IMAGE_ARCHIVE_AMBIGUOUS')
-        entry = matches[0]
-        raw, config = read_json(entry['Config'])
-        layers = entry.get('Layers', [])
-        diff_ids = config.get('rootfs', {}).get('diff_ids', [])
-        if not isinstance(layers, list) or len(layers) != len(diff_ids):
-            raise ValueError('APPLICATION_IMAGE_ARCHIVE_INVALID')
-        for name, expected in zip(layers, diff_ids):
-            member = members.get(name)
-            if not member or not member.isfile() or not DIGEST.fullmatch(expected):
+        images = []
+        verified_layers = {}
+        for entry in manifest:
+            tags = entry.get('RepoTags') or []
+            if not isinstance(tags, list):
                 raise ValueError('APPLICATION_IMAGE_ARCHIVE_INVALID')
+            names = [normalize_image(tag) for tag in tags]
+            if reference is not None:
+                # A single-image input also permits the explicitly supplied release alias.
+                if len(manifest) > 1 and reference not in names:
+                    continue
+                names = [reference]
+            if not names or any('@' in name for name in names):
+                raise ValueError('APPLICATION_IMAGE_ARCHIVE_TAG_REQUIRED')
+            raw, config = read_json(entry.get('Config'))
+            if not isinstance(config, dict):
+                raise ValueError('APPLICATION_IMAGE_ARCHIVE_INVALID')
+            _verify_layers(archive, members, entry, config, verified_layers)
+            platform = image_platform(config)
+            image_id = 'sha256:' + hashlib.sha256(raw).hexdigest()
+            for name in names:
+                images.append(dict(reference=name, platform=platform.copy(), imageId=image_id))
+        if reference is not None and len(images) != 1:
+            raise ValueError('APPLICATION_IMAGE_ARCHIVE_AMBIGUOUS')
+        return images
+
+
+def _verify_layers(archive, members, entry, config, verified_layers):
+    layers = entry.get('Layers', [])
+    diff_ids = config.get('rootfs', {}).get('diff_ids', [])
+    if not isinstance(layers, list) or not isinstance(diff_ids, list) or len(layers) != len(diff_ids):
+        raise ValueError('APPLICATION_IMAGE_ARCHIVE_INVALID')
+    for name, expected in zip(layers, diff_ids):
+        member = members.get(name)
+        if not member or not member.isfile() or not DIGEST.fullmatch(expected):
+            raise ValueError('APPLICATION_IMAGE_ARCHIVE_INVALID')
+        if name not in verified_layers:
             sha = hashlib.sha256()
             with archive.extractfile(member) as stream:
                 for chunk in iter(lambda: stream.read(1024 * 1024), b''):
                     sha.update(chunk)
-            if 'sha256:' + sha.hexdigest() != expected:
-                raise ValueError('APPLICATION_IMAGE_ARCHIVE_LAYER_INVALID')
-        return dict(reference=reference, platform=image_platform(config),
-                    imageId='sha256:' + hashlib.sha256(raw).hexdigest())
+            verified_layers[name] = 'sha256:' + sha.hexdigest()
+        if verified_layers[name] != expected:
+            raise ValueError('APPLICATION_IMAGE_ARCHIVE_LAYER_INVALID')

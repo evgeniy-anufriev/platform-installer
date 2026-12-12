@@ -369,19 +369,57 @@ registry.example/team/worker:2.0.0 artifacts/worker.tar.gz
 `validate-bundle`, затем сохраняет artifacts:
 
 - `.runtime/ci-output/execution-runtime-bundle.tar.gz`;
-- `.runtime/ci-output/execution-runtime-bundle.tar.gz.sha256`.
+- `.runtime/ci-output/execution-runtime-bundle.tar.gz.sha256`;
+- `.runtime/ci-output/platform-installer` — Linux CLI для проверки на автономном сервере.
+
+#### Добавление образов на автономном сервере
+
+В GitLab запустите `build-runtime-bundle` с подготовленным `RUNTIME_INPUT`
+без архивов приложений и без переменной `RUNTIME_APPLICATION_IMAGES_FILE`.
+Скачайте все три файла из одной доверенной сборки. На сервере нужны Python 3.10+
+с PyYAML и Linux той архитектуры, для которой собран CLI. Сборщик уже находится
+внутри архива. Исходники проекта, Go, Docker и подключение к registry не требуются.
+
+В отдельную папку, например `/data/images`, поместите архивы `docker save`
+с тегами. Сборщик читает все `.tar`, `.tar.gz` и `.tgz` непосредственно в этой
+папке. Имена файлов произвольные. В индекс попадут все теги из `RepoTags`,
+включая имя registry. Они должны соответствовать ссылкам в проекте.
+Повтор одного образа для одной платформы в разных архивах блокирует сборку.
+
+Из каталога со скачанными файлами выполните в Bash
+
+```bash
+set -e
+sha256sum -c execution-runtime-bundle.tar.gz.sha256
+tar -xzf execution-runtime-bundle.tar.gz
+chmod +x ./platform-installer
+python3 execution-bundle/ansible-core/tools/build_execution_runtime_bundle.py \
+  --base-bundle ./execution-bundle \
+  --images-dir /data/images \
+  --validator ./platform-installer \
+  --bundle-version offline-1 \
+  --output ./execution-bundle-offline
+```
+
+Для каждой сборки задайте новую версию и свободный путь результата.
+Сборщик проверяет копию базы, добавляет архивы в
+`runtime/artifacts/offline-images/`, проверяет SHA256 слоёв, обновляет
+`components` и `containerImages`, затем проверяет итоговый каталог через
+`validate-bundle`. Для другой подборки образов повторите команду с исходной
+базой. Для импорта используйте `execution-bundle-offline` как новый bundle
+с собственным digest. Публикация и привязка проекта выполняются отдельно.
+
+При необходимости переноса одним файлом упакуйте готовый каталог
+
+```bash
+tar -czf execution-runtime-bundle-offline.tar.gz \
+  --transform='s,^execution-bundle-offline,execution-bundle,' execution-bundle-offline
+sha256sum execution-runtime-bundle-offline.tar.gz > execution-runtime-bundle-offline.tar.gz.sha256
+```
 
 Проверка `validate-bundle` доказывает целостность и структуру bundle, но не
 полноту offline-установки. Задание не публикует bundle в активный cache и
 не изменяет выбранный Execution Node.
-
-После скачивания обоих artifacts в одну папку:
-
-```sh
-sha256sum -c execution-runtime-bundle.tar.gz.sha256
-tar -xzf execution-runtime-bundle.tar.gz
-# Результат: execution-bundle/manifest.yaml и содержимое bundle.
-```
 
 ## Получение результатов pipeline
 

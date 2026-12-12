@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -14,18 +15,19 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'ansible-core/collections/ansible_collections/platform/core/plugins/module_utils'))
-from application_images import docker_save_image, normalize_image, registry_request
+from application_images import docker_save_image, docker_save_images, normalize_image, registry_request
 SPEC = importlib.util.spec_from_file_location('image_bundle_builder', ROOT / 'ansible-core/tools/build_execution_runtime_bundle.py')
 BUILDER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILDER)
 
 
 class ApplicationImagesTests(unittest.TestCase):
-    def archive(self, path, corrupt=False, duplicate=False, compressed=False, reference='example.test/app:1'):
+    def archive(self, path, corrupt=False, duplicate=False, compressed=False, reference='example.test/app:1', tags=None):
         layer = b'a layer of a synthetic image'
         config = json.dumps(dict(os='linux', architecture='amd64',
                                  rootfs=dict(type='layers', diff_ids=['sha256:' + hashlib.sha256(layer).hexdigest()]))).encode()
-        files = [('manifest.json', json.dumps([dict(Config='config.json', RepoTags=[reference], Layers=['layer.tar'])]).encode()),
+        entry = dict(Config='config.json', RepoTags=[reference] if tags is None else tags, Layers=['layer.tar'])
+        files = [('manifest.json', json.dumps([entry]).encode()),
                  ('config.json', config), ('layer.tar', b'corrupt' if corrupt else layer)]
         if duplicate:
             files.append(files[0])
@@ -47,6 +49,73 @@ class ApplicationImagesTests(unittest.TestCase):
         for reference in ('example.test/app:tag@sha256:' + 'b' * 64, 'sha256:' + 'b' * 64, 'b' * 64):
             with self.subTest(reference=reference), self.assertRaisesRegex(ValueError, 'APPLICATION_IMAGE_REFERENCE_INVALID'):
                 registry_request(reference)
+
+    def test_auto_index_requires_tags_and_preserves_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'app.tar'
+            self.archive(path, tags=[])
+            with self.assertRaisesRegex(ValueError, 'TAG_REQUIRED'):
+                docker_save_images(path)
+            tags = ['example.test/app:1', 'example.test/app:release']
+            self.archive(path, tags=tags)
+            images = docker_save_images(path)
+            self.assertEqual(tags, [image['reference'] for image in images])
+            self.assertEqual(images[0]['imageId'], images[1]['imageId'])
+
+    @unittest.skipUnless(os.environ.get('BUNDLE_VALIDATOR'), 'requires platform-installer CLI')
+    def test_extend_standalone_bundle_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runtime = root / 'input'
+            runtime.mkdir()
+            base = root / 'base'
+            BUILDER.build(base, runtime, 'ci', '0.1.0', ['redos:8.0:x86_64', 'redos:8.0.3:x86_64'])
+            original = (base / 'manifest.yaml').read_bytes()
+            archives = root / 'archives'
+            archives.mkdir()
+            output = root / 'offline'
+            command = [sys.executable, base / 'ansible-core/tools/build_execution_runtime_bundle.py',
+                       '--base-bundle', base, '--images-dir', archives, '--output', output,
+                       '--bundle-version', 'offline', '--validator', os.environ['BUNDLE_VALIDATOR']]
+
+            def blocked(reason):
+                result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+                self.assertEqual(2, result.returncode, result.stderr)
+                self.assertIn(reason, result.stderr)
+                self.assertFalse(output.exists())
+                self.assertFalse(list(root.glob('.bundle-*')))
+
+            blocked('expected regular')
+            self.archive(archives / 'bad.tar', corrupt=True)
+            blocked('LAYER_INVALID')
+            self.archive(archives / 'app.tar')
+            self.archive(archives / 'bad.tar')
+            blocked('AMBIGUOUS')
+            (archives / 'bad.tar').unlink()
+            self.archive(archives / 'APP.tar', reference='example.test/api:1')
+            self.archive(archives / r'worker:2 \ test.tar.gz', compressed=True, reference='example.test/worker:2')
+            extra = base / 'unlisted'
+            extra.write_text('unexpected')
+            blocked('unlisted')
+            extra.unlink()
+            subprocess.run(command, cwd=root, check=True)
+            self.assertEqual(original, (base / 'manifest.yaml').read_bytes())
+            before = yaml.safe_load(original)
+            after = yaml.safe_load((output / 'manifest.yaml').read_bytes())
+            self.assertEqual(before['components'], BUILDER.components(base))
+            self.assertEqual(after['components'], BUILDER.components(output))
+            self.assertEqual('offline', after['bundleVersion'])
+            self.assertEqual(['example.test/api:1', 'example.test/app:1', 'example.test/worker:2'],
+                             [entry['reference'] for entry in after['containerImages']])
+            self.assertEqual(['0001.tar', '0002.tar', '0003.tar.gz'],
+                             [Path(entry['archiveRef']).name for entry in after['containerImages']])
+            for key, value in before.items():
+                if key not in ('components', 'bundleVersion'):
+                    self.assertEqual(value, after[key])
+            self.assertTrue(all(item in after['components'] for item in before['components']))
+            (base / 'catalog/service-catalog.yml').write_text('tampered')
+            output.rename(root / 'saved')
+            blocked('validation failed')
 
     def test_bundle_index_uses_config_identity_and_component_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
