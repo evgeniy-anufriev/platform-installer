@@ -1171,7 +1171,7 @@ class ActionModule(ActionBase):
             return dict(failed=True, changed=False, error_code=code, msg=code, finding=finding)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_libraries.py","mode":420,"size":37458,"sha256":"05b6682ef483c441a7e8f1ae8b68c9bf8363ed460a55482582c0406437b72608","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":37458}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_libraries.py","mode":420,"size":38558,"sha256":"c9686b0bbb43ec14282651d15a7c4fe2d268aebe24160be0eb79991e04b25e30","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":38558}
 """Validate local package closure before Ansible loads/expands its defaults."""
 import os
 import copy
@@ -1351,8 +1351,22 @@ class ActionModule(ActionBase):
         library = self._loader.load_from_file(path, unsafe=True)['platform_library_definition']
         return library['slots'][job['slotId']].get('overrides', {})
 
+    @staticmethod
+    def _literal_backend_directive(settings):
+        legacy = settings.get('endpoint')
+        endpoints = settings.get('endpoints')
+        https = endpoints.get('https') if isinstance(endpoints, dict) else None
+        if isinstance(legacy, dict) and 'backend_directive' in legacy:
+            settings = dict(settings, endpoint=dict(legacy, backend_directive=wrap_var(legacy['backend_directive'])))
+        if isinstance(https, dict) and 'backend_directive' in https:
+            settings = dict(settings, endpoints=dict(endpoints, https=dict(https,
+                backend_directive=wrap_var(https['backend_directive']))))
+        return settings
+
     def _render_slot_value(self, value, higher, templar, path=()):
         """Skip shadowed leaves without changing Ansible's merge precedence."""
+        if path in (('endpoint', 'backend_directive'), ('endpoints', 'https', 'backend_directive')):
+            return wrap_var(value)
         if higher and (not isinstance(value, dict) or any(not isinstance(item, dict) for item in higher)
                        or (path[:1] == ('accounts',) and len(path) == 5 and path[-1] == 'source')):
             return value
@@ -1382,7 +1396,7 @@ class ActionModule(ActionBase):
     def _application_values(self, args, task_vars, memo=None):
         defaults_path = args.get('defaults_path') or task_vars['application_job']['application']['defaultsPath']
         definition = self._loader.load_from_file(defaults_path)['platform_application_definition']
-        defaults = definition['defaults']
+        defaults = self._literal_backend_directive(definition['defaults'])
         variables = self._placement_variables(task_vars)
         if args.get('placement') or args.get('application_parameters'):
             job = task_vars['application_job']
@@ -1441,6 +1455,9 @@ class ActionModule(ActionBase):
         if field == 'defaults' and scenario_settings and 'parameters' in overrides:
             overrides = dict(overrides, parameters={key: value for key, value in overrides['parameters'].items()
                                                     if key not in scenario_settings})
+        if field == 'defaults':
+            defaults = self._literal_backend_directive(defaults)
+            overrides = self._literal_backend_directive(overrides)
         defaults, overrides = templar.template(defaults), templar.template(overrides)
         if field == 'resource_defaults':
             merged = merge_hash(defaults, overrides, recursive=True, list_merge='replace')
@@ -1707,10 +1724,11 @@ class ActionModule(ActionBase):
             name: library[name] for name in (
                 'runtime_directory', 'connections', 'shared_secrets', 'connection_defaults') if name in library
         })
-        settings = merge_hash(inherited, instance.get('overrides', {}), recursive=True, list_merge='replace')
+        settings = merge_hash(inherited, self._literal_backend_directive(instance.get('overrides', {})),
+                              recursive=True, list_merge='replace')
         if 'accounts' in instance:
             settings = merge_hash(settings, {'accounts': instance['accounts']}, recursive=True, list_merge='replace')
-        settings = merge_hash(settings, job['hostOverride'], recursive=True, list_merge='replace')
+        settings = merge_hash(settings, self._literal_backend_directive(job['hostOverride']), recursive=True, list_merge='replace')
         settings = account_policies(settings, [defaults['defaults'], slot_overrides,
             instance.get('overrides', {}), {'accounts': instance.get('accounts', {})}, job['hostOverride']])
         exports = {} if job['skipConnectionTopology'] else next(
@@ -23633,15 +23651,15 @@ def protected_secret_files(files, refs, runtime_root=None, maximum=None):
         raise AnsibleFilterError('APPLICATION_PROVIDER_SECRET_FILE_INVALID')
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_endpoints.py","mode":420,"size":6045,"sha256":"156d74564f4b18dd279b79e24a8ea3de01d2227823b0784f26b0c667e505b6c4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6045}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_endpoints.py","mode":420,"size":6405,"sha256":"b21057c9d67c9bfdc03ec32d911aca20b006e0f111a5f8e7b64af5f656d89ec9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6405}
 """Normalize application placements into the existing endpoint hook input."""
 import ipaddress
 import re
 
 try:
-    from .haproxy_resolution import normalize_backend_settings
+    from .haproxy_resolution import backend_directive_is_local, normalize_backend_settings
 except ImportError:
-    from haproxy_resolution import normalize_backend_settings
+    from haproxy_resolution import backend_directive_is_local, normalize_backend_settings
 
 
 def https_endpoint(settings):
@@ -23719,7 +23737,7 @@ def project_endpoint_sources(rows, desired, hosts):
             record['tcp'] = {'publicPort': port, 'targets': [
                 _published_target(settings, host, hosts, tcp.get('listener'))]}
         existing = sources.setdefault(source_id, record)
-        if (any(existing.get(key) != record.get(key) for key in ('endpoint', 'settings', 'probe')) or
+        if (any(existing.get(key) != record.get(key) for key in ('endpoint', 'settings', 'probe', 'backendDirective')) or
                 existing.get('tcp', {}).get('publicPort') != record.get('tcp', {}).get('publicPort')):
             raise ValueError('APPLICATION_HOST_ENDPOINT_CONFLICT')
         if existing is not record:
@@ -23752,7 +23770,13 @@ def _https_route(row, endpoint, settings, host, hosts):
             type(probe['timeout']) is not int or not 1 <= probe['timeout'] <= 60):
         raise ValueError('APPLICATION_ENDPOINT_PROBE_INVALID')
     probe['validate_certs'] = True
-    return {'settings': backend, 'probe': probe, 'targets': [target]}
+    result = {'settings': backend, 'probe': probe, 'targets': [target]}
+    directive = endpoint.get('backend_directive', '')
+    if directive != '' and not backend_directive_is_local(directive):
+        raise ValueError('APPLICATION_ENDPOINT_BACKEND_DIRECTIVE_INVALID')
+    if directive:
+        result['backendDirective'] = directive
+    return result
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_images.py","mode":420,"size":12060,"sha256":"259d9eb361527b0422742b84b194b947501f411507253d477c2636093ab42cab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12060}
@@ -28581,7 +28605,7 @@ def _selection_result(mode, selected, candidates):
     }
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/haproxy_resolution.py","mode":420,"size":22554,"sha256":"4c49e88b9ffaa05145a715248b92984c3d6c562cdcb5047a3a5c362bdba41c46","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22554}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/haproxy_resolution.py","mode":420,"size":24049,"sha256":"b5c76665981e770a0e2c3c267d1d14ebb9f58caa14f2602e1e9c53bd31e456a0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":24049}
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
@@ -28599,6 +28623,26 @@ except ImportError:
 
 BACKEND_FIELDS = set(("balance", "check", "fall", "rise", "ssl", "sslVerify",
                       "checkInterval", "httpCheck", "maxconn", "timeoutConnect", "timeoutServer"))
+
+# Section headings are global tokens in HAProxy, even when indented.
+_SECTION_KEYWORDS = frozenset((
+    'global', 'defaults', 'frontend', 'listen', 'backend', 'peers', 'resolvers',
+    'userlist', 'mailers', 'cache', 'program', 'http-errors', 'ring', 'log-forward',
+    'log-profile', 'fcgi-app', 'traces', 'crt-store', 'acme', 'healthcheck', 'namespace_list',
+))
+
+
+def backend_directive_is_local(directive):
+    """Check scope without interpreting a directive or any of its arguments."""
+    if not isinstance(directive, str) or any(ch in directive for ch in '\r\n\x00'):
+        return False
+    line = directive.lstrip(' \t')
+    if not line or line.startswith('#'):
+        return True
+    # A bare token cannot hide a section name via quotes, escapes, variable
+    # expansion or a dot-prefixed HAProxy preprocessing instruction.
+    start = re.match(r'[A-Za-z0-9_][A-Za-z0-9_.-]*(?=[ \t#]|\Z)', line)
+    return bool(start and start.group(0) not in _SECTION_KEYWORDS)
 
 
 def _finding(code, field, message):
@@ -28939,6 +28983,14 @@ def resolve_haproxy_backends(topology, service_catalog, inventory_hosts, invento
         record = {'targetDeploymentId': source_id, 'backendName': source_id + '-' + str(group_id),
                   'configFileName': '30-backend-' + source_id + '-' + str(group_id) + '.cfg',
                   'endpoint': endpoint, 'settings': effective, 'targets': targets}
+        if 'backendDirective' in source:
+            directive = source['backendDirective']
+            if not targets or not backend_directive_is_local(directive):
+                findings.append(_finding('APPLICATION_ENDPOINT_BACKEND_DIRECTIVE_INVALID',
+                                         'endpointSources.' + source_id + '.backendDirective',
+                                         'The line must stay within the application backend'))
+            else:
+                record['backendDirective'] = directive
         if source.get('probe'):
             record['probe'] = source['probe']
         if 'tcp' in source:
@@ -53026,7 +53078,7 @@ libraryExecutionPriorities:
 }
 
 @@END
-@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/settings.schema.json","mode":420,"size":21036,"sha256":"4dff1b7089850b0eeec8d87c47f949434d4170157a9405e9018844ca47b662e1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21036}
+@@PORTABLE {"path":"contracts/application-libraries/v1alpha1/settings.schema.json","mode":420,"size":21170,"sha256":"1478b222b7a223c43299e0953c0546d04b273caf98047a16b337969196001fc4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21170}
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://platform-installer.local/contracts/application-libraries/v1alpha1/settings.schema.json",
@@ -53393,6 +53445,10 @@ libraryExecutionPriorities:
               "type": "string",
               "pattern": "^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$",
               "maxLength": 128
+            },
+            "backend_directive": {
+              "type": "string",
+              "not": {"pattern": "[\\r\\n\\u0000]"}
             },
             "endpoint_group": {
               "type": "string",
