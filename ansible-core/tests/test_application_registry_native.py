@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(shutil.which('ansible-playbook') and shutil.which('openssl'), 'native Ansible/openssl required')
 class ApplicationRegistryNativeTests(unittest.TestCase):
-    def run_registry(self, bearer=False, corrupt=False, anonymous=False, duplicate=False, standalone=False, library_only=False):
+    def run_registry(self, bearer=False, corrupt=False, anonymous=False, duplicate=False, standalone=False,
+                     library_only=False, blob_errors=(), expected_http=None):
         config = json.dumps(dict(os='linux', architecture='amd64', rootfs=dict(type='layers', diff_ids=[]))).encode()
         image_id = 'sha256:' + hashlib.sha256(config).hexdigest()
         manifest = json.dumps(dict(schemaVersion=2, mediaType='application/vnd.oci.image.manifest.v1+json',
@@ -39,6 +40,10 @@ class ApplicationRegistryNativeTests(unittest.TestCase):
                     if bearer:
                         self.send_header('WWW-Authenticate', 'Bearer realm="https://localhost:%d/auth",service="fixture"' % self.server.server_port)
                     self.end_headers(); return
+                blob_count = sum('/blobs/' in path for path in requests)
+                if '/blobs/' in self.path and blob_count <= len(blob_errors):
+                    self.send_response(blob_errors[blob_count - 1]); self.end_headers()
+                    self.wfile.write(b'private-registry-response'); return
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json'); self.end_headers()
                 self.wfile.write((b'{}' if corrupt else config) if '/blobs/' in self.path else manifest)
@@ -100,10 +105,18 @@ class ApplicationRegistryNativeTests(unittest.TestCase):
                                         env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
             finally:
                 server.shutdown(); server.server_close(); thread.join()
-            if corrupt:
+            if expected_http:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('"http_status": %d' % expected_http, result.stdout)
+                self.assertIn(reference, result.stdout)
+                self.assertIn('APPLICATION_REGISTRY_OPERATION_FAILED', result.stdout)
+                self.assertNotIn('private-registry-response', result.stdout)
+                self.assertEqual(sum('/blobs/' in path for path in requests), len(blob_errors))
+            elif corrupt:
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(result_path.exists())
                 self.assertTrue(any('/blobs/' in path for path in requests))
+                self.assertIn('APPLICATION_REGISTRY_CONFIG_DIGEST_INVALID', result.stdout)
             else:
                 self.assertEqual(result.returncode, 0, result.stdout[-4000:])
                 records = json.loads(result_path.read_text())
@@ -111,6 +124,9 @@ class ApplicationRegistryNativeTests(unittest.TestCase):
                 self.assertEqual(image['imageId'], image_id)
                 self.assertEqual(image['registry']['manifestDigest'], 'sha256:' + hashlib.sha256(manifest).hexdigest())
                 self.assertNotIn('archive', image)
+                if blob_errors:
+                    self.assertEqual(sum('/blobs/' in path for path in requests), len(blob_errors) + 1)
+                    self.assertEqual(sum('/manifests/' in path for path in requests), 1)
                 if duplicate:
                     self.assertEqual(sum('/manifests/' in path for path in requests), 1)
                     self.assertEqual(sum('/blobs/' in path for path in requests), 1)
@@ -121,6 +137,15 @@ class ApplicationRegistryNativeTests(unittest.TestCase):
 
     def test_target_side_basic_auth_without_docker(self):
         self.run_registry()
+
+    def test_transient_blob_failure_retries_only_the_blob(self):
+        self.run_registry(blob_errors=(503,))
+
+    def test_exhausted_blob_retries_report_status_and_image(self):
+        self.run_registry(blob_errors=(503, 503, 503), expected_http=503)
+
+    def test_permanent_blob_failure_reports_status_without_retry(self):
+        self.run_registry(blob_errors=(403,), expected_http=403)
 
     def test_library_registry_assignment_authorizes_its_source_without_node_list(self):
         self.run_registry(library_only=True)

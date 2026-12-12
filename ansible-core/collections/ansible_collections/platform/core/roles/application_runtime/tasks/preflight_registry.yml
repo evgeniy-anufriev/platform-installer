@@ -24,6 +24,18 @@
           changed_when: false
           failed_when: false
           no_log: true
+        - name: Причина неудачной проверки манифеста Docker
+          ansible.builtin.debug:
+            msg: "{{ item }}"
+          loop: >-
+            {{ application_registry_probe.results | selectattr('rc', 'defined') | rejectattr('rc', 'equalto', 0)
+               | map('platform.core.application_registry_diagnostic', '', 'docker manifest inspect') | list }}
+      rescue:
+        - name: Причина ошибки предварительной проверки реестра
+          ansible.builtin.fail:
+            msg: >-
+              {{ ansible_failed_result | platform.core.application_registry_diagnostic(
+                application_runtime_job.authority.repository.reference, ansible_failed_task.name) }}
       always:
         - name: Удаление временной аутентификации реестра проверки образа
           ansible.builtin.file:

@@ -177,6 +177,7 @@ CORE_DIAGNOSTIC_CODES = frozenset(('PROJECT_SNAPSHOT_INPUT_INVALID',
     'APPLICATION_REGISTRY_MANIFEST_DIGEST_INVALID',
     'APPLICATION_REGISTRY_MANIFEST_INVALID',
     'APPLICATION_REGISTRY_MANIFEST_UNSUPPORTED',
+    'APPLICATION_REGISTRY_OPERATION_FAILED',
     'APPLICATION_REGISTRY_REFERENCE_INVALID',
     'APPLICATION_RENDER_NOT_ALLOWLISTED',
     'APPLICATION_RENDER_REQUIRED',
@@ -276,6 +277,17 @@ def safe_task_error(result, no_log=False):
                        'Для нового кластера выберите quorumMode=static или совместимый дистрибутив.')
         value = result.get('msg')
         if isinstance(value, dict):
+            if code == 'APPLICATION_REGISTRY_OPERATION_FAILED':
+                summary = 'Ошибка обращения к реестру'
+                for field, pattern in (('stage', r'[А-Яа-яЁёA-Za-z0-9 -]{1,160}'),
+                                       ('image', r'[a-z0-9][a-zA-Z0-9_./:-]{0,440}(?:@sha256:[0-9a-f]{64})?'),
+                                       ('reason', r'[A-Z][A-Z_]{1,63}')):
+                    if isinstance(value.get(field), str) and re.fullmatch(pattern, value[field]):
+                        summary += '; %s=%s' % (field, value[field])
+                for field in ('http_status', 'rc', 'elapsed', 'attempts'):
+                    if type(value.get(field)) is int and -1 <= value[field] <= 86400:
+                        summary += '; %s=%s' % (field, value[field])
+                return {'code': code, 'summary': summary}
             instance = value.get('compose_instance')
             if code in COMPOSE_FAILURE_SUMMARIES and isinstance(instance, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
                 summary = '%s/compose.yml: %s' % (instance, COMPOSE_FAILURE_SUMMARIES[code])

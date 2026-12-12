@@ -105,6 +105,9 @@
         timeout: 20
         status_code: [200, 301, 302, 303, 307, 308]
       register: _image_config_response
+      retries: 2
+      delay: 2
+      until: (_image_config_response.status | default(0) | int) not in [-1, 408, 429, 500, 502, 503, 504]
       when: _image_descriptor.configDigest | length > 0
       no_log: true
     - name: "Получение конфигурации образа по HTTPS-перенаправлению без передачи учётных данных"
@@ -124,6 +127,9 @@
             follow_redirects: none
             timeout: 20
           register: _image_redirected_config
+          retries: 2
+          delay: 2
+          until: (_image_redirected_config.status | default(0) | int) not in [-1, 408, 429, 500, 502, 503, 504]
           no_log: true
         - name: Привязка полученной по перенаправлению конфигурации для проверки контрольной суммы
           ansible.builtin.set_fact:

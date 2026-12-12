@@ -118,6 +118,53 @@ def registry_request(reference, legacy=None):
                 reference=reference, digest=version if version.startswith('sha256:') else '')
 
 
+def registry_diagnostic(result, reference, stage):
+    """Project only public image metadata and recognized failure details."""
+    for row in result.get('results', []):
+        if row.get('failed') or row.get('rc', 0) != 0:
+            result = row
+            break
+    reference = (result.get('application_registry_pull', {}).get('authority', {}).get('repository', {})
+                 or result.get('application_manifest', {})).get('reference', reference)
+    diagnostic = dict(code='APPLICATION_REGISTRY_OPERATION_FAILED', stage=stage)
+    if isinstance(reference, str) and len(reference) <= 512 and REFERENCE.fullmatch(reference):
+        diagnostic['image'] = reference
+    status = result.get('status')
+    if type(status) is int and 100 <= status <= 599:
+        diagnostic['http_status'] = status
+    for key in ('rc', 'elapsed', 'attempts'):
+        if type(result.get(key)) is int:
+            diagnostic[key] = result[key]
+    text = ' '.join(str(result.get(key, ''))[:8192] for key in ('msg', 'stderr')).lower()
+    for reason, markers in (
+        ('TIMEOUT', ('timed out', 'timeout', 'deadline exceeded')),
+        ('DNS', ('name resolution', 'no such host', 'name or service not known')),
+        ('TLS', ('certificate', 'x509', 'ssl:', 'tls handshake')),
+        ('CONNECTION_REFUSED', ('connection refused',)),
+        ('CONNECTION_RESET', ('connection reset', 'connection closed', 'remote end closed')),
+        ('NETWORK_UNREACHABLE', ('network is unreachable', 'no route to host')),
+        ('AUTHENTICATION', ('unauthorized', 'authentication required')),
+        ('AUTHORIZATION', ('denied', 'forbidden')),
+        ('MANIFEST_UNKNOWN', ('manifest unknown', 'no such manifest')),
+    ):
+        if any(marker in text for marker in markers):
+            diagnostic['reason'] = reason
+            break
+    else:
+        for code in ('APPLICATION_REGISTRY_AUTH_FAILED', 'APPLICATION_REGISTRY_AUTH_ORIGIN_INVALID',
+                     'APPLICATION_REGISTRY_BLOB_LOCATION_INVALID', 'APPLICATION_REGISTRY_MANIFEST_INVALID',
+                     'APPLICATION_REGISTRY_MANIFEST_DIGEST_INVALID', 'APPLICATION_REGISTRY_MANIFEST_UNSUPPORTED',
+                     'APPLICATION_REGISTRY_CONFIG_DIGEST_INVALID', 'APPLICATION_IMAGE_IDENTITY_INVALID',
+                     'APPLICATION_IMAGE_PLATFORM_INVALID'):
+            if code.lower() in text:
+                diagnostic['reason'] = code
+                break
+        else:
+            diagnostic['reason'] = ('HTTP' if 'http_status' in diagnostic else
+                                    'TRANSPORT' if status == -1 else 'COMMAND' if 'rc' in diagnostic else 'VALIDATION')
+    return diagnostic
+
+
 def registry_manifest(raw, platform, expected=''):
     if not isinstance(raw, str) or len(raw.encode()) > 8 * 1024 * 1024:
         raise ValueError('APPLICATION_REGISTRY_MANIFEST_INVALID')

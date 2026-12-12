@@ -14,6 +14,12 @@
         break_when: application_registry_pull_result is failed
       register: application_registry_pull_result
       no_log: true
+  rescue:
+    - name: Причина ошибки получения образа из реестра
+      ansible.builtin.fail:
+        msg: >-
+          {{ ansible_failed_result | platform.core.application_registry_diagnostic(
+            application_runtime_job.authority.repository.reference, ansible_failed_task.name) }}
   always:
     - name: Удаление временной аутентификации реестра запроса загрузки образа
       ansible.builtin.file:

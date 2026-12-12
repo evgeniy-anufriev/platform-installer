@@ -43,7 +43,7 @@ class ApplicationRegistryAuthNativeTests(unittest.TestCase):
                            dockerEnvironment=environment, registryCredentials=pair,
                            authority=dict(repository=dict(reference='registry.example/app:qa', manifestDigest='sha256:' + 'a' * 64)))
                 play = [dict(hosts='all', gather_facts=False, vars=dict(
-                    application_runtime_job=job, application_docker_environment=environment,
+                    application_runtime_job=job, application_registry_pull_jobs=[job], application_docker_environment=environment,
                     platform_application_secret_files=files, platform_application_secret_root=str(secret_root)),
                     tasks=[{'ansible.builtin.include_role': dict(name='platform.core.application_runtime', tasks_from='pull_registry')}])]
                 play_path = root / 'play.yml'; play_path.write_text(yaml.safe_dump(play))
@@ -52,6 +52,10 @@ class ApplicationRegistryAuthNativeTests(unittest.TestCase):
                              ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')),
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
                 self.assertEqual(result.returncode == 0, exit_code == 0, result.stdout[-2400:])
+                if exit_code:
+                    self.assertIn('APPLICATION_REGISTRY_OPERATION_FAILED', result.stdout)
+                    self.assertIn('"rc": 23', result.stdout)
+                    self.assertIn('registry.example/app:qa', result.stdout)
                 self.assertTrue(marker.exists(), result.stdout[-2400:])
                 self.assertEqual(list(root.glob('.platform-registry-*')), [])
                 self.assertFalse(instance.exists())
