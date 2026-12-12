@@ -74,6 +74,10 @@
       {{ dict(hostvars['localhost'].application_runtime_inputs.integrations.batches |
          selectattr('providerLibraryId', 'equalto', application_library_id) |
          groupby('providerInstanceId', case_sensitive=true)) }}
+    application_library_early_endpoint_ids: >-
+      {{ hostvars['localhost'].platform_endpoint_sources | default({}) | dict2items |
+         selectattr('value.publishAfterReady', 'defined') | selectattr('value.publishAfterReady', 'equalto', true) |
+         map(attribute='key') | intersect(application_library_instance_ids | default([])) }}
     application_library_extended_instance_ids: >-
       {%- set extended = [] -%}
       {%- for host in ansible_play_batch -%}
@@ -114,16 +118,12 @@
 - name: Публикация и проверка готовых конечных точек библиотеки приложений
   ansible.builtin.include_tasks: ../../../../services/integrations/tasks/apply-source.yml
   vars:
-    platform_endpoint_source_ids: >-
+    platform_endpoint_source_ids: "{{ application_library_deferred_endpoint_ids }}"
+    application_library_deferred_endpoint_ids: >-
       {{ application_library_instance_ids |
-         difference(hostvars['localhost'].application_runtime_inputs.integrations.batches |
-           selectattr('providerLibraryId', 'equalto', application_library_id) | map(attribute='providerInstanceId') | list) |
+         difference(application_library_provider_batches | list + application_library_early_endpoint_ids) |
          intersect(hostvars['localhost'].platform_endpoint_sources | default({}) | list) | sort }}
-  when: >-
-    application_library_instance_ids |
-    difference(hostvars['localhost'].application_runtime_inputs.integrations.batches |
-      selectattr('providerLibraryId', 'equalto', application_library_id) | map(attribute='providerInstanceId') | list) |
-    intersect(hostvars['localhost'].platform_endpoint_sources | default({}) | list) | length > 0
+  when: application_library_deferred_endpoint_ids | length > 0
 
 - name: Проверка размещений библиотеки приложений перед обработкой следующей библиотеки
   ansible.builtin.include_role:

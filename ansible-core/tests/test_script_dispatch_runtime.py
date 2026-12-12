@@ -187,6 +187,60 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             self.assertEqual(3, len(list(root.glob('endpoint-*'))))
             self.assertEqual(1, len(list(root.glob('batch-*'))))
 
+    def test_early_endpoint_publishes_once_before_the_next_instance(self):
+        with tempfile.TemporaryDirectory(prefix='application-early-endpoint-') as folder:
+            root = Path(folder)
+            shutil.copyfile(TASKS / 'ordered-instance.yml', root / 'ordered-instance.yml')
+            library = yaml.safe_load((TASKS / 'ordered-library.yml').read_text())
+            keys = ('application_library_extended_instance_ids',
+                    'application_library_deferred_endpoint_ids')
+            select, deferred = [next(task for task in library if key in
+                                    (task.get('ansible.builtin.set_fact', {}) | task.get('vars', {})))
+                                for key in keys]
+            select['no_log'] = False  # Synthetic inputs contain only test IDs.
+            deferred['ansible.builtin.include_tasks'] = 'endpoint.yml'
+            complete = yaml.safe_load((TASKS / 'complete-provider.yml').read_text())
+            complete[0]['ansible.builtin.include_tasks'] = 'endpoint.yml'
+            (root / 'complete-provider.yml').write_text(yaml.safe_dump(complete))
+            stubs = {
+                'endpoint.yml': "['publish:' ~ (platform_endpoint_source_ids | join(','))]",
+                'instance-activate.yml': "['ready:' ~ application_instance_id]",
+                'provider-batch.yml': "['provider:' ~ application_instance_id]",
+                'deliver-ready.yml': "['deliver:' ~ application_instance_id]",
+            }
+            for name, entries in stubs.items():
+                (root / name).write_text(yaml.safe_dump([{'ansible.builtin.set_fact': {
+                    'trace': '{{ trace + ' + entries + ' }}'}}]))
+            instances = ['early', 'provider', 'consumer']
+            batch = dict(providerLibraryId='sample', providerInstanceId='provider')
+            for flagged in (False, True):
+                with self.subTest(flagged=flagged):
+                    context = {'ansible.builtin.set_fact': {
+                        'platform_application_completed_batches': [],
+                        'application_runtime_inputs': {'integrations': {'dependencies': {}, 'batches': [batch]}},
+                        'platform_endpoint_sources': {
+                            'early': {'publishAfterReady': flagged},
+                            'provider': {'publishAfterReady': flagged},
+                            'consumer': {},
+                            'different-library': {'publishAfterReady': True},
+                        }},
+                        'delegate_to': 'localhost', 'delegate_facts': True}
+                    expected = ['ready:early']
+                    if flagged:
+                        expected.append('publish:early')
+                    expected += ['ready:provider', 'publish:provider', 'provider:provider',
+                                 'deliver:provider', 'ready:consumer',
+                                 'publish:consumer' if flagged else 'publish:consumer,early']
+                    variables = dict(application_library_id='sample', application_library_instance_ids=instances,
+                                     application_instance_runtime_jobs=[{'instanceId': 'placeholder'}],
+                                     trace=[], expected=expected)
+                    local_context = {'ansible.builtin.set_fact': {
+                        'application_library_runtime_jobs': [], 'application_prepared_instance_ids': []}}
+                    self.run_play(root, [context, local_context, select,
+                        {'ansible.builtin.include_tasks': 'ordered-instance.yml', 'loop': instances,
+                         'loop_control': {'loop_var': 'application_instance_id'}},
+                        deferred, {'ansible.builtin.assert': {'that': 'trace == expected'}}], variables)
+
     def test_instance_activates_both_hosts_in_parallel_between_once_scripts(self):
         with tempfile.TemporaryDirectory(prefix='application-placement-parallel-') as folder:
             root = Path(folder)

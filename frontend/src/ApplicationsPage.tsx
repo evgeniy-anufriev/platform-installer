@@ -1657,13 +1657,13 @@ export function ApplicationsPage({
                           <p key={route}>{route.toUpperCase()} · {String(address)}</p>
                         ))}
                         <fieldset>
-                          <legend>Совместимые настройки endpoint</legend>
+                          <legend>Общие настройки endpoint</legend>
                           <ApplicationValueFields
                           key={selected + slot + "endpoint"}
                           label="endpoint"
                           compact
                           value={objectValue(overrides.endpoint)}
-                          defaults={objectValue(defaults.endpoint)}
+                          defaults={{ publish_after_ready: false, ...objectValue(defaults.endpoint) }}
                           stringKeys={["backend_directive"]}
                           disabled={busy}
                           onDirtyChange={(v) => markChildDirty(v, "endpoint")}
@@ -1686,6 +1686,7 @@ export function ApplicationsPage({
                             ? { enabled: false, listener: "", protocol: "http", backend_directive: "", ...existingRoute }
                             : { enabled: false, listener: "", public_port: "", ...existingRoute };
                           delete (routeDefaults as ObjectValue).endpoint_group;
+                          delete (routeDefaults as ObjectValue).publish_after_ready;
                           const label = `Маршрут ${route.toUpperCase()}`;
                           return (
                             <fieldset key={selected + slot + route}>
@@ -1702,6 +1703,7 @@ export function ApplicationsPage({
                                   if (!Object.keys(value).length) return send(remove(route, "endpoints"));
                                   const setting: ObjectValue = { ...existingRoute, enabled: routeDefaults.enabled, ...value };
                                   delete setting.endpoint_group;
+                                  delete setting.publish_after_ready;
                                   return send(override(route, setting, "endpoints"));
                                 }}
                               />

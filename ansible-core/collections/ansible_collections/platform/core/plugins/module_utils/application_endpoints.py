@@ -74,6 +74,8 @@ def project_endpoint_sources(rows, desired, hosts):
         record = {'endpointGroup': group_id, 'endpoint': {'scope': 'deployment', 'serviceDeploymentId': source_id,
                   'endpointGroupId': group_id, 'fqdn': source_id + '.' + domain,
                   'sanDnsNames': [source_id + '.' + domain], 'wildcardDnsNames': []}}
+        if settings.get('endpoint', {}).get('publish_after_ready', False):
+            record['publishAfterReady'] = True
         if https_enabled:
             record.update(_https_route(row, endpoint, settings, host, hosts))
         if tcp_enabled:
@@ -83,7 +85,8 @@ def project_endpoint_sources(rows, desired, hosts):
             record['tcp'] = {'publicPort': port, 'targets': [
                 _published_target(settings, host, hosts, tcp.get('listener'))]}
         existing = sources.setdefault(source_id, record)
-        if (any(existing.get(key) != record.get(key) for key in ('endpoint', 'settings', 'probe', 'backendDirective')) or
+        if (any(existing.get(key) != record.get(key) for key in (
+                'endpoint', 'settings', 'probe', 'backendDirective', 'publishAfterReady')) or
                 existing.get('tcp', {}).get('publicPort') != record.get('tcp', {}).get('publicPort')):
             raise ValueError('APPLICATION_HOST_ENDPOINT_CONFLICT')
         if existing is not record:
