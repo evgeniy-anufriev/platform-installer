@@ -3439,11 +3439,11 @@ class FilterModule:
                 'application_script_failure': script_failure}
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_images.py","mode":420,"size":1053,"sha256":"5675f6294fb48eb3ec33eae36919a3c265a64ca2db4ada1ae06ec1908de3f265","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1053}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/filter/application_images.py","mode":420,"size":1147,"sha256":"e7d5ba42ec90469b64ce833d34aba6be6a89d23605e4f8ea0cd677d8bef3ec37","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1147}
 from ansible_collections.platform.core.plugins.module_utils.application_images import (
     normalize_image, placement_key, selected_image, offline_image, registry_request,
     registry_manifest, registry_config, prepared_image, prepared_lock,
-    image_credential_key, image_registry_key, cached_image,
+    image_credential_key, image_registry_key, cached_image, registry_diagnostic,
 )
 
 
@@ -3452,6 +3452,7 @@ class FilterModule:
         return dict(application_normalize_image=normalize_image, application_image_key=placement_key,
                     application_selected_image=selected_image, application_offline_image=offline_image,
                     application_registry_request=registry_request, application_registry_manifest=registry_manifest,
+                    application_registry_diagnostic=registry_diagnostic,
                     application_registry_config=registry_config, application_prepared_image=prepared_image,
                     application_prepared_image_lock=prepared_lock,
                     application_image_credential_key=image_credential_key,
@@ -23779,7 +23780,7 @@ def _https_route(row, endpoint, settings, host, hosts):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_images.py","mode":420,"size":12060,"sha256":"259d9eb361527b0422742b84b194b947501f411507253d477c2636093ab42cab","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12060}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_images.py","mode":420,"size":14721,"sha256":"5300dc0a89fea97d6096cd595bc1a83636c3a2c20f7be062df2c712440fcf529","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14721}
 """Image format parsing; source policy and orchestration remain in Ansible."""
 import hashlib
 import json
@@ -23898,6 +23899,53 @@ def registry_request(reference, legacy=None):
         version = pinned['manifestDigest']
     return dict(registry=registry, endpoint='registry-1.docker.io' if registry == 'docker.io' else registry, repository=name, version=version,
                 reference=reference, digest=version if version.startswith('sha256:') else '')
+
+
+def registry_diagnostic(result, reference, stage):
+    """Project only public image metadata and recognized failure details."""
+    for row in result.get('results', []):
+        if row.get('failed') or row.get('rc', 0) != 0:
+            result = row
+            break
+    reference = (result.get('application_registry_pull', {}).get('authority', {}).get('repository', {})
+                 or result.get('application_manifest', {})).get('reference', reference)
+    diagnostic = dict(code='APPLICATION_REGISTRY_OPERATION_FAILED', stage=stage)
+    if isinstance(reference, str) and len(reference) <= 512 and REFERENCE.fullmatch(reference):
+        diagnostic['image'] = reference
+    status = result.get('status')
+    if type(status) is int and 100 <= status <= 599:
+        diagnostic['http_status'] = status
+    for key in ('rc', 'elapsed', 'attempts'):
+        if type(result.get(key)) is int:
+            diagnostic[key] = result[key]
+    text = ' '.join(str(result.get(key, ''))[:8192] for key in ('msg', 'stderr')).lower()
+    for reason, markers in (
+        ('TIMEOUT', ('timed out', 'timeout', 'deadline exceeded')),
+        ('DNS', ('name resolution', 'no such host', 'name or service not known')),
+        ('TLS', ('certificate', 'x509', 'ssl:', 'tls handshake')),
+        ('CONNECTION_REFUSED', ('connection refused',)),
+        ('CONNECTION_RESET', ('connection reset', 'connection closed', 'remote end closed')),
+        ('NETWORK_UNREACHABLE', ('network is unreachable', 'no route to host')),
+        ('AUTHENTICATION', ('unauthorized', 'authentication required')),
+        ('AUTHORIZATION', ('denied', 'forbidden')),
+        ('MANIFEST_UNKNOWN', ('manifest unknown', 'no such manifest')),
+    ):
+        if any(marker in text for marker in markers):
+            diagnostic['reason'] = reason
+            break
+    else:
+        for code in ('APPLICATION_REGISTRY_AUTH_FAILED', 'APPLICATION_REGISTRY_AUTH_ORIGIN_INVALID',
+                     'APPLICATION_REGISTRY_BLOB_LOCATION_INVALID', 'APPLICATION_REGISTRY_MANIFEST_INVALID',
+                     'APPLICATION_REGISTRY_MANIFEST_DIGEST_INVALID', 'APPLICATION_REGISTRY_MANIFEST_UNSUPPORTED',
+                     'APPLICATION_REGISTRY_CONFIG_DIGEST_INVALID', 'APPLICATION_IMAGE_IDENTITY_INVALID',
+                     'APPLICATION_IMAGE_PLATFORM_INVALID'):
+            if code.lower() in text:
+                diagnostic['reason'] = code
+                break
+        else:
+            diagnostic['reason'] = ('HTTP' if 'http_status' in diagnostic else
+                                    'TRANSPORT' if status == -1 else 'COMMAND' if 'rc' in diagnostic else 'VALIDATION')
+    return diagnostic
 
 
 def registry_manifest(raw, platform, expected=''):
@@ -36560,7 +36608,7 @@ application_runtime_verify_vault: true
         fail_msg: APPLICATION_RUNTIME_DAEMON_INVALID
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/preflight_registry.yml","mode":420,"size":2506,"sha256":"d172fc9d889becac0215613fd2d7bcd32d42d84326007880b8db349b2969441a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2506}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/preflight_registry.yml","mode":420,"size":3267,"sha256":"ee1c8bb1671cf8a8e9fd8efc528002c8ae4526e867d0ea31c2bd39663215c169","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3267}
 ---
 - name: Предварительная проверка выбранного реестра
   when: application_runtime_job.authority.repository.reference is defined
@@ -36587,6 +36635,18 @@ application_runtime_verify_vault: true
           changed_when: false
           failed_when: false
           no_log: true
+        - name: Причина неудачной проверки манифеста Docker
+          ansible.builtin.debug:
+            msg: "{{ item }}"
+          loop: >-
+            {{ application_registry_probe.results | selectattr('rc', 'defined') | rejectattr('rc', 'equalto', 0)
+               | map('platform.core.application_registry_diagnostic', '', 'docker manifest inspect') | list }}
+      rescue:
+        - name: Причина ошибки предварительной проверки реестра
+          ansible.builtin.fail:
+            msg: >-
+              {{ ansible_failed_result | platform.core.application_registry_diagnostic(
+                application_runtime_job.authority.repository.reference, ansible_failed_task.name) }}
       always:
         - name: Удаление временной аутентификации реестра проверки образа
           ansible.builtin.file:
@@ -36617,7 +36677,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/pull_registry.yml","mode":420,"size":1364,"sha256":"0b95e712ddb092c04152daae9f71b70c317f003b357961817cd26f3c3197ccf2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1364}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/pull_registry.yml","mode":420,"size":1691,"sha256":"a0ca040c02c9b65ee77f3bcfdfe72e0619f9b6ba275df026fed885c181168d88","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1691}
 ---
 - name: Загрузка образа с зафиксированным digest
   block:
@@ -36634,6 +36694,12 @@ application_runtime_verify_vault: true
         break_when: application_registry_pull_result is failed
       register: application_registry_pull_result
       no_log: true
+  rescue:
+    - name: Причина ошибки получения образа из реестра
+      ansible.builtin.fail:
+        msg: >-
+          {{ ansible_failed_result | platform.core.application_registry_diagnostic(
+            application_runtime_job.authority.repository.reference, ansible_failed_task.name) }}
   always:
     - name: Удаление временной аутентификации реестра запроса загрузки образа
       ansible.builtin.file:
@@ -39537,7 +39603,7 @@ platform_pki_materialization_plans: []
     fail_msg: PKI_TARGET_MATERIALIZATION_MISMATCH
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/prepare_application_images/tasks/main.yml","mode":420,"size":6474,"sha256":"6aff756d30431954f9412b35ec04a3d7fa6e2c37db7c1f230679b30c720e8e8b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6474}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/prepare_application_images/tasks/main.yml","mode":420,"size":6888,"sha256":"b53fe36d65d46f2c4f8b3028d4545134ae01776d8b0b9a157c828477c0ffe08c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6888}
 ---
 - name: Привязка платформы и исходных параметров размещения образа
   ansible.builtin.set_fact:
@@ -39603,10 +39669,18 @@ platform_pki_materialization_plans: []
   no_log: true
 
 - name: Чтение метаданных утверждённого реестра через сеть целевого узла подготовки образов
-  ansible.builtin.include_tasks: registry.yml
   when:
     - _image_registry_approved
     - _image_request_key not in (_image_registry_cache | default({}))
+  block:
+    - name: Получение метаданных выбранного образа
+      ansible.builtin.include_tasks: registry.yml
+  rescue:
+    - name: Причина ошибки при подготовке образа из реестра
+      ansible.builtin.fail:
+        msg: >-
+          {{ ansible_failed_result | platform.core.application_registry_diagnostic(
+            application_image_input.reference, ansible_failed_task.name) }}
 
 - name: Сохранение несекретных метаданных реестра для повторных размещений образа на целевом узле
   ansible.builtin.set_fact:
@@ -39708,7 +39782,7 @@ platform_pki_materialization_plans: []
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/prepare_application_images/tasks/registry.yml","mode":420,"size":8464,"sha256":"43ef0f67b424cb898b5c0f20c076fd33309d1cd3e42455ad625fc831b5f07ac8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8464}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/prepare_application_images/tasks/registry.yml","mode":420,"size":8754,"sha256":"5588e98c57496c8a2a7ca2bdcce432fd50a8f4d634a58402db4bab62a29dcdb3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8754}
 ---
 - name: Чтение запрошенного манифеста без загрузки слоёв образа
   ansible.builtin.uri:
@@ -39816,6 +39890,9 @@ platform_pki_materialization_plans: []
         timeout: 20
         status_code: [200, 301, 302, 303, 307, 308]
       register: _image_config_response
+      retries: 2
+      delay: 2
+      until: (_image_config_response.status | default(0) | int) not in [-1, 408, 429, 500, 502, 503, 504]
       when: _image_descriptor.configDigest | length > 0
       no_log: true
     - name: "Получение конфигурации образа по HTTPS-перенаправлению без передачи учётных данных"
@@ -39835,6 +39912,9 @@ platform_pki_materialization_plans: []
             follow_redirects: none
             timeout: 20
           register: _image_redirected_config
+          retries: 2
+          delay: 2
+          until: (_image_redirected_config.status | default(0) | int) not in [-1, 408, 429, 500, 502, 503, 504]
           no_log: true
         - name: Привязка полученной по перенаправлению конфигурации для проверки контрольной суммы
           ansible.builtin.set_fact:
@@ -49082,7 +49162,7 @@ def required(manifest):
                for item in manifest.get("operations", []))
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":20241,"sha256":"2c929ce85132ca0958f6555a13b5cb1beff7f67efc5b37f2049bcc1c2e5f35e2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":20241}
+@@PORTABLE {"path":"ansible-core/tools/execution_task_error.py","mode":420,"size":21157,"sha256":"472b7b58d5ef5d08df7a2c7b9777ca3e5defabc294163ddd28dbd2efbfffb787","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21157}
 """Task diagnostics and bounded output respecting Ansible's no_log boundary."""
 
 import json
@@ -49262,6 +49342,7 @@ CORE_DIAGNOSTIC_CODES = frozenset(('PROJECT_SNAPSHOT_INPUT_INVALID',
     'APPLICATION_REGISTRY_MANIFEST_DIGEST_INVALID',
     'APPLICATION_REGISTRY_MANIFEST_INVALID',
     'APPLICATION_REGISTRY_MANIFEST_UNSUPPORTED',
+    'APPLICATION_REGISTRY_OPERATION_FAILED',
     'APPLICATION_REGISTRY_REFERENCE_INVALID',
     'APPLICATION_RENDER_NOT_ALLOWLISTED',
     'APPLICATION_RENDER_REQUIRED',
@@ -49361,6 +49442,17 @@ def safe_task_error(result, no_log=False):
                        'Для нового кластера выберите quorumMode=static или совместимый дистрибутив.')
         value = result.get('msg')
         if isinstance(value, dict):
+            if code == 'APPLICATION_REGISTRY_OPERATION_FAILED':
+                summary = 'Ошибка обращения к реестру'
+                for field, pattern in (('stage', r'[А-Яа-яЁёA-Za-z0-9 -]{1,160}'),
+                                       ('image', r'[a-z0-9][a-zA-Z0-9_./:-]{0,440}(?:@sha256:[0-9a-f]{64})?'),
+                                       ('reason', r'[A-Z][A-Z_]{1,63}')):
+                    if isinstance(value.get(field), str) and re.fullmatch(pattern, value[field]):
+                        summary += '; %s=%s' % (field, value[field])
+                for field in ('http_status', 'rc', 'elapsed', 'attempts'):
+                    if type(value.get(field)) is int and -1 <= value[field] <= 86400:
+                        summary += '; %s=%s' % (field, value[field])
+                return {'code': code, 'summary': summary}
             instance = value.get('compose_instance')
             if code in COMPOSE_FAILURE_SUMMARIES and isinstance(instance, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', instance):
                 summary = '%s/compose.yml: %s' % (instance, COMPOSE_FAILURE_SUMMARIES[code])
