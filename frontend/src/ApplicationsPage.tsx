@@ -1211,45 +1211,85 @@ export function ApplicationsPage({
                             ))}
                         </select>
                       </label>
-                      <label>
-                        Каталог библиотеки
-                        <input
-                          aria-label="Каталог библиотеки"
-                          defaultValue={String(library.runtime_directory ?? "")}
-                          key={
-                            selected + String(library.runtime_directory ?? "")
+                      <div className="application-library-directory">
+                        <label>
+                          Каталог библиотеки
+                          <input
+                            aria-label="Каталог библиотеки"
+                            defaultValue={String(
+                              library.runtime_directory ?? "",
+                            )}
+                            key={
+                              selected + String(library.runtime_directory ?? "")
+                            }
+                            placeholder={
+                              resolved?.runtimeDirectory ||
+                              "По умолчанию из пакета: ~/<ID библиотеки>"
+                            }
+                            disabled={busy}
+                            onBlur={(e) => {
+                              if (
+                                e.target.value !==
+                                String(library.runtime_directory ?? "")
+                              )
+                                void send({
+                                  operation:
+                                    "UpdateApplicationLibraryDeployment",
+                                  deploymentId: selected,
+                                  entity: { runtime_directory: e.target.value },
+                                });
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="outline"
+                          disabled={busy || !library.runtime_directory}
+                          onClick={() =>
+                            void send({
+                              operation: "UpdateApplicationLibraryDeployment",
+                              deploymentId: selected,
+                              entity: { runtime_directory: "" },
+                            })
                           }
-                          placeholder={
-                            resolved?.runtimeDirectory ||
-                            "По умолчанию из пакета: ~/<ID библиотеки>"
-                          }
-                          disabled={busy}
-                          onBlur={(e) => {
-                            if (
-                              e.target.value !==
-                              String(library.runtime_directory ?? "")
-                            )
-                              void send({
-                                operation: "UpdateApplicationLibraryDeployment",
-                                deploymentId: selected,
-                                entity: { runtime_directory: e.target.value },
-                              });
-                          }}
-                        />
-                      </label>
-                      <button
-                        className="outline"
-                        disabled={busy || !library.runtime_directory}
-                        onClick={() =>
-                          void send({
-                            operation: "UpdateApplicationLibraryDeployment",
-                            deploymentId: selected,
-                            entity: { runtime_directory: "" },
-                          })
-                        }
-                      >
-                        По умолчанию
-                      </button>
+                        >
+                          По умолчанию
+                        </button>
+                      </div>
+                      {scenarios.length > 0 && (
+                        <div className="application-library-scenarios">
+                          {scenarios.map(
+                            ({ id, setting, title, description }) => {
+                              const key = String(setting);
+                              return (
+                                <div
+                                  className="application-library-scenario"
+                                  key={String(id)}
+                                >
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      checked={libraryParameters[key] === true}
+                                      disabled={busy}
+                                      onChange={(event) => {
+                                        void send(
+                                          override(
+                                            key,
+                                            event.currentTarget.checked,
+                                            "parameters",
+                                          ),
+                                        );
+                                      }}
+                                    />
+                                    {String(title)}
+                                  </label>
+                                  <p className="muted">{String(description)}</p>
+                                </div>
+                              );
+                            },
+                          )}
+                        </div>
+                      )}
                       <p className="muted">
                         Пакет: {String(library.libraryRef)} · ID задаётся при
                         создании
@@ -1316,43 +1356,6 @@ export function ApplicationsPage({
                 )}
                 {!slot && selectedTab === "Общие параметры" && (
                   <>
-                    {scenarios.map(({ id, setting, title, description }) => {
-                      const key = String(setting);
-                      const authored = Object.hasOwn(libraryParameters, key);
-                      return (
-                        <div key={String(id)}>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={libraryParameters[key] === true}
-                              disabled={busy}
-                              onChange={(event) => {
-                                void send(
-                                  override(
-                                    key,
-                                    event.currentTarget.checked,
-                                    "parameters",
-                                  ),
-                                );
-                              }}
-                            />
-                            {String(title)}
-                          </label>
-                          <p className="muted">{String(description)}</p>
-                          {authored && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void send(remove(key, "parameters"))
-                              }
-                            >
-                              Сбросить «{String(title)}»
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
                     <p className="muted">
                       Общие значения библиотеки. Изменения сохраняются в
                       group_vars; собственные значения приложений задаются в их

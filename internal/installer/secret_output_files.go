@@ -23,7 +23,7 @@ var (
 
 var ErrSecretOutputFiles = errors.New("SECRET_OUTPUT_FILES_UNAVAILABLE")
 
-type SecretOutputStagingRetainedError struct{ Path string }
+type SecretOutputStagingRetainedError struct{ Path, Operation string }
 
 func (*SecretOutputStagingRetainedError) Error() string { return "EXPORT_STAGING_RETAINED" }
 
@@ -120,12 +120,12 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles
 	}
 	defer staging.close()
-	retained := func() error {
+	retained := func(operation string) error {
 		path := filepath.Join(parent, stagingName)
 		if len(path) > 4096 {
 			path = ""
 		}
-		return &SecretOutputStagingRetainedError{Path: path}
+		return &SecretOutputStagingRetainedError{Path: path, Operation: operation}
 	}
 	entries := []struct {
 		name string
@@ -133,28 +133,28 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	}{{"admin-token.age", adminTokenAge}, {"unseal-shares.age", unsealSharesAge}}
 	for _, entry := range entries {
 		if err := staging.writeFile(entry.name, entry.data); err != nil {
-			return SecretOutputFileReceipt{}, retained()
+			return SecretOutputFileReceipt{}, retained("запись " + entry.name)
 		}
 		readBack, _, err := staging.readFile([]string{entry.name}, 131072)
 		if err != nil || len(readBack) != len(entry.data) || ciphertextDigest(readBack) != ciphertextDigest(entry.data) {
-			return SecretOutputFileReceipt{}, retained()
+			return SecretOutputFileReceipt{}, retained("проверка " + entry.name)
 		}
 	}
 	if err := staging.writeFile("complete", encodedReceipt); err != nil {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("запись квитанции complete")
 	}
 	readBack, _, err := staging.readFile([]string{"complete"}, 8192)
 	if err != nil || string(readBack) != string(encodedReceipt) {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("проверка квитанции complete")
 	}
 	if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("синхронизация временного каталога")
 	}
 	if check("publish") != nil {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
-	if err := root.publish(staging, stagingName, name); err != nil {
-		return SecretOutputFileReceipt{}, retained()
+	if err := publishSecretOutputDirectory(root, staging, stagingName, name); err != nil {
+		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
 	if check("published-flush") != nil {
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles

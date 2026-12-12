@@ -12,3 +12,7 @@ func syncSecretOutputDirectory(directory *exportDirectory) error {
 func openSecretOutputDirectory(parent *exportDirectory, parts []string) (*exportDirectory, error) {
 	return parent.openDirectory(parts)
 }
+
+func publishSecretOutputDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	return parent.publish(staging, stagingName, name)
+}
