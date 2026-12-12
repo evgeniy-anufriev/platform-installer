@@ -1,3 +1,343 @@
+@@PORTABLE {"path":"services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/clear.yml","mode":420,"size":11552,"sha256":"68702c889d0cc7668f573718b4eb5095780c78e16609de9645612585830dd8fb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11552}
+---
+- name: Получение выбранного идентификатора развертывания Kafka для очистки
+  ansible.builtin.set_fact:
+    _platform_kafka_cleanup_deployment_ids: >-
+      {{ _platform_kafka_instances | map(attribute='deployment_id')
+         | select('defined') | list | unique }}
+
+- name: Проверка точного подтверждения очистки Kafka перед новой установкой
+  ansible.builtin.assert:
+    that:
+      - _platform_kafka_cleanup_deployment_ids | length <= 1
+      - >-
+        (_platform_kafka_cleanup_deployment_ids | first
+         | default(platform_kafka_service_name))
+        == platform_kafka_confirm_destructive_reset
+    fail_msg: 'BLOCKED: clean_install acknowledgement must match exactly one Kafka deployment'
+
+- name: Получение ресурсов очистки Kafka, принадлежащих развертыванию
+  ansible.builtin.set_fact:
+    _platform_kafka_clear_owned_units: "{{ _platform_kafka_local_instances | map(attribute='systemd_unit_name') | list | unique }}"
+    _platform_kafka_clear_owned_config_files: >-
+      {{ _platform_kafka_local_instances | map(attribute='config_directory')
+         | map('regex_replace', '$', '/server.properties') | list | unique }}
+    _platform_kafka_clear_listener_ports: >-
+      {{ _platform_kafka_local_instances | map(attribute='listener_ports') | flatten | map('int') | list | unique | sort }}
+    _platform_kafka_clear_dedicated_unit_files: >-
+      {{ _platform_kafka_local_instances | map(attribute='systemd_unit_destination') | list | unique
+         | reject('equalto', '/etc/systemd/system/kafka@.service') | list }}
+
+- name: Проверка очистки путей Kafka перед изменением
+  ansible.builtin.assert:
+    that:
+      - item.data_directory | string not in ['/', '/var', '/var/lib', '/var/lib/kafka']
+      - item.log_directory | string not in ['/', '/var', '/var/log', '/var/log/kafka']
+      - item.config_directory | string not in ['/', '/etc', '/etc/kafka']
+      - item.data_directory | string != platform_kafka_install_directory
+      - item.log_directory | string != platform_kafka_install_directory
+      - item.config_directory | string != platform_kafka_install_directory
+      - item.data_directory | string is match('^/.+/.+')
+      - item.log_directory | string is match('^/.+/.+')
+      - item.config_directory | string is match('^/.+/.+')
+      - "'..' not in (item.data_directory | string)"
+      - "'..' not in (item.log_directory | string)"
+      - "'..' not in (item.config_directory | string)"
+    fail_msg: 'BLOCKED: Kafka clean_install path is unsafe or ambiguous'
+  loop: "{{ _platform_kafka_local_instances }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: Остановка выбранных служб systemd экземпляра службы Kafka перед очисткой
+  ansible.builtin.include_tasks: schema_registry_clear.yml
+
+- name: Остановка выбранных служб systemd экземпляра службы Kafka после очистки реестра
+  ansible.builtin.systemd:
+    name: "{{ item.systemd_unit_name }}"
+    state: stopped
+    enabled: false
+  failed_when: false
+  loop: "{{ _platform_kafka_local_instances }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: Обнаружение JVM Kafka, владеющих выбранными портами listeners
+  ansible.builtin.shell: |
+    set -o pipefail
+    for port in {{ _platform_kafka_clear_listener_ports | join(' ') }}; do
+      ss -H -ltnp "sport = :${port}" 2>/dev/null || true
+    done | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | sort -un | while read -r pid; do
+      cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null || true)"
+      case "${cmdline}" in
+        *kafka.Kafka*server.properties*) ;;
+        *) continue ;;
+      esac
+      config="$(printf '%s\n' "${cmdline}" | sed -n 's#.* \(/[^ ]*server\.properties\).*#\1#p')"
+      unit="$(sed -n 's#.*system.slice/\([^/]*\.service\).*#\1#p' "/proc/${pid}/cgroup" 2>/dev/null | head -n1)"
+      printf '%s|%s|%s\n' "${pid}" "${unit}" "${config}"
+    done
+  args:
+    executable: /bin/bash
+  register: platform_kafka_clear_conflicting_processes
+  changed_when: false
+  failed_when: platform_kafka_clear_conflicting_processes.rc != 0
+
+- name: Остановка конфликтующих служб systemd Kafka перед очисткой
+  ansible.builtin.systemd:
+    name: "{{ item.split('|')[1] }}"
+    state: stopped
+  loop: "{{ platform_kafka_clear_conflicting_processes.stdout_lines }}"
+  loop_control:
+    label: "{{ item.split('|')[1] | default('orphan') }}:{{ item.split('|')[2] | default('unknown') }}"
+  when:
+    - item.split('|') | length == 3
+    - item.split('|')[1] | length > 0
+    - item.split('|')[1] not in _platform_kafka_clear_owned_units
+  failed_when: false
+
+- name: Ожидание остановки выбранных и конфликтующих процессов Kafka в пределах таймаута
+  ansible.builtin.shell: |
+    set -o pipefail
+    found=0
+    for config in {{ _platform_kafka_clear_owned_config_files | map('quote') | join(' ') }}; do
+      if pgrep -f "kafka.Kafka .*${config}" >/dev/null 2>&1; then found=1; fi
+    done
+    for port in {{ _platform_kafka_clear_listener_ports | join(' ') }}; do
+      if ss -H -ltnp "sport = :${port}" 2>/dev/null | grep -q 'kafka'; then found=1; fi
+    done
+    exit "${found}"
+  args:
+    executable: /bin/bash
+  register: platform_kafka_clear_bounded_stop
+  changed_when: false
+  failed_when: false
+  retries: "{{ platform_kafka_clear_stop_retries }}"
+  delay: "{{ platform_kafka_clear_stop_delay }}"
+  until: platform_kafka_clear_bounded_stop.rc == 0
+
+- name: Завершение работы только JVM Kafka, оставшихся после ограниченной остановки
+  ansible.builtin.command:
+    argv: [kill, -TERM, "{{ item.split('|')[0] }}"]
+  loop: "{{ platform_kafka_clear_conflicting_processes.stdout_lines }}"
+  loop_control:
+    label: "{{ item.split('|')[0] }}:{{ item.split('|')[2] | default('unknown') }}"
+  when:
+    - platform_kafka_clear_bounded_stop.rc != 0
+    - item.split('|') | length == 3
+    - item.split('|')[2] in _platform_kafka_clear_owned_config_files
+  failed_when: false
+
+- name: Ожидание завершения JVM Kafka
+  ansible.builtin.pause:
+    seconds: 2
+  when: platform_kafka_clear_bounded_stop.rc != 0
+
+- name: Принудительная остановка JVM Kafka, не завершившихся штатно
+  ansible.builtin.command:
+    argv: [kill, -KILL, "{{ item.split('|')[0] }}"]
+  loop: "{{ platform_kafka_clear_conflicting_processes.stdout_lines }}"
+  loop_control:
+    label: "{{ item.split('|')[0] }}:{{ item.split('|')[2] | default('unknown') }}"
+  when:
+    - platform_kafka_clear_bounded_stop.rc != 0
+    - item.split('|') | length == 3
+    - item.split('|')[2] in _platform_kafka_clear_owned_config_files
+  failed_when: false
+
+- name: Проверка того, что службы systemd выбранного экземпляра службы Kafka остановлены
+  ansible.builtin.command:
+    argv: [systemctl, is-active, "{{ item.systemd_unit_name }}"]
+  register: platform_kafka_clear_unit_state
+  changed_when: false
+  failed_when: false
+  loop: "{{ _platform_kafka_local_instances }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: Отклонение выбранных экземпляров службы Kafka, которые все еще работают
+  ansible.builtin.assert:
+    that: item.rc != 0 or item.stdout | trim in ['inactive', 'failed', 'unknown']
+    fail_msg: 'BLOCKED: Kafka member remained active before clean_install deletion'
+  loop: "{{ platform_kafka_clear_unit_state.results }}"
+
+- name: Проверка освобождения выбранных портов Kafka listeners перед удалением
+  ansible.builtin.command:
+    argv: [ss, -H, -ltn, "sport = :{{ item }}"]
+  register: platform_kafka_clear_listener_state
+  changed_when: false
+  failed_when: false
+  loop: "{{ _platform_kafka_clear_listener_ports }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Отклонение занятых портов Kafka listeners после ограниченной очистки
+  ansible.builtin.assert:
+    that: item.stdout | trim | length == 0
+    fail_msg: "BLOCKED: listener port {{ item.item }} remains occupied after attributable Kafka cleanup"
+  loop: "{{ platform_kafka_clear_listener_state.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Проверка выбранных путей развертывания Kafka перед очисткой
+  ansible.builtin.stat:
+    path: "{{ item.1 }}"
+    follow: false
+    get_mime: false
+    get_attributes: false
+    get_checksum: false
+  register: platform_kafka_clear_path_state
+  loop: >-
+    {{ _platform_kafka_local_instances | subelements('clear_paths', skip_missing=True) }}
+  loop_control:
+    label: "{{ item.0.id }}:{{ item.1 }}"
+
+- name: Отклонение путей, не принадлежащих учётной записи службы Kafka
+  ansible.builtin.assert:
+    that:
+      - not item.stat.exists or item.stat.pw_name == platform_kafka_user
+      - not item.stat.exists or item.stat.gr_name == platform_kafka_group
+    fail_msg: 'BLOCKED: Kafka clean_install cannot prove ownership of a target path'
+  loop: "{{ platform_kafka_clear_path_state.results }}"
+  loop_control:
+    label: "{{ item.item.0.id }}:{{ item.item.1 }}"
+
+- name: Проверка процессов Kafka на предмет выбранных путей конфигурации экземпляра службы
+  ansible.builtin.command:
+    argv: [pgrep, -af, "{{ item.config_directory }}/server.properties"]
+  register: platform_kafka_clear_process_state
+  changed_when: false
+  failed_when: false
+  loop: "{{ _platform_kafka_local_instances }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: Отклонение процессов Kafka с открытыми файлами в выбранных каталогах экземпляра
+  ansible.builtin.assert:
+    that: item.rc != 0
+    fail_msg: 'BLOCKED: Kafka process still references a selected member configuration'
+  loop: "{{ platform_kafka_clear_process_state.results }}"
+  loop_control:
+    label: "{{ item.item.id }}"
+
+- name: Удаление только выбранного состояния экземпляра службы развертывания Kafka
+  ansible.builtin.file:
+    path: "{{ item.1 }}"
+    state: absent
+  loop: >-
+    {{ _platform_kafka_local_instances | subelements('clear_paths', skip_missing=True) }}
+  loop_control:
+    label: "{{ item.0.id }}:{{ item.1 }}"
+
+- name: Удаление только unit-файлов Kafka выбранного развёртывания
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ _platform_kafka_clear_dedicated_unit_files }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Перечитывание unit-файлов systemd после удаления служб Kafka
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Очистка устаревшего состояния для выбранных системных служб Kafka
+  ansible.builtin.command:
+    argv: [systemctl, reset-failed, "{{ item }}"]
+  loop: "{{ _platform_kafka_clear_owned_units }}"
+  changed_when: false
+  failed_when: false
+
+@@END
+@@PORTABLE {"path":"services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/controller_credentials.yml","mode":420,"size":2308,"sha256":"62a0ed0c308d67011ca00143849868c5880ffc579df5900fa75c61e54e6c9d33","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2308}
+---
+- name: Сброс признака изменения зашифрованных credentials Kafka
+  ansible.builtin.set_fact:
+    platform_kafka_member_credentials_changed: false
+  changed_when: false
+
+- name: Чтение существующего зашифрованного JAAS только в память операции
+  ansible.builtin.command:
+    argv: [systemd-creds, decrypt, --name=kafka-jaas, "{{ kafka_member.config_directory }}/controller-jaas.cred", '-']
+    strip_empty_ends: false
+  register: kafka_member_current_jaas
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Обновление зашифрованного JAAS при изменении runtime credentials
+  no_log: true
+  when: kafka_member_current_jaas.rc != 0 or kafka_member_current_jaas.stdout != lookup('ansible.builtin.template', 'controller-jaas.conf.j2')
+  block:
+    - name: Шифрование JAAS ключом узла без открытого файла и пароля в argv
+      ansible.builtin.command:
+        argv: [systemd-creds, encrypt, --with-key=host, --name=kafka-jaas, '-', '-']
+        stdin: "{{ lookup('ansible.builtin.template', 'controller-jaas.conf.j2') }}"
+        stdin_add_newline: false
+      register: kafka_member_encrypted_jaas
+      changed_when: false
+      no_log: true
+
+    - name: Атомарная доставка зашифрованного JAAS экземпляра Kafka
+      ansible.builtin.copy:
+        content: "{{ kafka_member_encrypted_jaas.stdout }}\n"
+        dest: "{{ kafka_member.config_directory }}/controller-jaas.cred"
+        owner: root
+        group: root
+        mode: '0400'
+      register: kafka_member_jaas_delivery
+      no_log: true
+      diff: false
+
+    - name: Сохранение признака изменения credentials для перезапуска экземпляра
+      ansible.builtin.set_fact:
+        platform_kafka_member_credentials_changed: "{{ kafka_member_jaas_delivery.changed }}"
+      changed_when: false
+
+- name: Удаление открытого JAAS из временных переменных операции
+  ansible.builtin.set_fact:
+    kafka_member_current_jaas: {}
+    kafka_member_encrypted_jaas: {}
+    kafka_member_jaas_delivery: {}
+  no_log: true
+  changed_when: false
+
+@@END
+@@PORTABLE {"path":"services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/listener_tls_settings.yml","mode":420,"size":1618,"sha256":"d84495266943e699c19d81b3f9c34b3583bfb0212ddf77f9e3b18abf38edc7cd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1618}
+---
+- name: Добавление путей TLS для listener и выбранного типа хранилища
+  ansible.builtin.set_fact:
+    kafka_effective_config: >-
+      {{ kafka_effective_config | combine({
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.client.auth'): ('requested' if (_platform_kafka_scram_enabled | default(false)) and kafka_ssl_listener.securityProtocol == 'SSL' else 'none'),
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.keystore.location'): _platform_kafka_tls_runtime.keystorePath,
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.keystore.type'): _platform_kafka_tls_runtime.storeType,
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.truststore.location'): _platform_kafka_tls_runtime.truststorePath,
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.truststore.type'): _platform_kafka_tls_runtime.storeType
+      }) }}
+  no_log: true
+
+- name: Добавление паролей только для явной совместимости с PKCS12
+  ansible.builtin.set_fact:
+    kafka_effective_config: >-
+      {{ kafka_effective_config | combine({
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.keystore.password'): (lookup('ansible.builtin.file', _platform_kafka_ssl_password_file) | trim),
+        ('listener.name.' ~ (kafka_ssl_listener.name | lower) ~ '.ssl.truststore.password'): (lookup('ansible.builtin.file', _platform_kafka_ssl_password_file) | trim)
+      }) }}
+  no_log: true
+  when: _platform_kafka_tls_runtime.storeType == 'PKCS12'
+
+@@END
+@@PORTABLE {"path":"services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/main.yml","mode":420,"size":340,"sha256":"35ed626e08a79bed0601b29ccca81104f0e58318a578637e6560eef15df387cc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":340}
+---
+- name: Проверка работоспособности Kafka без подготовки Apply
+  ansible.builtin.include_tasks: verify_entry.yml
+  when: platform_kafka_verify_only | bool
+
+- name: Применение настроек Kafka
+  ansible.builtin.include_tasks: apply.yml
+  when: not (platform_kafka_verify_only | bool)
+
+@@END
 @@PORTABLE {"path":"services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/member.yml","mode":420,"size":21261,"sha256":"82d0dde505c90cc64e9a2f0e93e25fe62996718119b01c3358c1f7facfd1bc46","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21261}
 ---
 - name: Создание изолированных каталогов экземпляров службы
