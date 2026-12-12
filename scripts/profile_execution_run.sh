@@ -461,6 +461,147 @@ def report(events, status, cutoff, timing_events, top=None, library=None, applic
     return True
 
 
+GAP_FIELDS = {
+    'vars': 'сбор переменных', 'taskvars': 'переменные задачи', 'jinja': 'Jinja',
+    'role': 'раскрытие ролей', 'include': 'разбор include', 'tasks': 'загрузка задач',
+    'queue': 'постановка в очередь', 'wait': 'ожидание результатов',
+    'iterator': 'выбор следующей задачи', 'results': 'обработка результатов',
+    'journal': 'журнал Installer', 'lock': 'блокировка журнала',
+    'callback': 'обработчики событий', 'yaml': 'чтение YAML', 'other': 'прочее',
+}
+
+
+def gap_rows(path):
+    previous_end = None
+    with path.open('rb') as stream:
+        for line in stream:
+            try:
+                kind, uid, begin, end, cpu, parts = json.loads(line)
+                if (kind not in ('TASK_STARTED', 'TASK_COMPLETED', 'worker', 'end')
+                        or not isinstance(uid, str) or not isinstance(parts, dict)
+                        or not parts.keys() <= GAP_FIELDS.keys()
+                        or not all(type(x) is int and 0 <= x < 2**63
+                                   for x in [begin, end, cpu, *parts.values()])
+                        or sum(parts.values()) != end - begin):
+                    raise ValueError()
+            except (ValueError, TypeError):
+                print('Повреждённая или незавершённая строка профиля пропущена.', file=sys.stderr)
+                previous_end = None
+                continue
+            if kind != 'worker':
+                if previous_end is not None and previous_end != begin:
+                    yield 'reset', '', 0, 0, {}
+                previous_end = end
+            yield kind, uid, end - begin, cpu, parts
+
+
+def controller_intervals(rows, completed):
+    # A dynamic include can publish a start without any runner result. Retain
+    # its costs in the transition to the next task with a recorded result.
+    previous = None
+    elapsed = cpu = 0
+    partial = defaultdict(int)
+    for kind, uid, duration, used, parts in rows:
+        if kind == 'worker':
+            yield kind, uid, duration, used, parts
+            continue
+        if kind in ('end', 'reset'):
+            previous = None
+            elapsed = cpu = 0
+            partial.clear()
+            yield kind, uid, 0, 0, {}
+            continue
+        elapsed += duration
+        cpu += used
+        for key, value in parts.items():
+            partial[key] += value
+        if kind == 'TASK_STARTED' and uid not in completed:
+            continue
+        if kind == 'TASK_STARTED' and previous:
+            yield 'gap', (previous, uid), elapsed, cpu, dict(partial)
+        elif kind == 'TASK_COMPLETED':
+            yield 'active', uid, elapsed, cpu, dict(partial)
+        previous = uid if kind == 'TASK_COMPLETED' else None
+        elapsed = cpu = 0
+        partial.clear()
+
+
+def report_ansible_gaps(path, events, application, top):
+    if not path.is_file() or path.is_symlink():
+        raise ValueError('Нет файла ansible-gaps.jsonl рядом с журналом. '
+                         'Профилирование нужно включить до начала applications:apply.')
+    names, stamps, selected, completed = {}, {}, set(), set()
+    for event in events:
+        task = event.get('task') or {}
+        uid = task.get('uuid')
+        if not uid or event.get('actionId') != 'applications:apply':
+            continue
+        name = task.get('name') or 'Задача без названия'
+        names[uid] = ' '.join(name.split())[:180]
+        stamps[uid] = event.get('timestamp', '')
+        if event.get('eventType') == 'TASK_COMPLETED':
+            completed.add(uid)
+        if not application or application == event.get('serviceDeployment'):
+            selected.add(uid)
+    if not selected:
+        raise ValueError('В журнале нет задач applications:apply с указанными фильтрами.')
+
+    def breakdown(parts):
+        return ', '.join(f'{GAP_FIELDS[k]} {ns / 1e9:.4f} с'
+                         for k, ns in sorted(parts.items(), key=lambda item: -item[1]) if ns)
+
+    gaps, totals = [], defaultdict(int)
+    workers = defaultdict(lambda: [0, 0, 0, defaultdict(int)])
+    active = defaultdict(lambda: [0, 0, defaultdict(int)])
+    finished = False
+    for kind, uid, duration, cpu, parts in controller_intervals(gap_rows(path), completed):
+        if kind == 'worker':
+            if uid in selected:
+                row = workers[uid]
+                row[0] += 1
+                row[1] = max(row[1], duration)
+                row[2] += cpu
+                for key, value in parts.items():
+                    row[3][key] += value
+            continue
+        finished = kind == 'end'
+        if kind == 'active' and uid in selected:
+            row = active[uid]
+            row[0] += duration
+            row[1] += cpu
+            for key, value in parts.items():
+                row[2][key] += value
+        if kind == 'gap':
+            before, after = uid
+            if before in names and after in names and (before in selected or after in selected):
+                gaps.append((duration, cpu, before, after, parts))
+                for key, value in parts.items():
+                    totals[key] += value
+
+    if not finished:
+        print('Профиль неполный. Запуск продолжается, прерван или достигнут лимит записи.')
+    if not gaps and not workers and not active:
+        raise ValueError('Профиль не содержит интервалов выбранных задач. Проверьте соответствие журнала запуску.')
+    print(f'Разрывы Ansible между последним результатом и следующим стартом: {len(gaps)}, '
+          f'всего {sum(g[0] for g in gaps)/1e9:.3f} с, CPU контроллера {sum(g[1] for g in gaps)/1e9:.3f} с.')
+    print('Время контроллера по операциям без двойного подсчёта вложенных вызовов')
+    print(breakdown(totals))
+    for duration, cpu, before, after, parts in sorted(gaps, key=lambda g: -g[0])[:top]:
+        print(f'\n{duration/1e9:.4f} с, CPU {cpu/1e9:.4f} с | {names[before]} → {names[after]}')
+        print(f'  {stamps[before]} | {before} → {after}')
+        print('  ' + breakdown(parts))
+    print('\nКонтроллер внутри задач по времени CPU, отдельно от разрывов')
+    for uid, (elapsed, cpu, parts) in sorted(active.items(), key=lambda i: -i[1][1])[:top]:
+        print(f'{names[uid]} | {uid} | {elapsed/1e9:.4f} с, CPU {cpu/1e9:.4f} с')
+        print('  ' + breakdown(parts))
+    print('\nРабочие процессы по суммарному CPU внутри задач. Эти интервалы могут пересекаться.')
+    for uid, (count, longest, cpu, parts) in sorted(workers.items(), key=lambda i: -i[1][2])[:top]:
+        print(f'{names[uid]} | {uid} | запусков {count}, максимум {longest/1e9:.4f} с, '
+              f'сумма CPU {cpu/1e9:.4f} с')
+        print('  Сумма времени по процессам: ' + breakdown(parts))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='Профиль этапов уже запущенной установки без повторного выполнения Core')
     parser.add_argument('run', nargs='?', help='ID запуска installer-…; без аргумента — выбор из списка')
@@ -470,7 +611,11 @@ def main():
     parser.add_argument('--top', metavar='N', type=int, help='Лимит общей таблицы задач (с --library по умолчанию 10); группировку приложений не ограничивает')
     parser.add_argument('--benchmark-journal', action='store_true',
                         help='Дополнительно замерить операции журнала на временных файлах рядом с ним')
+    parser.add_argument('--ansible-gaps', action='store_true',
+                        help='Показать замеры контроллера и рабочих процессов из ansible-gaps.jsonl')
     args = parser.parse_args()
+    if args.ansible_gaps and args.benchmark_journal:
+        parser.error('--ansible-gaps и --benchmark-journal запускаются отдельно')
     if args.application and not args.library:
         parser.error('--application требует --library')
     if args.top is not None and args.top < 1:
@@ -539,6 +684,8 @@ def main():
     if broken:
         print(f'Предупреждение: пропущено неполных/некорректных строк: {broken}')
     top = 10 if args.library and args.top is None else args.top
+    if args.ansible_gaps:
+        return report_ansible_gaps(path.with_name('ansible-gaps.jsonl'), events, args.application, args.top or 10)
     if not report(events, status, cutoff, timing_events, top=top, library=args.library, application=args.application):
         return 2
     if args.benchmark_journal:

@@ -510,6 +510,46 @@ Final result includes:
 - references to sanitized full diagnostics;
 - exact Core, collection, role, payload and artifact versions.
 
+### Optional Ansible gap profiling
+
+The diagnostic callback observes only `applications:apply` on the Execution Node.
+The controller checks for an empty, owner-only, mode-0600 regular file named
+`profile-ansible.enabled` in its execution state root at playbook startup.
+The marker must belong to the controller user and be less than six hours old.
+It enables every new Apply on that node until removed or expired. Removing it
+does not stop an active trace. For the standard root-owned runtime, enable it
+before starting the installation, then remove it after the run.
+
+```sh
+sudo install -m 600 /dev/null /var/lib/platform-installer/execution/profile-ansible.enabled
+# Start the installation through the normal Installer flow.
+sudo rm -f /var/lib/platform-installer/execution/profile-ansible.enabled
+sudo sh ./scripts/profile_execution_run.sh --ansible-gaps --library szi --top 15
+```
+
+The last command prompts for a run if several are available. Alternatively pass
+the run ID as a positional argument or use `--events /path/to/events.jsonl`
+with the matching `ansible-gaps.jsonl` beside it. Add `--application grant-access`
+to select transitions adjacent to tasks carrying that exact deployment ID.
+The library-wide view also covers unattributed work. Existing runs without a
+trace cannot be reconstructed.
+
+The private run-local file contains monotonic times, process CPU, task UUIDs and
+fixed timing categories. It is created exclusively with mode 0600, bounded at
+approximately 32 MiB and independent of the authoritative journal. Task labels
+come from existing events. The collector instruments the installed Ansible
+methods for the playbook lifetime and ignores unavailable method hooks. Collector
+failure must leave task results unchanged. The timings include measurement cost.
+
+For the linear strategy the report measures from the last result callback to
+the next start with a result, including intermediate includes without results.
+It separates controller work during tasks from those gaps. Each elapsed interval
+is charged to the innermost observed method. Other time includes uninstrumented
+work and scheduler delays. Worker measurements span TaskExecutor.run and can
+overlap with each other and the controller. Never add worker CPU or elapsed
+time to a gap. The report cannot by itself distinguish remote I/O from all other
+waiting. A missing end marker indicates a partial profile.
+
 ## Runtime role-variable transfer
 
 Core-derived per-host role variables use `platform.core.runtime_role_variables`

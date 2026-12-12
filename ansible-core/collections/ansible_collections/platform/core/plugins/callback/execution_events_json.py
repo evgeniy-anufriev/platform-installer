@@ -45,6 +45,16 @@ class CallbackModule(CallbackBase):
         self._starts = {}
         self._library_action = None
         self._timings = None
+        self._gap_profile = None
+
+    def v2_playbook_on_start(self, playbook):
+        if self._run_id() and os.environ.get('PLATFORM_EXECUTION_ACTION_ID') == 'applications:apply':
+            try:
+                from ansible_gap_profile import start
+                self._gap_profile = start(self._journal())
+            except Exception:
+                # Optional profiling must never block the installation or journal.
+                self._gap_profile = None
 
     def _context(self, task=None):
         context = {
@@ -131,7 +141,13 @@ class CallbackModule(CallbackBase):
         if not run_id:
             return
         task_uuid = self._uuid(task)
-        no_log = self._no_log(task, result)
+        if self._gap_profile is not None:
+            self._gap_profile.record(event_type, task_uuid)
+        # Progress has its own closed projection in _application_progress.
+        # Never duplicate the unvalidated debug payload in the task output.
+        no_log = self._no_log(task, result) or (
+            getattr(task, 'action', '') == 'ansible.builtin.debug' and
+            'platform_application_progress' in getattr(task, 'tags', []))
         try:
             elapsed = self._elapsed(task_uuid) if event_type == "TASK_COMPLETED" else None
             if self._timings is not None:
@@ -262,6 +278,10 @@ class CallbackModule(CallbackBase):
         self.v2_runner_on_failed(result)
 
     def v2_playbook_on_stats(self, stats):
+        if self._gap_profile is not None:
+            self._gap_profile.record('end', '')
+            self._gap_profile.close()
+            self._gap_profile = None
         try:
             self._finish_library_timings()
         except Exception:
