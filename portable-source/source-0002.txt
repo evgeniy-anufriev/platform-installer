@@ -32078,15 +32078,41 @@ services:
 ]
 
 @@END
-@@PORTABLE {"path":"examples/szi/application-packages/grant-access/1.0.0/assets/start-java.sh","mode":420,"size":277,"sha256":"8590e7b1dce003900d139f7d10adf231d10a9ead79247bb5c834e1dda24d704b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":277}
+@@PORTABLE {"path":"examples/szi/application-packages/grant-access/1.0.0/assets/start-java.sh","mode":420,"size":993,"sha256":"2fd1e85ff9eb1d938351a06a9da6eddef349ad88ee65fe13e3f878dd181f44ea","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":993}
 #!/bin/sh
 set -eu
-: "${JAVA_KEYSTORE_PASSWORD:?JAVA_KEYSTORE_PASSWORD is required}"
+
+unset truststore_password
+truststore_password=${JAVA_KEYSTORE_PASSWORD:?JAVA_KEYSTORE_PASSWORD is required}
+unset JAVA_KEYSTORE_PASSWORD
+
+# Escape the password for a quoted Java launcher argument supplied on a private descriptor.
+java_password=$(printf '%s\n' "$truststore_password" | LC_ALL=C awk '
+    NR > 1 { printf "\\n" }
+    {
+        for (i = 1; i <= length($0); i++) {
+            character = substr($0, i, 1)
+            if (character == "\r")
+                printf "\\r"
+            else if (character == "\t")
+                printf "\\t"
+            else {
+                if (character == "\\" || character == "\"")
+                    printf "\\"
+                printf "%s", character
+            }
+        }
+    }
+')
+unset truststore_password
+
 exec java \
   -Djavax.net.ssl.trustStore=/opt/application/pki/truststore.p12 \
   -Djavax.net.ssl.trustStoreType=PKCS12 \
-  "-Djavax.net.ssl.trustStorePassword=$JAVA_KEYSTORE_PASSWORD" \
-  "$@"
+  @/proc/self/fd/3 \
+  "$@" 3<<EOF
+"-Djavax.net.ssl.trustStorePassword=$java_password"
+EOF
 
 @@END
 @@PORTABLE {"path":"examples/szi/application-packages/grant-access/1.0.0/roles/application_grant-access/defaults/main.yml","mode":420,"size":6389,"sha256":"275c5ffc4588f16e96c7b85212b043797b22bf09cfce5ca71eb2efdefea9c36e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6389}
