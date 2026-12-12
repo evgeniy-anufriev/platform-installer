@@ -81,12 +81,30 @@
       {{ hostvars['localhost'].platform_endpoint_sources | default({}) | dict2items |
          selectattr('value.publishAfterReady', 'defined') | selectattr('value.publishAfterReady', 'equalto', true) |
          map(attribute='key') | intersect(application_library_instance_ids | default([])) }}
+    # include_tasks expands the loop before any consumer runs. On each host
+    # the first archive-free consumer checks its providers and prepare_deferred
+    # prepares all consumers with the same dependencies. Keep every host's
+    # first consumer on the ordered path, even when placements differ.
     application_library_unprepared_ids: >-
       {%- set extended = [] -%}
+      {%- set dependencies = hostvars['localhost'].application_runtime_inputs.integrations.dependencies -%}
       {%- for host in ansible_play_batch -%}
         {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
         {%- set prepared = hostvars[host].application_prepared_instance_ids -%}
-        {%- set _ = extended.extend(jobs | rejectattr('instanceId', 'in', prepared) | map(attribute='instanceId')) -%}
+        {%- set pending = {} -%}
+        {%- for job in jobs if job.instanceId not in prepared -%}
+          {%- set _ = pending.update({job.instanceId: job}) -%}
+        {%- endfor -%}
+        {%- set covered = [] -%}
+        {%- for instance in application_library_instance_ids | default(pending | list) if instance in pending -%}
+          {%- set required = dependencies.get(application_library_id ~ '/' ~ instance, []) -%}
+          {%- if pending[instance].archiveConfigs | default([]) or not required -%}
+            {%- set _ = extended.append(instance) -%}
+          {%- elif required not in covered -%}
+            {%- set _ = extended.append(instance) -%}
+            {%- set _ = covered.append(required) -%}
+          {%- endif -%}
+        {%- endfor -%}
       {%- endfor -%}
       {{ extended | unique(case_sensitive=true) | list }}
     application_library_extended_instance_ids: >-
