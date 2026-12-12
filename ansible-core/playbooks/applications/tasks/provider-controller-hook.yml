@@ -1,0 +1,21 @@
+---
+- name: Запуск сценария интеграции на узле исполнения
+  ansible.builtin.include_role:
+    name: platform.core.package_script
+    apply:
+      delegate_to: localhost
+      connection: local
+      become: false
+  vars:
+    platform_script_on_controller: true
+    platform_script_job:
+      id: "{{ application_provider_hook.id }}"
+      path: "{{ application_provider_hook.path }}"
+      argv: "{{ application_provider_hook.argv }}"
+      fileArgumentIndexes: "{{ application_provider_hook.fileArgumentIndexes | default([]) }}"
+      secretInputs: "{{ application_provider_hook.secretInputs }}"
+      invocations: "{{ application_provider_hook.invocations | default([]) }}"
+      account: "{{ _application_provider_controller_context.account }}"
+      workingDirectory: "{{ _application_provider_controller_context.workingDirectory }}"
+    platform_script_secret_files: "{{ _application_provider_controller_context.files }}"
+    platform_script_secret_root: "{{ hostvars['localhost'].platform_application_secret_root }}"

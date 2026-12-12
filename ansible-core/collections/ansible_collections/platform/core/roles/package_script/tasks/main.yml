@@ -1,87 +1,8 @@
 ---
-- name: Проверка защиты входных данных сценария
-  ansible.builtin.assert:
-    that: >-
-      {{ platform_script_secret_files | platform.core.application_protected_secret_files(
-        platform_script_job.secretInputs.values() | list) }}
-    fail_msg: APPLICATION_SCRIPT_RUNTIME_SECRET_REQUIRED
-  when: platform_script_job.secretInputs | length > 0
-  no_log: true
-
-- name: "Создание защищённого каталога сценариев пакета"
-  ansible.builtin.file:
-    path: "{{ platform_script_directory }}"
-    state: directory
-    owner: "{{ platform_script_job.account }}"
-    mode: '0700'
-  when: not (platform_script_on_controller | default(false) | bool)
-  no_log: true
-
-- name: Подготовка исполняемого файла сценария на контроллере
-  ansible.builtin.shell: |
-    set -eu
-    uid="$(id -u)"
-    test ! -L "$SCRIPT_DIRECTORY"
-    if [ ! -d "$SCRIPT_DIRECTORY" ] || [ "$(stat -c '%u:%a' -- "$SCRIPT_DIRECTORY")" != "$uid:700" ]; then
-      install -v -d -o "$uid" -m 0700 -- "$SCRIPT_DIRECTORY"
-    fi
-    # Recompare the source on every call: consecutive jobs may share an ID.
-    install -v -C -T -o "$uid" -m 0700 -- "$SCRIPT_SOURCE" "$SCRIPT_DESTINATION"
-  environment:
-    SCRIPT_DIRECTORY: "{{ platform_script_directory }}"
-    SCRIPT_SOURCE: "{{ platform_script_job.path }}"
-    SCRIPT_DESTINATION: "{{ platform_script_directory }}/{{ platform_script_job.id }}"
-  register: _platform_script_local_delivery
-  changed_when: _platform_script_local_delivery.stdout | length > 0
-  when: platform_script_on_controller | default(false) | bool
-  no_log: true
-
-- name: Удаление временных входных файлов прерванного сценария пакета перед повторным запуском
-  ansible.builtin.file:
-    path: "{{ platform_script_secret_directory }}"
-    state: absent
-  changed_when: false
-  no_log: true
-
 - name: Запуск сценария пакета с защищёнными входными файлами и последующей очисткой
   block:
-    - name: Создание временного каталога секретов сценария пакета
-      ansible.builtin.file:
-        path: "{{ platform_script_secret_directory ~ ('/assets' if platform_script_job.assetFiles | default([]) else '') }}"
-        state: directory
-        owner: "{{ platform_script_job.account }}"
-        mode: '0700'
-      when:
-        - not (platform_script_on_controller | default(false) | bool)
-        - platform_script_job.secretInputs | length > 0 or platform_script_job.invocations | default([]) | length > 0 or platform_script_job.fileArgumentIndexes | default([]) | length > 0 or platform_script_job.assetFiles | default([]) | length > 0
-      changed_when: false
-      no_log: true
-
-    - name: Доставка сценария и выбранных входных файлов штатным копированием
-      ansible.builtin.copy:
-        src: "{{ _platform_script_delivery_file.src | default(omit) }}"
-        content: "{{ _platform_script_delivery_file.content | default(omit) }}"
-        decrypt: "{{ _platform_script_delivery_file.decrypt | default(omit) }}"
-        remote_src: "{{ (platform_script_on_controller | default(false) | bool) and _platform_script_delivery_file.src is defined }}"
-        dest: "{{ _platform_script_delivery_file.dest }}"
-        owner: "{{ platform_script_job.account }}"
-        mode: "{{ _platform_script_delivery_file.mode }}"
-      loop: >-
-        {{ (_platform_script_delivery_files | selectattr('temporary') | list)
-           if (platform_script_on_controller | default(false) | bool) else _platform_script_delivery_files }}
-      loop_control:
-        loop_var: _platform_script_delivery_file
-      register: _platform_script_copied_file
-      changed_when: not _platform_script_delivery_file.temporary and _platform_script_copied_file.changed
-      when: not (platform_script_on_controller | default(false) | bool)
-      no_log: true
-
-    - name: Пакетная подготовка временных входов сценария на узле исполнения
-      platform.core.package_script_inputs:
-        directory: "{{ platform_script_secret_directory }}"
-        files: "{{ _platform_script_delivery_files | selectattr('temporary') | list }}"
-      when: platform_script_on_controller | default(false) | bool
-      no_log: true
+    - name: Подготовка файлов сценария для выбранного места запуска
+      ansible.builtin.include_tasks: "{{ 'controller.yml' if platform_script_on_controller | default(false) | bool else 'target.yml' }}"
 
     - name: Выполнение точного сценария пакета без оболочки или неограниченной среды выполнения
       ansible.builtin.command:
@@ -98,7 +19,7 @@
       ansible.builtin.fail:
         msg: "{{ _platform_script_failure }}"
       vars:
-        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure }}"
+        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure(platform_script_job.secretInputs.values() | map('extract', platform_script_secret_files) | list) }}"
       when: _platform_script_failure | length > 0
 
     - name: "Вывод признака изменения состояния сценарием пакета"

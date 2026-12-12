@@ -44,12 +44,13 @@
       no_log: true
     - name: Учёт изменённых общих файлов библиотеки
       ansible.builtin.set_fact:
+        application_changed_config_paths: []
         application_library_changed_paths: "{{ application_shared_compose_files.results | selectattr('changed') | map(attribute='dest') | list }}"
       no_log: true
     - name: Выбор размещений для пакетной подготовки на узле
       ansible.builtin.set_fact:
         application_bulk_jobs: >-
-          {{ application_library_jobs | selectattr('archiveConfigs', 'equalto', []) |
+          {{ application_library_jobs |
              rejectattr('instanceId', 'in', application_pending_instance_ids) | list }}
       vars:
         application_pending_instance_ids: >-
@@ -83,6 +84,16 @@
       loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
       register: application_bulk_preparation
       no_log: true
+    - name: Замена архивов подготовленных размещений
+      ansible.builtin.include_tasks: apply_archive.yml
+      vars:
+        application_runtime_job: "{{ archive_pair.0 }}"
+        application_archive: "{{ archive_pair.1 }}"
+      loop: "{{ application_bulk_jobs | subelements('archiveConfigs') }}"
+      loop_control:
+        loop_var: archive_pair
+        label: "{{ archive_pair.0.instanceId }}"
+      no_log: true
     - name: Пакетное чтение конфигураций Compose отдельных проектов
       platform.core.application_docker_batch:
         compose: >-
@@ -101,7 +112,7 @@
       ansible.builtin.set_fact:
         application_bulk_compose_check: >-
           {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
-               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths) }}
+               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths + (application_changed_config_paths | default([]))) }}
       when: application_bulk_jobs | length > 0 and not ansible_check_mode
       no_log: true
     - name: Сообщение об ошибке проверки Compose экземпляра
@@ -111,19 +122,6 @@
         - application_bulk_jobs | length > 0
         - not ansible_check_mode
         - application_bulk_compose_check.failure is not none
-    - name: Подготовка размещений с восстановлением архивов конфигурации
-      ansible.builtin.include_tasks: apply_instance.yml
-      vars:
-        application_archive_jobs: >-
-          {{ application_library_jobs | selectattr('instanceId', 'equalto', application_archive_instance_id) |
-             selectattr('archiveConfigs') | list }}
-        application_runtime_job: "{{ application_archive_jobs | first }}"
-      loop: "{{ application_library_job_order | default(application_library_jobs | map(attribute='instanceId') | list) }}"
-      when:
-        - application_archive_jobs | length > 0
-        - (application_library_id ~ '/' ~ application_archive_instance_id) not in application_library_pending_instances
-      loop_control:
-        loop_var: application_archive_instance_id
 
 - name: Фиксация успешно подготовленных размещений текущей библиотеки
   ansible.builtin.set_fact:

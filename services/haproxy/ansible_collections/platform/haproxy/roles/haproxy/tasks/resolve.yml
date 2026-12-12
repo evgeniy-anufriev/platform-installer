@@ -6,20 +6,12 @@
   ansible.builtin.include_role:
     name: platform.core.resolve_endpoint_sources
   when:
+    - hostvars['localhost'].platform_endpoint_sources is not defined
     - platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)
     - >-
       platform_haproxy_full_reconcile | bool or
       _platform_haproxy_partial_ids | length == 0 or
       (_platform_haproxy_partial_ids | difference(platform_desired_state.serviceDeployments | default({}) | list) | length > 0)
-
-- name: Загрузка опубликованного каталога сервисов для проекции HAProxy
-  ansible.builtin.include_vars:
-    file: "{{ platform_service_catalog_path }}"
-    name: _platform_haproxy_catalog_file
-  run_once: true
-  when:
-    - _platform_haproxy_publication_inputs is not defined
-    - platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)
 
 - name: Выбор одного локального развёртывания HAProxy из канонического желаемого состояния
   ansible.builtin.set_fact:
@@ -39,16 +31,9 @@
       {{ _platform_haproxy_local_deployments[0].value.configuration.tlsProfile |
          default(platform_haproxy_tls_profile, true) }}
 
-- name: Сбор безопасной проекции inventory для HAProxy
-  ansible.builtin.set_fact:
-    _platform_haproxy_hosts: "{{ _platform_haproxy_hosts | default({}) | combine({item: {'ansible_host': (hostvars[item].ansible_host | default(item))}}) }}"
-    _platform_haproxy_placements: "{{ _platform_haproxy_placements | default({}) | combine({item: (hostvars[item].platform_deployments | default({}))}) }}"
-  loop: "{{ groups['platform_targets'] | default([]) | sort }}"
-  run_once: true
-  no_log: true
-  when:
-    - _platform_haproxy_publication_inputs is not defined
-    - platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)
+- name: Подготовка входов автономного расчёта HAProxy
+  ansible.builtin.include_tasks: resolve_inventory.yml
+  when: _platform_haproxy_publication_inputs is not defined
 
 - name: Расчёт общей проекции конечных точек для HAProxy
   platform.core.resolve_service_endpoints:
@@ -63,7 +48,9 @@
     _platform_haproxy_resolve_catalog: "{{ _platform_haproxy_catalog.platform_service_catalog | default(_platform_haproxy_catalog, true) }}"
     _platform_haproxy_resolve_inventory: "{{ _platform_haproxy_publication_inputs.inventory | default({'hosts': _platform_haproxy_hosts, 'deployments': _platform_haproxy_placements}) }}"
   run_once: true
-  when: platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)
+  when:
+    - platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)
+    - platform_haproxy_full_reconcile | bool or _platform_haproxy_partial_ids != (_platform_haproxy_publication_inputs.endpoints.ids | default(none))
 
 - name: Расчёт frontend и backend HAProxy
   platform.core.resolve_haproxy_backends:
@@ -72,7 +59,7 @@
     service_catalog: "{{ _platform_haproxy_resolve_catalog }}"
     inventory_hosts: "{{ _platform_haproxy_resolve_inventory.hosts }}"
     inventory_deployments: "{{ _platform_haproxy_resolve_inventory.deployments }}"
-    resolved_service_endpoints: "{{ _platform_haproxy_endpoints.resolved_service_endpoints }}"
+    resolved_service_endpoints: "{{ (_platform_haproxy_endpoints.resolved_service_endpoints | default(_platform_haproxy_publication_inputs.endpoints.resolved)) }}"
     backend_defaults: {}
     target_deployment_ids: "{{ _platform_haproxy_partial_ids if (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined) and not (platform_haproxy_full_reconcile | bool) else omit }}"
   register: _platform_haproxy_backends
@@ -87,7 +74,7 @@
   ansible.builtin.set_fact:
     platform_haproxy_runtime_projection:
       endpoints: >-
-        {{ _platform_haproxy_endpoints.resolved_service_endpoints
+        {{ (_platform_haproxy_endpoints.resolved_service_endpoints | default(_platform_haproxy_publication_inputs.endpoints.resolved))
            if (platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined))
            else {'endpoints': {}, 'hostEndpoints': {}, 'findings': [], 'status': 'PASS'} }}
       backends: >-

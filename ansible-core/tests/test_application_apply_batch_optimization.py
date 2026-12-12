@@ -152,6 +152,12 @@ class ConfigurationBatchTests(unittest.TestCase):
             self.assertEqual((False, []), prepare_instance(job, {}, {}))
             self.assertEqual('fixture', (root / 'compose.yml').read_text())
             self.assertEqual('i', json.loads((root / '.owner.json').read_text())['instance'])
+            themes = root / 'config/themes'
+            themes.mkdir()
+            (themes / 'theme.txt').write_text('installed')
+            job['archiveConfigs'] = [dict(destination='themes')]
+            self.assertEqual((False, []), prepare_instance(job, {}, {}))
+            self.assertEqual('installed', (themes / 'theme.txt').read_text())
             with self.assertRaises(ValueError):
                 prepare_instance(dict(job, projectId='foreign', composeContent='changed'), {}, {})
             self.assertEqual('fixture', (root / 'compose.yml').read_text())

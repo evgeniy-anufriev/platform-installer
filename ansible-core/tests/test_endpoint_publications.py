@@ -42,6 +42,7 @@ class EndpointPublicationBatchTests(unittest.TestCase):
         result = resolve_batch(**params)
         self.assertEqual('PASS', result['status'], result['findings'])
         self.assertEqual(22, len(result['sources']))
+        self.assertEqual(sorted(params['source_ids']), result['publication_endpoints']['ids'])
         for source in result['sources']:
             self.assertEqual(['node1', 'node2'], source['projection']['haproxyHosts'])
             self.assertEqual(['192.0.2.100'], source['expectedAddresses'])

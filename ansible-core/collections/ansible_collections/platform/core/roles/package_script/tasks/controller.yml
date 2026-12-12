@@ -1,0 +1,40 @@
+---
+- name: Проверка защиты входных данных сценария
+  ansible.builtin.assert:
+    that: >-
+      {{ platform_script_secret_files | platform.core.application_protected_secret_files(
+        platform_script_job.secretInputs.values() | list) }}
+    fail_msg: APPLICATION_SCRIPT_RUNTIME_SECRET_REQUIRED
+  when: platform_script_job.secretInputs | length > 0
+  no_log: true
+
+- name: Подготовка исполняемого файла сценария на контроллере
+  ansible.builtin.shell: |
+    set -eu
+    uid="$(id -u)"
+    test ! -L "$SCRIPT_DIRECTORY"
+    if [ ! -d "$SCRIPT_DIRECTORY" ] || [ "$(stat -c '%u:%a' -- "$SCRIPT_DIRECTORY")" != "$uid:700" ]; then
+      install -v -d -o "$uid" -m 0700 -- "$SCRIPT_DIRECTORY"
+    fi
+    # Recompare the source on every call: consecutive jobs may share an ID.
+    install -v -C -T -o "$uid" -m 0700 -- "$SCRIPT_SOURCE" "$SCRIPT_DESTINATION"
+  environment:
+    SCRIPT_DIRECTORY: "{{ platform_script_directory }}"
+    SCRIPT_SOURCE: "{{ platform_script_job.path }}"
+    SCRIPT_DESTINATION: "{{ platform_script_directory }}/{{ platform_script_job.id }}"
+  register: _platform_script_local_delivery
+  changed_when: _platform_script_local_delivery.stdout | length > 0
+  no_log: true
+
+- name: Удаление временных входных файлов прерванного сценария пакета перед повторным запуском
+  ansible.builtin.file:
+    path: "{{ platform_script_secret_directory }}"
+    state: absent
+  changed_when: false
+  no_log: true
+
+- name: Пакетная подготовка временных входов сценария на узле исполнения
+  platform.core.package_script_inputs:
+    directory: "{{ platform_script_secret_directory }}"
+    files: "{{ _platform_script_delivery_files | selectattr('temporary') | list }}"
+  no_log: true

@@ -359,7 +359,7 @@ def deliver_identity(args, accounts, check_mode=False):
 
 def prepare_instance(job, inherited, accounts, check_mode=False):
     root, name = job['instancePath'], job['account']
-    if job['archiveConfigs'] or os.path.realpath(root) != root:
+    if os.path.realpath(root) != root:
         raise ValueError()
     account = pwd.getpwnam(name)
     owner = dict(project=job['projectId'], library=job['libraryId'], instance=job['instanceId'], host=job['hostId'])
@@ -371,7 +371,7 @@ def prepare_instance(job, inherited, accounts, check_mode=False):
                 raise ValueError()
     paths = reconcile_config_layout(name, root, dict(
         files=[item['destination'] for item in job['configs']],
-        directories=job['directoryConfigs'], archives=[]), check_mode)
+        directories=job['directoryConfigs'], archives=[item['destination'] for item in job['archiveConfigs']]), check_mode)
     # The ownership marker is published before any configuration file.
     metadata_changed = False
     if not check_mode:

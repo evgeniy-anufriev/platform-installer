@@ -18,6 +18,7 @@
     _platform_integration_selected_sources: "{{ _platform_integration_selected_sources }}"
     _platform_integration_haproxy_inputs:
       inventory: "{{ _platform_integration_inventory }}"
+      endpoints: "{{ _platform_integration_batch.publication_endpoints | default({}) }}"
       catalog: "{{ _platform_integration_catalog_file }}"
   delegate_to: localhost
   delegate_facts: true

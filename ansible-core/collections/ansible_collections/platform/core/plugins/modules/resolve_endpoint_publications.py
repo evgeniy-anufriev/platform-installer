@@ -54,7 +54,10 @@ def resolve_batch(desired_state, service_catalog, inventory_hosts, inventory_dep
                            probe=normalized.get('probe', {}), expectedAddresses=expected))
         if 'tcp' in normalized:
             result[-1].update(tcpPort=normalized['tcp']['publicPort'], https='probe' in normalized)
-    return dict(status='PASS', findings=[], sources=result)
+    output = dict(status='PASS', findings=[], sources=result)
+    if sources == with_dns:
+        output['publication_endpoints'] = dict(ids=sources, resolved=endpoints)
+    return output
 
 
 def main():

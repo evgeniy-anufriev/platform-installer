@@ -1,0 +1,36 @@
+---
+- name: Удаление неполного нового архива перед восстановлением предыдущего
+  ansible.builtin.file:
+    path: "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
+    state: absent
+  when: >-
+    application_archive_observed.results[0].stat.exists | default(false)
+  no_log: true
+
+- name: Восстановление предыдущего архива после прерванной замены
+  ansible.builtin.command:
+    argv:
+      - mv
+      - -T
+      - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
+      - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
+  no_log: true
+
+- name: Сброс маркера контрольной суммы после восстановления
+  ansible.builtin.file:
+    path: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
+    state: absent
+  no_log: true
+
+- name: Проверка установленного каталога архива и маркера дайджеста
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop:
+    - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
+    - "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
+  register: application_archive_recovered_state
+  no_log: true

@@ -50,12 +50,16 @@ class EndpointSourceReuseRuntimeTests(unittest.TestCase):
                         {"ansible.builtin.set_fact": {"resolver_called": False}},
                         {"ansible.builtin.include_tasks": str(haproxy / "partial_scope.yml")}, proxy_include,
                         {"ansible.builtin.assert": {"that": ["resolver_called | bool == " + str(called).lower()]}}]})
+            prepared = copy.deepcopy(plays[2])
+            prepared["tasks"][0]["ansible.builtin.set_fact"]["platform_endpoint_sources"] = {"gateway-app": {}}
+            prepared["tasks"][-1]["ansible.builtin.assert"]["that"] = ["not (resolver_called | bool)"]
+            plays.insert(0, prepared)
             for number, play_data in enumerate(plays):
                 file = root / "play.yml"
                 file.write_text(yaml.safe_dump([play_data]))
                 result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(file)],
                                         cwd=root, capture_output=True, text=True, timeout=60)
-                expected = number == 0 or cases[number - 1][3]
+                expected = number < 2 or cases[number - 2][3]
                 self.assertEqual(expected, result.returncode == 0, result.stdout + result.stderr)
 
     def test_controller_rows_standalone_fallback_and_existing_sources(self):

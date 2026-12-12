@@ -96,7 +96,7 @@ class SziStage1Tests(unittest.TestCase):
 set -eu
 printf '%s\\n' "$*" >> "$TEST_KCADM_LOG"
 case "$*" in
-  'config truststore '*) exit 0;;
+  'config truststore '*) for config do :; done; printf 'truststore-only\\n' > "$config";;
   'config credentials '*)
     case "$*" in
       *'--client temp-admin '*) [ "${KC_CLI_CLIENT_SECRET:-}" = fixture-bootstrap ];;
@@ -157,15 +157,16 @@ esac
             cli.write_text('''#!/bin/sh
 set -eu
 case "$*" in
-  'config truststore '*) exit 0;;
+  'config truststore '*) for config do :; done; printf 'truststore-only\\n' > "$config";;
   'config credentials '*)
     case "$*" in
       *'--client temp-admin '*) exit 0;;
       *) [ -f "$TEST_STATE/password-set" ] || { touch "$TEST_STATE/early-login"; exit 1; };;
     esac;;
   'get users -r '*)
-    printf 'id\\n'; [ ! -f "$TEST_STATE/created" ] || printf '11111111-1111-1111-1111-111111111111\\n';;
-  'create users '*) touch "$TEST_STATE/created";;
+    if [ -f "$TEST_STATE/created" ]; then touch "$TEST_STATE/redundant-lookup"; exit 1; fi
+    printf 'id\\n';;
+  'create users -i '*) touch "$TEST_STATE/created"; printf '11111111-1111-1111-1111-111111111111\\n';;
   'get-roles '*) printf 'name\\nadmin\\n';;
   'set-password '*) touch "$TEST_STATE/password-set";;
   'get clients '*) printf 'id\\n22222222-2222-2222-2222-222222222222\\n';;
@@ -189,6 +190,7 @@ esac
             self.assertTrue((root / 'password-set').exists())
             self.assertTrue((root / 'removed').exists())
             self.assertFalse((root / 'early-login').exists())
+            self.assertFalse((root / 'redundant-lookup').exists())
             profile = json.loads((root / 'work/admin.json').read_text())
             self.assertEqual(('admin', 'admin', 'admin@admin.ru', ['admin']),
                              (profile['firstName'], profile['lastName'], profile['email'],
@@ -266,7 +268,7 @@ esac
     def test_admin_shell_trace_redacts_secrets_and_preserves_output_and_exit(self):
         for script_name, exit_code in [(name, code) for name in ('create-admin', 'bootstrap-admin') for code in (0, 7)]:
             source = (ROOT / f'examples/szi/application-packages/keycloak/1.0.0/assets/scripts/{script_name}.sh').read_text()
-            trace = source.split("<<'TRACE'\n", 1)[1].split('\nTRACE\n', 1)[0]
+            trace = source.split("<<'TRACE'", 1)[1].split('\n', 1)[1].split('\nTRACE\n', 1)[0]
             with self.subTest(script=script_name, exit_code=exit_code), tempfile.TemporaryDirectory(prefix='szi-admin-trace-') as directory:
                 root = Path(directory)
                 (root / 'work').mkdir()

@@ -1,0 +1,18 @@
+---
+- name: Загрузка опубликованного каталога сервисов для проекции HAProxy
+  ansible.builtin.include_vars:
+    file: "{{ platform_service_catalog_path }}"
+    name: _platform_haproxy_catalog_file
+  run_once: true
+  when:
+    - platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)
+
+- name: Сбор безопасной проекции inventory для HAProxy
+  ansible.builtin.set_fact:
+    _platform_haproxy_hosts: "{{ _platform_haproxy_hosts | default({}) | combine({item: {'ansible_host': (hostvars[item].ansible_host | default(item))}}) }}"
+    _platform_haproxy_placements: "{{ _platform_haproxy_placements | default({}) | combine({item: (hostvars[item].platform_deployments | default({}))}) }}"
+  loop: "{{ groups['platform_targets'] | default([]) | sort }}"
+  run_once: true
+  no_log: true
+  when:
+    - platform_haproxy_full_reconcile | bool or (platform_haproxy_partial_deployment_id is defined or platform_haproxy_partial_deployment_ids is defined)

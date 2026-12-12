@@ -116,10 +116,10 @@ fill_admin_profile() {
 keytool -importcert -noprompt -alias platform-ca -file /opt/application/pki/ca-chain.pem \
   -keystore /run/platform-admin-work/truststore.p12 -storetype PKCS12 \
   -storepass platform-trust || fail 20
-for client_config in "$config" /run/platform-admin-work/permanent.config; do
-  "$kc" config truststore --trustpass platform-trust \
-    /run/platform-admin-work/truststore.p12 --config "$client_config" || fail 30
-done
+"$kc" config truststore --trustpass platform-trust \
+  /run/platform-admin-work/truststore.p12 --config "$config" || fail 30
+# Give each login its own config; only the initial truststore settings are shared.
+cp "$config" /run/platform-admin-work/permanent.config || fail 30
 
 if ! KC_CLI_CLIENT_SECRET="$(cat /run/platform-bootstrap-secret)" \
   "$kc" config credentials --server "$url" --realm master --client temp-admin \
@@ -153,12 +153,11 @@ case "$users" in *'
 new_admin=false
 if [ -z "$users" ]; then
   new_admin=true
-  "$kc" create users -r master -f /run/platform-admin-work/admin.json \
-    --config "$config" || fail 80
-  raw_users=$("$kc" get users -r master -q username=admin -q exact=true --fields id \
-    --format csv --noquotes --config "$config") || fail 90
-  users=$(printf '%s\n' "$raw_users" | grep -E '^[0-9a-fA-F-]{36}$' || true)
-  [ -n "$users" ] || fail 91
+  users=$("$kc" create users -i -r master -f /run/platform-admin-work/admin.json \
+    --config "$config") || fail 80
+  case "$users" in *'
+'*) fail 91;; esac
+  printf '%s\n' "$users" | grep -Eq '^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$' || fail 91
 else
   if ! KC_CLI_PASSWORD=$password "$kc" config credentials --server "$url" --realm master \
     --client admin-cli --user admin --config /run/platform-admin-work/permanent.config; then

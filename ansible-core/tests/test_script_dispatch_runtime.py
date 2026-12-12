@@ -137,24 +137,26 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             probe = root / 'prepare.yml'
             probe.write_text(yaml.safe_dump([{'ansible.builtin.set_fact': {
                 'prepared': '{{ prepared + [application_runtime_job.instanceId] }}'}}]))
-            initial = copy.deepcopy(library[-2]['block'][-1])
-            initial['ansible.builtin.include_tasks'] = str(probe)
+            select_jobs = next(task for task in library[-2]['block']
+                               if 'application_bulk_jobs' in task.get('ansible.builtin.set_fact', {}))
+            initial = {'ansible.builtin.include_tasks': str(probe), 'loop': '{{ application_bulk_jobs }}',
+                       'loop_control': {'loop_var': 'application_runtime_job'}}
             deferred = copy.deepcopy(placement[0])
             del deferred['ansible.builtin.include_role']
             deferred['ansible.builtin.include_tasks'] = str(probe)
             deferred['vars']['application_ordered_runtime_job'] = "{{ platform_application_preflight_jobs | selectattr('instanceId', 'equalto', 'late') | first }}"
             jobs = [dict(libraryId='sample', instanceId=name, archiveConfigs=[{}]) for name in ('early', 'late')]
-            variables = dict(prepared=[], application_library_id='sample', application_bulk_jobs=[],
+            variables = dict(prepared=[], application_library_id='sample', application_bulk_compose_check={'changed_instances': []},
                 platform_application_preflight_jobs=jobs, application_instance_runtime_jobs=jobs,
                 platform_application_completed_batches=['previous'], application_runtime_inputs=dict(integrations=dict(
                     dependencies={'sample/early': ['previous'], 'sample/late': ['next']})))
-            tasks = [{'ansible.builtin.set_fact': variables}, library[0], initial, library[-1],
+            tasks = [{'ansible.builtin.set_fact': variables}, library[0], select_jobs, initial, library[-1],
                      {'ansible.builtin.assert': {'that': "application_prepared_instance_ids == ['early']"}},
                      {'ansible.builtin.set_fact': {'platform_application_completed_batches': ['previous', 'next']}},
                      deferred,
                      {'ansible.builtin.assert': {'that': "prepared == ['early', 'late']"}},
                      # Another operation must prepare both again, despite retained host facts.
-                     library[0], initial, library[-1], deferred,
+                     library[0], select_jobs, initial, library[-1], deferred,
                      {'ansible.builtin.assert': {'that': "prepared == ['early', 'late', 'early', 'late']"}}]
             self.run_play(root, tasks, variables)
 

@@ -1,61 +1,40 @@
 ---
-- name: Проверка любой прерванной замены архива
+- name: Проверка установленного каталога, маркера дайджеста и резерва архива
   ansible.builtin.stat:
     path: "{{ item }}"
     follow: false
-  loop:
-    - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
-    - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
-  register: application_archive_recovery
-  no_log: true
-
-- name: Удаление неполного нового архива перед восстановлением предыдущего
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
-    state: absent
-  when: >-
-    (application_archive_recovery.results[1].stat.isdir | default(false)) and
-    (application_archive_recovery.results[0].stat.exists | default(false))
-  no_log: true
-
-- name: Восстановление предыдущего архива после прерванной замены
-  ansible.builtin.command:
-    argv:
-      - mv
-      - -T
-      - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
-      - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
-  when: application_archive_recovery.results[1].stat.isdir | default(false)
-  no_log: true
-
-- name: Сброс маркера контрольной суммы после восстановления
-  ansible.builtin.file:
-    path: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
-    state: absent
-  when: application_archive_recovery.results[1].stat.isdir | default(false)
-  no_log: true
-
-- name: Проверка установленного каталога архива и маркера дайджеста
-  ansible.builtin.stat:
-    path: "{{ item }}"
-    follow: false
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
   loop:
     - "{{ application_runtime_job.instancePath }}/config/{{ application_archive.destination }}"
     - "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
-  register: application_archive_installed
+    - "{{ application_runtime_job.instancePath }}/config/.archive-previous-{{ application_archive.destination | hash('sha256') }}"
+  register: application_archive_observed
   no_log: true
 
-- name: Чтение установленного маркера дайджеста архива
-  ansible.builtin.slurp:
-    src: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
-  when: application_archive_installed.results[1].stat.isreg | default(false)
-  register: application_archive_marker
+- name: Восстановление только прерванной замены архива
+  ansible.builtin.include_tasks: recover_archive.yml
+  when: application_archive_observed.results[2].stat.isdir | default(false)
   no_log: true
 
-- name: Замена содержимого архива только при изменении его дайджеста или каталога
-  ansible.builtin.include_tasks: replace_archive.yml
-  when: >-
-    not (application_archive_installed.results[0].stat.isdir | default(false)) or
-    not (application_archive_installed.results[1].stat.isreg | default(false)) or
-    (application_archive_marker.content | default('') | b64decode | trim) != application_runtime_job.archiveChecksums[application_archive.destination]
-  no_log: true
+- name: Проверка необходимости замены архива конфигурации
+  vars:
+    application_archive_installed: >-
+      {{ application_archive_recovered_state if application_archive_observed.results[2].stat.isdir | default(false)
+         else application_archive_observed }}
+  block:
+    - name: Чтение установленного маркера дайджеста архива
+      ansible.builtin.slurp:
+        src: "{{ application_runtime_job.instancePath }}/config/.archive-{{ application_archive.destination | hash('sha256') }}.sha256"
+      when: application_archive_installed.results[1].stat.isreg | default(false)
+      register: application_archive_marker
+      no_log: true
+
+    - name: Замена содержимого архива только при изменении его дайджеста или каталога
+      ansible.builtin.include_tasks: replace_archive.yml
+      when: >-
+        not (application_archive_installed.results[0].stat.isdir | default(false)) or
+        not (application_archive_installed.results[1].stat.isreg | default(false)) or
+        (application_archive_marker.content | default('') | b64decode | trim) != application_runtime_job.archiveChecksums[application_archive.destination]
+      no_log: true

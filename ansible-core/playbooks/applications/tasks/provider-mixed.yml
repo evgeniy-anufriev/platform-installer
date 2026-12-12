@@ -1,0 +1,76 @@
+---
+- name: Подготовка общего контекста сценариев на узле исполнения
+  ansible.builtin.set_fact:
+    _application_provider_controller_context:
+      account: "{{ lookup('ansible.builtin.pipe', 'id -un') }}"
+      workingDirectory: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
+      files: >-
+        {{ hostvars['localhost'].platform_application_secret_files |
+           combine(hostvars['localhost'].platform_application_credential_files | default({})) |
+           combine(application_provider_private_files | default({})) }}
+  when: application_provider_batch.hooks | selectattr('runOn', 'defined') | selectattr('runOn', 'equalto', 'execution_node') | list | length > 0
+  no_log: true
+
+- name: Выполнение обработчиков интеграции в заданном порядке перед обработкой учётных записей
+  ansible.builtin.include_tasks:
+    file: "{{ 'provider-controller-hook.yml' if application_provider_hook.runOn | default('target') == 'execution_node' else 'provider-script.yml' }}"
+  vars:
+    application_provider_script: "{{ application_provider_hook }}"
+    application_provider_script_host: "{{ application_provider_hook.target.hostId }}"
+  loop: "{{ application_provider_batch.hooks }}"
+  loop_control:
+    loop_var: application_provider_hook
+  no_log: true
+
+- name: Согласование пакета учётных записей провайдера через защищённые файлы
+  when: application_provider_batch.accounts | length > 0
+  block:
+    - name: Проверка защищённых исходных файлов всех паролей пакета учётных записей провайдера
+      ansible.builtin.assert:
+        that: >-
+          {{ (hostvars['localhost'].platform_application_secret_files |
+               combine(hostvars['localhost'].platform_application_credential_files | default({}))) |
+             platform.core.application_protected_secret_files(
+               application_account_callback.requests | map(attribute='passwordRef') | list,
+               hostvars['localhost'].platform_application_secret_root) }}
+        fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: "Подготовка паролей текущей операции без включения их в вывод сценария"
+      ansible.builtin.set_fact:
+        application_batch_passwords: "{{ application_batch_passwords | default({}) | combine({item.id: lookup('ansible.builtin.file', application_batch_source_files[item.passwordRef], rstrip=false)}) }}"
+      vars:
+        application_batch_source_files: "{{ hostvars['localhost'].platform_application_secret_files | combine(hostvars['localhost'].platform_application_credential_files | default({})) }}"
+      loop: "{{ application_account_callback.requests }}"
+      no_log: true
+
+    - name: Размещение пакета учётных записей провайдера в защищённом каталоге контроллера
+      ansible.builtin.copy:
+        content: "{{ {'accounts': application_account_callback.accounts, 'passwords': application_batch_passwords} | to_json }}"
+        dest: "{{ hostvars['localhost'].platform_application_secret_root }}/{{ application_provider_batch.id }}"
+        mode: '0600'
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Выполнение общего обратного вызова для пакета учётных записей провайдера
+      ansible.builtin.include_tasks: provider-script.yml
+      vars:
+        application_provider_script: "{{ application_account_callback.script }}"
+        application_provider_script_host: "{{ application_account_callback.targetHostId }}"
+        application_provider_private_files: "{{ {application_provider_batch.id: hostvars['localhost'].platform_application_secret_root ~ '/' ~ application_provider_batch.id} }}"
+  always:
+    - name: Удаление временного файла пакета учётных записей провайдера
+      ansible.builtin.file:
+        path: "{{ hostvars['localhost'].platform_application_secret_root }}/{{ application_provider_batch.id }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      no_log: true
+    - name: "Сброс временных паролей пакета перед обработкой следующего провайдера"
+      ansible.builtin.set_fact:
+        application_batch_passwords: {}
+      no_log: true

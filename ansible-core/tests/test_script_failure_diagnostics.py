@@ -26,6 +26,25 @@ class ScriptFailureDiagnosticsTests(unittest.TestCase):
             self.assertIn('http_status=409', persisted)
             self.assertEqual('the original error', json.loads(event['ansibleOutput'])['msg']['stderr'])
 
+    def test_batch_password_is_masked_in_journal_without_losing_reason(self):
+        from test_execution_task_observability import _active_journal
+        with tempfile.TemporaryDirectory() as root:
+            journal = _active_journal(root)
+            batch = Path(root, 'batch')
+            batch.write_text(json.dumps({'passwords': {'one': 'private-probe-value'}}))
+            result = dict(rc=7, stdout='{"status":"error","step":12,"http_status":409,"curl_exit":7}',
+                          stderr='connection refused: private-probe-value', msg='private-probe-value')
+            diagnostic = script_failure(result, [batch])
+            event = journal.task_event('TASK_COMPLETED', 'FAILED', 'script-1',
+                                       name='script probe', failure_result={'msg': diagnostic})
+            persisted = Path(journal.directory, 'events.jsonl').read_text()
+            self.assertNotIn('private-probe-value', persisted)
+            self.assertIn('connection refused: [REDACTED]', event['ansibleOutput'])
+            self.assertIn('rc=7; step=12; http_status=409; curl_exit=7', event['error']['summary'])
+            batch.unlink()
+            self.assertEqual({'code': 'APPLICATION_SCRIPT_EXECUTION_FAILED', 'rc': 7,
+                              'step': 12, 'http_status': 409, 'curl_exit': 7}, script_failure(result, [batch]))
+
     def test_safe_failure_survives_journal_projection(self):
         failure = script_failure({'rc': 1, 'stdout': json.dumps({
             'status': 'error', 'step': 12, 'http_status': 409, 'curl_exit': 0,

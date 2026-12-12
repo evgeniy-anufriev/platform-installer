@@ -154,6 +154,55 @@ printf '{"status":"ok","changed":false}\n'
             self.assertEqual(['first', 'second', 'first'], (root / 'seen').read_text().splitlines())
             self.assertEqual(3, result.stdout.count('Однократная фиксация контекста текущего сценария провайдера'))
 
+    def test_ordered_provider_queue_stops_and_cleans_each_invocation(self):
+        with tempfile.TemporaryDirectory(prefix='qa-controller-queue-') as directory:
+            root = Path(directory)
+            script = root / 'probe.sh'
+            script.write_text('''#!/bin/sh
+set -eu
+[ "$(cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" = "$1" ]
+[ "$1" = one ] || [ ! -e "$PWD/.scripts/.secrets/previous" ]
+echo "$1" >> "$PWD/seen"
+if [ "$1" = stop ]; then
+    echo "connection refused: $(cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" >&2
+    printf '{"status":"error","step":12,"http_status":409,"curl_exit":7}'
+    exit 7
+fi
+if [ "$1" = invalid ]; then echo "invalid result"; exit 0; fi
+printf '{"status":"ok","changed":false}'
+''')
+            files = {}
+            hooks = []
+            for value in ('one', 'two', 'stop', 'after'):
+                source = root / value
+                source.write_text(value)
+                files[value] = str(source)
+                hooks.append(dict(id='previous' if value == 'one' else 'probe', path=str(script),
+                                  argv=[value], secretInputs={'token': value}, runOn='execution_node'))
+            batch = dict(id='fixture', hooks=hooks, accounts=[])
+            tasks = [{'ansible.builtin.set_fact': dict(platform_project_root=str(root),
+                       platform_application_secret_files=files, platform_application_completed_batches=[])},
+                     {'ansible.builtin.include_tasks': str(ROOT / 'ansible-core/playbooks/applications/tasks/provider-batch.yml'),
+                      'vars': {'application_provider_batch': batch}}]
+            result = self.run_play(root, tasks, success=False)
+            for detail in ('probe', 'APPLICATION_SCRIPT_EXECUTION_FAILED', 'connection refused: [REDACTED]',
+                           '"step": 12', '"http_status": 409', '"curl_exit": 7', '"rc": 7'):
+                self.assertIn(detail, result.stdout)
+            self.assertEqual(['one', 'two', 'stop'], (root / 'seen').read_text().splitlines())
+            self.assertEqual([], list((root / '.scripts/.secrets').iterdir()))
+            batch['hooks'] = hooks[:2]
+            self.run_play(root, tasks)
+            self.assertEqual(['one', 'two', 'stop', 'one', 'two'], (root / 'seen').read_text().splitlines())
+
+            invalid = root / 'invalid'
+            invalid.write_text('invalid')
+            files['invalid'] = str(invalid)
+            batch['hooks'] = [dict(hooks[1], argv=['invalid'], secretInputs={'token': 'invalid'}), hooks[-1]]
+            result = self.run_play(root, tasks, success=False)
+            self.assertIn('APPLICATION_SCRIPT_RESULT_INVALID', result.stdout)
+            self.assertEqual('invalid', (root / 'seen').read_text().splitlines()[-1])
+            self.assertEqual([], list((root / '.scripts/.secrets').iterdir()))
+
     def test_missing_source_fails_before_script_execution(self):
         with tempfile.TemporaryDirectory(prefix='qa-script-copy-fail-') as directory:
             root = Path(directory)

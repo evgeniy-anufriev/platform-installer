@@ -16,8 +16,10 @@ the script fails or returns an invalid result, it publishes the original
 stdout/stderr and the execution message in the journal's Ansible output,
 subject to the existing journal output size limit. The error also carries
 the process exit code and any valid numeric diagnostics from the JSON.
-Successful scripts keep their output private. Failed script output is
-published without masking, so any secrets printed by a script are visible.
+Successful scripts keep their output private. On failure the runner masks literal
+values from bound secret files, including individual batch passwords. If a
+secret input cannot be read, only structured diagnostics are published.
+Scripts must never print secrets, including encoded or derived credentials.
 
 ## Purpose
 

@@ -63,8 +63,11 @@
       {{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_library_hook_instance_id) |
          platform.core.application_script_jobs(application_script_phase, application_script_scope) }}
     application_runtime_job: "{{ application_library_hook_jobs | first }}"
-  loop: "{{ application_library_job_order }}"
-  when: application_library_hook_jobs | length > 0
+  loop: >-
+    {{ application_library_job_order | select('in',
+       application_library_runtime_jobs |
+       platform.core.application_script_jobs(application_script_phase, application_script_scope) |
+       map(attribute='instanceId') | list) | list }}
   loop_control:
     loop_var: application_library_hook_instance_id
 
@@ -110,8 +113,11 @@
       {{ application_library_runtime_jobs | selectattr('instanceId', 'equalto', application_library_hook_instance_id) |
          platform.core.application_script_jobs(application_script_phase, application_script_scope) }}
     application_runtime_job: "{{ application_library_hook_jobs | first }}"
-  loop: "{{ application_library_job_order }}"
-  when: application_library_hook_jobs | length > 0
+  loop: >-
+    {{ application_library_job_order | select('in',
+       application_library_runtime_jobs |
+       platform.core.application_script_jobs(application_script_phase, application_script_scope) |
+       map(attribute='instanceId') | list) | list }}
   loop_control:
     loop_var: application_library_hook_instance_id
 

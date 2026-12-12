@@ -33,13 +33,6 @@ compose() {
     --env-file "$library_path/.env" \
     -f "$instance_path/compose.yml" "$@"
 }
-label() { docker container inspect --format "{{ index .Config.Labels \"$1\" }}" "$2"; }
-owned() {
-  [ "$(label platform.installer.project "$1")" = "$project_id" ] &&
-  [ "$(label platform.installer.library "$1")" = "$library_id" ] &&
-  [ "$(label platform.installer.instance "$1")" = "$instance_id" ] &&
-  [ "$(label platform.installer.host "$1")" = "$host_id" ]
-}
 
 [ "$#" -eq 10 ] && [ "$1" = '--realm' ] && [ "$2" = 'master' ] &&
   [ "$3" = '--project' ] && [ "$5" = '--library' ] && [ "$7" = '--instance' ] &&
@@ -56,6 +49,8 @@ instance_path=$(pwd -P) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIRECTORY_INVALID
 library_path=$(dirname "$instance_path") || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIRECTORY_INVALID
 compose_project="$project_id-$library_id-$instance_id-$host_id"
 container_name="$instance_id-$host_id"
+owner_format='{{ index .Config.Labels "platform.installer.project" }}|{{ index .Config.Labels "platform.installer.library" }}|{{ index .Config.Labels "platform.installer.instance" }}|{{ index .Config.Labels "platform.installer.host" }}|'
+expected_owner="$project_id|$library_id|$instance_id|$host_id|"
 runtime_uid=$(id -u) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_RUNTIME_USER_INVALID
 export XDG_RUNTIME_DIR="/run/user/$runtime_uid"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
@@ -65,17 +60,16 @@ step=31
 [ -n "${PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE-}" ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_PASSWORD_FILE_MISSING
 
 step=40
-if docker container inspect "$container_name" >/dev/null 2>&1; then
-  owned "$container_name" || fail APPLICATION_KEYCLOAK_CONTAINER_OWNERSHIP_INVALID
+if owner=$(docker container inspect --format "$owner_format" "$container_name" 2>/dev/null); then
+  [ "$owner" = "$expected_owner" ] || fail APPLICATION_KEYCLOAK_CONTAINER_OWNERSHIP_INVALID
   printf '{"status":"ok","changed":false}\n'
   exit 0
 fi
 
 step=50
 temporary_name="${instance_id}-platform-bootstrap"
-if docker container inspect "$temporary_name" >/dev/null 2>&1; then
-  owned "$temporary_name" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CONTAINER_CONFLICT
-  [ "$(docker container inspect --format '{{.State.Running}}' "$temporary_name")" = false ] ||
+if temporary_state=$(docker container inspect --format "$owner_format{{.State.Running}}" "$temporary_name" 2>/dev/null); then
+  [ "$temporary_state" = "${expected_owner}false" ] ||
     fail APPLICATION_KEYCLOAK_BOOTSTRAP_CONTAINER_CONFLICT
   docker container rm "$temporary_name" >/dev/null || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CLEANUP_FAILED
 fi

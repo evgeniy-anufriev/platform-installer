@@ -1,74 +1,46 @@
 ---
-- name: Выполнение обработчиков интеграции в заданном порядке перед обработкой учётных записей
-  ansible.builtin.include_tasks: provider-script.yml
-  vars:
-    application_provider_script: "{{ application_provider_hook }}"
-    application_provider_script_host: "{{ application_provider_hook.target.hostId }}"
-  loop: "{{ application_provider_batch.hooks }}"
-  loop_control:
-    loop_var: application_provider_hook
-
-- name: Согласование пакета учётных записей провайдера через защищённые файлы
+- name: "Определение обработчика учётных записей из пакета провайдера"
+  platform.core.prepare_application_account_batch:
+    batch: "{{ application_provider_batch }}"
+    project_root: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
+  delegate_to: localhost
+  become: false
+  register: application_account_callback
+  no_log: true
   when: application_provider_batch.accounts | length > 0
+
+- name: Выполнение очереди сценариев готового провайдера
+  vars:
+    controller_queue: >-
+      {{ (application_provider_batch.hooks | length > 0 or application_provider_batch.accounts | length > 0)
+         and application_provider_batch.hooks | selectattr('runOn', 'defined') |
+             selectattr('runOn', 'equalto', 'execution_node') | list | length == application_provider_batch.hooks | length
+         and (application_provider_batch.accounts | length == 0 or application_account_callback.script.runOn == 'execution_node') }}
   block:
-    - name: "Определение обработчика учётных записей из пакета провайдера"
-      platform.core.prepare_application_account_batch:
-        batch: "{{ application_provider_batch }}"
+    - name: Последовательное выполнение интеграций и учётных записей на узле исполнения
+      platform.core.provider_script_queue:
         project_root: "{{ platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname) }}"
-      delegate_to: localhost
-      become: false
-      register: application_account_callback
-      no_log: true
-
-    - name: Проверка защищённых исходных файлов всех паролей пакета учётных записей провайдера
-      ansible.builtin.assert:
-        that: >-
-          {{ (hostvars['localhost'].platform_application_secret_files |
-               combine(hostvars['localhost'].platform_application_credential_files | default({}))) |
-             platform.core.application_protected_secret_files(
-               application_account_callback.requests | map(attribute='passwordRef') | list,
-               hostvars['localhost'].platform_application_secret_root) }}
-        fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
+        batch_id: "{{ application_provider_batch.id }}"
+        hooks: "{{ application_provider_batch.hooks }}"
+        account: "{{ application_account_callback if application_provider_batch.accounts | length > 0 else {} }}"
+        files: >-
+          {{ hostvars['localhost'].platform_application_secret_files |
+             combine(hostvars['localhost'].platform_application_credential_files | default({})) |
+             combine(application_provider_private_files | default({})) }}
+      register: platform_script_result
       delegate_to: localhost
       become: false
       no_log: true
+      when: controller_queue | bool
 
-    - name: "Подготовка паролей текущей операции без включения их в вывод сценария"
-      ansible.builtin.set_fact:
-        application_batch_passwords: "{{ application_batch_passwords | default({}) | combine({item.id: lookup('ansible.builtin.file', application_batch_source_files[item.passwordRef], rstrip=false)}) }}"
-      vars:
-        application_batch_source_files: "{{ hostvars['localhost'].platform_application_secret_files | combine(hostvars['localhost'].platform_application_credential_files | default({})) }}"
-      loop: "{{ application_account_callback.requests }}"
-      no_log: true
+    - name: "Вывод ошибки сценария пакета {{ platform_script_result.script | default('provider') }}"
+      ansible.builtin.fail:
+        msg: "{{ platform_script_result.diagnostic }}"
+      when: platform_script_result.diagnostic is defined
 
-    - name: Размещение пакета учётных записей провайдера в защищённом каталоге контроллера
-      ansible.builtin.copy:
-        content: "{{ {'accounts': application_account_callback.accounts, 'passwords': application_batch_passwords} | to_json }}"
-        dest: "{{ hostvars['localhost'].platform_application_secret_root }}/{{ application_provider_batch.id }}"
-        mode: '0600'
-      delegate_to: localhost
-      become: false
-      no_log: true
-
-    - name: Выполнение общего обратного вызова для пакета учётных записей провайдера
-      ansible.builtin.include_tasks: provider-script.yml
-      vars:
-        application_provider_script: "{{ application_account_callback.script }}"
-        application_provider_script_host: "{{ application_account_callback.targetHostId }}"
-        application_provider_private_files: "{{ {application_provider_batch.id: hostvars['localhost'].platform_application_secret_root ~ '/' ~ application_provider_batch.id} }}"
-  always:
-    - name: Удаление временного файла пакета учётных записей провайдера
-      ansible.builtin.file:
-        path: "{{ hostvars['localhost'].platform_application_secret_root }}/{{ application_provider_batch.id }}"
-        state: absent
-      delegate_to: localhost
-      become: false
-      changed_when: false
-      no_log: true
-    - name: "Сброс временных паролей пакета перед обработкой следующего провайдера"
-      ansible.builtin.set_fact:
-        application_batch_passwords: {}
-      no_log: true
+    - name: Обработка очереди с размещениями на целевых узлах
+      ansible.builtin.include_tasks: provider-mixed.yml
+      when: not (controller_queue | bool)
 
 - name: Запись только успешно завершенных пакетов провайдера в текущем вызове
   ansible.builtin.set_fact:
