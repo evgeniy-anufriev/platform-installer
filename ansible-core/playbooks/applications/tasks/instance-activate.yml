@@ -2,6 +2,12 @@
 - name: Активация и проверка размещений логического экземпляра приложения
   ansible.builtin.include_role:
     name: platform.core.application_runtime
-    tasks_from: activate_instance
+    tasks_from: >-
+      {{ 'activate_simple' if application_runtime_job.instancePath is defined
+         and not (application_runtime_job.directoryConfigs | default([]))
+         and not (application_runtime_job.archiveConfigs | default([]))
+         and (application_library_id ~ '/' ~ application_instance_id) not in (application_changed_volume_instances | default([]))
+         else 'activate_instance' }}
+  when: application_instance_runtime_jobs | length > 0
   vars:
-    application_runtime_job: "{{ application_ordered_runtime_job }}"
+    application_runtime_job: "{{ application_instance_runtime_jobs | first }}"

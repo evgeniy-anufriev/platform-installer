@@ -30,6 +30,57 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
         self.assertNotIn('private-probe-value', result.stdout + result.stderr)
         return result
 
+    def test_batch_ready_consumers_and_activate_each_placement(self):
+        account = pwd.getpwuid(os.geteuid())
+        with tempfile.TemporaryDirectory(dir=account.pw_dir) as folder:
+            root = Path(folder)
+            for path in TASKS.glob('*.yml'):
+                shutil.copyfile(path, root / path.name)
+            cli = root / 'docker'
+            cli.write_text('''#!/usr/bin/env python3
+import json,sys,pathlib
+args=sys.argv[1:]
+inspect=args[:2]==['container','inspect']
+name=args[-1] if inspect else args[2]
+op='inspect' if inspect else args[3]
+with pathlib.Path(__file__).with_name('calls').open('a') as f:print(op,name,file=f)
+labels={'platform.installer.'+k:v for k,v in dict(project='p',library='l',instance=name,host='localhost',**{'config-digest':'fixture'}).items()}
+if inspect:
+ print(json.dumps([dict(Id=name,Image='sha256:qa',Config=dict(Labels=labels),State=dict(Running=True))]))
+elif op=='config':
+ service=dict(image='qa:test',container_name=name,command=['test'],labels=labels)
+ print(json.dumps(dict(name=name,services={name:service})))
+elif op!='up':sys.exit(1)
+''')
+            cli.chmod(0o755)
+            names = ['plain', 'first', 'second', 'pending']
+            jobs = [dict(instanceId=name, libraryId='l', projectId='p', hostId='localhost',
+                account=account.pw_name, instancePath=str(root/name), configDigest='fixture',
+                configs=[], identityNames=[], directoryConfigs=[], archiveConfigs=[], configContents=[],
+                composeContent='fixture', agentTemplate=False, scripts=[],
+                dockerEnvironment=dict(PATH=str(root)+':'+os.environ['PATH']),
+                settings=dict(image='qa:test', command=['test'], readiness=dict(mode='container', retries=1, delay=0)),
+                placement=dict(composeProject=name, containerName=name), composeArgv=['docker','compose','-p',name],
+                authority=dict(requirement=dict(imageId='sha256:qa'))) for name in names]
+            inputs = dict(integrations=dict(batches=[], dependencies={
+                'l/first': ['done'], 'l/second': ['done'], 'l/pending': ['done','later']}))
+            facts = dict(application_library_id='l', application_library_runtime_jobs=jobs,
+                application_library_instance_ids=names[:3], application_library_changed_paths=[],
+                application_prepared_instance_ids=['plain'], platform_application_completed_batches=['done'],
+                application_runtime_inputs=inputs)
+            source = yaml.safe_load((TASKS / 'ordered-library.yml').read_text())
+            select = next(t for t in source if 'application_library_extended_instance_ids' in t.get('ansible.builtin.set_fact', {}))
+            dispatch = next(t for t in source if t.get('loop') == '{{ application_library_instance_ids }}')
+            result = self.run_play(root, [{'ansible.builtin.set_fact': facts, 'no_log': True}, select, dispatch])
+            calls = (root / 'calls').read_text().splitlines()
+            self.assertFalse((root / 'pending').exists())
+            self.assertEqual(['up plain','up first','up second'], [c for c in calls if c.startswith('up ')])
+            self.assertEqual(['config first','config second'], [c for c in calls if c.startswith('config ')])
+            for name in names[:3]:
+                self.assertEqual(2, calls.count('inspect '+name))
+            self.assertEqual(1, result.stdout.count('Пакетная подготовка файлов размещений на узле'))
+            self.assertNotIn('Подготовка и замена объявленных архивов', result.stdout)
+
     def test_manual_outer_default_loop_keeps_each_job_context(self):
         with tempfile.TemporaryDirectory(prefix='script-caller-loop-') as folder:
             root = Path(folder)
@@ -69,7 +120,7 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             self.run_play(root, tasks, dict(platform_application_preflight_jobs=jobs,
                 application_library_id='sample', application_library_runtime_jobs=jobs,
                 application_library_job_order=['active', 'empty'],
-                application_instance_runtime_jobs=jobs, application_ordered_runtime_job=jobs[0],
+                application_instance_runtime_jobs=jobs,
                 platform_application_secret_files={}))
             self.assertEqual(['library-before_start', 'instance-before_start',
                               'instance-after_ready', 'library-after_ready'], (root / 'seen').read_text().splitlines())
@@ -82,7 +133,7 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
             roles.mkdir(parents=True)
             # External container actions are observations; production ordering,
             # conditions, set_fact and include-task variables remain unchanged.
-            for step in ('apply_library', 'apply_instance', 'run_scripts', 'activate_instance', 'verify_container'):
+            for step in ('apply_library', 'apply_instance', 'run_scripts', 'activate_instance', 'activate_simple', 'verify_container'):
                 observation = "{{ seen + [{'step': '" + step + "', 'library': application_library_id, 'instance': application_runtime_job.instanceId | default('library')}] }}"
                 (roles / (step + '.yml')).write_text(yaml.safe_dump([
                     {'ansible.builtin.set_fact': {'seen': observation}},
@@ -131,7 +182,7 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
 
     def test_preparation_once_per_invocation_with_late_dependencies(self):
         library = yaml.safe_load((ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml').read_text())
-        placement = yaml.safe_load((TASKS / 'instance-placement.yml').read_text())
+        placement = yaml.safe_load((TASKS / 'ordered-instance.yml').read_text())
         with tempfile.TemporaryDirectory(prefix='application-preparation-') as folder:
             root = Path(folder)
             probe = root / 'prepare.yml'
@@ -141,12 +192,13 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                                if 'application_bulk_jobs' in task.get('ansible.builtin.set_fact', {}))
             initial = {'ansible.builtin.include_tasks': str(probe), 'loop': '{{ application_bulk_jobs }}',
                        'loop_control': {'loop_var': 'application_runtime_job'}}
-            deferred = copy.deepcopy(placement[0])
+            deferred = copy.deepcopy(placement[1])
             del deferred['ansible.builtin.include_role']
             deferred['ansible.builtin.include_tasks'] = str(probe)
-            deferred['vars']['application_ordered_runtime_job'] = "{{ platform_application_preflight_jobs | selectattr('instanceId', 'equalto', 'late') | first }}"
+            deferred['vars']['application_runtime_job'] = "{{ platform_application_preflight_jobs | selectattr('instanceId', 'equalto', 'late') | first }}"
             jobs = [dict(libraryId='sample', instanceId=name, archiveConfigs=[{}]) for name in ('early', 'late')]
-            variables = dict(prepared=[], application_library_id='sample', application_bulk_compose_check={'changed_instances': []},
+            variables = dict(prepared=[], application_library_id='sample', application_instance_id='late',
+                application_library_unprepared_ids=['late'], application_bulk_compose_check={'changed_instances': []},
                 platform_application_preflight_jobs=jobs, application_instance_runtime_jobs=jobs,
                 platform_application_completed_batches=['previous'], application_runtime_inputs=dict(integrations=dict(
                     dependencies={'sample/early': ['previous'], 'sample/late': ['next']})))
@@ -266,6 +318,7 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
                     "{{ '2' if inventory_hostname == 'node1' else '3' }}",
                 ]}, 'changed_when': False},
             ]))
+            shutil.copyfile(runtime / 'activate_instance.yml', runtime / 'activate_simple.yml')
             script = root / 'once.sh'
             script.write_text('#!/bin/sh\nset -eu\ndate +%s%N >> "$1"\n'
                               'printf \'{"status":"ok","changed":false}\\n\'\n')

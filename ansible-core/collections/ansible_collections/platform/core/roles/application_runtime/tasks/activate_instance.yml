@@ -1,35 +1,5 @@
 ---
-- name: Просмотр предыдущего точного контейнера перед согласованием
-  ansible.builtin.command:
-    argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
-  become_user: "{{ application_runtime_job.account }}"
-  environment: "{{ application_runtime_job.dockerEnvironment }}"
-  register: application_container_before
-  changed_when: false
-  failed_when: >-
-    application_container_before.rc == 0 and
-    not (application_container_before.stdout | platform.core.application_owned_container(application_runtime_job, inventory_hostname))
-  no_log: true
-
-- name: Запуск точного экземпляра с одной попыткой восстановления в случае неудачи
-  block:
-    - name: Согласование точного экземпляра без сборки по запросу или запуска зависимостей
-      any_errors_fatal: false
-      ansible.builtin.command:
-        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', application_runtime_job.instanceId] }}"
-      become_user: "{{ application_runtime_job.account }}"
-      environment: "{{ application_runtime_job.dockerEnvironment }}"
-      register: application_compose_up
-      changed_when: false
-      no_log: true
-  rescue:
-    - name: Повторное создание точного экземпляра после сбоя обычного запуска Compose
-      ansible.builtin.command:
-        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', '--force-recreate', application_runtime_job.instanceId] }}"
-      become_user: "{{ application_runtime_job.account }}"
-      environment: "{{ application_runtime_job.dockerEnvironment }}"
-      changed_when: false
-      no_log: true
+- ansible.builtin.import_tasks: start_container.yml
 
 - name: Обновление работающего экземпляра после изменения файлов в томах
   ansible.builtin.include_tasks: restart_instance.yml
@@ -47,14 +17,7 @@
     application_runtime_job.instancePath is not defined or
     (application_runtime_job.directoryConfigs | default([])) or (application_runtime_job.archiveConfigs | default([]))
 
-- name: Проверка состояния контейнера и настроенной готовности
-  ansible.builtin.include_tasks: verify_container.yml
+- ansible.builtin.import_tasks: verify_container.yml
+  vars:
+    application_report_activation: true
   when: application_runtime_job.instancePath is defined
-
-- name: "Вывод сообщения о создании, замене или запуске контейнера"
-  ansible.builtin.debug:
-    msg: APPLICATION_CONTAINER_RECONCILED
-  changed_when: >-
-    application_container_before.rc != 0 or
-    (application_container_before.stdout | from_json)[0].Id != (application_container_verified.stdout | from_json)[0].Id or
-    not (application_container_before.stdout | from_json)[0].State.Running

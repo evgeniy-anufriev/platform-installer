@@ -1,0 +1,5 @@
+---
+- ansible.builtin.import_tasks: start_container.yml
+- ansible.builtin.import_tasks: verify_container.yml
+  vars:
+    application_report_activation: true

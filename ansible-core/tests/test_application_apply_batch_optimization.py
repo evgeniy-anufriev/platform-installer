@@ -194,8 +194,8 @@ class ConfigurationBatchTests(unittest.TestCase):
             dict(changed_instances=[], failure=dict(code='APPLICATION_COMPOSE_ENVIRONMENT_INVALID',
                 compose_instance='a', env_missing=['OIDC_CLIENT_ID'], env_different=['PROJECTS'], env_omitted=1)),
             prepared_volume_changes([job], [dict(changed_paths={'a': []})], compose, []))
-        role = ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml'
-        block = next(task['block'] for task in yaml.safe_load(role.read_text(encoding='utf-8')) if 'block' in task)
+        role = ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/validate_prepared.yml'
+        block = yaml.safe_load(role.read_text(encoding='utf-8'))
         tasks = [task for task in block if task['name'] in (
             'Пакетная проверка Compose и учёт изменений в томах размещений',
             'Сообщение об ошибке проверки Compose экземпляра')]

@@ -1,0 +1,32 @@
+---
+- name: Просмотр предыдущего точного контейнера перед согласованием
+  ansible.builtin.command:
+    argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
+  become_user: "{{ application_runtime_job.account }}"
+  environment: "{{ application_runtime_job.dockerEnvironment }}"
+  register: application_container_before
+  changed_when: false
+  failed_when: >-
+    application_container_before.rc == 0 and
+    not (application_container_before.stdout | platform.core.application_owned_container(application_runtime_job, inventory_hostname))
+  no_log: true
+
+- name: Запуск точного экземпляра с одной попыткой восстановления в случае неудачи
+  block:
+    - name: Согласование точного экземпляра без сборки по запросу или запуска зависимостей
+      any_errors_fatal: false
+      ansible.builtin.command:
+        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', application_runtime_job.instanceId] }}"
+      become_user: "{{ application_runtime_job.account }}"
+      environment: "{{ application_runtime_job.dockerEnvironment }}"
+      register: application_compose_up
+      changed_when: false
+      no_log: true
+  rescue:
+    - name: Повторное создание точного экземпляра после сбоя обычного запуска Compose
+      ansible.builtin.command:
+        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', '--force-recreate', application_runtime_job.instanceId] }}"
+      become_user: "{{ application_runtime_job.account }}"
+      environment: "{{ application_runtime_job.dockerEnvironment }}"
+      changed_when: false
+      no_log: true

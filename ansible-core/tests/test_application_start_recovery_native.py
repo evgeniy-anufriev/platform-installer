@@ -47,8 +47,11 @@ else:sys.exit(3)
                 tasks_path = TASKS
                 if legacy:
                     tasks = yaml.safe_load(TASKS.read_text())
+                    tasks[:1] = yaml.safe_load((TASKS.parent / 'start_container.yml').read_text())
                     tasks[1]['block'][0].pop('any_errors_fatal', None)
                     for task in tasks:
+                        if 'ansible.builtin.import_tasks' in task:
+                            task['ansible.builtin.import_tasks'] = str(TASKS.parent / task['ansible.builtin.import_tasks'])
                         if 'ansible.builtin.include_tasks' in task:
                             task['ansible.builtin.include_tasks'] = str(TASKS.parent) + '/' + task['ansible.builtin.include_tasks']
                     tasks_path = work / 'legacy.yml'

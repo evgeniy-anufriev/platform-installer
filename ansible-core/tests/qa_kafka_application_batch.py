@@ -185,13 +185,23 @@ class KafkaApplicationBatchTests(unittest.TestCase):
     def test_library_boundary_still_rejects_an_unhealthy_container(self):
         self.container_probe(library_boundary=True, healthy=False)
 
-    def container_probe(self, activate=False, healthy=True, library_boundary=False):
+    def test_readiness_ignores_image_and_owner_labels(self):
+        self.container_probe(unrelated_metadata=True)
+        self.container_probe(library_boundary=True, unrelated_metadata=True, mode='container', healthy=False)
+
+    def test_container_mode_requires_running(self):
+        self.container_probe(mode='container', running=False)
+
+    def container_probe(self, activate=False, healthy=True, library_boundary=False,
+                        unrelated_metadata=False, mode='healthcheck', running=True):
         with tempfile.TemporaryDirectory(prefix='qa-container-verify-') as directory:
             root = Path(directory)
             inspected = [dict(Id='qa-container', Image='sha256:qa', Config=dict(Labels={
                 'platform.installer.project': 'qa-project', 'platform.installer.library': 'qa-library',
-                'platform.installer.instance': 'qa-instance', 'platform.installer.host': 'qa-host'}),
-                State=dict(Running=True, Health=dict(Status='healthy' if healthy else 'unhealthy')))]
+                'platform.installer.instance': 'qa-instance', 'platform.installer.host': 'localhost'}),
+                State=dict(Running=running, Health=dict(Status='healthy' if healthy else 'unhealthy')))]
+            if unrelated_metadata:
+                inspected[0].update(Image='sha256:other', Config=dict(Labels={}))
             docker = root / 'docker'
             image = [dict(Id='sha256:qa', Os='linux', Architecture='amd64')]
             docker.write_text('#!/usr/bin/python3\nimport sys\n'
@@ -208,8 +218,8 @@ class KafkaApplicationBatchTests(unittest.TestCase):
                 composeArgv=['docker', 'compose'], source=dict(source='OFFLINE_BUNDLE'),
                 authority=dict(requirement=dict(imageId='sha256:qa', localReference='qa:locked',
                                                platform=dict(os='linux', architecture='amd64'))),
-                projectId='qa-project', libraryId='qa-library', instanceId='qa-instance', hostId='qa-host',
-                settings=dict(image='qa:original', readiness=dict(mode='healthcheck', retries=1, delay=0))))
+                projectId='qa-project', libraryId='qa-library', instanceId='qa-instance', hostId='localhost',
+                settings=dict(image='qa:original', readiness=dict(mode=mode, retries=1, delay=0))))
             if activate:
                 # Default direct Verify still requests Vault verification; activation must override it.
                 variables['application_runtime_verify_vault'] = True
@@ -229,7 +239,8 @@ class KafkaApplicationBatchTests(unittest.TestCase):
                 env=dict(os.environ, ANSIBLE_CONFIG=str(ROOT / 'ansible-core/ansible.cfg'),
                          ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')),
                 capture_output=True, text=True, timeout=45)
-            self.assertEqual(healthy, result.returncode == 0, (result.stdout + result.stderr)[-1800:])
+            self.assertIn('Проверка запуска контейнера и заданного режима готовности', result.stdout)
+            self.assertEqual(running and (mode == 'container' or healthy), result.returncode == 0, (result.stdout + result.stderr)[-1800:])
 
 
 if __name__ == '__main__':

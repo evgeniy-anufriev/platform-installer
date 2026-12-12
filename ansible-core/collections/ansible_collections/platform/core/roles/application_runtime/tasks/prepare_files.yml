@@ -1,0 +1,28 @@
+---
+- name: Пакетная подготовка файлов размещений на узле
+  platform.core.application_identity_files:
+    prepare_instances: "{{ preparation_jobs }}"
+  vars:
+    preparation_jobs: >-
+      {%- set rows = [] -%}
+      {%- for job in item.1 -%}
+      {%- set values = job | dict2items |
+        selectattr('key', 'in', ['account', 'instancePath', 'instanceId', 'libraryId', 'projectId', 'hostId',
+          'archiveConfigs', 'configs', 'directoryConfigs', 'configContents', 'composeContent', 'agentTemplate', 'pkiPlans']) | items2dict -%}
+      {%- if job.agentTemplate or job.pkiPlans | default([]) -%}
+      {%- set identity = {'account': job.account, 'instance_path': job.instancePath,
+        'user': job.settings.user | default('0:0'), 'agent_required': false,
+        'pki_plans': job.pkiPlans | default([])} -%}
+      {%- if job.agentTemplate -%}
+      {%- set _ = identity.update({'agent_required': true, 'agent': job.agentContent,
+        'role_id': hostvars['localhost'].platform_application_vault_identities[job.libraryId ~ '/' ~ job.instanceId].roleId,
+        'ca': hostvars['localhost'].platform_application_vault_runtime[job.vault.providerId].ca}) -%}
+      {%- endif -%}
+      {%- set _ = values.update({'identity_inputs': identity}) -%}
+      {%- endif -%}
+      {%- set _ = rows.append(values) -%}
+      {%- endfor -%}
+      {{ rows }}
+  loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+  register: application_bulk_preparation
+  no_log: true

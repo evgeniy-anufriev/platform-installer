@@ -8,11 +8,16 @@
     fail_msg: APPLICATION_PROVIDER_PREPARATION_INCOMPLETE
   run_once: true
 
-- name: Привязка данных локального размещения перед подготовкой и запуском
-  ansible.builtin.set_fact:
-    application_ordered_runtime_job: "{{ application_instance_runtime_jobs | first }}"
-  when: application_instance_runtime_jobs | length > 0
-  no_log: true
+- name: "Подготовка отложенных файлов агента после полной доставки учётных данных из Vault"
+  ansible.builtin.include_role:
+    name: platform.core.application_runtime
+    tasks_from: "{{ 'apply_instance' if application_runtime_job.archiveConfigs | length else 'prepare_deferred' }}"
+  vars:
+    application_runtime_job: "{{ application_instance_runtime_jobs | first }}"
+  when:
+    - application_instance_id in (application_library_unprepared_ids | default([]))
+    - application_instance_runtime_jobs | length > 0
+    - application_instance_id not in application_prepared_instance_ids
 
 - name: Подготовка и запуск размещений экземпляра на текущем узле
   ansible.builtin.include_tasks: >-

@@ -159,6 +159,12 @@ Node with their SHA-256 computed from the returned bytes; final symlinks,
 nonregular files and observed in-read mutations are rejected. Source content stays
 under `no_log` and passes the existing secret-content validation. Overlap checks
 compare unique paths of other libraries on the same host, preserving case.
+When provider callbacks and Vault delivery unblock consumers, the first pending
+consumer without archives prepares all currently eligible non-archive placements
+for its library on that host. Compose validation still runs per project. Activation
+stays in startup order, with separate readiness checks per container and script
+barriers across hosts. Prepared instances without hooks or provider work go
+directly to activation.
 Apply uses native Compose and a generated
 config-digest ownership label to recover an interrupted configuration activation.
 If ordinary Compose startup fails, Ansible handles the failure with `rescue`
@@ -166,16 +172,17 @@ and makes one `up --force-recreate` attempt for that exact instance. Both attemp
 disable pulls, builds and dependency startup. Failed recreation stops Apply;
 successful startup continues through the existing readiness check. Persistent
 volumes and bind-mounted data are not removed.
-Ordinary Verify uses one container inspect task per placement for locked image
-identity, project/library/instance/host ownership, Running and configured
-healthcheck. It does not inspect file/config digests or Compose hashes, and its
+Apply readiness and Verify inspect each named container separately for Running
+and the configured healthcheck. Readiness does not compare the image ID or
+owner labels. Apply still checks ownership before modifying an existing container.
+Verify does not inspect file/config digests or Compose hashes, and its
 standalone entrypoint skips target/source preflight. It never starts or loads
 containers. A3/A4 add PostgreSQL library resources/accounts, protected Vault
 secret publication and container Agent/PKI materialization. A5 extends the same
 provider jobs with Redis/Sentinel ACLs and ClickHouse databases/accounts.
-Owner clarification 2026-10-21: library Verify checks container identity,
-Running/configured healthcheck and endpoint availability; it does not repeat
-provider resource/account/ACL or Vault AppRole/secret checks. Apply retains its
+Library Verify checks Running/configured healthcheck and endpoint availability.
+It does not repeat provider resource/account/ACL or Vault AppRole/secret checks.
+Apply retains its
 preflight/provider checks; container activation does not repeat AppRole login
 and secret reads after readiness. The runtime role's
 `application_runtime_verify_vault` defaults to true for direct Verify use;

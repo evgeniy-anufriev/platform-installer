@@ -1,0 +1,31 @@
+---
+# The provider callback and Vault delivery have completed before this first consumer.
+- name: Выбор всех готовых отложенных размещений без архивов на узле
+  ansible.builtin.set_fact:
+    application_bulk_jobs: >-
+      {{ application_library_runtime_jobs |
+         rejectattr('instanceId', 'in', application_prepared_instance_ids) |
+         rejectattr('instanceId', 'in', pending_ids) |
+         rejectattr('archiveConfigs') | list }}
+  vars:
+    pending_ids: >-
+      {{ hostvars['localhost'].application_runtime_inputs.integrations |
+         platform.core.application_pending_instances(hostvars['localhost'].platform_application_completed_batches) |
+         select('match', '^' ~ (application_library_id | regex_escape) ~ '/') |
+         map('regex_replace', '^[^/]+/', '') | list }}
+  no_log: true
+
+- ansible.builtin.import_tasks: prepare_files.yml
+
+- ansible.builtin.import_tasks: validate_prepared.yml
+  vars:
+    application_changed_config_paths: []
+
+- name: Учёт подготовленных отложенных размещений и изменений в томах
+  ansible.builtin.set_fact:
+    application_prepared_instance_ids: >-
+      {{ application_prepared_instance_ids + (application_bulk_jobs | map(attribute='instanceId') | list) }}
+    application_changed_volume_instances: >-
+      {{ (application_changed_volume_instances | default([])) +
+         (application_bulk_compose_check.changed_instances if not ansible_check_mode else []) }}
+  no_log: true

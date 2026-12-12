@@ -1,0 +1,29 @@
+---
+- name: Пакетное чтение конфигураций Compose отдельных проектов
+  platform.core.application_docker_batch:
+    compose: >-
+      {%- set rows = [] -%}
+      {%- for job in item.1 -%}
+      {%- set _ = rows.append({'id': job.instanceId, 'argv': job.composeArgv}) -%}
+      {%- endfor -%}
+      {{ rows }}
+  become_user: "{{ item.0 }}"
+  environment: "{{ item.1[0].dockerEnvironment }}"
+  loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+  when: not ansible_check_mode
+  register: application_bulk_compose
+  no_log: true
+- name: Пакетная проверка Compose и учёт изменений в томах размещений
+  ansible.builtin.set_fact:
+    application_bulk_compose_check: >-
+      {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
+           application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths + (application_changed_config_paths | default([]))) }}
+  when: application_bulk_jobs | length > 0 and not ansible_check_mode
+  no_log: true
+- name: Сообщение об ошибке проверки Compose экземпляра
+  ansible.builtin.fail:
+    msg: "{{ application_bulk_compose_check.failure }}"
+  when:
+    - application_bulk_jobs | length > 0
+    - not ansible_check_mode
+    - application_bulk_compose_check.failure is not none

@@ -1,5 +1,5 @@
 ---
-- name: Проверка владельца и готовности образа приложения
+- name: Проверка запуска контейнера и заданного режима готовности
   tags: [platform_application_instance_state]
   ansible.builtin.command:
     argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
@@ -8,15 +8,14 @@
   register: application_container_verified
   vars:
     application_verified_object: "{{ (application_container_verified.stdout | from_json)[0] }}"
-    application_verified_labels: "{{ application_verified_object.Config.Labels | default({}, true) }}"
-  changed_when: false
+  changed_when: >-
+    (application_report_activation | default(false) | bool) and
+    application_container_verified.rc == 0 and
+    (application_container_before.rc != 0 or
+     (application_container_before.stdout | from_json)[0].Id != application_verified_object.Id or
+     not (application_container_before.stdout | from_json)[0].State.Running)
   failed_when: >-
     application_container_verified.rc != 0 or
-    application_verified_object.Image != application_runtime_job.authority.requirement.imageId or
-    application_verified_labels.get('platform.installer.project') != application_runtime_job.projectId or
-    application_verified_labels.get('platform.installer.library') != application_runtime_job.libraryId or
-    application_verified_labels.get('platform.installer.instance') != application_runtime_job.instanceId or
-    application_verified_labels.get('platform.installer.host') != application_runtime_job.hostId or
     not application_verified_object.State.Running or
     (application_runtime_job.settings.readiness.mode | default('container') != 'container' and
      application_verified_object.State.get('Health', {}).get('Status') != 'healthy')

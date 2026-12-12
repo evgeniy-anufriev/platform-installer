@@ -81,12 +81,18 @@
       {{ hostvars['localhost'].platform_endpoint_sources | default({}) | dict2items |
          selectattr('value.publishAfterReady', 'defined') | selectattr('value.publishAfterReady', 'equalto', true) |
          map(attribute='key') | intersect(application_library_instance_ids | default([])) }}
-    application_library_extended_instance_ids: >-
+    application_library_unprepared_ids: >-
       {%- set extended = [] -%}
       {%- for host in ansible_play_batch -%}
         {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
         {%- set prepared = hostvars[host].application_prepared_instance_ids -%}
         {%- set _ = extended.extend(jobs | rejectattr('instanceId', 'in', prepared) | map(attribute='instanceId')) -%}
+      {%- endfor -%}
+      {{ extended | unique(case_sensitive=true) | list }}
+    application_library_extended_instance_ids: >-
+      {%- set extended = [] -%}
+      {%- for host in ansible_play_batch -%}
+        {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
         {%- set _ = extended.extend(jobs | platform.core.application_script_jobs('before_start', 'instance') | map(attribute='instanceId')) -%}
         {%- set _ = extended.extend(jobs | platform.core.application_script_jobs('after_ready', 'instance') | map(attribute='instanceId')) -%}
       {%- endfor -%}
@@ -95,7 +101,13 @@
   no_log: true
 
 - name: "Обработка экземпляров приложения с проверкой завершения каждого этапа"
-  ansible.builtin.include_tasks: ordered-instance.yml
+  # Prepared leaf instances have no provider callbacks or per-instance scripts.
+  ansible.builtin.include_tasks: >-
+    {{ 'ordered-instance.yml' if application_instance_id in application_library_extended_instance_ids
+       or application_instance_id in application_library_provider_batches
+       or application_instance_id in application_library_early_endpoint_ids
+       or application_instance_id in application_library_unprepared_ids
+       else 'instance-activate.yml' }}
   loop: "{{ application_library_instance_ids }}"
   loop_control:
     loop_var: application_instance_id
