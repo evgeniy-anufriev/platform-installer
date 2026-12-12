@@ -2809,7 +2809,7 @@ describe("UI-01H2 services navigation and safe settings", () => {
         true,
       );
     }
-    expect(screen.getByText(/Тайм-аут запроса — 90 секунд/)).toBeTruthy();
+    expect(screen.queryByText(/Тайм-аут запроса — 90 секунд/)).toBeNull();
     expect(screen.getByRole("button", { name: "Открыть узел выполнения" }).textContent).toContain("Получение данных Core…");
     expect(screen.getAllByText("Получение данных Core…")).toHaveLength(2);
     await act(async () =>

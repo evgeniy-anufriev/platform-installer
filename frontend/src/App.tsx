@@ -11,7 +11,6 @@ import type {
   InstallationPlanOperation,
   InstallationPlanRequest,
   InstallationExecutionMode,
-  InfrastructureVerificationView,
   InstallationRunOperation,
   InstallationEventView,
   OpenResult,
@@ -381,8 +380,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     InstallationPlanRequest["applicationVaultSources"]
   >({});
   useEffect(() => setInstallationVaultSources({}), [result.root]);
-  const [infrastructureObservation, setInfrastructureObservation] =
-    useState<InfrastructureVerificationView>();
   const [installationPlan, setInstallationPlan] = useState<
     InstallationPlanOperation | undefined
   >(undefined);
@@ -554,7 +551,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           : !managed?.projectRevision
             ? "Core-проекция недоступна: ревизия проекта не определена. Сохраните проект."
             : serviceConfigurationPreviewError ||
-              "Получение Core-проекции для сохранённой ревизии. Тайм-аут запроса — 90 секунд. Актуальные вычисленные значения появятся после получения проекции.");
+              "Получение Core-проекции для сохранённой ревизии.");
 
   useEffect(() => {
     let live = true;
@@ -760,15 +757,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     if (!projectOpen || !api.getInstallationState) {
       setInstallationState(undefined);
       setInstallationPlan(undefined);
-      setInfrastructureObservation(undefined);
       return () => {
         live = false;
       };
     }
-    api
-      .getInfrastructureVerification?.()
-      .then((value) => live && setInfrastructureObservation(value))
-      .catch(() => live && setInfrastructureObservation(undefined));
     api
       .getInstallationState()
       .then((value) => live && setInstallationState(value))
@@ -3070,7 +3062,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                 onTabChange={setInstallationTab}
                 onOpenServers={() => setPage("servers")}
                 plan={installationPlan}
-                infrastructureObservation={infrastructureObservation}
                 selectedSkippedServices={installationSkippedServices}
                 onSkippedServicesChange={setInstallationSkippedServices}
                 selectedSkipInfrastructureVerify={installationSkipInfraVerify}

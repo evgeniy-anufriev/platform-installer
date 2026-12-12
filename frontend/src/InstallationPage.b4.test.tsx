@@ -401,20 +401,16 @@ it("B4 hides Start and blocks approval when the selected scope changes an approv
   expect(approve).not.toHaveBeenCalled();
   expect(start).not.toHaveBeenCalled();
 });
-it("B4 cached observation remains UNKNOWN and does not claim current verification", () => {
+it("B4 does not display previous infrastructure observations", () => {
   render(
     <InstallationPage
       {...defaults}
       onCreatePlan={vi.fn()}
-      infrastructureObservation={{
-        availability: "UNKNOWN",
-        observedAt: "2026-10-14T12:00:00Z",
-      }}
     />,
   );
   expect(
-    screen.getByText(/Предыдущее наблюдение инфраструктуры: UNKNOWN/),
-  ).toBeTruthy();
+    screen.queryByText(/Предыдущее наблюдение инфраструктуры/),
+  ).toBeNull();
   expect(screen.queryByText("Инфраструктура проверена")).toBeNull();
 });
 

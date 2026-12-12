@@ -5,7 +5,6 @@ import type {
   InstallationPlanRequest,
   InstallationPlanView,
   InstallationExecutionMode,
-  InfrastructureVerificationView,
   InstallationRunOperation,
   InstallationState,
   SessionCredentialStatus,
@@ -283,7 +282,6 @@ export function InstallationPage({
   busy,
   starting = false,
   onCreatePlan,
-  infrastructureObservation,
   selectedExecutionMode,
   selectedSkippedServices,
   onSkippedServicesChange,
@@ -329,7 +327,6 @@ export function InstallationPage({
     skipApplicationLibraries?: string[],
     skipServiceDeployments?: string[],
   ) => void;
-  infrastructureObservation?: InfrastructureVerificationView;
   selectedExecutionMode?: InstallationExecutionMode;
   selectedSkippedServices?: string[];
   onSkippedServicesChange?: (ids: string[]) => void;
@@ -550,19 +547,6 @@ export function InstallationPage({
   const displayedPlan: InstallationPlanOperation | undefined =
     runActive && runPlan ? { status: "PLAN_APPROVED", plan: runPlan } : plan;
   const presentation = installationDisplay(state, run, runProgress);
-  const cachedObservation = (
-    <>
-      {!plan?.plan?.infrastructureVerification && infrastructureObservation && (
-        <p role="status">
-          Предыдущее наблюдение инфраструктуры: UNKNOWN
-          {infrastructureObservation.observedAt
-            ? ` · ${infrastructureObservation.observedAt}`
-            : ""}
-          . Для разрешения запуска нужен свежий план Core.
-        </p>
-      )}
-    </>
-  );
   const serviceCheckbox = (id: string) => (
     <input
       type="checkbox"
@@ -670,7 +654,6 @@ export function InstallationPage({
             </span>
           </label>
         ))}
-      {cachedObservation}
       {scopeChanged && (
         <p role="status">
           {skipChanged
