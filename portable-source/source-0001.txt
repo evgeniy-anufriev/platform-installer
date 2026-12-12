@@ -50557,6 +50557,197 @@ AAABAAcAEBAAAAAAIAB5AgAAdgAAABgYAAAAACAAKAQAAO8CAAAgIAAAAAAgAAwGAAAXBwAAMDAAAAAA
     </asmv3:application>
 </assembly>
 @@END
+@@PORTABLE {"path":"ci/gitlab-ci.offline.yml","mode":420,"size":7023,"sha256":"041d9896d5a079364847d3eb696abe49f5fc13b326d3b7cd154d791791376e77","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7023}
+stages: [build, release]
+variables:
+  BUILDER_IMAGE: "evoscada-docker.artifacts.tn.tngrp.ru/golang:1.26.2-wails-npm-1"
+  GOCACHE: "$CI_PROJECT_DIR/.runtime/go-build"
+  GOPATH: "$CI_PROJECT_DIR/.runtime/go-path"
+  NPM_ARCHIVES: "$CI_PROJECT_DIR/npm-archives/"
+  RUNTIME_INPUT: "$CI_PROJECT_DIR/installers"
+  RUNTIME_BUNDLE_VERSION: "ci-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA"
+  RELEASE_VERSION: "0.1.$CI_PIPELINE_IID"
+
+.bundle:
+  stage: build
+  image: "$BUILDER_IMAGE"
+  needs: []
+  when: manual
+  allow_failure: false
+  script:
+    - |
+      set -eu
+      test -d "$RUNTIME_INPUT" || { echo "Missing RUNTIME_INPUT directory" >&2; exit 1; }
+      mkdir -p .runtime/ci-output
+      python3 -c 'import yaml'
+      set -- --runtime-input "$RUNTIME_INPUT" \
+        --output "$CI_PROJECT_DIR/.runtime/ci-output/execution-bundle" \
+        --bundle-version "$RUNTIME_BUNDLE_VERSION" \
+        --platform redos:8.0:x86_64 --platform redos:8.0.3:x86_64
+      if [ -n "${bundle_image_index:-}" ]; then
+        set -- "$@" --application-images-file "$bundle_image_index"
+      fi
+      python3 ansible-core/tools/build_execution_runtime_bundle.py "$@"
+    - CGO_ENABLED=0 go build -mod=vendor -trimpath -o .runtime/ci-output/platform-installer ./cmd/platform-installer
+    - .runtime/ci-output/platform-installer -command validate-bundle -bundle .runtime/ci-output/execution-bundle > .runtime/ci-output/bundle-validation.json
+    - tar -czf .runtime/ci-output/execution-runtime-bundle.tar.gz -C .runtime/ci-output execution-bundle
+    - cd .runtime/ci-output && sha256sum execution-runtime-bundle.tar.gz > execution-runtime-bundle.tar.gz.sha256
+  artifacts:
+    paths:
+      - .runtime/ci-output/execution-runtime-bundle.tar.gz
+      - .runtime/ci-output/execution-runtime-bundle.tar.gz.sha256
+
+build-runtime-bundle:
+  extends: .bundle
+
+# RUNTIME_APPLICATION_IMAGES_FILE: GitLab File variable or path to a UTF-8 list.
+# One repository:tag per line, optionally prefixed with the registry hostname.
+build-offline-bundle:
+  extends: .bundle
+  allow_failure: true
+  before_script:
+    - |
+      set -eu
+      set +x
+      registry=evoscada-docker.artifact.stn.tngrp.ru
+      list=${RUNTIME_APPLICATION_IMAGES_FILE:-"$CI_PROJECT_DIR/images.txt"}
+      test -f "$list" && test -r "$list" || { echo "Missing or unreadable image list: $list" >&2; exit 1; }
+      test -d "$RUNTIME_INPUT" || { echo "Missing RUNTIME_INPUT directory" >&2; exit 1; }
+      : "${EVOSCADA_DOCKER_USER:?Missing EVOSCADA_DOCKER_USER}"
+      : "${EVOSCADA_DOCKER_PASSWORD:?Missing EVOSCADA_DOCKER_PASSWORD}"
+      command -v docker >/dev/null || { echo "Docker CLI is required" >&2; exit 1; }
+      docker info >/dev/null
+      scratch=$(mktemp -d)
+      trap 'rm -rf -- "$scratch"' EXIT
+      bundle_image_index="$scratch/images.txt"
+      python3 - "$list" "$registry" "$bundle_image_index" <<'PY'
+      import re
+      import sys
+      from pathlib import Path
+
+      source, registry, output = sys.argv[1:]
+      images = {}
+      for number, line in enumerate(Path(source).read_text(encoding="utf-8-sig").splitlines(), 1):
+          name = line.strip()
+          if not name or name.startswith("#"):
+              continue
+          if name.startswith(registry + "/"):
+              name = name[len(registry) + 1:]
+          elif "/" in name and ("." in name.split("/")[0] or name.startswith("localhost/")):
+              raise SystemExit(f"Line {number}: unexpected registry")
+          if not re.fullmatch(r"[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", name):
+              raise SystemExit(f"Line {number}: expected repository:tag")
+          reference = f"{registry}/{name}"
+          if reference not in images:
+              images[reference] = f"artifacts/offline-images/{len(images) + 1:04d}.tar"
+      if not images:
+          raise SystemExit("Image list is empty")
+      Path(output).write_text("".join(f"{ref} {path}\n" for ref, path in images.items()), encoding="utf-8")
+      PY
+      mkdir "$scratch/input"
+      cp -a "$RUNTIME_INPUT/." "$scratch/input/"
+      RUNTIME_INPUT="$scratch/input"
+      test ! -L "$RUNTIME_INPUT/artifacts" || { echo "Invalid artifacts directory" >&2; exit 1; }
+      mkdir -p "$RUNTIME_INPUT/artifacts"
+      mkdir "$RUNTIME_INPUT/artifacts/offline-images"
+      (
+        export DOCKER_CONFIG="$scratch/docker"
+        mkdir -m 700 "$DOCKER_CONFIG"
+        printf '%s' "$EVOSCADA_DOCKER_PASSWORD" | docker login "$registry" --username "$EVOSCADA_DOCKER_USER" --password-stdin
+        unset EVOSCADA_DOCKER_PASSWORD EVOSCADA_DOCKER_USER
+        while read -r image archive; do
+          docker pull --platform linux/amd64 "$image" </dev/null
+          docker save --output "$RUNTIME_INPUT/$archive" "$image" </dev/null
+        done < "$bundle_image_index"
+      )
+      unset EVOSCADA_DOCKER_PASSWORD EVOSCADA_DOCKER_USER
+      rm -rf -- "$scratch/docker"
+
+build-dependencies:
+  stage: .pre
+  image: "$BUILDER_IMAGE"
+  when: manual
+  allow_failure: false
+  script:
+    - mkdir -p .runtime/npm-archives
+    - cp -r "$NPM_ARCHIVES"/*.tgz .runtime/npm-archives/
+    - NPM_CACHE_DIR=$(mktemp -d)
+    - npm cache add --offline --cache "$NPM_CACHE_DIR" --no-audit --no-fund "$CI_PROJECT_DIR"/.runtime/npm-archives/*.tgz
+    - cd frontend
+    - npm ci --offline --cache "$NPM_CACHE_DIR" --no-audit --no-fund
+    - tar -czf "$CI_PROJECT_DIR/frontend-node-modules.tar.gz" node_modules
+  artifacts:
+    paths:
+      - frontend-node-modules.tar.gz
+
+build-windows:
+  stage: build
+  image: "$BUILDER_IMAGE"
+  when: on_success
+  needs:
+    - job: build-dependencies
+      artifacts: true
+  before_script:
+    - tar -xzf frontend-node-modules.tar.gz -C frontend
+  script:
+    - build-installer "$CI_PROJECT_DIR" windows/amd64
+  artifacts:
+    paths:
+      - build/bin/platform-installer-ui.exe
+      - config/
+
+build-linux:
+  stage: build
+  image: "$BUILDER_IMAGE"
+  when: on_success
+  needs:
+    - job: build-dependencies
+      artifacts: true
+  before_script:
+    - tar -xzf frontend-node-modules.tar.gz -C frontend
+  script:
+    - build-installer "$CI_PROJECT_DIR" linux/amd64
+  artifacts:
+    paths:
+      - build/bin/platform-installer-ui
+      - build/bin/linux-resources/
+      - config/
+
+release-linux:
+  stage: release
+  image: "$BUILDER_IMAGE"
+  when: manual
+  allow_failure: false
+  needs:
+    - job: build-linux
+      artifacts: true
+    - job: build-runtime-bundle
+      artifacts: true
+  script:
+    - python3 ci/package-release.py linux --project "$CI_PROJECT_DIR" --version "$RELEASE_VERSION"
+  artifacts:
+    paths:
+      - .runtime/releases/*.rpm
+      - .runtime/releases/*.rpm.sha256
+
+release-windows:
+  stage: release
+  image: "$BUILDER_IMAGE"
+  when: manual
+  allow_failure: false
+  needs:
+    - job: build-windows
+      artifacts: true
+    - job: build-runtime-bundle
+      artifacts: true
+  script:
+    - python3 ci/package-release.py windows --project "$CI_PROJECT_DIR" --version "$RELEASE_VERSION"
+  artifacts:
+    paths:
+      - .runtime/releases/*.zip
+      - .runtime/releases/*.zip.sha256
+
+@@END
 @@PORTABLE {"path":"ci/redos-builder/Dockerfile","mode":420,"size":1772,"sha256":"33ac34a034817e28bedab6ed1c7c473062919ca9b10c4eaca0154731bc212443","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1772}
 ARG REDOS_BASE=registry.red-soft.ru/ubi8/ubi@sha256:8ff657eea9666b984dfd37b1b3296e98d1cbc95038a849204d1b67d69978fe5c
 FROM ${REDOS_BASE} AS toolchain
