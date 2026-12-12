@@ -1,6 +1,7 @@
 """Production endpoint templates and isolation predicates through real Ansible."""
 from pathlib import Path
 import os
+import base64
 import json
 import shutil
 import subprocess
@@ -64,8 +65,12 @@ class EndpointTaskTest(unittest.TestCase):
             desired['endpointGroups'] = {'apps': {'address': {'domain': 'apps.example.test', 'wildcard': False}}}
             desired['applicationLibraryDeployments']['sdku']['applications']['gateway']['overrides']['endpoint'] = {
                 'enabled': True, 'listener': 'http', 'endpoint_group': 'apps', 'probe': {'path': '/status'}}
+            directive = 'http-request set-header X-Example "  {{ not_a_template }}  "'
             desired['applicationLibraryDeployments']['sdku']['applications']['gateway']['overrides']['endpoints'] = {
+                'https': {'enabled': True, 'listener': 'http', 'probe': {'path': '/status'},
+                          'backend_directive': directive},
                 'tcp': {'enabled': True, 'listener': 'http', 'public_port': 19000}}
+            expected = base64.b64encode(directive.encode()).decode()
             desired['endpointGroups']['other'] = {'address': {'domain': 'other.example.test', 'wildcard': False}}
             desired['x-applicationLibraryEndpointGroups'] = {'sdku': 'other'}
             desired_path.write_text(json.dumps(data))
@@ -82,7 +87,12 @@ class EndpointTaskTest(unittest.TestCase):
                           "endpoint_input.sources['gateway-sdku'].targets | length == 2",
                           "endpoint_input.sources['gateway-sdku'].tcp.targets | length == 2",
                           "snapshot.snapshot.applicationLibraries.libraries.sdku.instances['gateway-sdku'].publicEndpoints.tcp == 'gateway-sdku.apps.example.test:19000'",
-                          "endpoint_input.sources['gateway-sdku'].endpoint.fqdn == 'gateway-sdku.apps.example.test'"]}}]}]
+                          "endpoint_input.sources['gateway-sdku'].endpoint.fqdn == 'gateway-sdku.apps.example.test'",
+                          f"(endpoint_input.sources['gateway-sdku'].backendDirective | b64encode) == '{expected}'"]}},
+                         {'ansible.builtin.template': {'src': str(ROLE / 'templates/30-application-backend.cfg.j2'),
+                          'dest': str(root / 'qa-backend.cfg')}, 'vars': {
+                            'platform_haproxy_application_backend': "{{ dict(endpoint_input.sources['gateway-sdku'], configFileName='qa-backend.cfg', backendName='gateway-sdku-apps', targetDeploymentId='gateway-sdku') }}"}}
+                     ]}]
             path = Path(directory) / 'qa.yml'
             path.write_text(yaml.safe_dump(play))
             env = dict(os.environ, ANSIBLE_CONFIG=str(REPO / 'ansible-core/ansible.cfg'),
@@ -91,6 +101,16 @@ class EndpointTaskTest(unittest.TestCase):
             result = subprocess.run(['ansible-playbook', '-i', str(root / 'inventory/hosts.yml'), str(path)],
                                     env=env, capture_output=True, text=True, timeout=90)
             self.assertEqual(0, result.returncode, result.stdout[-5000:] + result.stderr[-2000:])
+            backend, tcp = (root / 'qa-backend.cfg').read_text().split('\nlisten ', 1)
+            self.assertIn('\n    ' + directive + '\n', backend + '\n')
+            self.assertNotIn(directive, tcp)
+            if haproxy := shutil.which('haproxy'):
+                fixture = root / 'qa-full.cfg'
+                fixture.write_text('defaults\n    mode http\n    timeout connect 1s\n'
+                                   '    timeout client 1s\n    timeout server 1s\n' +
+                                   (root / 'qa-backend.cfg').read_text())
+                checked = subprocess.run([haproxy, '-c', '-f', str(fixture)], capture_output=True, text=True, timeout=10)
+                self.assertEqual(0, checked.returncode, checked.stderr)
 
     def test_library_endpoint_group_inherited_in_topology_and_snapshot(self):
         with tempfile.TemporaryDirectory(prefix='platform-a6-native-') as directory:

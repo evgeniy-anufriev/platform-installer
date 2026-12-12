@@ -16,6 +16,26 @@ except ImportError:
 BACKEND_FIELDS = set(("balance", "check", "fall", "rise", "ssl", "sslVerify",
                       "checkInterval", "httpCheck", "maxconn", "timeoutConnect", "timeoutServer"))
 
+# Section headings are global tokens in HAProxy, even when indented.
+_SECTION_KEYWORDS = frozenset((
+    'global', 'defaults', 'frontend', 'listen', 'backend', 'peers', 'resolvers',
+    'userlist', 'mailers', 'cache', 'program', 'http-errors', 'ring', 'log-forward',
+    'log-profile', 'fcgi-app', 'traces', 'crt-store', 'acme', 'healthcheck', 'namespace_list',
+))
+
+
+def backend_directive_is_local(directive):
+    """Check scope without interpreting a directive or any of its arguments."""
+    if not isinstance(directive, str) or any(ch in directive for ch in '\r\n\x00'):
+        return False
+    line = directive.lstrip(' \t')
+    if not line or line.startswith('#'):
+        return True
+    # A bare token cannot hide a section name via quotes, escapes, variable
+    # expansion or a dot-prefixed HAProxy preprocessing instruction.
+    start = re.match(r'[A-Za-z0-9_][A-Za-z0-9_.-]*(?=[ \t#]|\Z)', line)
+    return bool(start and start.group(0) not in _SECTION_KEYWORDS)
+
 
 def _finding(code, field, message):
     return {"apiVersion": "platform.installer/finding/v1alpha1", "kind": "Finding",
@@ -355,6 +375,14 @@ def resolve_haproxy_backends(topology, service_catalog, inventory_hosts, invento
         record = {'targetDeploymentId': source_id, 'backendName': source_id + '-' + str(group_id),
                   'configFileName': '30-backend-' + source_id + '-' + str(group_id) + '.cfg',
                   'endpoint': endpoint, 'settings': effective, 'targets': targets}
+        if 'backendDirective' in source:
+            directive = source['backendDirective']
+            if not targets or not backend_directive_is_local(directive):
+                findings.append(_finding('APPLICATION_ENDPOINT_BACKEND_DIRECTIVE_INVALID',
+                                         'endpointSources.' + source_id + '.backendDirective',
+                                         'The line must stay within the application backend'))
+            else:
+                record['backendDirective'] = directive
         if source.get('probe'):
             record['probe'] = source['probe']
         if 'tcp' in source:

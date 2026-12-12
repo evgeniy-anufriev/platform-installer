@@ -448,6 +448,13 @@ describe("application editor", () => {
       operation: "SetApplicationLibraryOverride", entityId: "gateway", property: "endpoints",
       setting: "tcp", value: { enabled: true, listener: "raw", public_port: 9000 },
     });
+    await saveValue("Маршрут HTTPS", "backend_directive", "  http-request set-header X-Example %[src]  ");
+    expect(calls.at(-1)).toMatchObject({
+      operation: "SetApplicationLibraryOverride", entityId: "gateway", property: "endpoints",
+      setting: "https", value: { enabled: true, backend_directive: "  http-request set-header X-Example %[src]  " },
+    });
+    await saveValue("Маршрут HTTPS", "backend_directive", "123");
+    expect(calls.at(-1)).toMatchObject({ value: { backend_directive: "123" } });
     await saveValue("Маршрут HTTPS", "enabled", "false");
     expect(calls.at(-1)).toMatchObject({
       operation: "SetApplicationLibraryOverride", entityId: "gateway", property: "endpoints",

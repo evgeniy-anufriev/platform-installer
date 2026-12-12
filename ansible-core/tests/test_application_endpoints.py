@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'collections', 
                               'platform', 'core', 'plugins', 'module_utils'))
 from application_endpoints import placement_target, project_endpoint_sources, public_endpoint_url
 from service_endpoint_resolution import resolve_service_endpoints
-from haproxy_resolution import resolve_haproxy_backends
+from haproxy_resolution import backend_directive_is_local, resolve_haproxy_backends
 from service_integration_resolution import resolve_service_integrations
 
 
@@ -41,6 +41,39 @@ class ApplicationEndpointsTest(unittest.TestCase):
         self.assertEqual(['node1', 'node2'], record['providerHostIds'])
         relation = resolve_service_integrations(self.desired, [], 'gateway-sdku', self.placements, sources)
         self.assertEqual(['proxy'], relation['integrations']['haproxyDeployments'])
+
+    def test_custom_http_backend_directive_is_unparsed_and_identical_across_placements(self):
+        directive = '  unrecognized-directive abc  '
+        for row in self.rows:
+            row['settings']['endpoint']['backend_directive'] = directive
+        sources, _, backends = self.resolve()
+        self.assertEqual(directive, sources['gateway-sdku']['backendDirective'])
+        self.assertEqual(directive, backends['backends']['proxy'][0]['backendDirective'])
+        self.rows[0]['settings']['endpoint']['backend_directive'] = 'different'
+        with self.assertRaisesRegex(ValueError, 'APPLICATION_HOST_ENDPOINT_CONFLICT'):
+            self.resolve()
+        self.rows[0]['settings']['endpoint']['backend_directive'] = 'first\nsecond'
+        with self.assertRaisesRegex(ValueError, 'APPLICATION_ENDPOINT_BACKEND_DIRECTIVE_INVALID'):
+            self.resolve()
+
+    def test_backend_directive_cannot_switch_sections_or_run_config_preprocessing(self):
+        for line in ('backend extra', '  defaults#comment', '\tfrontend other', 'log-profile other',
+                     'healthcheck other', 'namespace_list', '.if 0', '"backend" other', r'back\end other',
+                     '"$KEYWORD" other', 'http-request set-header X-Test z\nbackend extra',
+                     'option httplog\x00'):
+            with self.subTest(line=line):
+                self.assertFalse(backend_directive_is_local(line))
+        for line in ('', '  # harmless comment', '  http-request set-header X-Test "frontend  extra"  ',
+                     'stick-table type ip size 10k', 'unrecognized-directive invalid syntax'):
+            with self.subTest(line=line):
+                self.assertTrue(backend_directive_is_local(line))
+        sources, endpoints, _ = self.resolve()
+        sources['gateway-sdku']['backendDirective'] = 'defaults'
+        backends = resolve_haproxy_backends(self.desired, self.catalog, self.hosts, self.placements,
+                                           endpoints, endpoint_sources=sources)
+        self.assertEqual('BLOCKED', backends['status'])
+        self.assertIn('APPLICATION_ENDPOINT_BACKEND_DIRECTIVE_INVALID',
+                      [issue['code'] for issue in backends['findings']])
 
     def test_disabled_has_no_sources(self):
         for row in self.rows:
