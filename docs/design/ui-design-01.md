@@ -537,9 +537,11 @@ Only explicit Core ACTION events confirm child completion. Terminal failure or
 cancel leaves an active child unfinished, without adding progress. The parent
 action and its failure remain visible. Original plan snapshots retain the child
 descriptions for reconnect; older plans remain supported without children.
-Protected service outputs have a separate delivery status. After a run ends,
-Installer attempts delivery only for packages produced by that run; a failed
-delivery does not change the run result or block another Start. Pending packages
+Protected service outputs have a separate delivery status. After a service
+successfully applies and Core publishes its output, Installer attempts delivery
+for that deployment and run. Terminal observation retries pending outputs of
+that run. A delivery failure leaves the run result and the next Start independent.
+Pending packages
 from older runs remain available for explicit retrieval. Show source run ID and
 generation for each package; local delivery does not delete the remote copy.
 Owner refinement (2026-10-09): Result uses one action to check the Execution

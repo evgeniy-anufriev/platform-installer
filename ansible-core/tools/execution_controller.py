@@ -585,6 +585,8 @@ def _secret_output_declarations(manifest):
     values = manifest.get("runtimeSecretOutputs", [])
     if not isinstance(values, list) or len(values) > 64:
         raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+    if not values:
+        return []
     applies = {item.get("serviceDeployment") for item in manifest.get("operations", [])
                if isinstance(item, dict) and item.get("operation") == "SERVICE_APPLY"}
     seen = set()
@@ -613,12 +615,12 @@ def _output_schema_validator(runtime_release):
     return SchemaValidator(schema_root), schema_path
 
 
-def _capture_secret_outputs(journal, manifest, runtime_release):
-    declarations = _secret_output_declarations(manifest)
+def _capture_secret_outputs(journal, manifest, runtime_release, deployment=None):
+    declarations = [item for item in _secret_output_declarations(manifest)
+                    if deployment is None or deployment == item["serviceDeployment"]]
     if not declarations:
         return []
     validator, schema_path = _output_schema_validator(runtime_release)
-    project_root = os.path.join(journal.directory, "project")
     metadata = journal.metadata()
     published = []
     for declaration in declarations:
@@ -1061,6 +1063,7 @@ def _dispatch(release, journal, manifest, stopped):
         release, journal, manifest.get("projectIdentity"))
     commands = [(operation, _command(release, journal, operation)) for operation in operations]
     validate_application_manifest(manifest)
+    output_deployments = {item["serviceDeployment"] for item in _secret_output_declarations(manifest)}
     pki_applied_in_run = False
     infrastructure_started = False
     for operation, command in commands:
@@ -1158,6 +1161,15 @@ def _dispatch(release, journal, manifest, stopped):
                 _write_private_failure_output(journal, operation, raw_failure_output)
             journal.emit_operation_failure_diagnostic(error_code, phaseId=operation.get("phaseId"), actionId=operation["operationId"], serviceDeployment=operation.get("serviceDeployment"))
             raise LifecycleError("EXECUTION_OPERATION_FAILED")
+        if operation["operation"] == "SERVICE_APPLY" and deployment in output_deployments:
+            try:
+                if _capture_secret_outputs(journal, manifest, release, deployment):
+                    journal.event("DIAGNOSTIC", "RUNNING", "diagnostic: SECRET_OUTPUT_READY",
+                                  phaseId=operation.get("phaseId"), actionId=operation["operationId"],
+                                  serviceDeployment=deployment)
+            except (LifecycleError, execution_secret_output.OutputWireError, OSError, ValueError):
+                # Terminal finalization independently retries publication.
+                pass
         journal.event("ACTION_COMPLETED", "SUCCESS", "Trusted operation completed", phaseId=operation.get("phaseId"), actionId=operation["operationId"], serviceDeployment=operation.get("serviceDeployment"))
         if manifest.get('apiVersion') in (infra.MANIFEST_VERSION, infra.SKIP_MANIFEST_VERSION, 'platform.installer/execution-manifest/v1alpha7', 'platform.installer/execution-manifest/v1alpha8', 'platform.installer/execution-manifest/v1alpha9') and operation['operation'] == 'SERVICE_VERIFY':
             infra.verified(journal, operation)

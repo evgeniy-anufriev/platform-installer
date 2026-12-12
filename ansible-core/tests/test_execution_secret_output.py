@@ -6,13 +6,14 @@ import stat
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "ansible-core" / "tools"))
 sys.path.insert(0, str(ROOT / "ansible-core" / "collections" / "ansible_collections" / "platform" / "core" / "plugins" / "module_utils"))
 from schema_validation import SchemaValidator
 import execution_secret_output as storage
+import execution_controller as controller
 from secret_output_wire import OutputWireError
 
 
@@ -430,6 +431,14 @@ class SecretOutputStorageTests(unittest.TestCase):
         package = storage.publish_retained_outputs(str(self.root), str(journal), "qa", "vault-ha",
             "installer-retained", self.meta["runtimeDigest"], self.validator, self.schema)
         self.assertEqual(directory.name, package)
+        listed = storage.list_pending(str(self.root), "qa", 32, None, self.validator,
+                                      self.schemas / "response.schema.json")["packages"]
+        self.assertEqual([package], [item["packageId"] for item in listed])
+        self.assertTrue(storage.fetch(str(self.root), package, "qa", 1, self.validator, self.schema).startswith(b"SOD1"))
+        with self.assertRaisesRegex(OutputWireError, "OUTPUT_BUSY"):
+            storage.acknowledge(str(self.root), "qa", package, 1, "e"*32,
+                {"admin-token":"sha256:"+"c"*64,"unseal-shares":"sha256:"+"d"*64})
+        self.assertTrue((directory / "admin-token").is_file())
         # Separate Verify reads the same custody token, not a project copy.
         self.assertEqual(b"synthetic-token", (directory / "admin-token").read_bytes())
         self.assertFalse((journal / "project" / "secrets").exists())
@@ -440,6 +449,54 @@ class SecretOutputStorageTests(unittest.TestCase):
         self.assertTrue(journal.exists())
         for name in ("admin-token", "unseal-shares", "init-response.json"):
             self.assertFalse((directory / name).exists())
+        with self.assertRaisesRegex(OutputWireError, "OUTPUT_NOT_FOUND"):
+            storage.fetch(str(self.root), package, "qa", 1, self.validator, self.schema)
+
+    def test_controller_publishes_after_vault_apply_before_next_operation(self):
+        for fault in (None, "publication", "event"):
+            with self.subTest(fault=fault):
+                source_run = "installer-publish-" + (fault or "success")
+                directory, output = self.reserve(source_run, deployment=source_run)
+                self.write_reserved_entry(output, "admin-token", b"synthetic-token")
+                self.write_reserved_entry(output, "unseal-shares", b'{"keys":["synthetic-share"]}')
+                journal = MagicMock(root=str(self.root), directory=str(directory), run_id=source_run)
+                journal.metadata.return_value = {"projectIdentity": "qa", "runtimeRelease": self.meta["runtimeDigest"]}
+                manifest = {
+                    "projectIdentity": "qa",
+                    "operations": [
+                        {"operation": "SERVICE_APPLY", "operationId": "vault", "serviceDeployment": source_run},
+                        {"operation": "SERVICE_APPLY", "operationId": "next", "serviceDeployment": "next"},
+                    ],
+                    "runtimeSecretOutputs": [{"protocol": "SecretOutputDelivery/v1alpha1",
+                        "serviceDeployment": source_run, "entries": ["admin-token", "unseal-shares"]}],
+                }
+                events = []
+                def event(kind, _status, message, **context):
+                    if message == "diagnostic: SECRET_OUTPUT_READY" and fault == "event":
+                        raise OSError("synthetic event failure")
+                    events.append((kind, message, context["actionId"]))
+                    if kind == "ACTION_STARTED" and context["actionId"] == "next" and fault is None:
+                        self.assertTrue(storage.fetch(str(self.root), output.name, "qa", 1, self.validator, self.schema))
+                journal.event.side_effect = event
+                with patch.multiple(controller, _claim_raw_ansible_failure_capture=MagicMock(return_value=False),
+                                    _command=MagicMock(return_value=["synthetic-command"]),
+                                    _environment=MagicMock(return_value={}),
+                                    _wait_for_operation=MagicMock(return_value=(0, "", None)),
+                                    validate_application_manifest=MagicMock()), \
+                        patch.object(controller.infra, "tracked", return_value=False), \
+                        patch.object(controller.execution_target_trust, "verify"), \
+                        patch.object(controller.execution_secret_lease, "ansible_connection_credentials_for_run", return_value=None), \
+                        patch.object(controller.execution_ssh, "cleanup"), patch.object(controller.subprocess, "Popen"), \
+                        patch.object(storage, "publish_retained_outputs", wraps=storage.publish_retained_outputs) as publish:
+                    if fault == "publication":
+                        publish.side_effect = OutputWireError("OUTPUT_RECOVERY_REQUIRED")
+                    self.assertEqual("SUCCEEDED", controller._dispatch("unused", journal, manifest, [False]))
+                self.assertEqual(1, publish.call_count)
+                ready = ("DIAGNOSTIC", "diagnostic: SECRET_OUTPUT_READY", "vault")
+                if fault is None:
+                    self.assertLess(events.index(ready), events.index(("ACTION_STARTED", "Trusted operation started", "next")))
+                else:
+                    self.assertNotIn(ready, events)
 
 
 if __name__ == "__main__":

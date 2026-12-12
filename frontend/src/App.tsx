@@ -400,6 +400,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   const [runPlan, setRunPlan] = useState<InstallationPlanOperation["plan"]>();
   const activeRunIdRef = useRef("");
   const lastAutoDeliveryRunId = useRef("");
+  const earlyOutputDeliveries = useRef({
+    runId: "",
+    deployments: new Set<string>(),
+  });
+  const outputDeliveryQueue = useRef(Promise.resolve());
   const [installationSubscription, setInstallationSubscription] = useState("");
   const installationSubscriptionRef = useRef("");
   const resyncingRunIdRef = useRef("");
@@ -1374,8 +1379,8 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
       setSecretOutputPackages(secretOutputListingUnavailable());
     }
   }, [api]);
-  const collectAndDeliverSecretOutputs = useCallback(
-    async (runId: string, manual = false) => {
+  const deliverSecretOutputs = useCallback(
+    async (runId: string, manual: boolean, deploymentId?: string) => {
       if (!api.listPendingSecretOutputs) return;
       let pending: SecretOutputPackagesOperation;
       try {
@@ -1406,6 +1411,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
       for (const item of candidates) {
         if (
           (!manual && item.sourceRunId !== runId) ||
+          (deploymentId && item.deploymentId !== deploymentId) ||
           item.state === "LOCAL_DELIVERED"
         )
           continue;
@@ -1426,6 +1432,27 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
       }
     },
     [api],
+  );
+  const outputProjectKey = JSON.stringify([result.root, result.project?.id]);
+  const outputProjectRef = useRef(outputProjectKey);
+  useEffect(() => {
+    outputProjectRef.current = outputProjectKey;
+  }, [outputProjectKey]);
+  const collectAndDeliverSecretOutputs = useCallback(
+    (runId: string, manual = false, deploymentId?: string) => {
+      const projectKey = outputProjectRef.current;
+      const attempt = outputDeliveryQueue.current.then(async () => {
+        if (
+          outputProjectRef.current !== projectKey ||
+          (deploymentId && activeRunIdRef.current !== runId)
+        )
+          return;
+        await deliverSecretOutputs(runId, manual, deploymentId);
+      });
+      outputDeliveryQueue.current = attempt.catch(() => {});
+      return attempt;
+    },
+    [deliverSecretOutputs],
   );
   const outputRun = installationRun?.run;
   useEffect(() => {
@@ -1528,6 +1555,27 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           value.event.runId !== activeRunIdRef.current
         )
           return;
+        const { runId, eventType, safeMessage, status, serviceDeployment } =
+          value.event;
+        if (
+          runId === activeRunIdRef.current &&
+          eventType === "DIAGNOSTIC" &&
+          status === "RUNNING" &&
+          safeMessage === "diagnostic: SECRET_OUTPUT_READY" &&
+          serviceDeployment
+        ) {
+          if (earlyOutputDeliveries.current.runId !== runId)
+            earlyOutputDeliveries.current = { runId, deployments: new Set() };
+          const attempts = earlyOutputDeliveries.current.deployments;
+          if (!attempts.has(serviceDeployment)) {
+            attempts.add(serviceDeployment);
+            void collectAndDeliverSecretOutputs(
+              runId,
+              false,
+              serviceDeployment,
+            ).catch(() => setOutputDelivery(secretOutputDeliveryUnavailable()));
+          }
+        }
         setInstallationEvents((current) => {
           if (current.some((event) => event.sequence === value.event!.sequence))
             return current;
@@ -1567,6 +1615,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     );
   }, [
     api,
+    collectAndDeliverSecretOutputs,
     installationSubscription,
     recoverInstallationRunEvents,
   ]);

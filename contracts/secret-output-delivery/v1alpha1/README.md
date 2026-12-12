@@ -50,6 +50,12 @@ temporary `init-response.json` is recovery-only and is never included in Fetch.
 Package ownership is bound to `projectId` + `deploymentId`; this protocol does
 not invent or infer a service-internal cluster ID.
 
+After successful Apply of a deployment with a declared output, the trusted
+controller publishes a complete pair. ListPending and Fetch can serve that
+READY package while the run continues. The controller emits the safe diagnostic
+`SECRET_OUTPUT_READY` for the deployment after publication. Terminal
+finalization retries publication and establishes completion for retention and ACK.
+
 Normal automatic delivery does not send ACK: local delivery success and a new
 run are independent of remote cleanup. The remote package remains available
 until a separate explicit cleanup operation. For compatibility, an ACK, if

@@ -634,8 +634,6 @@ def list_pending(state_root, project_id, limit, cursor, validator, schema_path):
                                 metadata.get("state") in ("READY", "ACKED_CLEANUP_PENDING")):
                             if validator.validate(metadata, os.path.join(os.path.dirname(schema_path), "metadata.schema.json")):
                                 raise OutputWireError("OUTPUT_RECOVERY_REQUIRED")
-                            if metadata.get("state") == "READY" and not _completion_matches(package, metadata):
-                                continue
                             items.append(metadata)
                 except FileNotFoundError:
                     _reservation(root, name)
@@ -722,8 +720,8 @@ def fetch(state_root, package_id, project_id, generation, validator, schema_path
             metadata = _metadata(package)
             if metadata.get("packageId") != package_id or metadata.get("projectId") != project_id or metadata.get("generation") != generation:
                 raise OutputWireError("OUTPUT_IDENTITY_MISMATCH")
-            if not _completion_matches(package, metadata):
-                raise OutputWireError("OUTPUT_BUSY")
+            if metadata.get("state") != "READY":
+                raise OutputWireError("OUTPUT_NOT_FOUND")
             token = _read(package, "admin-token", 4096)
             shares = _read(package, "unseal-shares", 32768)
             return encode_fetch(metadata, token, shares, validator, schema_path)

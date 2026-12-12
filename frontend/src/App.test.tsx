@@ -1238,6 +1238,69 @@ it("shows a safe listing error when automatic output collection rejects", async 
   expect(screen.queryByText("raw transport detail with secret")).toBeNull();
 });
 
+it("delivers the exact Vault output once while installation is still running", async () => {
+  let handler: Parameters<NonNullable<ProjectBackend["subscribeInstallationRunEvents"]>>[0] | undefined;
+  const plan = {
+    id: "vault-plan", status: "EXECUTABLE", approved: true,
+    projectRevision: "sha256:old", phases: [], acknowledgements: [], runtime: {},
+    expiresAt: "2099-01-01T00:00:00Z",
+  };
+  const current = {
+    packageId: "vault-package", sourceRunId: "vault-run", deploymentId: "vault",
+    state: "READY", generation: 1, entries: ["admin-token", "unseal-shares"],
+  };
+  const deliver = vi.fn().mockResolvedValue({ status: "DELIVERED" });
+  const getRun = vi.fn().mockResolvedValue({
+    status: "READY", run: { runId: "vault-run", state: "RUNNING", sequence: 0 },
+  });
+  const subscribe = vi.fn().mockResolvedValue({ status: "SUBSCRIBED", subscriptionId: "vault-subscription" });
+  const value = api({
+    getInstallationState: vi.fn().mockResolvedValue({
+      status: "PLAN_APPROVED", project: { revision: "sha256:old", hasUnsavedChanges: false },
+      executionNode: { status: "READY" }, plan: { status: "PLAN_APPROVED", planId: plan.id }, prerequisites: [],
+    }),
+    getInstallationPlan: vi.fn().mockResolvedValue({ status: "PLAN_APPROVED", plan }),
+    startApprovedInstallation: vi.fn().mockResolvedValue({
+      status: "STARTED", plan, run: { runId: "vault-run", state: "RUNNING", sequence: 0 },
+    }),
+    getInstallationRun: getRun, subscribeInstallationRun: subscribe,
+    subscribeInstallationRunEvents: vi.fn((callback) => {
+      handler = callback;
+      return vi.fn();
+    }),
+    listPendingSecretOutputs: vi.fn().mockImplementation(async () => ({
+      status: "READY", packages: [
+        { ...current, packageId: "older", sourceRunId: "previous" },
+        { ...current, packageId: "different-service", deploymentId: "other-vault" },
+        { ...current, state: deliver.mock.calls.length ? "LOCAL_DELIVERED" : "READY" },
+      ],
+    })),
+    deliverPendingSecretOutput: deliver,
+  });
+  value.chooseProject.mockResolvedValue({ ...project, managed: { ...project.managed, deployments: {} } });
+  render(<App api={value} />);
+  await userEvent.click(screen.getByRole("button", { name: "Открыть папку проекта" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Установка" }));
+  await userEvent.click(screen.getByRole("tab", { name: "План" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Начать выполнение" }));
+  await waitFor(() => expect(subscribe).toHaveBeenCalledWith("vault-run", 0));
+  const ready = {
+    runId: "vault-run", sequence: 1, eventType: "DIAGNOSTIC", status: "RUNNING",
+    safeMessage: "diagnostic: SECRET_OUTPUT_READY", serviceDeployment: "vault",
+  } as InstallationEventView;
+  await act(async () => {
+    handler?.({
+      subscriptionId: "vault-subscription",
+      event: { ...ready, runId: "previous" } as InstallationEventView,
+    });
+    expect(deliver).not.toHaveBeenCalled();
+    handler?.({ subscriptionId: "vault-subscription", event: ready });
+    handler?.({ subscriptionId: "vault-subscription", event: ready });
+  });
+  await waitFor(() => expect(deliver).toHaveBeenCalledExactlyOnceWith("vault-package"));
+  expect(screen.getByRole("heading", { name: "Идёт установка" })).toBeTruthy();
+});
+
 it("automatically delivers only pending packages of the failed run without a UI plan", async () => {
   let onEvent:
     | Parameters<

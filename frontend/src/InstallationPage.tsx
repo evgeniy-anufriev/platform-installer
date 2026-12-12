@@ -2372,6 +2372,7 @@ function eventMessageLabel(message: string): string {
     return "Пакет защищённых выходных файлов занят; план остановлен до задач Ansible";
   }
   const labels: Record<string, string> = {
+    "diagnostic: SECRET_OUTPUT_READY": "Защищённые файлы готовы на узле выполнения",
     "Detached controller accepted": "Контроллер принят",
     "Fixed Core controller started": "Контроллер Core запущен",
     "Execution controller is running": "Контроллер выполнения работает",

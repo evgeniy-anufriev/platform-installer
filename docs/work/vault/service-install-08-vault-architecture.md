@@ -346,9 +346,10 @@ Workstation шифрует и сохраняет оба файла атомар�
 ExecutionResult; успешный apply/verify даёт SUCCEEDED независимо от связи с UI.
 Go ведёт отдельную derived delivery projection: PENDING, SAVING,
 ACK_PENDING, DELIVERED, UNAVAILABLE. SAVING — локальная transient стадия.
-Установка завершается по собственному terminal result. Автоматическая попытка
-локальной доставки выполняется отдельно после завершения run и не меняет его
-итог или допуск следующего запуска. Успех локального сохранения и ошибка
+Установка завершается по собственному terminal result. После успешного Apply
+контроллер публикует полный пакет и сообщает о его готовности. Installer
+сохраняет пакет локально сразу после этого события. При завершении run
+сохраняется повторная попытка для пакетов этого запуска. Успех локального сохранения и ошибка
 доставки показываются как отдельные состояния; старые пакеты доступны для
 явного повторного получения. Ни локальная квитанция, ни ACK не переписывают
 terminal journal. Обычная автоматическая доставка не посылает ACK; удалённые
@@ -380,7 +381,9 @@ Directories 0700/files 0600 принадлежат execution identity/root. Ис
 reference на этот пакет из trusted controller context; секретные values и
 arbitrary paths не передаются в public plan или в command arguments. Generated
 token читается отдельным verify процессом из этого же protected package.
-Чтение и cleanup координируются per-package lock. ACK допустим после terminal
+Чтение и cleanup координируются per-package lock. ListPending и Fetch доступны
+с момента публикации READY, пока продолжаются другие операции плана.
+ACK допустим после terminal
 run и освобождения producer/verify use; пока они активны — безопасный BUSY.
 При crash controller сначала использует существующее recovery определение
 terminal состояния; package не удаляется по таймеру или самому PID. Локальные
