@@ -710,6 +710,11 @@ are rejected. HAProxy validates the directive syntax before activation. TCP requ
 forwards the stream through a dedicated HAProxy TCP listener. Both routes use
 the effective endpoint group and DNS name already defined for the application.
 If `endpoints.https` is absent, the legacy `endpoint` supplies the HTTPS route.
+Set `endpoint.publish_after_ready: true` to publish an instance's enabled
+routes after its placements and instance readiness scripts complete, before
+starting the next instance. The flag defaults to false. The final library
+publication processes the remaining routes. Set `start_priority` explicitly
+when another application in the library needs this endpoint at startup.
 `endpoints.https.enabled: false` explicitly disables inherited public HTTPS.
 Certificate bindings for the application and direct HTTPS connections to its
 placements retain their existing rules.

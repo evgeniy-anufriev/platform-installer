@@ -20,11 +20,12 @@
        else 'instance-activate.yml' }}
   when: application_instance_runtime_jobs | length > 0
 
-- name: Выполнение действий готового провайдера приложения
+- name: Публикация ранней конечной точки или выполнение действий готового провайдера приложения
   ansible.builtin.include_tasks: complete-provider.yml
   loop: >-
-    {{ [application_library_provider_batches[application_instance_id]]
-       if application_instance_id in application_library_provider_batches else [] }}
+    {{ [application_library_provider_batches.get(application_instance_id, [])]
+       if (application_instance_id in application_library_provider_batches or
+           application_instance_id in application_library_early_endpoint_ids | default([])) else [] }}
   loop_control:
     loop_var: application_ready_provider_batches
   no_log: true

@@ -77,8 +77,25 @@ class ApplicationEndpointsTest(unittest.TestCase):
 
     def test_disabled_has_no_sources(self):
         for row in self.rows:
-            row['settings']['endpoint']['enabled'] = False
+            row['settings']['endpoint'].update(enabled=False, publish_after_ready=True)
         self.assertEqual({}, project_endpoint_sources(self.rows, self.desired, self.hosts))
+
+    def test_publication_timing_is_shared_by_the_instance_routes(self):
+        source_id = 'gateway-sdku'
+        self.assertNotIn('publishAfterReady', self.resolve()[0][source_id])
+        for row in self.rows:
+            row['settings']['endpoint']['publish_after_ready'] = True
+            row['settings']['endpoints'] = {
+                'https': {'enabled': False},
+                'tcp': {'enabled': True, 'listener': 'http', 'public_port': 9000},
+            }
+        source = self.resolve()[0][source_id]
+        self.assertIs(source['publishAfterReady'], True)
+        self.assertIn('tcp', source)
+        self.assertNotIn('probe', source)
+        self.rows[0]['settings']['endpoint']['publish_after_ready'] = False
+        with self.assertRaisesRegex(ValueError, 'APPLICATION_HOST_ENDPOINT_CONFLICT'):
+            self.resolve()
 
     def test_tcp_is_independent_from_public_https_and_preserves_direct_placement(self):
         for row in self.rows:

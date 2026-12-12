@@ -409,7 +409,7 @@ describe("application editor", () => {
     await userEvent.click(
       screen.getByText("Endpoint · публикация HAProxy / DNS"),
     );
-    const legacy = screen.getByRole("group", { name: "Совместимые настройки endpoint" });
+    const legacy = screen.getByRole("group", { name: "Общие настройки endpoint" });
     const input = within(legacy).getByLabelText("protocol");
     expect(input.closest(".application-value-row")).toBeTruthy();
     fireEvent.change(input, { target: { value: "https" } });
@@ -441,6 +441,11 @@ describe("application editor", () => {
       fireEvent.change(input, { target: { value } });
       await userEvent.click(within(input.closest(".application-value-row")!).getByRole("button", { name: "В черновик" }));
     };
+    await saveValue("Общие настройки endpoint", "publish_after_ready", "true");
+    expect(calls.at(-1)).toMatchObject({
+      operation: "SetApplicationLibraryOverride", entityId: "gateway",
+      setting: "endpoint", value: { publish_after_ready: true },
+    });
     await saveValue("Маршрут TCP", "listener", "raw");
     await saveValue("Маршрут TCP", "public_port", "9000");
     await saveValue("Маршрут TCP", "enabled", "true");
