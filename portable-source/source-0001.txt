@@ -40331,7 +40331,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"1930c6736a43060d2b48b24a2cc333f67573bac1d48d3a470bd21140aed051a2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
+@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"a538e4eee0ec037fed32326065e47d13e7710f6e465ed23cb9cde26201665979","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40339,7 +40339,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
   services: {}
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
@@ -40381,7 +40381,7 @@ all:
           ansible_host: 192.0.2.10
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"d6f0af50153bd54af94a3e18b1cec6898774d7d1687dbdc2d495fdf7fc6cae1b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
+@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"f77f2596279ed0f60246107d2106d67c7aeb19d00375195a7a90491bd8e52d37","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40389,7 +40389,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -40436,7 +40436,7 @@ all:
                   roles: [broker, controller]
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"a9fe07e29b9d305c403472f01e6ed51512760da5a7847b5b71ddfa8369004bdc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
+@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"782e0de2933b91203bd2cb6e4a8f4756e354a2df310bb1437552d7156f05b1d3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40445,7 +40445,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -72032,7 +72032,7 @@ artifacts: []
 x-conformanceOnly: true
 
 @@END
-@@PORTABLE {"path":"examples/catalog/manifests/postgresql.yml","mode":420,"size":1167,"sha256":"2ca7476f60449497e6a7b70315b330317ecb1e7da3d3dce5ce126acb4286a279","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1167}
+@@PORTABLE {"path":"examples/catalog/manifests/postgresql.yml","mode":420,"size":1035,"sha256":"95aaa32e95a2b201a90453cb06658f75862dd87ce4c2bcd7577ffc0fb635bfcd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1035}
 apiVersion: platform.installer/service-manifest/v1alpha2
 kind: ServiceManifest
 metadata:
@@ -72046,10 +72046,6 @@ modes:
     displayName: Standalone
     memberRoles: [database]
     placement: {explicit: true, minMembers: 1, maxMembers: 1, distinctHosts: false}
-  patroni:
-    displayName: Patroni
-    memberRoles: [database]
-    placement: {explicit: true, minMembers: 3, distinctHosts: true}
   pg_auto_failover:
     displayName: pg_auto_failover
     memberRoles: [database, monitor]
@@ -72066,7 +72062,7 @@ artifacts: []
 x-conformanceOnly: true
 
 @@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62946,"sha256":"31cb20745d00e057eed57334ecec5c8902ef3894bda6391b21b7aeda69074efa","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62651,"sha256":"cdee3b09e4455a5e425c5f3b6771148dfd54b2de080a79eeef73fd000a72a3e5","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
 apiVersion: platform.installer/catalog/v1alpha1
 kind: ServiceCatalog
 definitions:
@@ -73038,16 +73034,6 @@ definitions:
         - adminSuperuser
         - monitorCredential
         - replicationCredential
-      patroni:
-        displayName: Patroni
-        description: Deferred compatibility fixture; not implemented by POSTGRES-01
-        memberRoles:
-        - database
-        placement:
-          explicit: true
-          minMembers: 3
-          distinctHosts: true
-        x-maturity: deferred
     listeners:
       client:
         protocol: tcp
@@ -73259,7 +73245,7 @@ definitions:
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:36c84580d6b959fd760e5ea97590f9f25ca02cd00598a31468bee4e608b76773
+    x-definitionDigest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -73706,17 +73692,17 @@ definitions:
       - requirementRef: vault-unseal-shares
         purpose: SERVICE_UNSEAL_SHARES
         displayLabel: Unseal keys
-        requiredW
-@@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62946,"sha256":"31cb20745d00e057eed57334ecec5c8902ef3894bda6391b21b7aeda69074efa","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13329}
-hen: SEALED
+        requiredWhen: SEALED
         operations:
         - SERVICE_APPLY
     x-definitionDigest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     x-sourceManifest: services/vault/service.yml
   keepalived:
     apiVersion: platform.installer/service-manifest/v1alpha1
-    kind: ServiceManifest
+    kind: ServiceMa
+@@END
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62651,"sha256":"cdee3b09e4455a5e425c5f3b6771148dfd54b2de080a79eeef73fd000a72a3e5","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13034}
+nifest
     metadata:
       id: keepalived
       version: 1.0.0-alpha.1
@@ -74154,7 +74140,7 @@ hen: SEALED
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
 
 @@END
 @@PORTABLE {"path":"examples/invalid/invalid-placement/expected.yml","mode":420,"size":119,"sha256":"b9ebce3a64d448933d1e167792b4c808b03174d6037ccee12db52f53850d82bd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":119}
@@ -74195,7 +74181,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"2739b251b938da2cd6d068afda75fae633e128acf0af4e16bbe8f970de0a025c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
+@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"9a3647e18b4bb2d3615ca91d236fef55d6444fb0db78aa3e11a38d811eb0098f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -74207,7 +74193,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -74250,7 +74236,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"c3a031239d23a6261552667c8b2a9723b9b19352348f334d085e198bf59e1a3e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
+@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"f57f7f6a75e3d9e4fe6dda534886e36c947d7f9dedcc8b08c37b6639dc0f9d95","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -74262,7 +74248,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -74305,7 +74291,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"a1508883d335841444f1987249619c43fc2cded36a8ad276b4b1c6480b8a284e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"e88d81cdea68c008797e3883f4905b78027564ab82c5bc902bebd0ad5c20426e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -74317,7 +74303,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0e90f08bdbd1daaddd296b2a3eb0d055eeb67940fb1eed0f2bf8fe9e71653d70
+  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -93341,4 +93327,375 @@ ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvclose_cot	szdvclose_cot	Node	T	LU1_LU_30_ZD
 ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvopen	szdvopen	Node	T	LU1_LU_30_ZDV_3.TU.SZdvOpen	Output	Boolean
 ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvopen_cot	szdvopen_cot	Node	T	LU1_LU_30_ZDV_3.TU.SZdvOpen_COT	Output	Int32
 ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvstop	szdvstop	Node	T	LU1_LU_30_ZDV_3.TU.SZ
+@@END
+@@PORTABLE {"path":"examples/sdku/configuration/opc-view/view.csv","mode":420,"size":5051170,"sha256":"25727cbb9dc244c5904b5f6ffbd9b7aa5204ef53984bc983677116c674d6c40c","index":8,"count":86,"newline":"lf","encoding":"utf-8","payloadBytes":57522}
+dvStop	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvstop_cot	szdvstop_cot	Node	T	LU1_LU_30_ZDV_3.TU.SZdvStop_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30	ti	группа сигналов телеизмерений	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.ti	t	температура в кп	Node	T	LU1_KP_30__.TI.T	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	tairio	tairio	Node	T	LU1_KP_30__.TI.TAirIO	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	tairout	tairout	Node	T	LU1_KP_30__.TI.TairOut	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	tairto	tairto	Node	T	LU1_KP_30__.TI.TAirTO	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	tground	температура грунта на линейном кп	Node	T	LU1_KP_30__.TI.TGround	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	toutbox	температура в шкафу приборном(наружной установки)	Node	T	LU1_KP_30__.TI.TOutBox	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	tpipe	tpipe	Node	T	LU1_KP_30__.TI.TPipe	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	tshpr	tshpr	Node	T	LU1_KP_30__.TI.TShpr	Output	Double
+ak.demo.mn_nps1rp1.kp_30.ti	ttm	температура в шкафу тм	Node	T	LU1_KP_30__.TI.TTM	Output	Double
+ak.demo.mn_nps1rp1.kp_30	tksi_1	лу лу1 кп 30,0 км.колодец од-30-1	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1	alm	группа аварийных сигналов	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	alarmbreak	alarmbreak	Node	T	LU1_LU_30_TKSI_1.Alm.AlarmBreak	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	alarmfailsink	неисправность датчика затопления колодца	Node	T	LU1_LU_30_TKSI_1.Alm.AlarmFailSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	alarmopen	вскрытие колодца	Node	T	LU1_LU_30_TKSI_1.Alm.AlarmOpen	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	alarmopengate	вскрытие ограждения колодца	Node	T	LU1_LU_30_TKSI_1.Alm.AlarmOpenGate	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	alarmsink	затопление колодца	Node	T	LU1_LU_30_TKSI_1.Alm.AlarmSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	alarmsinkwarn	сработал датчик предупредительного уровня затопления	Node	T	LU1_LU_30_TKSI_1.Alm.AlarmSinkWarn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1.alm	warmon	включен обогрев импульсных линий колодца	Node	T	LU1_LU_30_TKSI_1.Alm.WarmOn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_LU_30_TKSI_1.description	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1	name	имя объекта	Node	T	LU1_LU_30_TKSI_1.Name	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1	remont	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1.remont	info	информация о ремонте	Node	T	LU1_LU_30_TKSI_1.Remont.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1.remont	request	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1.remont.request	info	информация о ремонте (запрос)	Node	T	LU1_LU_30_TKSI_1.Remont.Request.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1.remont.request	status	объект в ремонте (запрос)	Node	T	LU1_LU_30_TKSI_1.Remont.Request.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tksi_1.remont	status	объект в ремонте	Node	T	LU1_LU_30_TKSI_1.Remont.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30	tksi_1v	лу лу1 кп 30,0 км.вантузный колодец 3/1	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1v	alm	группа аварийных сигналов	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	alarmbreak	alarmbreak	Node	T	LU1_LU_30_TKSI_1V.Alm.AlarmBreak	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	alarmfailsink	неисправность датчика затопления колодца	Node	T	LU1_LU_30_TKSI_1V.Alm.AlarmFailSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	alarmopen	вскрытие колодца	Node	T	LU1_LU_30_TKSI_1V.Alm.AlarmOpen	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	alarmopengate	вскрытие ограждения колодца	Node	T	LU1_LU_30_TKSI_1V.Alm.AlarmOpenGate	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	alarmsink	затопление колодца	Node	T	LU1_LU_30_TKSI_1V.Alm.AlarmSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	alarmsinkwarn	сработал датчик предупредительного уровня затопления	Node	T	LU1_LU_30_TKSI_1V.Alm.AlarmSinkWarn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.alm	warmon	включен обогрев импульсных линий колодца	Node	T	LU1_LU_30_TKSI_1V.Alm.WarmOn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_1v	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_LU_30_TKSI_1V.description	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1v	name	имя объекта	Node	T	LU1_LU_30_TKSI_1V.Name	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1v	remont	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.remont	info	информация о ремонте	Node	T	LU1_LU_30_TKSI_1V.Remont.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.remont	request	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.remont.request	info	информация о ремонте (запрос)	Node	T	LU1_LU_30_TKSI_1V.Remont.Request.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.remont.request	status	объект в ремонте (запрос)	Node	T	LU1_LU_30_TKSI_1V.Remont.Request.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tksi_1v.remont	status	объект в ремонте	Node	T	LU1_LU_30_TKSI_1V.Remont.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30	tksi_2	лу лу1 кп 30,0 км.колодец од-30-2	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2	alm	группа аварийных сигналов	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	alarmbreak	alarmbreak	Node	T	LU1_LU_30_TKSI_2.Alm.AlarmBreak	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	alarmfailsink	неисправность датчика затопления колодца	Node	T	LU1_LU_30_TKSI_2.Alm.AlarmFailSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	alarmopen	вскрытие колодца	Node	T	LU1_LU_30_TKSI_2.Alm.AlarmOpen	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	alarmopengate	вскрытие ограждения колодца	Node	T	LU1_LU_30_TKSI_2.Alm.AlarmOpenGate	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	alarmsink	затопление колодца	Node	T	LU1_LU_30_TKSI_2.Alm.AlarmSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	alarmsinkwarn	сработал датчик предупредительного уровня затопления	Node	T	LU1_LU_30_TKSI_2.Alm.AlarmSinkWarn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2.alm	warmon	включен обогрев импульсных линий колодца	Node	T	LU1_LU_30_TKSI_2.Alm.WarmOn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_LU_30_TKSI_2.description	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2	name	имя объекта	Node	T	LU1_LU_30_TKSI_2.Name	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2	remont	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2.remont	info	информация о ремонте	Node	T	LU1_LU_30_TKSI_2.Remont.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2.remont	request	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2.remont.request	info	информация о ремонте (запрос)	Node	T	LU1_LU_30_TKSI_2.Remont.Request.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2.remont.request	status	объект в ремонте (запрос)	Node	T	LU1_LU_30_TKSI_2.Remont.Request.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tksi_2.remont	status	объект в ремонте	Node	T	LU1_LU_30_TKSI_2.Remont.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30	tksi_2v	лу лу1 кп 30,0 км.вантузный колодец 3/2	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2v	alm	группа аварийных сигналов	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	alarmbreak	alarmbreak	Node	T	LU1_LU_30_TKSI_2V.Alm.AlarmBreak	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	alarmfailsink	неисправность датчика затопления колодца	Node	T	LU1_LU_30_TKSI_2V.Alm.AlarmFailSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	alarmopen	вскрытие колодца	Node	T	LU1_LU_30_TKSI_2V.Alm.AlarmOpen	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	alarmopengate	вскрытие ограждения колодца	Node	T	LU1_LU_30_TKSI_2V.Alm.AlarmOpenGate	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	alarmsink	затопление колодца	Node	T	LU1_LU_30_TKSI_2V.Alm.AlarmSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	alarmsinkwarn	сработал датчик предупредительного уровня затопления	Node	T	LU1_LU_30_TKSI_2V.Alm.AlarmSinkWarn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.alm	warmon	включен обогрев импульсных линий колодца	Node	T	LU1_LU_30_TKSI_2V.Alm.WarmOn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tksi_2v	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_LU_30_TKSI_2V.description	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2v	name	имя объекта	Node	T	LU1_LU_30_TKSI_2V.Name	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2v	remont	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.remont	info	информация о ремонте	Node	T	LU1_LU_30_TKSI_2V.Remont.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.remont	request	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.remont.request	info	информация о ремонте (запрос)	Node	T	LU1_LU_30_TKSI_2V.Remont.Request.Info	Output	String
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.remont.request	status	объект в ремонте (запрос)	Node	T	LU1_LU_30_TKSI_2V.Remont.Request.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tksi_2v.remont	status	объект в ремонте	Node	T	LU1_LU_30_TKSI_2V.Remont.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_30	tu	группа сигналов телеуправления	Node	F		None	
+ak.demo.mn_nps1rp1.kp_30.tu	deblockfire	ту:деблокировка пожарной сигнализации	Node	T	LU1_KP_30__.TU.DeblockFire	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	deblockfire_cot	cot:деблокировка пожарной сигнализации	Node	T	LU1_KP_30__.TU.DeblockFire_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	deblocksec	ту:деблокировка охранной сигнализации	Node	T	LU1_KP_30__.TU.DeblockSec	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	deblocksec_cot	cot:деблокировка охранной сигнализации	Node	T	LU1_KP_30__.TU.DeblockSec_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	lightoff	ту: выключить освещение	Node	T	LU1_KP_30__.TU.LightOff	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	lightoff1	ту: выключить освещение 1	Node	T	LU1_KP_30__.TU.LightOff1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	lightoff1_cot	cot: выключить освещение 1	Node	T	LU1_KP_30__.TU.LightOff1_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	lightoff2	ту: выключить освещение 2	Node	T	LU1_KP_30__.TU.LightOff2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	lightoff2_cot	cot: выключить освещение 2	Node	T	LU1_KP_30__.TU.LightOff2_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	lightoff_cot	cot:выключить освещение	Node	T	LU1_KP_30__.TU.LightOff_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	lighton	ту:включить освещение	Node	T	LU1_KP_30__.TU.LightOn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	lighton1	ту: включить освещение 1	Node	T	LU1_KP_30__.TU.LightOn1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	lighton1_cot	cot: включить освещение 1	Node	T	LU1_KP_30__.TU.LightOn1_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	lighton2	ту: включить освещение 2	Node	T	LU1_KP_30__.TU.LightOn2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	lighton2_cot	cot: включить освещение 2	Node	T	LU1_KP_30__.TU.LightOn2_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	lighton_cot	cot:включить освещение	Node	T	LU1_KP_30__.TU.LightOn_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	off	ту: сбросить подготовку к телеуправлению	Node	T	LU1_KP_30__.TU.Off	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	off_cot	cot:подготовить к телеуправлению	Node	T	LU1_KP_30__.TU.Off_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	on	ту: подготовить к телеуправлению	Node	T	LU1_KP_30__.TU.On	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	on_cot	cot:подготовить к телеуправлению	Node	T	LU1_KP_30__.TU.On_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_30.tu	test	ту: тест ту	Node	T	LU1_KP_30__.TU.Test	Output	Boolean
+ak.demo.mn_nps1rp1.kp_30.tu	test_cot	cot:тест ту	Node	T	LU1_KP_30__.TU.Test_COT	Output	Int32
+ak.demo.mn_nps1rp1	kp_40	лу нпс1 - нпс2.кп 40,0 км	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40	alm	группа аварийных сигналов	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm	alarmlonggas	alarmlonggas	Node	T	LU1_KP_40__.Alm.AlarmLongGas	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	alarmu	alarmu	Node	T	LU1_KP_40__.Alm.AlarmU	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	alm	авария кп	Node	T	LU1_KP_40__.Alm.Alm	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	almfgs	группа аварий пожар, затопление, загазованность для кп	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfailaps	alarmfailaps	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFailAPS	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfailapsoff	alarmfailapsoff	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFailAPSOff	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfailfire	неисправность пожарной сигнализации	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFailFire	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfailfiresbk	неиcправность системы пожарной сигнализации служебно-бытового комплекса	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFailFireSBK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfailsink	неисправность линий сигнализаторов затопления	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFailSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfire	пожар в пку	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFire	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfirebox	пожар в шкафу (контроля загазованности)	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFireBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfiresbk	пожар на площадке служебно-бытового комплекса	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFireSBK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmfirewarn	сработал датчик пожарной сигнализации (возможно недостоверно)	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmFireWarn	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmgas	загазованность (загазованность 30%)	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmGas	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmlonggas	длительная загазованность (загазованность 10%)	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmLongGas	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmsink	затопление	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmSink	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmsinkuza	затопление площадки уза	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmSinkUZA	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmsinkuza2	alarmsinkuza2	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmSinkUZA2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	alarmsinkuza3	alarmsinkuza3	Node	T	LU1_KP_40__.Alm.AlmFGS.AlarmSinkUZA3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almfgs	almfgs	суммарная авария пожар, затопление, загазованность	Node	T	LU1_KP_40__.Alm.AlmFGS.AlmFGS	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	almheap	группа прочих аварий	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmacio	alarmacio	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmACIO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmclimatcontrol	неисправность системы поддержания микроклимата пку	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmClimatControl	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmhart	неисправность интерфейса hart	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmHART	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmheaterio	alarmheaterio	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmHeaterIO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmheaterto	alarmheaterto	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmHeaterTO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmofflineclimatcontrol	alarmofflineclimatcontrol	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmOfflineClimatControl	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmofflinerezkk	отсутствие связи резервного кк с кц са	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmOfflineRezKK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmofflinesou	отсутствие связи с соу	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmOfflineSOU	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmpressuresw	аварийное максимальное давление	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmPressureSW	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmsw	авария задвижек	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmSW	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmswitch	неисправность коммутатора (a4)	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmSwitch	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	alarmswitch2	alarmswitch2	Node	T	LU1_KP_40__.Alm.AlmHeap.AlarmSwitch2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almheap	almheap	суммарная авария прочие	Node	T	LU1_KP_40__.Alm.AlmHeap.AlmHeap	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	almplk	группа аварий плк	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm.almplk	alarmiec101	alarmiec101	Node	T	LU1_KP_40__.Alm.AlmPLK.AlarmIec101	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almplk	alarmiec104	alarmiec104	Node	T	LU1_KP_40__.Alm.AlmPLK.AlarmIec104	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almplk	alarmmodbus	alarmmodbus	Node	T	LU1_KP_40__.Alm.AlmPLK.AlarmModbus	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almplk	almplk	суммарная авария контроллера и модулей	Node	T	LU1_KP_40__.Alm.AlmPLK.AlmPLK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	almsecurity	группа аварий по срабатыванию охранной сигнализации	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmfailsecurity	неисправность охранной сигнализации в пку	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmFailSecurity	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopen	вскрытие двери пку кп	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpen	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenaddbox	вскрытие шкафа дополнительного оборудования	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenAddBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenctrlpanel	вскрытие щита управления	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenCtrlPanel	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenengsection	вскрытие двери инженерного отсека	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenEngSection	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopengasbox	вскрытие шкафа контроля загазованности	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenGasBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopengate	срабатывание охранной сигнализации на дверях, воротах, калитках.	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenGate	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopengatesbk	сработала охранная сигнализация периметра на площадке служебно-бытового комплекса (калитка)	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenGateSBK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenoutbox	срабатала охранная сигнализация в приборных шкафах наружной установки	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenOutBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenoutbox2	срабатала охранная сигнализация в приборных шкафах наружной установки	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenOutBox2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenperimeter	нарушение периметра ос, нсд площадка	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenPerimeter	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopenperimetrsbk	сработала охранная сигнализация периметра на площадке служебно-бытового комплекса	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenPerimetrSBK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopensecbox	сработала охранная сигнализация в приборных шкафах охранной сигнализации	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenSecBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopensecuritysbk	сработала охранная сигнализация на площадке служебно-бытового комплекса	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenSecuritySBK	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopensw	вскрытие ограждения задвижек (уза)	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenSW	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopensw2	alarmopensw2	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenSW2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopentksi	суммарный сигнал срабатывания охранной сигнализации в технологических колодцах средств измерения	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenTKSI	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopentmbox	вскрытие шкафа телемеханики	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenTMBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopentmbox2	вскрытие шкафа телемеханики №2	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenTMBox2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopentmbox3	вскрытие шкафа телемеханики №3	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenTMBox3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmopentrnsection	вскрытие двери трансформаторного отсека	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmOpenTrnSection	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	alarmsoundoff	отключение звуковой сигнализации	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlarmSoundOff	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	almsecurity	охрана кп не в норме (суммарный сигнал по вскрытию устройств и помещений)	Node	T	LU1_KP_40__.Alm.AlmSecurity.AlmSecurity	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	openboxshpr	openboxshpr	Node	T	LU1_KP_40__.Alm.AlmSecurity.OpenBoxSHPR	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsecurity	openpowerbox	вскрытие силового щита	Node	T	LU1_KP_40__.Alm.AlmSecurity.OpenPowerBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	almsupply	группа аварий по питанию на кп	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmavr	срабатывание авр ввода питания пку	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmAVR	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmbypassups1	переход ибп 1 на байпас	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmBypassUPS1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmchargebpi1	неисправность бп g1	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmChargeBPI1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmchargebpi2	неисправность бп g2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmChargeBPI2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmchargebpi3	неисправность бп g3	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmChargeBPI3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmchargebpi4	неисправность бп g4	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmChargeBPI4	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmchargebpi5	неисправность бп g5	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmChargeBPI5	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmecuext	неисправность изоляции внешних цепей питания	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmEcuExt	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmfailubox	напряжение питания щита лтм не в норме	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmFailUbox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmfuse	неисправность предохранителей	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmFuse	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmfuse2	неисправность предохранителей блока 2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmFuse2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmfv1	неисправность устройства защиты от перенапряжения fv1	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmFV1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmfv2	неисправность устройства защиты от перенапряжения fv2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmFV2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowinsres24v	низкое сопротивление изоляции в цепях кип 24в	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowInsRes24V	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuups1	низкое напряжение на выходе ибп 1 (ибп разряжен)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPS1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuups2	низкое напряжение на выходе ибп 2 (ибп разряжен)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPS2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuups3	батарея ибп разряжена (g3)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPS3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuups4	батарея ибп разряжена (g4)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPS4	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuupsg5	низкое напряжение на выходе ибп g5 (ибп разряжен)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPSG5	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuupsg6	низкое напряжение на выходе ибп g6 (ибп разряжен)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPSG6	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuupsgu1	ибп gu1 - низкий заряд батареи	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPSGU1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmlowuupsgu2	ибп gu2 - низкий заряд батареи	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmLowUUPSGU2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmmaxubox	напряжение питания щита лтм ~220в выше нормы	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmMaxUBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmoverloadg1	потребление тока ибп больше номинального (g1)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmOverloadG1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmphase	перекос фаз	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmPhase	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmresistwload	низкое сопротивление изоляции в нагрузке щсу	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmResistWLoad	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpit	переход на питание кп от ибп	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPit	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpitg5	переход на резервное питание от батареи g5	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPitG5	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpitg6	переход на резервное питание от батареи g6	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPitG6	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpitgu1	ибп gu1 работа от батареи	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPitGU1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpitgu2	ибп gu2 работа от батареи	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPitGU2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpitgu3	ибп gu3 работа от батареи	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPitGU3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmrezpitgu4	ибп gu4 работа от батареи	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmRezPitGU4	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmsupplytmbox	общая неисправность системы питания шкафа телемеханики	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmSupplyTMbox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmsurgeprotect1	срабатывание узип 1	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmSurgeProtect1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmsurgeprotect2	срабатывание узип 2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmSurgeProtect2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf	отсутствие напряжения после автомата qf	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf1	отсутствие напряжения после автомата qf1	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf10	отсутствие напряжения после автомата qf10	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF10	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf11	отсутствие напряжения после автомата qf11	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF11	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf12	отсутствие напряжения после автомата qf12	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF12	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf13	отсутствие напряжения после автомата qf13	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF13	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf14	отсутствие напряжения после автомата qf14	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF14	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf2	отсутствие напряжения после автомата qf2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf3	отсутствие напряжения после автомата qf3	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf4	отсутствие напряжения после автомата qf4	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF4	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf5	отсутствие напряжения после автомата qf5	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF5	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf6	отсутствие напряжения после автомата qf6	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF6	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf7	отсутствие напряжения после автомата qf7	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF7	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf8	отсутствие напряжения после автомата qf8	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF8	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220qf9	отсутствие напряжения после автомата qf9	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220QF9	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220vvod1	отсутствие напряжения на 1 вводе в штм	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220Vvod1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu220vvod2	отсутствие напряжения на 2 вводе в штм	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU220Vvod2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu24d1	отсутствие напряжения =24в до диода d1	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU24D1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu24d2	отсутствие напряжения =24в до диода d2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU24D2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu24qf	отсутствие напряжения =24в после автомата qf	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU24QF	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu24qf15	отсутствие напряжения =24в после автомата qf15	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU24QF15	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu24qf16	отсутствие напряжения =24в после автомата qf16	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU24QF16	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmu24qf17	отсутствие напряжения =24в после автомата qf17	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmU24QF17	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmug2	питание на выходе g2 не в норме	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUG2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmug3	отсутствие напряжения на выходе g3	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUG3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmug4	отсутствие напряжения на выходе g4	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUG4	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmug5	отсутствие напряжения на выходе gu5	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUG5	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmug6	отстуствие напряжения на выходе gu6	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUG6	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmumain	неисправность основного канала питания пку 220в	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUmain	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmupsgu1	неисправность ибп gu1	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUPSGU1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmupsgu12	отсутствие напряжения после источника бесперебойного питания gu1 и gu2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUPSGU12	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmupsgu2	неисправность ибп gu2	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUPSGU2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmupsgu3	неисправность/отсутствие напряжения после ибп g3 и g4	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUPSGU3	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmupsgu4	неисправность/отсутствие напряжения после ибп g4	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUPSGU4	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmupssupplyoff	отключение ибп от сети электропитания	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUPSsupplyOff	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmurez	неисправность резервного канала питания пку 220в	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUrez	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmussh	alarmussh	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUSSh	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmussh1	отсутствие напряжения на 1cш(секция шин) щсу(щита силового управления)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUSSh1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmussh2	отсутствие напряжения на 2cш(секция шин) щсу(щита силового управления)	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUSSh2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmussu	повышенное напряжение щита управления	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUSSU	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmuups	отсутствие напряжения на выходе ибп	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUUPS	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmuvent	неисправность питания вентиляции шкафа телемеханики	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUVent	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmuvvod1	отсутствие напряжения на 1 вводе пку	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUVvod1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmuvvod2	отсутствие напряжения на 2 вводе пку	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUVvod2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmuzpowerctrl	неисправность устройства защиты на вводе питания от щсу	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUZPowerCtrl	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	alarmuzups	неисправность устройства защиты на вводе питания от ибп	Node	T	LU1_KP_40__.Alm.AlmSupply.AlarmUZUPS	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	almsupply	авария электропитания*	Node	T	LU1_KP_40__.Alm.AlmSupply.AlmSupply	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almsupply	bypass	bypass	Node	T	LU1_KP_40__.Alm.AlmSupply.Bypass	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	almt	группа аварий по температуре	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmclimat	alarmclimat	Node	T	LU1_KP_40__.Alm.AlmT.AlarmClimat	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtboxtm	температура в  шкафу тм не в норме	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTBoxTM	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtmax	максимальная температура воздуха в блок-боксе	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMax	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtmaxbox	температура в щите управления выше нормы	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMaxBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtmaxboxtm	максимальная предельная температура в шкафу телемеханики	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMaxBoxTM	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtmaxio	alarmtmaxio	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMaxIO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtmaxto	alarmtmaxto	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMaxTO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtmin	минимальная температура воздуха в блок-боксе	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMin	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminbox	температура в щите управления ниже нормы	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminboxkip	температура в шкафу кип ниже нормы	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinBoxKIP	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminboxtm	минимальная предельная температура в шкафу телемеханики	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinBoxTM	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminio	alarmtminio	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinIO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminoutboxkpps	температура в шкафу наружной установки кппсод ниже нормы	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinOutBoxKPPS	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminoutboxuza	температура в шкафу наружной установки уза ниже нормы	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinOutBoxUZA	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminshpr	alarmtminshpr	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinSHPR	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	alarmtminto	alarmtminto	Node	T	LU1_KP_40__.Alm.AlmT.AlarmTMinTO	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	almt	авария по температуре*	Node	T	LU1_KP_40__.Alm.AlmT.AlmT	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	tmaxappbox	максимальная температура в аппаратном отсеке	Node	T	LU1_KP_40__.Alm.AlmT.TmaxAppBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm.almt	tmaxtrnbox	высокая температура в трансформаторном отсеке	Node	T	LU1_KP_40__.Alm.AlmT.TmaxTrnBox	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	offline	нет связи с кп	Node	T	LU1_KP_40__.Alm.Offline	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.alm	sumalm	суммарный сигнал аварии для объектов, подключенных к данному кп	Node	T	LU1_KP_40__.Alm.SumAlm	Output	String
+ak.demo.mn_nps1rp1.kp_40	ctrl	группа сигналов управления объектом	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.ctrl	apstuprep	apstuprep	Node	T	LU1_KP_40__.Ctrl.APSTUPrep	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.ctrl	distcontrl	режим управления – дистанционный	Node	T	LU1_KP_40__.Ctrl.DistContrl	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.ctrl	distcontrllight	режим управления охранным освещением - дистанционный/автоматический	Node	T	LU1_KP_40__.Ctrl.DistContrlLight	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.ctrl	ppiconnect	подключен ппи	Node	T	LU1_KP_40__.Ctrl.PPIConnect	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.ctrl	statuscontrl	состояние управления задвижками:  (авария управл. -1, дистанцион. 1, готов к ту 2, местное 3, подключен ппи 4, нетелемеханизировано 5, отключено 6)	Node	T	LU1_KP_40__.Ctrl.StatusContrl	Output	Int32
+ak.demo.mn_nps1rp1.kp_40.ctrl	tuprep	кп готово к телеуправлению	Node	T	LU1_KP_40__.Ctrl.TUPrep	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_KP_40__.description	Output	String
+ak.demo.mn_nps1rp1.kp_40	dge_1	лу нпс1 - нпс2.кп 40,0 км дэс бкаэс	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1	alm	группа аварийных сигналов	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmautoaspt	отключение автоматического пуска аспт в дэс	Node	T	LU1_KP_40_DGE_1.Alm.AlarmAutoASPT	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmfailaspt	неисправность системы пожаротушения	Node	T	LU1_KP_40_DGE_1.Alm.AlarmFailASPT	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmfailugp	неисправность устройства гарантированного питания	Node	T	LU1_KP_40_DGE_1.Alm.AlarmFailUGP	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmfire	пожар	Node	T	LU1_KP_40_DGE_1.Alm.AlarmFire	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmfuelmin	минимальный уровень топлива	Node	T	LU1_KP_40_DGE_1.Alm.AlarmFuelMin	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmgen1	обобщенная авария по генератору 1	Node	T	LU1_KP_40_DGE_1.Alm.AlarmGen1	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmgen2	обобщенная авария по генератору 2	Node	T	LU1_KP_40_DGE_1.Alm.AlarmGen2	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmmaxplubr	alarmmaxplubr	Node	T	LU1_KP_40_DGE_1.Alm.AlarmMaxPlubr	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmmaxtcool	alarmmaxtcool	Node	T	LU1_KP_40_DGE_1.Alm.AlarmMaxTcool	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmonaspt	сработала аспт в дэс	Node	T	LU1_KP_40_DGE_1.Alm.AlarmOnASPT	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmoverload	перегрузка	Node	T	LU1_KP_40_DGE_1.Alm.AlarmOverload	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmready	нет готовности к дистанционному пуску	Node	T	LU1_KP_40_DGE_1.Alm.AlarmReady	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmrezpit	переход на питание от аккумуляторного батареи	Node	T	LU1_KP_40_DGE_1.Alm.AlarmRezPit	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmsecurity	сработала охранная сигнализация дэс (вскрытие дэс)	Node	T	LU1_KP_40_DGE_1.Alm.AlarmSecurity	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmthigh	максимальная температура	Node	T	LU1_KP_40_DGE_1.Alm.AlarmTHigh	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmtmin	минимальная температура	Node	T	LU1_KP_40_DGE_1.Alm.AlarmTMin	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alarmugp	alarmugp	Node	T	LU1_KP_40_DGE_1.Alm.AlarmUGP	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	alm	авария дэс (обобщенный сигнал)	Node	T	LU1_KP_40_DGE_1.Alm.Alm	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.alm	fail	неисправность дэс(общий сигнал), не приводящая к невозможности работы	Node	T	LU1_KP_40_DGE_1.Alm.Fail	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1	ctrl	группа сигналов управления объектом	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.ctrl	auto	автоматический режим работы	Node	T	LU1_KP_40_DGE_1.Ctrl.Auto	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.ctrl	distcontrl	дистанционный режим управления	Node	T	LU1_KP_40_DGE_1.Ctrl.DistContrl	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.ctrl	statuscontrl	statuscontrl	Node	T	LU1_KP_40_DGE_1.Ctrl.StatusContrl	Output	Int32
+ak.demo.mn_nps1rp1.kp_40.dge_1	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_KP_40_DGE_1.description	Output	String
+ak.demo.mn_nps1rp1.kp_40.dge_1	name	имя объекта	Node	T	LU1_KP_40_DGE_1.Name	Output	String
+ak.demo.mn_nps1rp1.kp_40.dge_1	state	группа сигналов состояний объекта	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	avr	автоматический ввод резерва	Node	T	LU1_KP_40_DGE_1.State.AVR	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	kons	консервация	Node	T	LU1_KP_40_DGE_1.State.Kons	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	off	выключена	Node	T	LU1_KP_40_DGE_1.State.Off	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	on	включена (дизель-генератор включен)	Node	T	LU1_KP_40_DGE_1.State.On	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	ready	готова к пуску	Node	T	LU1_KP_40_DGE_1.State.Ready	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	rem	ремонт	Node	T	LU1_KP_40_DGE_1.State.Rem	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	status	состояние объекта (авария: -1, в работе: 1, остановлен: 2, консервация: 3, ремонт: 4, автоматический резерв: 5)	Node	T	LU1_KP_40_DGE_1.State.Status	Output	Int32
+ak.demo.mn_nps1rp1.kp_40.dge_1.state	u	напряжение для данного технологического объекта (далее по фактическому напряжению в вольтах 500000, 220000, 110000, 35000, 10000, 6000, 380)	Node	T	LU1_KP_40_DGE_1.State.U	Output	Int32
+ak.demo.mn_nps1rp1.kp_40.dge_1	ti	группа сигналов телеизмерений	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	l1	телеизмерения по линии 1	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	currenta	ток по фазе a. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.CurrentA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	currentb	ток по фазе b. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.CurrentB	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	currentc	ток по фазе c. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.CurrentC	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	freq	частота. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.Freq	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	power	полная мощность. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.Power	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	powera	активная мощность. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.PowerA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	powerr	реактивная мощность. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.PowerR	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	uab	напряжение а-b. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.UAB	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	ubc	напряжение b-c. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.UBC	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l1	uca	напряжение c-a. линия 1	Node	T	LU1_KP_40_DGE_1.TI.L1.UCA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	l2	телеизмерения по линии 2	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	currenta	currenta	Node	T	LU1_KP_40_DGE_1.TI.L2.CurrentA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	currentb	currentb	Node	T	LU1_KP_40_DGE_1.TI.L2.CurrentB	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	currentc	currentc	Node	T	LU1_KP_40_DGE_1.TI.L2.CurrentC	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	freq	частота. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.Freq	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	power	полная мощность. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.Power	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	powera	активная мощность. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.PowerA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	powerr	реактивная мощность. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.PowerR	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	uab	напряжение а-b. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.UAB	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	ubc	напряжение b-c. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.UBC	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.l2	uca	напряжение c-a. линия 2	Node	T	LU1_KP_40_DGE_1.TI.L2.UCA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	pair	давление воздуха в ресивере	Node	T	LU1_KP_40_DGE_1.TI.Pair	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	pairavg1	pairavg1	Node	T	LU1_KP_40_DGE_1.TI.PairAvg1	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	pairavg2	pairavg2	Node	T	LU1_KP_40_DGE_1.TI.PairAvg2	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	plubr	plubr	Node	T	LU1_KP_40_DGE_1.TI.Plubr	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	plubravg1	plubravg1	Node	T	LU1_KP_40_DGE_1.TI.PlubrAvg1	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	plubravg2	plubravg2	Node	T	LU1_KP_40_DGE_1.TI.PlubrAvg2	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	ssh1	телеизмерения по секции шин 1	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh1	freq	частота. секция шин 1	Node	T	LU1_KP_40_DGE_1.TI.SSH1.Freq	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh1	uab	напряжение a-b. секция шин 1	Node	T	LU1_KP_40_DGE_1.TI.SSH1.UAB	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh1	ubc	напряжение b-с. секция шин 1	Node	T	LU1_KP_40_DGE_1.TI.SSH1.UBC	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh1	uca	напряжение с-a. секция шин 1	Node	T	LU1_KP_40_DGE_1.TI.SSH1.UCA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	ssh2	телеизмерения по секции шин 2	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh2	freq	частота. секция шин 2	Node	T	LU1_KP_40_DGE_1.TI.SSH2.Freq	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh2	uab	напряжение a-b. секция шин 2	Node	T	LU1_KP_40_DGE_1.TI.SSH2.UAB	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh2	ubc	напряжение b-с. секция шин 2	Node	T	LU1_KP_40_DGE_1.TI.SSH2.UBC	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti.ssh2	uca	напряжение с-a. секция шин 2	Node	T	LU1_KP_40_DGE_1.TI.SSH2.UCA	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	t	температура в дэс	Node	T	LU1_KP_40_DGE_1.TI.T	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	tair	температура наружного воздуха	Node	T	LU1_KP_40_DGE_1.TI.Tair	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	tcool	tcool	Node	T	LU1_KP_40_DGE_1.TI.Tcool	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	tcoolavg1	tcoolavg1	Node	T	LU1_KP_40_DGE_1.TI.TcoolAvg1	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1.ti	tcoolavg2	tcoolavg2	Node	T	LU1_KP_40_DGE_1.TI.TcoolAvg2	Output	Double
+ak.demo.mn_nps1rp1.kp_40.dge_1	tu	группа сигналов телеуправления	Node	F		None	
+ak.demo.mn_nps1rp1.kp_40.dge_1.tu	off	ту: отключить	Node	T	LU1_KP_40_DGE_1.TU.Off	Output	Boolean
+ak.demo.mn_nps1rp1.kp_40.dge_1.tu	off_cot	cot: отключить	Node	T	LU1_KP_40_DGE_1.TU.Off_COT	Output	Int32
+ak.demo.mn_nps1rp1.kp_40.dge_1.tu	on	ту: включить	Node	T	LU1_KP_40_DGE_1.T
 @@END

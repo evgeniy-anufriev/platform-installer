@@ -1,3 +1,384 @@
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/winc/w32/uxtheme.go","mode":420,"size":3609,"sha256":"96e42965088521ef860ceb39cc65d03dfc585373560b0ff43b913f74940a7c6c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3609}
+//go:build windows
+
+/*
+ * Copyright (C) 2019 Tad Vizbaras. All Rights Reserved.
+ * Copyright (C) 2010-2012 The W32 Authors. All Rights Reserved.
+ */
+
+package w32
+
+import (
+	"syscall"
+	"unsafe"
+)
+
+// LISTVIEW parts
+const (
+	LVP_LISTITEM         = 1
+	LVP_LISTGROUP        = 2
+	LVP_LISTDETAIL       = 3
+	LVP_LISTSORTEDDETAIL = 4
+	LVP_EMPTYTEXT        = 5
+	LVP_GROUPHEADER      = 6
+	LVP_GROUPHEADERLINE  = 7
+	LVP_EXPANDBUTTON     = 8
+	LVP_COLLAPSEBUTTON   = 9
+	LVP_COLUMNDETAIL     = 10
+)
+
+// LVP_LISTITEM states
+const (
+	LISS_NORMAL           = 1
+	LISS_HOT              = 2
+	LISS_SELECTED         = 3
+	LISS_DISABLED         = 4
+	LISS_SELECTEDNOTFOCUS = 5
+	LISS_HOTSELECTED      = 6
+)
+
+// TREEVIEW parts
+const (
+	TVP_TREEITEM = 1
+	TVP_GLYPH    = 2
+	TVP_BRANCH   = 3
+	TVP_HOTGLYPH = 4
+)
+
+// TVP_TREEITEM states
+const (
+	TREIS_NORMAL           = 1
+	TREIS_HOT              = 2
+	TREIS_SELECTED         = 3
+	TREIS_DISABLED         = 4
+	TREIS_SELECTEDNOTFOCUS = 5
+	TREIS_HOTSELECTED      = 6
+)
+
+type HTHEME HANDLE
+
+var (
+	// Library
+	libuxtheme uintptr
+
+	// Functions
+	closeThemeData      uintptr
+	drawThemeBackground uintptr
+	drawThemeText       uintptr
+	getThemeTextExtent  uintptr
+	openThemeData       uintptr
+	setWindowTheme      uintptr
+)
+
+func Init() {
+	// Library
+	libuxtheme = MustLoadLibrary("uxtheme.dll")
+
+	// Functions
+	closeThemeData = MustGetProcAddress(libuxtheme, "CloseThemeData")
+	drawThemeBackground = MustGetProcAddress(libuxtheme, "DrawThemeBackground")
+	drawThemeText = MustGetProcAddress(libuxtheme, "DrawThemeText")
+	getThemeTextExtent = MustGetProcAddress(libuxtheme, "GetThemeTextExtent")
+	openThemeData = MustGetProcAddress(libuxtheme, "OpenThemeData")
+	setWindowTheme = MustGetProcAddress(libuxtheme, "SetWindowTheme")
+}
+
+func CloseThemeData(hTheme HTHEME) HRESULT {
+	ret, _, _ := syscall.SyscallN(closeThemeData,
+		uintptr(hTheme),
+		0,
+		0)
+
+	return HRESULT(ret)
+}
+
+func DrawThemeBackground(hTheme HTHEME, hdc HDC, iPartId, iStateId int32, pRect, pClipRect *RECT) HRESULT {
+	ret, _, _ := syscall.Syscall6(drawThemeBackground, 6,
+		uintptr(hTheme),
+		uintptr(hdc),
+		uintptr(iPartId),
+		uintptr(iStateId),
+		uintptr(unsafe.Pointer(pRect)),
+		uintptr(unsafe.Pointer(pClipRect)))
+
+	return HRESULT(ret)
+}
+
+func DrawThemeText(hTheme HTHEME, hdc HDC, iPartId, iStateId int32, pszText *uint16, iCharCount int32, dwTextFlags, dwTextFlags2 uint32, pRect *RECT) HRESULT {
+	ret, _, _ := syscall.Syscall9(drawThemeText, 9,
+		uintptr(hTheme),
+		uintptr(hdc),
+		uintptr(iPartId),
+		uintptr(iStateId),
+		uintptr(unsafe.Pointer(pszText)),
+		uintptr(iCharCount),
+		uintptr(dwTextFlags),
+		uintptr(dwTextFlags2),
+		uintptr(unsafe.Pointer(pRect)))
+
+	return HRESULT(ret)
+}
+
+func GetThemeTextExtent(hTheme HTHEME, hdc HDC, iPartId, iStateId int32, pszText *uint16, iCharCount int32, dwTextFlags uint32, pBoundingRect, pExtentRect *RECT) HRESULT {
+	ret, _, _ := syscall.Syscall9(getThemeTextExtent, 9,
+		uintptr(hTheme),
+		uintptr(hdc),
+		uintptr(iPartId),
+		uintptr(iStateId),
+		uintptr(unsafe.Pointer(pszText)),
+		uintptr(iCharCount),
+		uintptr(dwTextFlags),
+		uintptr(unsafe.Pointer(pBoundingRect)),
+		uintptr(unsafe.Pointer(pExtentRect)))
+
+	return HRESULT(ret)
+}
+
+func OpenThemeData(hwnd HWND, pszClassList *uint16) HTHEME {
+	ret, _, _ := syscall.SyscallN(openThemeData,
+		uintptr(hwnd),
+		uintptr(unsafe.Pointer(pszClassList)),
+		0)
+
+	return HTHEME(ret)
+}
+
+func SetWindowTheme(hwnd HWND, pszSubAppName, pszSubIdList *uint16) HRESULT {
+	ret, _, _ := syscall.SyscallN(setWindowTheme,
+		uintptr(hwnd),
+		uintptr(unsafe.Pointer(pszSubAppName)),
+		uintptr(unsafe.Pointer(pszSubIdList)))
+
+	return HRESULT(ret)
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/winc/w32/vars.go","mode":420,"size":791,"sha256":"8080470f5ede94ead4610cf930cbaa3061f07bc393cb18373370bb5991bb2bdd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":791}
+//go:build windows
+
+/*
+ * Copyright (C) 2019 Tad Vizbaras. All Rights Reserved.
+ * Copyright (C) 2010-2012 The W32 Authors. All Rights Reserved.
+ */
+
+package w32
+
+var (
+	IID_NULL                      = &GUID{0x00000000, 0x0000, 0x0000, [8]byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}}
+	IID_IUnknown                  = &GUID{0x00000000, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+	IID_IDispatch                 = &GUID{0x00020400, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+	IID_IConnectionPointContainer = &GUID{0xB196B284, 0xBAB4, 0x101A, [8]byte{0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}}
+	IID_IConnectionPoint          = &GUID{0xB196B286, 0xBAB4, 0x101A, [8]byte{0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}}
+)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/winc/w32/wda.go","mode":420,"size":1092,"sha256":"618716893a73757adb9cb56d92c386f7aae80078969a2d87e98ea0fc728cf310","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1092}
+//go:build windows
+
+package w32
+
+import (
+	"syscall"
+
+	"github.com/wailsapp/wails/v2/internal/system/operatingsystem"
+)
+
+var user32 = syscall.NewLazyDLL("user32.dll")
+var procSetWindowDisplayAffinity = user32.NewProc("SetWindowDisplayAffinity")
+var windowsVersion, _ = operatingsystem.GetWindowsVersionInfo()
+
+const (
+	WDA_NONE               = 0x00000000
+	WDA_MONITOR            = 0x00000001
+	WDA_EXCLUDEFROMCAPTURE = 0x00000011 // windows 10 2004+
+)
+
+func isWindowsVersionAtLeast(major, minor, build int) bool {
+	if windowsVersion.Major > major {
+		return true
+	}
+	if windowsVersion.Major < major {
+		return false
+	}
+	if windowsVersion.Minor > minor {
+		return true
+	}
+	if windowsVersion.Minor < minor {
+		return false
+	}
+	return windowsVersion.Build >= build
+}
+
+func SetWindowDisplayAffinity(hwnd uintptr, affinity uint32) bool {
+	if affinity == WDA_EXCLUDEFROMCAPTURE && !isWindowsVersionAtLeast(10, 0, 19041) {
+		// for older windows versions, use WDA_MONITOR
+		affinity = WDA_MONITOR
+	}
+	ret, _, _ := procSetWindowDisplayAffinity.Call(
+		hwnd,
+		uintptr(affinity),
+	)
+	return ret != 0
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/winc/wndproc.go","mode":420,"size":4615,"sha256":"c622141024cd07f18d3d9bfd0c268e4e5de407fbbf63a42ae085e047c3ab72e3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4615}
+//go:build windows
+
+/*
+ * Copyright (C) 2019 The Winc Authors. All Rights Reserved.
+ * Copyright (C) 2010-2013 Allen Dang. All Rights Reserved.
+ */
+
+package winc
+
+import (
+	"unsafe"
+
+	"github.com/wailsapp/wails/v2/internal/frontend/desktop/windows/winc/w32"
+)
+
+var wmInvokeCallback uint32
+
+func init() {
+	wmInvokeCallback = RegisterWindowMessage("WincV0.InvokeCallback")
+}
+
+func genPoint(p uintptr) (x, y int) {
+	x = int(w32.LOWORD(uint32(p)))
+	y = int(w32.HIWORD(uint32(p)))
+	return
+}
+
+func genMouseEventArg(wparam, lparam uintptr) *MouseEventData {
+	var data MouseEventData
+	data.Button = int(wparam)
+	data.X, data.Y = genPoint(lparam)
+
+	return &data
+}
+
+func genDropFilesEventArg(wparam uintptr) *DropFilesEventData {
+	hDrop := w32.HDROP(wparam)
+
+	var data DropFilesEventData
+	_, fileCount := w32.DragQueryFile(hDrop, 0xFFFFFFFF)
+	data.Files = make([]string, fileCount)
+
+	var i uint
+	for i = 0; i < fileCount; i++ {
+		data.Files[i], _ = w32.DragQueryFile(hDrop, i)
+	}
+
+	data.X, data.Y, _ = w32.DragQueryPoint(hDrop)
+	w32.DragFinish(hDrop)
+	return &data
+}
+
+func generalWndProc(hwnd w32.HWND, msg uint32, wparam, lparam uintptr) uintptr {
+
+	switch msg {
+	case w32.WM_HSCROLL:
+		//println("case w32.WM_HSCROLL")
+
+	case w32.WM_VSCROLL:
+		//println("case w32.WM_VSCROLL")
+	}
+
+	if controller := GetMsgHandler(hwnd); controller != nil {
+		ret := controller.WndProc(msg, wparam, lparam)
+
+		switch msg {
+		case w32.WM_NOTIFY: //Reflect notification to control
+			nm := (*w32.NMHDR)(unsafe.Pointer(lparam))
+			if controller := GetMsgHandler(nm.HwndFrom); controller != nil {
+				ret := controller.WndProc(msg, wparam, lparam)
+				if ret != 0 {
+					w32.SetWindowLong(hwnd, w32.DWL_MSGRESULT, uint32(ret))
+					return w32.TRUE
+				}
+			}
+		case w32.WM_COMMAND:
+			if lparam != 0 { //Reflect message to control
+				h := w32.HWND(lparam)
+				if controller := GetMsgHandler(h); controller != nil {
+					ret := controller.WndProc(msg, wparam, lparam)
+					if ret != 0 {
+						w32.SetWindowLong(hwnd, w32.DWL_MSGRESULT, uint32(ret))
+						return w32.TRUE
+					}
+				}
+			}
+		case w32.WM_CLOSE:
+			controller.OnClose().Fire(NewEvent(controller, nil))
+		case w32.WM_KILLFOCUS:
+			controller.OnKillFocus().Fire(NewEvent(controller, nil))
+		case w32.WM_SETFOCUS:
+			controller.OnSetFocus().Fire(NewEvent(controller, nil))
+		case w32.WM_DROPFILES:
+			controller.OnDropFiles().Fire(NewEvent(controller, genDropFilesEventArg(wparam)))
+		case w32.WM_CONTEXTMENU:
+			if wparam != 0 { //Reflect message to control
+				h := w32.HWND(wparam)
+				if controller := GetMsgHandler(h); controller != nil {
+					contextMenu := controller.ContextMenu()
+					x, y := genPoint(lparam)
+
+					if contextMenu != nil {
+						id := w32.TrackPopupMenuEx(
+							contextMenu.hMenu,
+							w32.TPM_NOANIMATION|w32.TPM_RETURNCMD,
+							int32(x),
+							int32(y),
+							controller.Handle(),
+							nil)
+
+						item := findMenuItemByID(int(id))
+						if item != nil {
+							item.OnClick().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+						}
+						return 0
+					}
+				}
+			}
+
+		case w32.WM_LBUTTONDOWN:
+			controller.OnLBDown().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_LBUTTONUP:
+			controller.OnLBUp().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_LBUTTONDBLCLK:
+			controller.OnLBDbl().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_MBUTTONDOWN:
+			controller.OnMBDown().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_MBUTTONUP:
+			controller.OnMBUp().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_RBUTTONDOWN:
+			controller.OnRBDown().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_RBUTTONUP:
+			controller.OnRBUp().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_RBUTTONDBLCLK:
+			controller.OnRBDbl().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_MOUSEMOVE:
+			controller.OnMouseMove().Fire(NewEvent(controller, genMouseEventArg(wparam, lparam)))
+		case w32.WM_PAINT:
+			canvas := NewCanvasFromHwnd(hwnd)
+			defer canvas.Dispose()
+			controller.OnPaint().Fire(NewEvent(controller, &PaintEventData{Canvas: canvas}))
+		case w32.WM_KEYUP:
+			controller.OnKeyUp().Fire(NewEvent(controller, &KeyUpEventData{int(wparam), int(lparam)}))
+		case w32.WM_SIZE:
+			x, y := genPoint(lparam)
+			controller.OnSize().Fire(NewEvent(controller, &SizeEventData{uint(wparam), x, y}))
+		case wmInvokeCallback:
+			controller.invokeCallbacks()
+		}
+		return ret
+	}
+
+	return w32.DefWindowProc(hwnd, uint32(msg), wparam, lparam)
+}
+
+@@END
 @@PORTABLE {"path":"third_party/wails/internal/frontend/desktop/windows/window.go","mode":420,"size":11417,"sha256":"6350f93743864a887c9860528d30895e0b4dc577b18e9e764acca2dba8b05c08","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11417}
 //go:build windows
 
