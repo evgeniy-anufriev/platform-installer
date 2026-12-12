@@ -16412,7 +16412,7 @@ export function inferParameterValue(text: string): string | number | boolean {
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/ApplicationsPage.tsx","mode":420,"size":84308,"sha256":"0d53aa5916eda484b96e3124779862b63541ca38141a7cec7ae26a93997d1dab","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49752}
+@@PORTABLE {"path":"frontend/src/ApplicationsPage.tsx","mode":420,"size":84641,"sha256":"f4e595c8ed3fbc7a0ffeacc94817ef6e965794ff8056d1beb1c4fbb4644217d8","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49665}
 import { ApplicationProvidedConnections } from "./ApplicationProvidedConnections";
 import { type ApplicationSecretSession } from "./ApplicationRuntimeSecretField";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17626,45 +17626,85 @@ export function ApplicationsPage({
                             ))}
                         </select>
                       </label>
-                      <label>
-                        Каталог библиотеки
-                        <input
-                          aria-label="Каталог библиотеки"
-                          defaultValue={String(library.runtime_directory ?? "")}
-                          key={
-                            selected + String(library.runtime_directory ?? "")
+                      <div className="application-library-directory">
+                        <label>
+                          Каталог библиотеки
+                          <input
+                            aria-label="Каталог библиотеки"
+                            defaultValue={String(
+                              library.runtime_directory ?? "",
+                            )}
+                            key={
+                              selected + String(library.runtime_directory ?? "")
+                            }
+                            placeholder={
+                              resolved?.runtimeDirectory ||
+                              "По умолчанию из пакета: ~/<ID библиотеки>"
+                            }
+                            disabled={busy}
+                            onBlur={(e) => {
+                              if (
+                                e.target.value !==
+                                String(library.runtime_directory ?? "")
+                              )
+                                void send({
+                                  operation:
+                                    "UpdateApplicationLibraryDeployment",
+                                  deploymentId: selected,
+                                  entity: { runtime_directory: e.target.value },
+                                });
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="outline"
+                          disabled={busy || !library.runtime_directory}
+                          onClick={() =>
+                            void send({
+                              operation: "UpdateApplicationLibraryDeployment",
+                              deploymentId: selected,
+                              entity: { runtime_directory: "" },
+                            })
                           }
-                          placeholder={
-                            resolved?.runtimeDirectory ||
-                            "По умолчанию из пакета: ~/<ID библиотеки>"
-                          }
-                          disabled={busy}
-                          onBlur={(e) => {
-                            if (
-                              e.target.value !==
-                              String(library.runtime_directory ?? "")
-                            )
-                              void send({
-                                operation: "UpdateApplicationLibraryDeployment",
-                                deploymentId: selected,
-                                entity: { runtime_directory: e.target.value },
-                              });
-                          }}
-                        />
-                      </label>
-                      <button
-                        className="outline"
-                        disabled={busy || !library.runtime_directory}
-                        onClick={() =>
-                          void send({
-                            operation: "UpdateApplicationLibraryDeployment",
-                            deploymentId: selected,
-                            entity: { runtime_directory: "" },
-                          })
-                        }
-                      >
-                        По умолчанию
-                      </button>
+                        >
+                          По умолчанию
+                        </button>
+                      </div>
+                      {scenarios.length > 0 && (
+                        <div className="application-library-scenarios">
+                          {scenarios.map(
+                            ({ id, setting, title, description }) => {
+                              const key = String(setting);
+                              return (
+                                <div
+                                  className="application-library-scenario"
+                                  key={String(id)}
+                                >
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      checked={libraryParameters[key] === true}
+                                      disabled={busy}
+                                      onChange={(event) => {
+                                        void send(
+                                          override(
+                                            key,
+                                            event.currentTarget.checked,
+                                            "parameters",
+                                          ),
+                                        );
+                                      }}
+                                    />
+                                    {String(title)}
+                                  </label>
+                                  <p className="muted">{String(description)}</p>
+                                </div>
+                              );
+                            },
+                          )}
+                        </div>
+                      )}
                       <p className="muted">
                         Пакет: {String(library.libraryRef)} · ID задаётся при
                         создании
@@ -17681,7 +17721,10 @@ export function ApplicationsPage({
                       onChange={(value) =>
                         void send({
                           operation: "UpdateApplicationLibraryDeployment",
-                          deploymentId: selected,
+                          depl
+@@END
+@@PORTABLE {"path":"frontend/src/ApplicationsPage.tsx","mode":420,"size":84641,"sha256":"f4e595c8ed3fbc7a0ffeacc94817ef6e965794ff8056d1beb1c4fbb4644217d8","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":34976}
+oymentId: selected,
                           entity: { registry_credentials: value },
                         })
                       }
@@ -17722,10 +17765,7 @@ export function ApplicationsPage({
                                   : { placement: {} }),
                               })
                             }
-                          /
-@@END
-@@PORTABLE {"path":"frontend/src/ApplicationsPage.tsx","mode":420,"size":84308,"sha256":"0d53aa5916eda484b96e3124779862b63541ca38141a7cec7ae26a93997d1dab","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":34556}
->
+                          />
                           <span>{host}</span>
                         </label>
                       ))}
@@ -17734,43 +17774,6 @@ export function ApplicationsPage({
                 )}
                 {!slot && selectedTab === "Общие параметры" && (
                   <>
-                    {scenarios.map(({ id, setting, title, description }) => {
-                      const key = String(setting);
-                      const authored = Object.hasOwn(libraryParameters, key);
-                      return (
-                        <div key={String(id)}>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={libraryParameters[key] === true}
-                              disabled={busy}
-                              onChange={(event) => {
-                                void send(
-                                  override(
-                                    key,
-                                    event.currentTarget.checked,
-                                    "parameters",
-                                  ),
-                                );
-                              }}
-                            />
-                            {String(title)}
-                          </label>
-                          <p className="muted">{String(description)}</p>
-                          {authored && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void send(remove(key, "parameters"))
-                              }
-                            >
-                              Сбросить «{String(title)}»
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
                     <p className="muted">
                       Общие значения библиотеки. Изменения сохраняются в
                       group_vars; собственные значения приложений задаются в их
@@ -29898,7 +29901,7 @@ export function applicationDraft(
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/applications.css","mode":420,"size":29324,"sha256":"311186adeaa04663012b0d3fcb670ba9e3cea2c2d227d0469993791c276be709","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":29324}
+@@PORTABLE {"path":"frontend/src/applications.css","mode":420,"size":30146,"sha256":"1c9351e91e7939c51d65d1131e662a18fca5afb3da0db0213e9c5dc1cb64d7cc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30146}
 .applications-page {
   min-width: 750px;
   display: flex;
@@ -30720,6 +30723,45 @@ export function applicationDraft(
 .application-library-overview label {
   display: grid;
   gap: 6px;
+}
+.application-library-directory {
+  display: grid;
+  grid-column: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  align-self: start;
+  column-gap: 8px;
+}
+.application-library-directory :is(input, button) {
+  box-sizing: border-box;
+  min-height: 36px;
+}
+.application-library-scenarios {
+  display: grid;
+  grid-column: 2;
+  gap: 10px;
+}
+.application-library-scenario {
+  display: grid;
+  grid-template-rows: auto minmax(36px, auto);
+  align-content: start;
+  align-items: center;
+  gap: 6px;
+}
+.application-library-scenario label {
+  display: flex;
+  align-items: center;
+}
+.application-library-scenario input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 1050px) {
+  .application-library-directory,
+  .application-library-scenarios {
+    grid-column: 1/-1;
+  }
 }
 .application-library-placement h3,
 .application-library-placement p {
@@ -52448,7 +52490,7 @@ package desktop
 func configureQASecretFileSelection(*App) error { return nil }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/secret_output_delivery.go","mode":420,"size":11712,"sha256":"53392b850aa0231c0a5880dc5f62340968ae9071d3ad5a2eff6f62e1b3a76fdd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11712}
+@@PORTABLE {"path":"internal/desktop/secret_output_delivery.go","mode":420,"size":11665,"sha256":"3707edf6e1eeddaa264cca33358f42e74f04cf44254cc5248e94b6c4fcef6809","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11665}
 package desktop
 
 import (
@@ -52661,7 +52703,7 @@ func (a *App) DeliverPendingSecretOutput(input SecretOutputDeliveryInput) Secret
 		if transferErr != nil {
 			var retained *installer.SecretOutputStagingRetainedError
 			if errors.As(localStorageErr, &retained) {
-				return SecretOutputDeliveryOperation{Status: "STAGING_RETAINED", Package: selected, StagingPath: retained.Path, Error: &ProjectOpenError{Code: "EXPORT_STAGING_RETAINED", Message: "Публикация не завершена. Зашифрованный временный каталог сохранён, потому что безопасное удаление не удалось доказать."}}
+				return SecretOutputDeliveryOperation{Status: "STAGING_RETAINED", Package: selected, StagingPath: retained.Path, Error: &ProjectOpenError{Code: "EXPORT_STAGING_RETAINED", Message: "Не удалось сохранить пакет Vault. Этап: " + retained.Operation + ". Зашифрованный временный каталог сохранён."}}
 			}
 			return secretOutputDeliveryFailure("SECRET_OUTPUT_TRANSFER_FAILED", "Проверка или безопасное сохранение выходных файлов не завершились; удалённый пакет сохранён.")
 		}
@@ -69470,7 +69512,7 @@ func atomicReplace(source, destination string) error {
 func syncDirectory(path string) error { return nil }
 
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_files.go","mode":420,"size":13679,"sha256":"52420f3407b06331a06f0df8a2a0cbd4778b485cfeb7e60bc00a48dcf5196768","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13679}
+@@PORTABLE {"path":"internal/installer/secret_output_files.go","mode":420,"size":14084,"sha256":"dbd8d20f8cd63560091363715522f226fd8896a766554ba0beef6465bfbb503a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14084}
 package installer
 
 import (
@@ -69496,7 +69538,7 @@ var (
 
 var ErrSecretOutputFiles = errors.New("SECRET_OUTPUT_FILES_UNAVAILABLE")
 
-type SecretOutputStagingRetainedError struct{ Path string }
+type SecretOutputStagingRetainedError struct{ Path, Operation string }
 
 func (*SecretOutputStagingRetainedError) Error() string { return "EXPORT_STAGING_RETAINED" }
 
@@ -69593,12 +69635,12 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles
 	}
 	defer staging.close()
-	retained := func() error {
+	retained := func(operation string) error {
 		path := filepath.Join(parent, stagingName)
 		if len(path) > 4096 {
 			path = ""
 		}
-		return &SecretOutputStagingRetainedError{Path: path}
+		return &SecretOutputStagingRetainedError{Path: path, Operation: operation}
 	}
 	entries := []struct {
 		name string
@@ -69606,28 +69648,28 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	}{{"admin-token.age", adminTokenAge}, {"unseal-shares.age", unsealSharesAge}}
 	for _, entry := range entries {
 		if err := staging.writeFile(entry.name, entry.data); err != nil {
-			return SecretOutputFileReceipt{}, retained()
+			return SecretOutputFileReceipt{}, retained("запись " + entry.name)
 		}
 		readBack, _, err := staging.readFile([]string{entry.name}, 131072)
 		if err != nil || len(readBack) != len(entry.data) || ciphertextDigest(readBack) != ciphertextDigest(entry.data) {
-			return SecretOutputFileReceipt{}, retained()
+			return SecretOutputFileReceipt{}, retained("проверка " + entry.name)
 		}
 	}
 	if err := staging.writeFile("complete", encodedReceipt); err != nil {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("запись квитанции complete")
 	}
 	readBack, _, err := staging.readFile([]string{"complete"}, 8192)
 	if err != nil || string(readBack) != string(encodedReceipt) {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("проверка квитанции complete")
 	}
 	if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("синхронизация временного каталога")
 	}
 	if check("publish") != nil {
-		return SecretOutputFileReceipt{}, retained()
+		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
-	if err := root.publish(staging, stagingName, name); err != nil {
-		return SecretOutputFileReceipt{}, retained()
+	if err := publishSecretOutputDirectory(root, staging, stagingName, name); err != nil {
+		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
 	if check("published-flush") != nil {
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles
@@ -69773,7 +69815,7 @@ func ReadSecretOutputReceipt(rootPath, projectID, deploymentID, runtimeDigest st
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_sync_unix.go","mode":420,"size":375,"sha256":"23198a6df2dfb9779608e2cd49ee6c87c30e3f4af63df5b98e34dd2982f89f34","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":375}
+@@PORTABLE {"path":"internal/installer/secret_output_sync_unix.go","mode":420,"size":531,"sha256":"563e9f0622ecac71c3d6c8d76997dc46c2e92c0ea7d89093d5a50d12c56b4983","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":531}
 //go:build linux
 
 package installer
@@ -69789,13 +69831,19 @@ func openSecretOutputDirectory(parent *exportDirectory, parts []string) (*export
 	return parent.openDirectory(parts)
 }
 
+func publishSecretOutputDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	return parent.publish(staging, stagingName, name)
+}
+
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_sync_windows.go","mode":420,"size":831,"sha256":"287a45e241f13cd80f24306233381d358d1087938a1c8118273698b7a715c570","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":831}
+@@PORTABLE {"path":"internal/installer/secret_output_sync_windows.go","mode":420,"size":1255,"sha256":"6417c30e89e13363afb48dd3ef46b539e37a1f82fda1f4be38cce6e9f7c099fb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1255}
 //go:build windows
 
 package installer
 
 import (
+	"errors"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -69818,6 +69866,17 @@ func syncSecretOutputDirectory(directory *exportDirectory) error {
 
 func openSecretOutputDirectory(parent *exportDirectory, parts []string) (*exportDirectory, error) {
 	return parent.openDirectoryWithAccess(parts, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.DELETE)
+}
+
+func publishSecretOutputDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := parent.publish(staging, stagingName, name)
+		if (!errors.Is(err, windows.STATUS_SHARING_VIOLATION) && !errors.Is(err, windows.STATUS_ACCESS_DENIED)) || !time.Now().Before(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 @@END
