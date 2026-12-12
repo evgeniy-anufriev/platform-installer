@@ -7997,7 +7997,7 @@ catalogLock:
 </svg>
 
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142389,"sha256":"3b655994426ec1bbbbbca651250ef5d9d605327b19c852bc810897a289d87030","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49805}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":141758,"sha256":"f9bde885ed6085cbc53be6caa5d7ab9f03b4622863b3de7e9706ea564b970be5","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
@@ -8011,7 +8011,6 @@ import type {
   InstallationPlanOperation,
   InstallationPlanRequest,
   InstallationExecutionMode,
-  InfrastructureVerificationView,
   InstallationRunOperation,
   InstallationEventView,
   OpenResult,
@@ -8381,8 +8380,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     InstallationPlanRequest["applicationVaultSources"]
   >({});
   useEffect(() => setInstallationVaultSources({}), [result.root]);
-  const [infrastructureObservation, setInfrastructureObservation] =
-    useState<InfrastructureVerificationView>();
   const [installationPlan, setInstallationPlan] = useState<
     InstallationPlanOperation | undefined
   >(undefined);
@@ -8554,7 +8551,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           : !managed?.projectRevision
             ? "Core-проекция недоступна: ревизия проекта не определена. Сохраните проект."
             : serviceConfigurationPreviewError ||
-              "Получение Core-проекции для сохранённой ревизии. Тайм-аут запроса — 90 секунд. Актуальные вычисленные значения появятся после получения проекции.");
+              "Получение Core-проекции для сохранённой ревизии.");
 
   useEffect(() => {
     let live = true;
@@ -8760,15 +8757,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     if (!projectOpen || !api.getInstallationState) {
       setInstallationState(undefined);
       setInstallationPlan(undefined);
-      setInfrastructureObservation(undefined);
       return () => {
         live = false;
       };
     }
-    api
-      .getInfrastructureVerification?.()
-      .then((value) => live && setInfrastructureObservation(value))
-      .catch(() => live && setInfrastructureObservation(undefined));
     api
       .getInstallationState()
       .then((value) => live && setInstallationState(value))
@@ -9323,10 +9315,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           );
           installationSubscriptionRef.current = "";
         }
-        const subscription = await api
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142389,"sha256":"3b655994426ec1bbbbbca651250ef5d9d605327b19c852bc810897a289d87030","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
-.subscribeInstallationRun(
+        const subscription = await api.subscribeInstallationRun(
           operation.run.runId,
           0,
         );
@@ -9340,7 +9329,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     }
   };
   const cancelInstallationRun = async (runId: string) => {
-    if (!api.cancelInstallationRun) return;
+    if (!api.cancelInstallationRun) r
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":141758,"sha256":"f9bde885ed6085cbc53be6caa5d7ab9f03b4622863b3de7e9706ea564b970be5","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
+eturn;
     setInstallationBusy(true);
     try {
       const operation = await api.cancelInstallationRun(runId);
@@ -10701,10 +10693,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                 !refreshRequired &&
                 !!api.planProjectExport &&
                 !!api.commitProjectExport
-             
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142389,"sha256":"3b655994426ec1bbbbbca651250ef5d9d605327b19c852bc810897a289d87030","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":42949}
- }
+              }
               onExport={openExport}
               bundleUpdate={bundleUpdate}
               bundleBusy={bundleBusy}
@@ -10717,7 +10706,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
               snapshot={snapshot}
               managed={managed}
               empty={!!empty}
-              intents={intents.filter(
+              intents={intents.fi
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":141758,"sha256":"f9bde885ed6085cbc53be6caa5d7ab9f03b4622863b3de7e9706ea564b970be5","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":42399}
+lter(
                 (intent): intent is ServerIntent =>
                   intent.operation === "CreateServer" ||
                   intent.operation === "UpdateServer" ||
@@ -11076,7 +11068,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                 onTabChange={setInstallationTab}
                 onOpenServers={() => setPage("servers")}
                 plan={installationPlan}
-                infrastructureObservation={infrastructureObservation}
                 selectedSkippedServices={installationSkippedServices}
                 onSkippedServicesChange={setInstallationSkippedServices}
                 selectedSkipInfrastructureVerify={installationSkipInfraVerify}
@@ -20566,7 +20557,7 @@ function ProviderDialog({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":92166,"sha256":"332b2e0758e74cc3e7da555e3f49732f160fe48d45f385a28f5c48d8a62d1417","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":52218}
+@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":91526,"sha256":"59c4af9b9e206edb90ddc402ad7dca82a381e663b7b8f31b05affb5d7728fe61","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":52222}
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   InstallationEventView,
@@ -20574,7 +20565,6 @@ import type {
   InstallationPlanRequest,
   InstallationPlanView,
   InstallationExecutionMode,
-  InfrastructureVerificationView,
   InstallationRunOperation,
   InstallationState,
   SessionCredentialStatus,
@@ -20852,7 +20842,6 @@ export function InstallationPage({
   busy,
   starting = false,
   onCreatePlan,
-  infrastructureObservation,
   selectedExecutionMode,
   selectedSkippedServices,
   onSkippedServicesChange,
@@ -20898,7 +20887,6 @@ export function InstallationPage({
     skipApplicationLibraries?: string[],
     skipServiceDeployments?: string[],
   ) => void;
-  infrastructureObservation?: InfrastructureVerificationView;
   selectedExecutionMode?: InstallationExecutionMode;
   selectedSkippedServices?: string[];
   onSkippedServicesChange?: (ids: string[]) => void;
@@ -21119,19 +21107,6 @@ export function InstallationPage({
   const displayedPlan: InstallationPlanOperation | undefined =
     runActive && runPlan ? { status: "PLAN_APPROVED", plan: runPlan } : plan;
   const presentation = installationDisplay(state, run, runProgress);
-  const cachedObservation = (
-    <>
-      {!plan?.plan?.infrastructureVerification && infrastructureObservation && (
-        <p role="status">
-          Предыдущее наблюдение инфраструктуры: UNKNOWN
-          {infrastructureObservation.observedAt
-            ? ` · ${infrastructureObservation.observedAt}`
-            : ""}
-          . Для разрешения запуска нужен свежий план Core.
-        </p>
-      )}
-    </>
-  );
   const serviceCheckbox = (id: string) => (
     <input
       type="checkbox"
@@ -21239,7 +21214,6 @@ export function InstallationPage({
             </span>
           </label>
         ))}
-      {cachedObservation}
       {scopeChanged && (
         <p role="status">
           {skipChanged
@@ -21972,10 +21946,7 @@ function PlanStage({
             <div className="secret-output-details">
               <p>
                 Чувствительные результаты будут зашифрованы на этом компьютере.
-                Пароль не отправляется на узел выполнения и хранится тольк
-@@END
-@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":92166,"sha256":"332b2e0758e74cc3e7da555e3f49732f160fe48d45f385a28f5c48d8a62d1417","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":39948}
-о в
+                Пароль не отправляется на узел выполнения и хранится только в
                 памяти сеанса.
               </p>
               {!outputPasswordPresent && (
@@ -21989,7 +21960,10 @@ function PlanStage({
                 />
               )}
               <p>
-                Файлы сохраняются в каталоге secrets/&lt;ID развёртывания&gt;/
+                Файлы сохраняются в каталоге secrets/&lt;ID развёртывания&
+@@END
+@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":91526,"sha256":"59c4af9b9e206edb90ddc402ad7dca82a381e663b7b8f31b05affb5d7728fe61","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":39304}
+gt;/
                 текущего проекта.
               </p>
             </div>
