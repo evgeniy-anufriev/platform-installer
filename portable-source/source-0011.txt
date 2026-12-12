@@ -1,3 +1,1493 @@
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tkrajina/go-reflector/LICENSE.txt","mode":420,"size":11348,"sha256":"3f1fc64a3fded0d8c44382af796cc434fb4026a5d3d56da296dd272277dc336f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11348}
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [2016-] [Tomo Krajina]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tkrajina/go-reflector/reflector/reflector.go","mode":420,"size":18229,"sha256":"1909e4f15c0a10a9492d10edc402356908f8ba61c23a370364feb0797226ea90","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18229}
+package reflector
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"sync"
+)
+
+type fieldListingType int
+
+const (
+	fieldsAll fieldListingType = iota
+	fieldsAnonymous
+	fieldsFlattenAnonymous
+	fieldsNoFlattenAnonymous
+)
+
+var (
+	metadataCache      map[reflect.Type]ObjMetadata
+	metadataCacheMutex sync.RWMutex
+)
+
+func init() {
+	metadataCache = map[reflect.Type]ObjMetadata{}
+}
+
+func updateCache(ty reflect.Type, o *Obj) {
+	metadataCacheMutex.Lock()
+	defer metadataCacheMutex.Unlock()
+
+	metadataCache[ty] = o.ObjMetadata
+}
+
+// ObjMetadata contains data which is always unique per Type.
+type ObjMetadata struct {
+	isStruct      bool
+	isPtrToStruct bool
+
+	// If ptr to struct, this field will contain the type of that struct
+	underlyingType reflect.Type
+
+	objType reflect.Type
+	objKind reflect.Kind
+
+	fields map[string]ObjFieldMetadata
+
+	fieldNamesAll                []string
+	fieldNamesAnonymous          []string
+	fieldNamesFlattenAnonymous   []string
+	fieldNamesNoFlattenAnonymous []string
+
+	methods     map[string]ObjMethodMetadata
+	methodNames []string
+}
+
+func newObjMetadata(ty reflect.Type) *ObjMetadata {
+	res := new(ObjMetadata)
+	if ty == nil {
+		res.objKind = reflect.Invalid
+		return res
+	}
+
+	res.objType = ty
+	res.objKind = res.objType.Kind()
+
+	if ty.Kind() == reflect.Struct {
+		res.isStruct = true
+	}
+	if ty.Kind() == reflect.Ptr && ty.Elem().Kind() == reflect.Struct {
+		ty = ty.Elem()
+		res.isPtrToStruct = true
+	}
+	res.underlyingType = ty
+
+	allFields := res.getFields(res.objType, fieldsAll)
+
+	res.fieldNamesAll = allFields
+	res.fieldNamesAnonymous = res.getFields(res.objType, fieldsAnonymous)
+	res.fieldNamesFlattenAnonymous = res.getFields(res.objType, fieldsFlattenAnonymous)
+	res.fieldNamesNoFlattenAnonymous = res.getFields(res.objType, fieldsNoFlattenAnonymous)
+
+	res.methods = map[string]ObjMethodMetadata{}
+	res.methodNames = []string{}
+
+	if res.objKind != reflect.Invalid {
+		res.fields = map[string]ObjFieldMetadata{}
+		for _, fieldName := range allFields {
+			res.fields[fieldName] = *newObjFieldMetadata(res.objType, fieldName, res)
+		}
+		for i := 0; i < res.objType.NumMethod(); i++ {
+			method := res.objType.Method(i)
+			res.methodNames = append(res.methodNames, method.Name)
+			res.methods[method.Name] = *newObjMethodMetadata(res.objType, method.Name, res)
+		}
+	}
+
+	return res
+}
+
+// IsStructOrPtrToStruct checks if the value is a struct or a pointer to a struct.
+func (om *ObjMetadata) IsStructOrPtrToStruct() bool {
+	return om.isStruct || om.isPtrToStruct
+}
+
+func (om *ObjMetadata) appendFields(fields []string, field reflect.StructField, listingType fieldListingType) []string {
+	k := field.Type.Kind()
+	if listingType == fieldsAnonymous {
+		if field.Anonymous {
+			fields = append(fields, field.Name)
+		}
+	} else if listingType == fieldsAll {
+		fields = append(fields, field.Name)
+		if k == reflect.Struct && field.Anonymous {
+			fields = append(fields, om.getFields(field.Type, listingType)...)
+		}
+	} else {
+		if listingType == fieldsFlattenAnonymous && k == reflect.Struct && field.Anonymous {
+			fields = append(fields, om.getFields(field.Type, listingType)...)
+		} else {
+			fields = append(fields, field.Name)
+		}
+	}
+	return fields
+}
+
+func (om *ObjMetadata) getFields(ty reflect.Type, listingType fieldListingType) []string {
+	var fields []string
+
+	if ty.Kind() == reflect.Ptr {
+		ty = ty.Elem()
+	}
+
+	if ty.Kind() != reflect.Struct {
+		return fields // No need to populate nonstructs
+	}
+
+	for i := 0; i < ty.NumField(); i++ {
+		f := ty.Field(i)
+		fields = om.appendFields(fields, f, listingType)
+	}
+
+	return fields
+}
+
+// ObjFieldMetadata contains data which is always unique per Type/Field.
+type ObjFieldMetadata struct {
+	name string
+
+	structField reflect.StructField
+
+	// Valid here is not yet the final info about an actual field validity,
+	// because value field still have .IsValid()
+	valid bool
+
+	fieldKind reflect.Kind
+	fieldType reflect.Type
+}
+
+func newObjFieldMetadata(ty reflect.Type, name string, objMetadata *ObjMetadata) *ObjFieldMetadata {
+	res := &ObjFieldMetadata{}
+	res.fieldKind = reflect.Invalid
+	res.name = name
+	if objMetadata.IsStructOrPtrToStruct() {
+		var found bool
+		var structField reflect.StructField
+		if objMetadata.isPtrToStruct {
+			structField, found = objMetadata.objType.Elem().FieldByName(res.name)
+		} else {
+			structField, found = objMetadata.objType.FieldByName(res.name)
+		}
+		res.structField = structField
+		res.fieldType = structField.Type
+		if res.fieldType == nil {
+			res.valid = false
+		} else {
+			res.fieldKind = structField.Type.Kind()
+			res.valid = found
+		}
+	}
+	return res
+}
+
+// ObjMethodMetadata contains data
+// which is always unique per Type/Method.
+type ObjMethodMetadata struct {
+	name   string
+	method reflect.Method
+	valid  bool
+}
+
+func newObjMethodMetadata(ty reflect.Type, name string, objMetadata *ObjMetadata) *ObjMethodMetadata {
+	res := &ObjMethodMetadata{name: name}
+
+	if objMetadata.objKind == reflect.Invalid {
+		res.valid = false
+	} else {
+		if method, found := objMetadata.objType.MethodByName(name); found {
+			res.method = method
+			res.valid = res.method.Func.IsValid()
+		} else {
+			res.valid = false
+		}
+	}
+
+	return res
+}
+
+// Obj is a wrapper for golang values which need to be reflected.
+// The value can be of any kind and any type.
+type Obj struct {
+	iface interface{}
+	// Value used to work with fields. The only special case is when iface is a pointer to a struct, in
+	// that case this is the value of that struct:
+	fieldsValue reflect.Value
+	ObjMetadata
+}
+
+// NewFromType creates a new Obj but using reflect.Type.
+func NewFromType(ty reflect.Type) *Obj {
+	if ty == nil {
+		return New(nil)
+	}
+	return New(reflect.New(ty).Interface())
+}
+
+// New initializes a new Obj wrapper.
+func New(obj interface{}) *Obj {
+	o := &Obj{iface: obj}
+
+	ty := reflect.TypeOf(obj)
+	metadataCacheMutex.RLock()
+	metadata, found := metadataCache[ty]
+	metadataCacheMutex.RUnlock()
+	if found {
+		o.ObjMetadata = metadata
+	} else {
+		o.ObjMetadata = *newObjMetadata(reflect.TypeOf(obj))
+		updateCache(ty, o)
+	}
+
+	o.fieldsValue = reflect.Indirect(reflect.ValueOf(obj))
+
+	return o
+}
+
+// IsValid checks if the underlying objects is valid.
+// Nil is an invalid value, for example.
+func (o *Obj) IsValid() bool {
+	return o.objKind != reflect.Invalid
+}
+
+// Len returns object length. Works for arrays, channels, maps, slices and strings.
+//
+// It doesn't panic for other types, returns 0 instead.
+//
+// In case the value is a pointer, len checks the underlying value.
+func (o *Obj) Len() int {
+	switch o.fieldsValue.Kind() {
+	case reflect.Array, reflect.Chan, reflect.Map, reflect.Slice, reflect.String:
+		return o.fieldsValue.Len()
+	}
+	return 0
+}
+
+// IsGettableByIndex returns true if underlying type is array, slice or string
+func (o *Obj) IsGettableByIndex() bool {
+	switch o.fieldsValue.Kind() {
+	case reflect.Array, reflect.Slice, reflect.String:
+		return true
+	default:
+		return false
+	}
+}
+
+// IsSettableByIndex returns true if underlying type is array, slice (but not string, since they are immutable)
+func (o *Obj) IsSettableByIndex() bool {
+	switch o.fieldsValue.Kind() {
+	case reflect.Array, reflect.Slice:
+		return true
+	default:
+		return false
+	}
+}
+
+// IsMap returns true if underlying type is map or a pointer to a map
+func (o *Obj) IsMap() bool {
+	switch o.fieldsValue.Kind() {
+	case reflect.Map:
+		return true
+	default:
+		return false
+	}
+}
+
+// GetByIndex returns a value by int index.
+//
+// Works for arrays, slices and strins. Won't panic when index or kind is invalid.
+func (o *Obj) GetByIndex(index int) (value interface{}, found bool) {
+	defer func() {
+		if err := recover(); err != nil {
+			value = nil
+			found = false
+		}
+	}()
+
+	if o.IsGettableByIndex() {
+		if 0 <= index && index < o.fieldsValue.Len() {
+			value = o.fieldsValue.Index(index).Interface()
+			found = true
+			return
+		}
+	}
+
+	return
+}
+
+// SetByIndex sets a slice value by key.
+func (o *Obj) SetByIndex(index int, val interface{}) error {
+	if index < 0 || o.Len() <= index {
+		return fmt.Errorf("cannot set element %d", index)
+	}
+
+	if o.IsSettableByIndex() {
+		elem := o.fieldsValue.Index(index)
+		elem.Set(reflect.ValueOf(val))
+		return nil
+	}
+
+	return fmt.Errorf("cannot set element %d of %s", index, o.fieldsValue.String())
+}
+
+// Keys return map keys in unspecified order.
+func (o *Obj) Keys() ([]interface{}, error) {
+	if o.IsMap() {
+		keys := o.fieldsValue.MapKeys()
+		res := make([]interface{}, len(keys))
+		for n := range keys {
+			res[n] = keys[n].Interface()
+		}
+		return res, nil
+	}
+	return nil, fmt.Errorf("invalid type %s", o.Type().String())
+}
+
+// SetByKey sets a map value by key.
+func (o *Obj) SetByKey(key interface{}, val interface{}) (err error) {
+	defer func() {
+		if e := recover(); e != nil {
+			err = fmt.Errorf("cannot set key %s: %v", key, e)
+		}
+	}()
+
+	if o.IsMap() {
+		o.fieldsValue.SetMapIndex(reflect.ValueOf(key), reflect.ValueOf(val))
+		return
+	}
+	err = fmt.Errorf("cannot set key %s: %w", key, err)
+	return
+}
+
+// GetByKey returns a value by map key.
+//
+// Won't panic when key is invalid or kind is not map.
+func (o *Obj) GetByKey(key interface{}) (value interface{}, found bool) {
+	defer func() {
+		if err := recover(); err != nil {
+			value = nil
+			found = false
+		}
+	}()
+
+	if o.IsMap() {
+		v := o.fieldsValue.MapIndex(reflect.ValueOf(key))
+		if !v.IsValid() {
+			found = false
+			return
+		}
+		value = v.Interface()
+		found = true
+		return
+	}
+	return
+}
+
+// Fields returns fields.
+// Don't list fields inside Anonymous fields as distinct fields.
+func (o *Obj) Fields() []ObjField {
+	return o.getFields(fieldsNoFlattenAnonymous)
+}
+
+// FieldsFlattened returns fields.
+// Will not list Anonymous fields but it will list fields declared in those anonymous fields.
+func (o Obj) FieldsFlattened() []ObjField {
+	return o.getFields(fieldsFlattenAnonymous)
+}
+
+// FieldsAll returns fields.
+// List both anonymous fields and fields declared inside anonymous fields.
+func (o Obj) FieldsAll() []ObjField {
+	return o.getFields(fieldsAll)
+}
+
+// FieldsAnonymous returns only anonymous fields.
+func (o Obj) FieldsAnonymous() []ObjField {
+	return o.getFields(fieldsAnonymous)
+}
+
+func (o *Obj) getFields(listingType fieldListingType) []ObjField {
+	var fieldNames []string
+	switch listingType {
+	case fieldsAll:
+		fieldNames = o.fieldNamesAll
+	case fieldsAnonymous:
+		fieldNames = o.fieldNamesAnonymous
+	case fieldsFlattenAnonymous:
+		fieldNames = o.fieldNamesFlattenAnonymous
+	case fieldsNoFlattenAnonymous:
+		fieldNames = o.fieldNamesNoFlattenAnonymous
+	default:
+		panic(fmt.Sprintf("Invalid field listing type %d", listingType))
+	}
+
+	res := make([]ObjField, len(fieldNames))
+	for n, fieldName := range fieldNames {
+		res[n] = *o.Field(fieldName)
+	}
+
+	return res
+}
+
+// FindDoubleFields checks if this object has declared
+// multiple fields with a same name.
+// (by checking recursively Anonymous fields and their fields)
+func (o Obj) FindDoubleFields() []string {
+	fields := map[string]int{}
+	res := []string{}
+	for _, f := range o.FieldsAll() {
+		counter := fields[f.name]
+		if counter == 1 {
+			res = append(res, f.name)
+		}
+		fields[f.name] = counter + 1
+	}
+	return res
+}
+
+// IsPtr checks if the value is a pointer.
+func (o Obj) IsPtr() bool {
+	return o.objKind == reflect.Ptr
+}
+
+func (o Obj) Dereferenced() interface{} {
+	val := o.fieldsValue
+	for val.Kind() == reflect.Ptr {
+		val = val.Elem()
+	}
+	return val.Interface()
+}
+
+// Field get a field wrapper.
+// Note that the field name can be invalid.
+// You can check the field validity using ObjField.IsValid().
+func (o *Obj) Field(fieldName string) *ObjField {
+	if o.fieldsValue.IsValid() {
+		if metadata, found := o.fields[fieldName]; found {
+			return newObjField(o, metadata)
+		}
+	}
+	return newObjField(o, ObjFieldMetadata{name: fieldName, valid: false, fieldKind: reflect.Invalid})
+}
+
+// Type returns the value type.
+// If kind is invalid, this will return a zero filled reflect.Type.
+func (o Obj) Type() reflect.Type {
+	return o.objType
+}
+
+// Kind returns the value's kind.
+func (o Obj) Kind() reflect.Kind {
+	return o.objKind
+}
+
+func (o Obj) String() string {
+	if o.objType == nil {
+		return "nil"
+	}
+	return o.objType.String()
+}
+
+// Method returns a new method wrapper.
+// The method name can be invalid, check the method validity with ObjMethod.IsValid().
+func (o *Obj) Method(name string) *ObjMethod {
+	if metadata, found := o.methods[name]; found {
+		return newObjMethod(o, metadata)
+	}
+	return newObjMethod(o, ObjMethodMetadata{name: name, valid: false})
+}
+
+// Methods returns the list of all methods.
+func (o *Obj) Methods() []ObjMethod {
+	res := make([]ObjMethod, 0, len(o.methodNames))
+	for _, name := range o.methodNames {
+		res = append(res, *o.Method(name))
+	}
+	return res
+}
+
+// ObjField is a wrapper for the object's field.
+type ObjField struct {
+	obj   *Obj
+	value reflect.Value
+
+	ObjFieldMetadata
+}
+
+func newObjField(obj *Obj, metadata ObjFieldMetadata) *ObjField {
+	res := &ObjField{
+		obj:              obj,
+		ObjFieldMetadata: metadata,
+	}
+
+	if metadata.valid && res.obj.IsStructOrPtrToStruct() {
+		res.value = obj.fieldsValue.FieldByName(res.name)
+	}
+
+	return res
+}
+
+func (of *ObjField) assertValid() error {
+	if !of.IsValid() {
+		return fmt.Errorf("invalid field %s", of.name)
+	}
+	return nil
+}
+
+// IsValid checks if the fields is valid.
+func (of *ObjField) IsValid() bool {
+	return of.valid && of.value.IsValid()
+}
+
+// Name returns the field's name.
+func (of *ObjField) Name() string {
+	return of.name
+}
+
+// Kind returns the field's kind.
+func (of *ObjField) Kind() reflect.Kind {
+	return of.fieldKind
+}
+
+// Type returns the field's type.
+func (of *ObjField) Type() reflect.Type {
+	return of.fieldType
+}
+
+// Tag returns the value of this specific tag
+// or error if the field is invalid.
+func (of *ObjField) Tag(tag string) (string, error) {
+	if err := of.assertValid(); err != nil {
+		return "", err
+	}
+	return of.structField.Tag.Get(tag), nil
+}
+
+// Tags returns the map of all fields or error for invalid field.
+func (of *ObjField) Tags() (map[string]string, error) {
+	if err := of.assertValid(); err != nil {
+		return nil, err
+	}
+
+	tag := of.structField.Tag
+	return ParseTag(string(tag))
+}
+
+// TagsString returns the complete tags string (everything inside “)
+func (of *ObjField) TagsString() (string, error) {
+	if err := of.assertValid(); err != nil {
+		return "", err
+	}
+
+	return string(of.structField.Tag), nil
+}
+
+// TagExpanded returns the tag value "expanded" with commas.
+func (of *ObjField) TagExpanded(tag string) ([]string, error) {
+	if err := of.assertValid(); err != nil {
+		return nil, err
+	}
+	return strings.Split(of.structField.Tag.Get(tag), ","), nil
+}
+
+// IsAnonymous checks if this is an anonymous (embedded) field.
+func (of *ObjField) IsAnonymous() bool {
+	if err := of.assertValid(); err != nil {
+		return false
+	}
+	field, found := of.obj.underlyingType.FieldByName(of.name)
+	if !found {
+		return false
+	}
+	return field.Anonymous
+}
+
+// IsExported returns true if the name starts with uppercase (i.e. field is public).
+func (of *ObjField) IsExported() bool {
+	return of.structField.PkgPath == ""
+}
+
+// IsSettable checks if this field is settable.
+func (of *ObjField) IsSettable() bool {
+	return of.value.CanSet()
+}
+
+// Set sets a value for this field or error if field is invalid (or not settable).
+func (of *ObjField) Set(value interface{}) error {
+	if err := of.assertValid(); err != nil {
+		return err
+	}
+
+	if !of.IsSettable() {
+		return fmt.Errorf("field %s in %T not settable", of.name, of.obj.iface)
+	}
+
+	of.value.Set(reflect.ValueOf(value))
+
+	return nil
+}
+
+// Get gets the field value of error if field is invalid).
+func (of *ObjField) Get() (interface{}, error) {
+	if err := of.assertValid(); err != nil {
+		return nil, err
+	}
+	if !of.IsExported() {
+		return nil, fmt.Errorf("cannot read unexported field %T.%s", of.obj.iface, of.name)
+	}
+
+	return of.value.Interface(), nil
+}
+
+// ObjMethod is a wrapper for an object method.
+// The name of the method can be invalid.
+type ObjMethod struct {
+	obj *Obj
+	ObjMethodMetadata
+}
+
+func newObjMethod(obj *Obj, objMethodMetadata ObjMethodMetadata) *ObjMethod {
+	return &ObjMethod{
+		obj:               obj,
+		ObjMethodMetadata: objMethodMetadata,
+	}
+}
+
+// Name returns the method's name.
+func (om *ObjMethod) Name() string {
+	return om.name
+}
+
+const (
+	onlyInTypes  = 0
+	onlyOutTypes = 1
+)
+
+func (om *ObjMethod) methodTypes(kind int) []reflect.Type {
+	m := reflect.ValueOf(om.obj.iface).MethodByName(om.name)
+	if !m.IsValid() {
+		return []reflect.Type{}
+	}
+	ty := m.Type()
+
+	// inTypes are default
+	tyNum := ty.NumIn()
+	tyFn := ty.In
+	if kind == onlyOutTypes {
+		tyNum = ty.NumOut()
+		tyFn = ty.Out
+	}
+
+	out := make([]reflect.Type, tyNum)
+	for i := 0; i < tyNum; i++ {
+		out[i] = tyFn(i)
+	}
+	return out
+}
+
+// InTypes returns an slice with this method's input types.
+func (om *ObjMethod) InTypes() []reflect.Type {
+	return om.methodTypes(onlyInTypes)
+}
+
+// OutTypes returns an slice with this method's output types.
+func (om *ObjMethod) OutTypes() []reflect.Type {
+	return om.methodTypes(onlyOutTypes)
+}
+
+// IsValid returns this method's validity.
+func (om *ObjMethod) IsValid() bool {
+	return om.valid
+}
+
+// Call calls this method.
+// Note that in the error returning value is not the error from the method call.
+func (om *ObjMethod) Call(args ...interface{}) (*CallResult, error) {
+	if !om.obj.IsValid() {
+		return nil, fmt.Errorf("invalid object type %T for method %s", om.obj.iface, om.name)
+	}
+	if !om.IsValid() {
+		return nil, fmt.Errorf("invalid method %s in %T", om.name, om.obj.iface)
+	}
+	in := make([]reflect.Value, len(args)+1)
+	in[0] = reflect.ValueOf(om.obj.iface)
+	for n := range args {
+		in[n+1] = reflect.ValueOf(args[n])
+	}
+	out := om.method.Func.Call(in)
+	res := make([]interface{}, len(out))
+	for n := range out {
+		res[n] = out[n].Interface()
+	}
+	return newCallResult(res), nil
+}
+
+// CallResult is a wrapper of a method call result.
+type CallResult struct {
+	Result []interface{}
+	Error  error
+}
+
+func newCallResult(res []interface{}) *CallResult {
+	cr := &CallResult{Result: res}
+	if len(res) == 0 {
+		return cr
+	}
+	errorCandidate := res[len(res)-1]
+	if errorCandidate != nil {
+		if err, is := errorCandidate.(error); is {
+			cr.Error = err
+		}
+	}
+	return cr
+}
+
+// IsError checks if the last value is a non-nil error.
+func (cr *CallResult) IsError() bool {
+	return cr.Error != nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tkrajina/go-reflector/reflector/utils.go","mode":420,"size":1336,"sha256":"fe031f9037825cdd6b86152cfbe9890a697844fb0dd8687361cbe155bcfc0b2b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1336}
+package reflector
+
+import (
+	"fmt"
+	"strconv"
+)
+
+// ParseTag parses a golang struct tag into a map.
+func ParseTag(tag string) (map[string]string, error) {
+	res := map[string]string{}
+
+	// This code is copied/modified from: reflect/type.go:
+	for tag != "" {
+		// Skip leading space.
+		i := 0
+		for i < len(tag) && tag[i] == ' ' {
+			i++
+		}
+		tag = tag[i:]
+		if tag == "" {
+			break
+		}
+
+		// Scan to colon. A space, a quote or a control character is a syntax error.
+		// Strictly speaking, control chars include the range [0x7f, 0x9f], not just
+		// [0x00, 0x1f], but in practice, we ignore the multi-byte control characters
+		// as it is simpler to inspect the tag's bytes than the tag's runes.
+		i = 0
+		for i < len(tag) && tag[i] > ' ' && tag[i] != ':' && tag[i] != '"' && tag[i] != 0x7f {
+			i++
+		}
+		if i == 0 || i+1 >= len(tag) || tag[i] != ':' || tag[i+1] != '"' {
+			break
+		}
+		name := string(tag[:i])
+		tag = tag[i+1:]
+
+		// Scan quoted string to find value.
+		i = 1
+		for i < len(tag) && tag[i] != '"' {
+			if tag[i] == '\\' {
+				i++
+			}
+			i++
+		}
+		if i >= len(tag) {
+			break
+		}
+		qvalue := string(tag[:i+1])
+		tag = tag[i+1:]
+
+		value, err := strconv.Unquote(qvalue)
+		if err != nil {
+			return nil, fmt.Errorf("Cannot unquote tag %s in %s: %s", name, tag, err.Error())
+		}
+		res[name] = value
+	}
+
+	return res, nil
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/tkrajina/go-reflector/reflector/walk.go","mode":420,"size":166,"sha256":"67942fe56cde0d6be782ab38de7d82f4ef438bf09fe914032353387e44d78c97","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":166}
+package reflector
+
+import "reflect"
+
+func Walk(i interface{}, f func(i2 interface{})) {
+	ty := reflect.TypeOf(i)
+	if ty.Kind() == reflect.Ptr {
+		ty = ty.Elem()
+	}
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/bytebufferpool/.travis.yml","mode":420,"size":258,"sha256":"d7a50d89a67b382e0eae378f8884ad849c8f60e62adb048eb75c012886b0afb9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":258}
+language: go
+
+go:
+  - 1.6
+
+script:
+  # build test for supported platforms
+  - GOOS=linux go build
+  - GOOS=darwin go build
+  - GOOS=freebsd go build
+  - GOOS=windows go build
+  - GOARCH=386 go build
+
+  # run tests on a standard platform
+  - go test -v ./...
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/bytebufferpool/LICENSE","mode":420,"size":1100,"sha256":"c4c2923938be3bf985290743398835cb6097d277663eeb1addec34b4df28d806","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1100}
+The MIT License (MIT)
+
+Copyright (c) 2016 Aliaksandr Valialkin, VertaMedia
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/bytebufferpool/README.md","mode":420,"size":930,"sha256":"612e5d88046dcb7dd8e9dedc854b6056473cf052fd6df79e85f5639e322325d5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":930}
+[![Build Status](https://travis-ci.org/valyala/bytebufferpool.svg)](https://travis-ci.org/valyala/bytebufferpool)
+[![GoDoc](https://godoc.org/github.com/valyala/bytebufferpool?status.svg)](http://godoc.org/github.com/valyala/bytebufferpool)
+[![Go Report](http://goreportcard.com/badge/valyala/bytebufferpool)](http://goreportcard.com/report/valyala/bytebufferpool)
+
+# bytebufferpool
+
+An implementation of a pool of byte buffers with anti-memory-waste protection.
+
+The pool may waste limited amount of memory due to fragmentation.
+This amount equals to the maximum total size of the byte buffers
+in concurrent use.
+
+# Benchmark results
+Currently bytebufferpool is fastest and most effective buffer pool written in Go.
+
+You can find results [here](https://omgnull.github.io/go-benchmark/buffer/).
+
+# bytebufferpool users
+
+* [fasthttp](https://github.com/valyala/fasthttp)
+* [quicktemplate](https://github.com/valyala/quicktemplate)
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/bytebufferpool/bytebuffer.go","mode":420,"size":2385,"sha256":"441578fff89053c847d9a565ed248573e94b8c80488a1d6604925b42b5361c9f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2385}
+package bytebufferpool
+
+import "io"
+
+// ByteBuffer provides byte buffer, which can be used for minimizing
+// memory allocations.
+//
+// ByteBuffer may be used with functions appending data to the given []byte
+// slice. See example code for details.
+//
+// Use Get for obtaining an empty byte buffer.
+type ByteBuffer struct {
+
+	// B is a byte buffer to use in append-like workloads.
+	// See example code for details.
+	B []byte
+}
+
+// Len returns the size of the byte buffer.
+func (b *ByteBuffer) Len() int {
+	return len(b.B)
+}
+
+// ReadFrom implements io.ReaderFrom.
+//
+// The function appends all the data read from r to b.
+func (b *ByteBuffer) ReadFrom(r io.Reader) (int64, error) {
+	p := b.B
+	nStart := int64(len(p))
+	nMax := int64(cap(p))
+	n := nStart
+	if nMax == 0 {
+		nMax = 64
+		p = make([]byte, nMax)
+	} else {
+		p = p[:nMax]
+	}
+	for {
+		if n == nMax {
+			nMax *= 2
+			bNew := make([]byte, nMax)
+			copy(bNew, p)
+			p = bNew
+		}
+		nn, err := r.Read(p[n:])
+		n += int64(nn)
+		if err != nil {
+			b.B = p[:n]
+			n -= nStart
+			if err == io.EOF {
+				return n, nil
+			}
+			return n, err
+		}
+	}
+}
+
+// WriteTo implements io.WriterTo.
+func (b *ByteBuffer) WriteTo(w io.Writer) (int64, error) {
+	n, err := w.Write(b.B)
+	return int64(n), err
+}
+
+// Bytes returns b.B, i.e. all the bytes accumulated in the buffer.
+//
+// The purpose of this function is bytes.Buffer compatibility.
+func (b *ByteBuffer) Bytes() []byte {
+	return b.B
+}
+
+// Write implements io.Writer - it appends p to ByteBuffer.B
+func (b *ByteBuffer) Write(p []byte) (int, error) {
+	b.B = append(b.B, p...)
+	return len(p), nil
+}
+
+// WriteByte appends the byte c to the buffer.
+//
+// The purpose of this function is bytes.Buffer compatibility.
+//
+// The function always returns nil.
+func (b *ByteBuffer) WriteByte(c byte) error {
+	b.B = append(b.B, c)
+	return nil
+}
+
+// WriteString appends s to ByteBuffer.B.
+func (b *ByteBuffer) WriteString(s string) (int, error) {
+	b.B = append(b.B, s...)
+	return len(s), nil
+}
+
+// Set sets ByteBuffer.B to p.
+func (b *ByteBuffer) Set(p []byte) {
+	b.B = append(b.B[:0], p...)
+}
+
+// SetString sets ByteBuffer.B to s.
+func (b *ByteBuffer) SetString(s string) {
+	b.B = append(b.B[:0], s...)
+}
+
+// String returns string representation of ByteBuffer.B.
+func (b *ByteBuffer) String() string {
+	return string(b.B)
+}
+
+// Reset makes ByteBuffer.B empty.
+func (b *ByteBuffer) Reset() {
+	b.B = b.B[:0]
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/bytebufferpool/doc.go","mode":420,"size":284,"sha256":"7bee6f546b774c7e50f4bf67bdf8772fb8b9af6d3ff22a9e20f845380c46391e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":284}
+// Package bytebufferpool implements a pool of byte buffers
+// with anti-fragmentation protection.
+//
+// The pool may waste limited amount of memory due to fragmentation.
+// This amount equals to the maximum total size of the byte buffers
+// in concurrent use.
+package bytebufferpool
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/bytebufferpool/pool.go","mode":420,"size":3001,"sha256":"4b4229c498a0ac9d18c200c5bf3b99b7e107a23511a85681a55c6d9d43fa544c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3001}
+package bytebufferpool
+
+import (
+	"sort"
+	"sync"
+	"sync/atomic"
+)
+
+const (
+	minBitSize = 6 // 2**6=64 is a CPU cache line size
+	steps      = 20
+
+	minSize = 1 << minBitSize
+	maxSize = 1 << (minBitSize + steps - 1)
+
+	calibrateCallsThreshold = 42000
+	maxPercentile           = 0.95
+)
+
+// Pool represents byte buffer pool.
+//
+// Distinct pools may be used for distinct types of byte buffers.
+// Properly determined byte buffer types with their own pools may help reducing
+// memory waste.
+type Pool struct {
+	calls       [steps]uint64
+	calibrating uint64
+
+	defaultSize uint64
+	maxSize     uint64
+
+	pool sync.Pool
+}
+
+var defaultPool Pool
+
+// Get returns an empty byte buffer from the pool.
+//
+// Got byte buffer may be returned to the pool via Put call.
+// This reduces the number of memory allocations required for byte buffer
+// management.
+func Get() *ByteBuffer { return defaultPool.Get() }
+
+// Get returns new byte buffer with zero length.
+//
+// The byte buffer may be returned to the pool via Put after the use
+// in order to minimize GC overhead.
+func (p *Pool) Get() *ByteBuffer {
+	v := p.pool.Get()
+	if v != nil {
+		return v.(*ByteBuffer)
+	}
+	return &ByteBuffer{
+		B: make([]byte, 0, atomic.LoadUint64(&p.defaultSize)),
+	}
+}
+
+// Put returns byte buffer to the pool.
+//
+// ByteBuffer.B mustn't be touched after returning it to the pool.
+// Otherwise data races will occur.
+func Put(b *ByteBuffer) { defaultPool.Put(b) }
+
+// Put releases byte buffer obtained via Get to the pool.
+//
+// The buffer mustn't be accessed after returning to the pool.
+func (p *Pool) Put(b *ByteBuffer) {
+	idx := index(len(b.B))
+
+	if atomic.AddUint64(&p.calls[idx], 1) > calibrateCallsThreshold {
+		p.calibrate()
+	}
+
+	maxSize := int(atomic.LoadUint64(&p.maxSize))
+	if maxSize == 0 || cap(b.B) <= maxSize {
+		b.Reset()
+		p.pool.Put(b)
+	}
+}
+
+func (p *Pool) calibrate() {
+	if !atomic.CompareAndSwapUint64(&p.calibrating, 0, 1) {
+		return
+	}
+
+	a := make(callSizes, 0, steps)
+	var callsSum uint64
+	for i := uint64(0); i < steps; i++ {
+		calls := atomic.SwapUint64(&p.calls[i], 0)
+		callsSum += calls
+		a = append(a, callSize{
+			calls: calls,
+			size:  minSize << i,
+		})
+	}
+	sort.Sort(a)
+
+	defaultSize := a[0].size
+	maxSize := defaultSize
+
+	maxSum := uint64(float64(callsSum) * maxPercentile)
+	callsSum = 0
+	for i := 0; i < steps; i++ {
+		if callsSum > maxSum {
+			break
+		}
+		callsSum += a[i].calls
+		size := a[i].size
+		if size > maxSize {
+			maxSize = size
+		}
+	}
+
+	atomic.StoreUint64(&p.defaultSize, defaultSize)
+	atomic.StoreUint64(&p.maxSize, maxSize)
+
+	atomic.StoreUint64(&p.calibrating, 0)
+}
+
+type callSize struct {
+	calls uint64
+	size  uint64
+}
+
+type callSizes []callSize
+
+func (ci callSizes) Len() int {
+	return len(ci)
+}
+
+func (ci callSizes) Less(i, j int) bool {
+	return ci[i].calls > ci[j].calls
+}
+
+func (ci callSizes) Swap(i, j int) {
+	ci[i], ci[j] = ci[j], ci[i]
+}
+
+func index(n int) int {
+	n--
+	n >>= minBitSize
+	idx := 0
+	for n > 0 {
+		n >>= 1
+		idx++
+	}
+	if idx >= steps {
+		idx = steps - 1
+	}
+	return idx
+}
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/fasttemplate/LICENSE","mode":420,"size":1088,"sha256":"8a314211011ad9257fa38302e8bbfe4b137a583b2b6555c61a92713b07b0b124","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1088}
+The MIT License (MIT)
+
+Copyright (c) 2015 Aliaksandr Valialkin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+@@END
+@@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/fasttemplate/README.md","mode":420,"size":2931,"sha256":"8f3edb6685c704b1ee8ce4345001ecc1d265d5603d9697ab2da776f82caf8865","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2931}
+fasttemplate
+============
+
+Simple and fast template engine for Go.
+
+Fasttemplate performs only a single task - it substitutes template placeholders
+with user-defined values. At high speed :)
+
+Take a look at [quicktemplate](https://github.com/valyala/quicktemplate) if you  need fast yet powerful html template engine.
+
+*Please note that fasttemplate doesn't do any escaping on template values
+unlike [html/template](http://golang.org/pkg/html/template/) do. So values
+must be properly escaped before passing them to fasttemplate.*
+
+Fasttemplate is faster than [text/template](http://golang.org/pkg/text/template/),
+[strings.Replace](http://golang.org/pkg/strings/#Replace),
+[strings.Replacer](http://golang.org/pkg/strings/#Replacer)
+and [fmt.Fprintf](https://golang.org/pkg/fmt/#Fprintf) on placeholders' substitution.
+
+Below are benchmark results comparing fasttemplate performance to text/template,
+strings.Replace, strings.Replacer and fmt.Fprintf:
+
+```
+$ go test -bench=. -benchmem
+PASS
+BenchmarkFmtFprintf-4                   	 2000000	       790 ns/op	       0 B/op	       0 allocs/op
+BenchmarkStringsReplace-4               	  500000	      3474 ns/op	    2112 B/op	      14 allocs/op
+BenchmarkStringsReplacer-4              	  500000	      2657 ns/op	    2256 B/op	      23 allocs/op
+BenchmarkTextTemplate-4                 	  500000	      3333 ns/op	     336 B/op	      19 allocs/op
+BenchmarkFastTemplateExecuteFunc-4      	 5000000	       349 ns/op	       0 B/op	       0 allocs/op
+BenchmarkFastTemplateExecute-4          	 3000000	       383 ns/op	       0 B/op	       0 allocs/op
+BenchmarkFastTemplateExecuteFuncString-4	 3000000	       549 ns/op	     144 B/op	       1 allocs/op
+BenchmarkFastTemplateExecuteString-4    	 3000000	       572 ns/op	     144 B/op	       1 allocs/op
+BenchmarkFastTemplateExecuteTagFunc-4   	 2000000	       743 ns/op	     144 B/op	       3 allocs/op
+```
+
+
+Docs
+====
+
+See http://godoc.org/github.com/valyala/fasttemplate .
+
+
+Usage
+=====
+
+```go
+	template := "http://{{host}}/?q={{query}}&foo={{bar}}{{bar}}"
+	t := fasttemplate.New(template, "{{", "}}")
+	s := t.ExecuteString(map[string]interface{}{
+		"host":  "google.com",
+		"query": url.QueryEscape("hello=world"),
+		"bar":   "foobar",
+	})
+	fmt.Printf("%s", s)
+
+	// Output:
+	// http://google.com/?q=hello%3Dworld&foo=foobarfoobar
+```
+
+
+Advanced usage
+==============
+
+```go
+	template := "Hello, [user]! You won [prize]!!! [foobar]"
+	t, err := fasttemplate.NewTemplate(template, "[", "]")
+	if err != nil {
+		log.Fatalf("unexpected error when parsing template: %s", err)
+	}
+	s := t.ExecuteFuncString(func(w io.Writer, tag string) (int, error) {
+		switch tag {
+		case "user":
+			return w.Write([]byte("John"))
+		case "prize":
+			return w.Write([]byte("$100500"))
+		default:
+			return w.Write([]byte(fmt.Sprintf("[unknown tag %q]", tag)))
+		}
+	})
+	fmt.Printf("%s", s)
+
+	// Output:
+	// Hello, John! You won $100500!!! [unknown tag "foobar"]
+```
+
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/github.com/valyala/fasttemplate/template.go","mode":420,"size":13579,"sha256":"bce23da7c8adb718f486971739a5c5083199d809796b495ceb74c40874d00931","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13579}
 // Package fasttemplate implements simple and fast template library.
 //
@@ -77252,1425 +78742,4 @@ func (nnInterpolator) transform_Image_Image_Over(dst Image, dr, adr image.Rectan
 			}
 			qr, qg, qb, qa := dst.At(dr.Min.X+int(dx), dr.Min.Y+int(dy)).RGBA()
 			if dstMask != nil 
-@@END
-@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/image/draw/impl.go","mode":420,"size":279380,"sha256":"75c28b0ebb1b30c61ef9a5ffeefb7a695191aaa07a1664bc7c56f912643b56a0","index":1,"count":6,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
-{
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-			}
-			pa1 := 0xffff - pa
-			dstColorRGBA64.R = uint16(qr*pa1/0xffff + pr)
-			dstColorRGBA64.G = uint16(qg*pa1/0xffff + pg)
-			dstColorRGBA64.B = uint16(qb*pa1/0xffff + pb)
-			dstColorRGBA64.A = uint16(qa*pa1/0xffff + pa)
-			dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColor)
-		}
-	}
-}
-
-func (nnInterpolator) transform_Image_Image_Src(dst Image, dr, adr image.Rectangle, d2s *f64.Aff3, src image.Image, sr image.Rectangle, bias image.Point, opts *Options) {
-	srcMask, smp := opts.SrcMask, opts.SrcMaskP
-	dstMask, dmp := opts.DstMask, opts.DstMaskP
-	dstColorRGBA64 := &color.RGBA64{}
-	dstColor := color.Color(dstColorRGBA64)
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		dyf := float64(dr.Min.Y+int(dy)) + 0.5
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx++ {
-			dxf := float64(dr.Min.X+int(dx)) + 0.5
-			sx0 := int(float64(d2s[0]*dxf)+float64(d2s[1]*dyf)+d2s[2]) + bias.X
-			sy0 := int(float64(d2s[3]*dxf)+float64(d2s[4]*dyf)+d2s[5]) + bias.Y
-			if !(image.Point{sx0, sy0}).In(sr) {
-				continue
-			}
-			pr, pg, pb, pa := src.At(sx0, sy0).RGBA()
-			if srcMask != nil {
-				_, _, _, ma := srcMask.At(smp.X+sx0, smp.Y+sy0).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-			}
-			if dstMask != nil {
-				qr, qg, qb, qa := dst.At(dr.Min.X+int(dx), dr.Min.Y+int(dy)).RGBA()
-				_, _, _, ma := dstMask.At(dmp.X+dr.Min.X+int(dx), dmp.Y+dr.Min.Y+int(dy)).RGBA()
-				pr = pr * ma / 0xffff
-				pg = pg * ma / 0xffff
-				pb = pb * ma / 0xffff
-				pa = pa * ma / 0xffff
-				pa1 := 0xffff - ma
-				dstColorRGBA64.R = uint16(qr*pa1/0xffff + pr)
-				dstColorRGBA64.G = uint16(qg*pa1/0xffff + pg)
-				dstColorRGBA64.B = uint16(qb*pa1/0xffff + pb)
-				dstColorRGBA64.A = uint16(qa*pa1/0xffff + pa)
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColor)
-			} else {
-				dstColorRGBA64.R = uint16(pr)
-				dstColorRGBA64.G = uint16(pg)
-				dstColorRGBA64.B = uint16(pb)
-				dstColorRGBA64.A = uint16(pa)
-				dst.Set(dr.Min.X+int(dx), dr.Min.Y+int(dy), dstColor)
-			}
-		}
-	}
-}
-
-func (z ablInterpolator) Scale(dst Image, dr image.Rectangle, src image.Image, sr image.Rectangle, op Op, opts *Options) {
-	// Try to simplify a Scale to a Copy when DstMask is not specified.
-	// If DstMask is not nil, Copy will call Scale back with same dr and sr, and cause stack overflow.
-	if dr.Size() == sr.Size() && (opts == nil || opts.DstMask == nil) {
-		Copy(dst, dr.Min, src, sr, op, opts)
-		return
-	}
-
-	var o Options
-	if opts != nil {
-		o = *opts
-	}
-
-	// adr is the affected destination pixels.
-	adr := dst.Bounds().Intersect(dr)
-	adr, o.DstMask = clipAffectedDestRect(adr, o.DstMask, o.DstMaskP)
-	if adr.Empty() || sr.Empty() {
-		return
-	}
-	// Make adr relative to dr.Min.
-	adr = adr.Sub(dr.Min)
-	if op == Over && o.SrcMask == nil && opaque(src) {
-		op = Src
-	}
-
-	// sr is the source pixels. If it extends beyond the src bounds,
-	// we cannot use the type-specific fast paths, as they access
-	// the Pix fields directly without bounds checking.
-	//
-	// Similarly, the fast paths assume that the masks are nil.
-	if o.DstMask != nil || o.SrcMask != nil || !sr.In(src.Bounds()) {
-		switch op {
-		case Over:
-			z.scale_Image_Image_Over(dst, dr, adr, src, sr, &o)
-		case Src:
-			z.scale_Image_Image_Src(dst, dr, adr, src, sr, &o)
-		}
-	} else if _, ok := src.(*image.Uniform); ok {
-		Draw(dst, dr, src, src.Bounds().Min, op)
-	} else {
-		switch op {
-		case Over:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.NRGBA:
-					z.scale_RGBA_NRGBA_Over(dst, dr, adr, src, sr, &o)
-				case *image.RGBA:
-					z.scale_RGBA_RGBA_Over(dst, dr, adr, src, sr, &o)
-				case image.RGBA64Image:
-					z.scale_RGBA_RGBA64Image_Over(dst, dr, adr, src, sr, &o)
-				default:
-					z.scale_RGBA_Image_Over(dst, dr, adr, src, sr, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.scale_RGBA64Image_RGBA64Image_Over(dst, dr, adr, src, sr, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.scale_Image_Image_Over(dst, dr, adr, src, sr, &o)
-				}
-			}
-		case Src:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.Gray:
-					z.scale_RGBA_Gray_Src(dst, dr, adr, src, sr, &o)
-				case *image.NRGBA:
-					z.scale_RGBA_NRGBA_Src(dst, dr, adr, src, sr, &o)
-				case *image.RGBA:
-					z.scale_RGBA_RGBA_Src(dst, dr, adr, src, sr, &o)
-				case *image.YCbCr:
-					switch src.SubsampleRatio {
-					default:
-						z.scale_RGBA_Image_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio444:
-						z.scale_RGBA_YCbCr444_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio422:
-						z.scale_RGBA_YCbCr422_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio420:
-						z.scale_RGBA_YCbCr420_Src(dst, dr, adr, src, sr, &o)
-					case image.YCbCrSubsampleRatio440:
-						z.scale_RGBA_YCbCr440_Src(dst, dr, adr, src, sr, &o)
-					}
-				case image.RGBA64Image:
-					z.scale_RGBA_RGBA64Image_Src(dst, dr, adr, src, sr, &o)
-				default:
-					z.scale_RGBA_Image_Src(dst, dr, adr, src, sr, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.scale_RGBA64Image_RGBA64Image_Src(dst, dr, adr, src, sr, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.scale_Image_Image_Src(dst, dr, adr, src, sr, &o)
-				}
-			}
-		}
-	}
-}
-
-func (z ablInterpolator) Transform(dst Image, s2d f64.Aff3, src image.Image, sr image.Rectangle, op Op, opts *Options) {
-	// Try to simplify a Transform to a Copy.
-	if s2d[0] == 1 && s2d[1] == 0 && s2d[3] == 0 && s2d[4] == 1 {
-		dx := int(s2d[2])
-		dy := int(s2d[5])
-		if float64(dx) == s2d[2] && float64(dy) == s2d[5] {
-			Copy(dst, image.Point{X: sr.Min.X + dx, Y: sr.Min.X + dy}, src, sr, op, opts)
-			return
-		}
-	}
-
-	var o Options
-	if opts != nil {
-		o = *opts
-	}
-
-	dr := transformRect(&s2d, &sr)
-	// adr is the affected destination pixels.
-	adr := dst.Bounds().Intersect(dr)
-	adr, o.DstMask = clipAffectedDestRect(adr, o.DstMask, o.DstMaskP)
-	if adr.Empty() || sr.Empty() {
-		return
-	}
-	if op == Over && o.SrcMask == nil && opaque(src) {
-		op = Src
-	}
-
-	d2s := invert(&s2d)
-	// bias is a translation of the mapping from dst coordinates to src
-	// coordinates such that the latter temporarily have non-negative X
-	// and Y coordinates. This allows us to write int(f) instead of
-	// int(math.Floor(f)), since "round to zero" and "round down" are
-	// equivalent when f >= 0, but the former is much cheaper. The X--
-	// and Y-- are because the TransformLeaf methods have a "sx -= 0.5"
-	// adjustment.
-	bias := transformRect(&d2s, &adr).Min
-	bias.X--
-	bias.Y--
-	d2s[2] -= float64(bias.X)
-	d2s[5] -= float64(bias.Y)
-	// Make adr relative to dr.Min.
-	adr = adr.Sub(dr.Min)
-	// sr is the source pixels. If it extends beyond the src bounds,
-	// we cannot use the type-specific fast paths, as they access
-	// the Pix fields directly without bounds checking.
-	//
-	// Similarly, the fast paths assume that the masks are nil.
-	if o.DstMask != nil || o.SrcMask != nil || !sr.In(src.Bounds()) {
-		switch op {
-		case Over:
-			z.transform_Image_Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-		case Src:
-			z.transform_Image_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-		}
-	} else if u, ok := src.(*image.Uniform); ok {
-		transform_Uniform(dst, dr, adr, &d2s, u, sr, bias, op)
-	} else {
-		switch op {
-		case Over:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.NRGBA:
-					z.transform_RGBA_NRGBA_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.RGBA:
-					z.transform_RGBA_RGBA_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case image.RGBA64Image:
-					z.transform_RGBA_RGBA64Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				default:
-					z.transform_RGBA_Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.transform_RGBA64Image_RGBA64Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.transform_Image_Image_Over(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			}
-		case Src:
-			switch dst := dst.(type) {
-			case *image.RGBA:
-				switch src := src.(type) {
-				case *image.Gray:
-					z.transform_RGBA_Gray_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.NRGBA:
-					z.transform_RGBA_NRGBA_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.RGBA:
-					z.transform_RGBA_RGBA_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				case *image.YCbCr:
-					switch src.SubsampleRatio {
-					default:
-						z.transform_RGBA_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio444:
-						z.transform_RGBA_YCbCr444_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio422:
-						z.transform_RGBA_YCbCr422_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio420:
-						z.transform_RGBA_YCbCr420_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					case image.YCbCrSubsampleRatio440:
-						z.transform_RGBA_YCbCr440_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-					}
-				case image.RGBA64Image:
-					z.transform_RGBA_RGBA64Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				default:
-					z.transform_RGBA_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			case RGBA64Image:
-				switch src := src.(type) {
-				case image.RGBA64Image:
-					z.transform_RGBA64Image_RGBA64Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			default:
-				switch src := src.(type) {
-				default:
-					z.transform_Image_Image_Src(dst, dr, adr, &d2s, src, sr, bias, &o)
-				}
-			}
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_Gray_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.Gray, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s00ru := uint32(src.Pix[s00i]) * 0x101
-			s00r := float64(s00ru)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s10ru := uint32(src.Pix[s10i]) * 0x101
-			s10r := float64(s10ru)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s01ru := uint32(src.Pix[s01i]) * 0x101
-			s01r := float64(s01ru)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s11ru := uint32(src.Pix[s11i]) * 0x101
-			s11r := float64(s11ru)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			pr := uint32(s11r)
-			out := uint8(pr >> 8)
-			dst.Pix[d+0] = out
-			dst.Pix[d+1] = out
-			dst.Pix[d+2] = out
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_NRGBA_Over(dst *image.RGBA, dr, adr image.Rectangle, src *image.NRGBA, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s00au := uint32(src.Pix[s00i+3]) * 0x101
-			s00ru := uint32(src.Pix[s00i+0]) * s00au / 0xff
-			s00gu := uint32(src.Pix[s00i+1]) * s00au / 0xff
-			s00bu := uint32(src.Pix[s00i+2]) * s00au / 0xff
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s00a := float64(s00au)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s10au := uint32(src.Pix[s10i+3]) * 0x101
-			s10ru := uint32(src.Pix[s10i+0]) * s10au / 0xff
-			s10gu := uint32(src.Pix[s10i+1]) * s10au / 0xff
-			s10bu := uint32(src.Pix[s10i+2]) * s10au / 0xff
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10a := float64(s10au)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s10a = float64(xFrac1*s00a) + float64(xFrac0*s10a)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s01au := uint32(src.Pix[s01i+3]) * 0x101
-			s01ru := uint32(src.Pix[s01i+0]) * s01au / 0xff
-			s01gu := uint32(src.Pix[s01i+1]) * s01au / 0xff
-			s01bu := uint32(src.Pix[s01i+2]) * s01au / 0xff
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s01a := float64(s01au)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s11au := uint32(src.Pix[s11i+3]) * 0x101
-			s11ru := uint32(src.Pix[s11i+0]) * s11au / 0xff
-			s11gu := uint32(src.Pix[s11i+1]) * s11au / 0xff
-			s11bu := uint32(src.Pix[s11i+2]) * s11au / 0xff
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11a := float64(s11au)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11a = float64(xFrac1*s01a) + float64(xFrac0*s11a)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			s11a = float64(yFrac1*s10a) + float64(yFrac0*s11a)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			pa := uint32(s11a)
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_NRGBA_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.NRGBA, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s00au := uint32(src.Pix[s00i+3]) * 0x101
-			s00ru := uint32(src.Pix[s00i+0]) * s00au / 0xff
-			s00gu := uint32(src.Pix[s00i+1]) * s00au / 0xff
-			s00bu := uint32(src.Pix[s00i+2]) * s00au / 0xff
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s00a := float64(s00au)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s10au := uint32(src.Pix[s10i+3]) * 0x101
-			s10ru := uint32(src.Pix[s10i+0]) * s10au / 0xff
-			s10gu := uint32(src.Pix[s10i+1]) * s10au / 0xff
-			s10bu := uint32(src.Pix[s10i+2]) * s10au / 0xff
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10a := float64(s10au)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s10a = float64(xFrac1*s00a) + float64(xFrac0*s10a)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s01au := uint32(src.Pix[s01i+3]) * 0x101
-			s01ru := uint32(src.Pix[s01i+0]) * s01au / 0xff
-			s01gu := uint32(src.Pix[s01i+1]) * s01au / 0xff
-			s01bu := uint32(src.Pix[s01i+2]) * s01au / 0xff
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s01a := float64(s01au)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s11au := uint32(src.Pix[s11i+3]) * 0x101
-			s11ru := uint32(src.Pix[s11i+0]) * s11au / 0xff
-			s11gu := uint32(src.Pix[s11i+1]) * s11au / 0xff
-			s11bu := uint32(src.Pix[s11i+2]) * s11au / 0xff
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11a := float64(s11au)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11a = float64(xFrac1*s01a) + float64(xFrac0*s11a)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			s11a = float64(yFrac1*s10a) + float64(yFrac0*s11a)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			pa := uint32(s11a)
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_RGBA_Over(dst *image.RGBA, dr, adr image.Rectangle, src *image.RGBA, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s00ru := uint32(src.Pix[s00i+0]) * 0x101
-			s00gu := uint32(src.Pix[s00i+1]) * 0x101
-			s00bu := uint32(src.Pix[s00i+2]) * 0x101
-			s00au := uint32(src.Pix[s00i+3]) * 0x101
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s00a := float64(s00au)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s10ru := uint32(src.Pix[s10i+0]) * 0x101
-			s10gu := uint32(src.Pix[s10i+1]) * 0x101
-			s10bu := uint32(src.Pix[s10i+2]) * 0x101
-			s10au := uint32(src.Pix[s10i+3]) * 0x101
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10a := float64(s10au)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s10a = float64(xFrac1*s00a) + float64(xFrac0*s10a)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s01ru := uint32(src.Pix[s01i+0]) * 0x101
-			s01gu := uint32(src.Pix[s01i+1]) * 0x101
-			s01bu := uint32(src.Pix[s01i+2]) * 0x101
-			s01au := uint32(src.Pix[s01i+3]) * 0x101
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s01a := float64(s01au)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s11ru := uint32(src.Pix[s11i+0]) * 0x101
-			s11gu := uint32(src.Pix[s11i+1]) * 0x101
-			s11bu := uint32(src.Pix[s11i+2]) * 0x101
-			s11au := uint32(src.Pix[s11i+3]) * 0x101
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11a := float64(s11au)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11a = float64(xFrac1*s01a) + float64(xFrac0*s11a)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			s11a = float64(yFrac1*s10a) + float64(yFrac0*s11a)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			pa := uint32(s11a)
-			pa1 := (0xffff - pa) * 0x101
-			dst.Pix[d+0] = uint8((uint32(dst.Pix[d+0])*pa1/0xffff + pr) >> 8)
-			dst.Pix[d+1] = uint8((uint32(dst.Pix[d+1])*pa1/0xffff + pg) >> 8)
-			dst.Pix[d+2] = uint8((uint32(dst.Pix[d+2])*pa1/0xffff + pb) >> 8)
-			dst.Pix[d+3] = uint8((uint32(dst.Pix[d+3])*pa1/0xffff + pa) >> 8)
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_RGBA_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.RGBA, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s00ru := uint32(src.Pix[s00i+0]) * 0x101
-			s00gu := uint32(src.Pix[s00i+1]) * 0x101
-			s00bu := uint32(src.Pix[s00i+2]) * 0x101
-			s00au := uint32(src.Pix[s00i+3]) * 0x101
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s00a := float64(s00au)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s10ru := uint32(src.Pix[s10i+0]) * 0x101
-			s10gu := uint32(src.Pix[s10i+1]) * 0x101
-			s10bu := uint32(src.Pix[s10i+2]) * 0x101
-			s10au := uint32(src.Pix[s10i+3]) * 0x101
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10a := float64(s10au)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s10a = float64(xFrac1*s00a) + float64(xFrac0*s10a)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx0)-src.Rect.Min.X)*4
-			s01ru := uint32(src.Pix[s01i+0]) * 0x101
-			s01gu := uint32(src.Pix[s01i+1]) * 0x101
-			s01bu := uint32(src.Pix[s01i+2]) * 0x101
-			s01au := uint32(src.Pix[s01i+3]) * 0x101
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s01a := float64(s01au)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.Stride + (sr.Min.X+int(sx1)-src.Rect.Min.X)*4
-			s11ru := uint32(src.Pix[s11i+0]) * 0x101
-			s11gu := uint32(src.Pix[s11i+1]) * 0x101
-			s11bu := uint32(src.Pix[s11i+2]) * 0x101
-			s11au := uint32(src.Pix[s11i+3]) * 0x101
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11a := float64(s11au)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11a = float64(xFrac1*s01a) + float64(xFrac0*s11a)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			s11a = float64(yFrac1*s10a) + float64(yFrac0*s11a)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			pa := uint32(s11a)
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = uint8(pa >> 8)
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_YCbCr444_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s00j := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.CStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s00yy1 := int(src.Y[s00i]) * 0x10101
-			s00cb1 := int(src.Cb[s00j]) - 128
-			s00cr1 := int(src.Cr[s00j]) - 128
-			s00ru := (s00yy1 + 91881*s00cr1) >> 8
-			s00gu := (s00yy1 - 22554*s00cb1 - 46802*s00cr1) >> 8
-			s00bu := (s00yy1 + 116130*s00cb1) >> 8
-			if s00ru < 0 {
-				s00ru = 0
-			} else if s00ru > 0xffff {
-				s00ru = 0xffff
-			}
-			if s00gu < 0 {
-				s00gu = 0
-			} else if s00gu > 0xffff {
-				s00gu = 0xffff
-			}
-			if s00bu < 0 {
-				s00bu = 0
-			} else if s00bu > 0xffff {
-				s00bu = 0xffff
-			}
-
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s10j := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.CStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s10yy1 := int(src.Y[s10i]) * 0x10101
-			s10cb1 := int(src.Cb[s10j]) - 128
-			s10cr1 := int(src.Cr[s10j]) - 128
-			s10ru := (s10yy1 + 91881*s10cr1) >> 8
-			s10gu := (s10yy1 - 22554*s10cb1 - 46802*s10cr1) >> 8
-			s10bu := (s10yy1 + 116130*s10cb1) >> 8
-			if s10ru < 0 {
-				s10ru = 0
-			} else if s10ru > 0xffff {
-				s10ru = 0xffff
-			}
-			if s10gu < 0 {
-				s10gu = 0
-			} else if s10gu > 0xffff {
-				s10gu = 0xffff
-			}
-			if s10bu < 0 {
-				s10bu = 0
-			} else if s10bu > 0xffff {
-				s10bu = 0xffff
-			}
-
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s01j := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.CStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s01yy1 := int(src.Y[s01i]) * 0x10101
-			s01cb1 := int(src.Cb[s01j]) - 128
-			s01cr1 := int(src.Cr[s01j]) - 128
-			s01ru := (s01yy1 + 91881*s01cr1) >> 8
-			s01gu := (s01yy1 - 22554*s01cb1 - 46802*s01cr1) >> 8
-			s01bu := (s01yy1 + 116130*s01cb1) >> 8
-			if s01ru < 0 {
-				s01ru = 0
-			} else if s01ru > 0xffff {
-				s01ru = 0xffff
-			}
-			if s01gu < 0 {
-				s01gu = 0
-			} else if s01gu > 0xffff {
-				s01gu = 0xffff
-			}
-			if s01bu < 0 {
-				s01bu = 0
-			} else if s01bu > 0xffff {
-				s01bu = 0xffff
-			}
-
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s11j := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.CStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s11yy1 := int(src.Y[s11i]) * 0x10101
-			s11cb1 := int(src.Cb[s11j]) - 128
-			s11cr1 := int(src.Cr[s11j]) - 128
-			s11ru := (s11yy1 + 91881*s11cr1) >> 8
-			s11gu := (s11yy1 - 22554*s11cb1 - 46802*s11cr1) >> 8
-			s11bu := (s11yy1 + 116130*s11cb1) >> 8
-			if s11ru < 0 {
-				s11ru = 0
-			} else if s11ru > 0xffff {
-				s11ru = 0xffff
-			}
-			if s11gu < 0 {
-				s11gu = 0
-			} else if s11gu > 0xffff {
-				s11gu = 0xffff
-			}
-			if s11bu < 0 {
-				s11bu = 0
-			} else if s11bu > 0xffff {
-				s11bu = 0xffff
-			}
-
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_YCbCr422_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s00j := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.CStride + ((sr.Min.X+int(sx0))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s00yy1 := int(src.Y[s00i]) * 0x10101
-			s00cb1 := int(src.Cb[s00j]) - 128
-			s00cr1 := int(src.Cr[s00j]) - 128
-			s00ru := (s00yy1 + 91881*s00cr1) >> 8
-			s00gu := (s00yy1 - 22554*s00cb1 - 46802*s00cr1) >> 8
-			s00bu := (s00yy1 + 116130*s00cb1) >> 8
-			if s00ru < 0 {
-				s00ru = 0
-			} else if s00ru > 0xffff {
-				s00ru = 0xffff
-			}
-			if s00gu < 0 {
-				s00gu = 0
-			} else if s00gu > 0xffff {
-				s00gu = 0xffff
-			}
-			if s00bu < 0 {
-				s00bu = 0
-			} else if s00bu > 0xffff {
-				s00bu = 0xffff
-			}
-
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s10j := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.CStride + ((sr.Min.X+int(sx1))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s10yy1 := int(src.Y[s10i]) * 0x10101
-			s10cb1 := int(src.Cb[s10j]) - 128
-			s10cr1 := int(src.Cr[s10j]) - 128
-			s10ru := (s10yy1 + 91881*s10cr1) >> 8
-			s10gu := (s10yy1 - 22554*s10cb1 - 46802*s10cr1) >> 8
-			s10bu := (s10yy1 + 116130*s10cb1) >> 8
-			if s10ru < 0 {
-				s10ru = 0
-			} else if s10ru > 0xffff {
-				s10ru = 0xffff
-			}
-			if s10gu < 0 {
-				s10gu = 0
-			} else if s10gu > 0xffff {
-				s10gu = 0xffff
-			}
-			if s10bu < 0 {
-				s10bu = 0
-			} else if s10bu > 0xffff {
-				s10bu = 0xffff
-			}
-
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s01j := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.CStride + ((sr.Min.X+int(sx0))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s01yy1 := int(src.Y[s01i]) * 0x10101
-			s01cb1 := int(src.Cb[s01j]) - 128
-			s01cr1 := int(src.Cr[s01j]) - 128
-			s01ru := (s01yy1 + 91881*s01cr1) >> 8
-			s01gu := (s01yy1 - 22554*s01cb1 - 46802*s01cr1) >> 8
-			s01bu := (s01yy1 + 116130*s01cb1) >> 8
-			if s01ru < 0 {
-				s01ru = 0
-			} else if s01ru > 0xffff {
-				s01ru = 0xffff
-			}
-			if s01gu < 0 {
-				s01gu = 0
-			} else if s01gu > 0xffff {
-				s01gu = 0xffff
-			}
-			if s01bu < 0 {
-				s01bu = 0
-			} else if s01bu > 0xffff {
-				s01bu = 0xffff
-			}
-
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s11j := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.CStride + ((sr.Min.X+int(sx1))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s11yy1 := int(src.Y[s11i]) * 0x10101
-			s11cb1 := int(src.Cb[s11j]) - 128
-			s11cr1 := int(src.Cr[s11j]) - 128
-			s11ru := (s11yy1 + 91881*s11cr1) >> 8
-			s11gu := (s11yy1 - 22554*s11cb1 - 46802*s11cr1) >> 8
-			s11bu := (s11yy1 + 116130*s11cb1) >> 8
-			if s11ru < 0 {
-				s11ru = 0
-			} else if s11ru > 0xffff {
-				s11ru = 0xffff
-			}
-			if s11gu < 0 {
-				s11gu = 0
-			} else if s11gu > 0xffff {
-				s11gu = 0xffff
-			}
-			if s11bu < 0 {
-				s11bu = 0
-			} else if s11bu > 0xffff {
-				s11bu = 0xffff
-			}
-
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_YCbCr420_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s00j := ((sr.Min.Y+int(sy0))/2-src.Rect.Min.Y/2)*src.CStride + ((sr.Min.X+int(sx0))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s00yy1 := int(src.Y[s00i]) * 0x10101
-			s00cb1 := int(src.Cb[s00j]) - 128
-			s00cr1 := int(src.Cr[s00j]) - 128
-			s00ru := (s00yy1 + 91881*s00cr1) >> 8
-			s00gu := (s00yy1 - 22554*s00cb1 - 46802*s00cr1) >> 8
-			s00bu := (s00yy1 + 116130*s00cb1) >> 8
-			if s00ru < 0 {
-				s00ru = 0
-			} else if s00ru > 0xffff {
-				s00ru = 0xffff
-			}
-			if s00gu < 0 {
-				s00gu = 0
-			} else if s00gu > 0xffff {
-				s00gu = 0xffff
-			}
-			if s00bu < 0 {
-				s00bu = 0
-			} else if s00bu > 0xffff {
-				s00bu = 0xffff
-			}
-
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s10j := ((sr.Min.Y+int(sy0))/2-src.Rect.Min.Y/2)*src.CStride + ((sr.Min.X+int(sx1))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s10yy1 := int(src.Y[s10i]) * 0x10101
-			s10cb1 := int(src.Cb[s10j]) - 128
-			s10cr1 := int(src.Cr[s10j]) - 128
-			s10ru := (s10yy1 + 91881*s10cr1) >> 8
-			s10gu := (s10yy1 - 22554*s10cb1 - 46802*s10cr1) >> 8
-			s10bu := (s10yy1 + 116130*s10cb1) >> 8
-			if s10ru < 0 {
-				s10ru = 0
-			} else if s10ru > 0xffff {
-				s10ru = 0xffff
-			}
-			if s10gu < 0 {
-				s10gu = 0
-			} else if s10gu > 0xffff {
-				s10gu = 0xffff
-			}
-			if s10bu < 0 {
-				s10bu = 0
-			} else if s10bu > 0xffff {
-				s10bu = 0xffff
-			}
-
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s01j := ((sr.Min.Y+int(sy1))/2-src.Rect.Min.Y/2)*src.CStride + ((sr.Min.X+int(sx0))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s01yy1 := int(src.Y[s01i]) * 0x10101
-			s01cb1 := int(src.Cb[s01j]) - 128
-			s01cr1 := int(src.Cr[s01j]) - 128
-			s01ru := (s01yy1 + 91881*s01cr1) >> 8
-			s01gu := (s01yy1 - 22554*s01cb1 - 46802*s01cr1) >> 8
-			s01bu := (s01yy1 + 116130*s01cb1) >> 8
-			if s01ru < 0 {
-				s01ru = 0
-			} else if s01ru > 0xffff {
-				s01ru = 0xffff
-			}
-			if s01gu < 0 {
-				s01gu = 0
-			} else if s01gu > 0xffff {
-				s01gu = 0xffff
-			}
-			if s01bu < 0 {
-				s01bu = 0
-			} else if s01bu > 0xffff {
-				s01bu = 0xffff
-			}
-
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s11j := ((sr.Min.Y+int(sy1))/2-src.Rect.Min.Y/2)*src.CStride + ((sr.Min.X+int(sx1))/2 - src.Rect.Min.X/2)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s11yy1 := int(src.Y[s11i]) * 0x10101
-			s11cb1 := int(src.Cb[s11j]) - 128
-			s11cr1 := int(src.Cr[s11j]) - 128
-			s11ru := (s11yy1 + 91881*s11cr1) >> 8
-			s11gu := (s11yy1 - 22554*s11cb1 - 46802*s11cr1) >> 8
-			s11bu := (s11yy1 + 116130*s11cb1) >> 8
-			if s11ru < 0 {
-				s11ru = 0
-			} else if s11ru > 0xffff {
-				s11ru = 0xffff
-			}
-			if s11gu < 0 {
-				s11gu = 0
-			} else if s11gu > 0xffff {
-				s11gu = 0xffff
-			}
-			if s11bu < 0 {
-				s11bu = 0
-			} else if s11bu > 0xffff {
-				s11bu = 0xffff
-			}
-
-			s11r := float64(s11ru)
-			s11g := float64(s11gu)
-			s11b := float64(s11bu)
-			s11r = float64(xFrac1*s01r) + float64(xFrac0*s11r)
-			s11g = float64(xFrac1*s01g) + float64(xFrac0*s11g)
-			s11b = float64(xFrac1*s01b) + float64(xFrac0*s11b)
-			s11r = float64(yFrac1*s10r) + float64(yFrac0*s11r)
-			s11g = float64(yFrac1*s10g) + float64(yFrac0*s11g)
-			s11b = float64(yFrac1*s10b) + float64(yFrac0*s11b)
-			pr := uint32(s11r)
-			pg := uint32(s11g)
-			pb := uint32(s11b)
-			dst.Pix[d+0] = uint8(pr >> 8)
-			dst.Pix[d+1] = uint8(pg >> 8)
-			dst.Pix[d+2] = uint8(pb >> 8)
-			dst.Pix[d+3] = 0xff
-		}
-	}
-}
-
-func (ablInterpolator) scale_RGBA_YCbCr440_Src(dst *image.RGBA, dr, adr image.Rectangle, src *image.YCbCr, sr image.Rectangle, opts *Options) {
-	sw := int32(sr.Dx())
-	sh := int32(sr.Dy())
-	yscale := float64(sh) / float64(dr.Dy())
-	xscale := float64(sw) / float64(dr.Dx())
-	swMinus1, shMinus1 := sw-1, sh-1
-
-	for dy := int32(adr.Min.Y); dy < int32(adr.Max.Y); dy++ {
-		sy := float64((float64(dy)+0.5)*yscale) - 0.5
-		// If sy < 0, we will clamp sy0 to 0 anyway, so it doesn't matter if
-		// we say int32(sy) instead of int32(math.Floor(sy)). Similarly for
-		// sx, below.
-		sy0 := int32(sy)
-		yFrac0 := sy - float64(sy0)
-		yFrac1 := 1 - yFrac0
-		sy1 := sy0 + 1
-		if sy < 0 {
-			sy0, sy1 = 0, 0
-			yFrac0, yFrac1 = 0, 1
-		} else if sy1 > shMinus1 {
-			sy0, sy1 = shMinus1, shMinus1
-			yFrac0, yFrac1 = 1, 0
-		}
-		d := (dr.Min.Y+int(dy)-dst.Rect.Min.Y)*dst.Stride + (dr.Min.X+adr.Min.X-dst.Rect.Min.X)*4
-
-		for dx := int32(adr.Min.X); dx < int32(adr.Max.X); dx, d = dx+1, d+4 {
-			sx := float64((float64(dx)+0.5)*xscale) - 0.5
-			sx0 := int32(sx)
-			xFrac0 := sx - float64(sx0)
-			xFrac1 := 1 - xFrac0
-			sx1 := sx0 + 1
-			if sx < 0 {
-				sx0, sx1 = 0, 0
-				xFrac0, xFrac1 = 0, 1
-			} else if sx1 > swMinus1 {
-				sx0, sx1 = swMinus1, swMinus1
-				xFrac0, xFrac1 = 1, 0
-			}
-
-			s00i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s00j := ((sr.Min.Y+int(sy0))/2-src.Rect.Min.Y/2)*src.CStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s00yy1 := int(src.Y[s00i]) * 0x10101
-			s00cb1 := int(src.Cb[s00j]) - 128
-			s00cr1 := int(src.Cr[s00j]) - 128
-			s00ru := (s00yy1 + 91881*s00cr1) >> 8
-			s00gu := (s00yy1 - 22554*s00cb1 - 46802*s00cr1) >> 8
-			s00bu := (s00yy1 + 116130*s00cb1) >> 8
-			if s00ru < 0 {
-				s00ru = 0
-			} else if s00ru > 0xffff {
-				s00ru = 0xffff
-			}
-			if s00gu < 0 {
-				s00gu = 0
-			} else if s00gu > 0xffff {
-				s00gu = 0xffff
-			}
-			if s00bu < 0 {
-				s00bu = 0
-			} else if s00bu > 0xffff {
-				s00bu = 0xffff
-			}
-
-			s00r := float64(s00ru)
-			s00g := float64(s00gu)
-			s00b := float64(s00bu)
-			s10i := (sr.Min.Y+int(sy0)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s10j := ((sr.Min.Y+int(sy0))/2-src.Rect.Min.Y/2)*src.CStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s10yy1 := int(src.Y[s10i]) * 0x10101
-			s10cb1 := int(src.Cb[s10j]) - 128
-			s10cr1 := int(src.Cr[s10j]) - 128
-			s10ru := (s10yy1 + 91881*s10cr1) >> 8
-			s10gu := (s10yy1 - 22554*s10cb1 - 46802*s10cr1) >> 8
-			s10bu := (s10yy1 + 116130*s10cb1) >> 8
-			if s10ru < 0 {
-				s10ru = 0
-			} else if s10ru > 0xffff {
-				s10ru = 0xffff
-			}
-			if s10gu < 0 {
-				s10gu = 0
-			} else if s10gu > 0xffff {
-				s10gu = 0xffff
-			}
-			if s10bu < 0 {
-				s10bu = 0
-			} else if s10bu > 0xffff {
-				s10bu = 0xffff
-			}
-
-			s10r := float64(s10ru)
-			s10g := float64(s10gu)
-			s10b := float64(s10bu)
-			s10r = float64(xFrac1*s00r) + float64(xFrac0*s10r)
-			s10g = float64(xFrac1*s00g) + float64(xFrac0*s10g)
-			s10b = float64(xFrac1*s00b) + float64(xFrac0*s10b)
-			s01i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-			s01j := ((sr.Min.Y+int(sy1))/2-src.Rect.Min.Y/2)*src.CStride + (sr.Min.X + int(sx0) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s01yy1 := int(src.Y[s01i]) * 0x10101
-			s01cb1 := int(src.Cb[s01j]) - 128
-			s01cr1 := int(src.Cr[s01j]) - 128
-			s01ru := (s01yy1 + 91881*s01cr1) >> 8
-			s01gu := (s01yy1 - 22554*s01cb1 - 46802*s01cr1) >> 8
-			s01bu := (s01yy1 + 116130*s01cb1) >> 8
-			if s01ru < 0 {
-				s01ru = 0
-			} else if s01ru > 0xffff {
-				s01ru = 0xffff
-			}
-			if s01gu < 0 {
-				s01gu = 0
-			} else if s01gu > 0xffff {
-				s01gu = 0xffff
-			}
-			if s01bu < 0 {
-				s01bu = 0
-			} else if s01bu > 0xffff {
-				s01bu = 0xffff
-			}
-
-			s01r := float64(s01ru)
-			s01g := float64(s01gu)
-			s01b := float64(s01bu)
-			s11i := (sr.Min.Y+int(sy1)-src.Rect.Min.Y)*src.YStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-			s11j := ((sr.Min.Y+int(sy1))/2-src.Rect.Min.Y/2)*src.CStride + (sr.Min.X + int(sx1) - src.Rect.Min.X)
-
-			// This is an inline version of image/color/ycbcr.go's YCbCr.RGBA method.
-			s11yy1 := int(src.Y[s11i]) * 0x10101
-			s11cb1 := int(src.Cb[s11j]) - 128
-			s11cr1 := int(s
 @@END

@@ -35924,39 +35924,9 @@ platform_application_registry_config_directory: ''
 application_runtime_verify_vault: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/activate_instance.yml","mode":420,"size":3547,"sha256":"eddb34725148a97a8441d5db8c66004d9eba57e0eeb1e09855055b61caf5fd8e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3547}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/activate_instance.yml","mode":420,"size":1167,"sha256":"75b18353d38a537d6cea73a2b7c12a8a34c31236d3432298f387fc1445a3bf7f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1167}
 ---
-- name: Просмотр предыдущего точного контейнера перед согласованием
-  ansible.builtin.command:
-    argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
-  become_user: "{{ application_runtime_job.account }}"
-  environment: "{{ application_runtime_job.dockerEnvironment }}"
-  register: application_container_before
-  changed_when: false
-  failed_when: >-
-    application_container_before.rc == 0 and
-    not (application_container_before.stdout | platform.core.application_owned_container(application_runtime_job, inventory_hostname))
-  no_log: true
-
-- name: Запуск точного экземпляра с одной попыткой восстановления в случае неудачи
-  block:
-    - name: Согласование точного экземпляра без сборки по запросу или запуска зависимостей
-      any_errors_fatal: false
-      ansible.builtin.command:
-        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', application_runtime_job.instanceId] }}"
-      become_user: "{{ application_runtime_job.account }}"
-      environment: "{{ application_runtime_job.dockerEnvironment }}"
-      register: application_compose_up
-      changed_when: false
-      no_log: true
-  rescue:
-    - name: Повторное создание точного экземпляра после сбоя обычного запуска Compose
-      ansible.builtin.command:
-        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', '--force-recreate', application_runtime_job.instanceId] }}"
-      become_user: "{{ application_runtime_job.account }}"
-      environment: "{{ application_runtime_job.dockerEnvironment }}"
-      changed_when: false
-      no_log: true
+- ansible.builtin.import_tasks: start_container.yml
 
 - name: Обновление работающего экземпляра после изменения файлов в томах
   ansible.builtin.include_tasks: restart_instance.yml
@@ -35974,17 +35944,18 @@ application_runtime_verify_vault: true
     application_runtime_job.instancePath is not defined or
     (application_runtime_job.directoryConfigs | default([])) or (application_runtime_job.archiveConfigs | default([]))
 
-- name: Проверка состояния контейнера и настроенной готовности
-  ansible.builtin.include_tasks: verify_container.yml
+- ansible.builtin.import_tasks: verify_container.yml
+  vars:
+    application_report_activation: true
   when: application_runtime_job.instancePath is defined
 
-- name: "Вывод сообщения о создании, замене или запуске контейнера"
-  ansible.builtin.debug:
-    msg: APPLICATION_CONTAINER_RECONCILED
-  changed_when: >-
-    application_container_before.rc != 0 or
-    (application_container_before.stdout | from_json)[0].Id != (application_container_verified.stdout | from_json)[0].Id or
-    not (application_container_before.stdout | from_json)[0].State.Running
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/activate_simple.yml","mode":420,"size":157,"sha256":"9cd0464c960b5794203bc3325894c65cc2b20e016414b030794f474b8e3e9204","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":157}
+---
+- ansible.builtin.import_tasks: start_container.yml
+- ansible.builtin.import_tasks: verify_container.yml
+  vars:
+    application_report_activation: true
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_archive.yml","mode":420,"size":2237,"sha256":"1fac23b0c4048d2645709c6c01f356e76297aff402d5eb2b65416d963439b2cd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2237}
@@ -36126,7 +36097,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":7868,"sha256":"f6701f75483a4d06d72e2ba96d15001955c6252e586b9023718cb1e9e5749678","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7868}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml","mode":420,"size":4816,"sha256":"a260703075ee5bc5ecb7cdd005138bd53f09db366702e32888d3b5f95ae9782b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4816}
 ---
 - name: Привязка всех размещений с общей проекцией узла библиотеки
   ansible.builtin.set_fact:
@@ -36186,33 +36157,7 @@ application_runtime_verify_vault: true
           {{ application_library_pending_instances | select('match', '^' ~ (application_library_id | regex_escape) ~ '/') |
              map('regex_replace', '^[^/]+/', '') | list }}
       no_log: true
-    - name: Пакетная подготовка файлов размещений на узле
-      platform.core.application_identity_files:
-        prepare_instances: "{{ preparation_jobs }}"
-      vars:
-        preparation_jobs: >-
-          {%- set rows = [] -%}
-          {%- for job in item.1 -%}
-          {%- set values = job | dict2items |
-            selectattr('key', 'in', ['account', 'instancePath', 'instanceId', 'libraryId', 'projectId', 'hostId',
-              'archiveConfigs', 'configs', 'directoryConfigs', 'configContents', 'composeContent', 'agentTemplate', 'pkiPlans']) | items2dict -%}
-          {%- if job.agentTemplate or job.pkiPlans | default([]) -%}
-          {%- set identity = {'account': job.account, 'instance_path': job.instancePath,
-            'user': job.settings.user | default('0:0'), 'agent_required': false,
-            'pki_plans': job.pkiPlans | default([])} -%}
-          {%- if job.agentTemplate -%}
-          {%- set _ = identity.update({'agent_required': true, 'agent': job.agentContent,
-            'role_id': hostvars['localhost'].platform_application_vault_identities[job.libraryId ~ '/' ~ job.instanceId].roleId,
-            'ca': hostvars['localhost'].platform_application_vault_runtime[job.vault.providerId].ca}) -%}
-          {%- endif -%}
-          {%- set _ = values.update({'identity_inputs': identity}) -%}
-          {%- endif -%}
-          {%- set _ = rows.append(values) -%}
-          {%- endfor -%}
-          {{ rows }}
-      loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
-      register: application_bulk_preparation
-      no_log: true
+    - ansible.builtin.import_tasks: prepare_files.yml
     - name: Замена архивов подготовленных размещений
       ansible.builtin.include_tasks: apply_archive.yml
       vars:
@@ -36223,34 +36168,7 @@ application_runtime_verify_vault: true
         loop_var: archive_pair
         label: "{{ archive_pair.0.instanceId }}"
       no_log: true
-    - name: Пакетное чтение конфигураций Compose отдельных проектов
-      platform.core.application_docker_batch:
-        compose: >-
-          {%- set rows = [] -%}
-          {%- for job in item.1 -%}
-          {%- set _ = rows.append({'id': job.instanceId, 'argv': job.composeArgv}) -%}
-          {%- endfor -%}
-          {{ rows }}
-      become_user: "{{ item.0 }}"
-      environment: "{{ item.1[0].dockerEnvironment }}"
-      loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
-      when: not ansible_check_mode
-      register: application_bulk_compose
-      no_log: true
-    - name: Пакетная проверка Compose и учёт изменений в томах размещений
-      ansible.builtin.set_fact:
-        application_bulk_compose_check: >-
-          {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
-               application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths + (application_changed_config_paths | default([]))) }}
-      when: application_bulk_jobs | length > 0 and not ansible_check_mode
-      no_log: true
-    - name: Сообщение об ошибке проверки Compose экземпляра
-      ansible.builtin.fail:
-        msg: "{{ application_bulk_compose_check.failure }}"
-      when:
-        - application_bulk_jobs | length > 0
-        - not ansible_check_mode
-        - application_bulk_compose_check.failure is not none
+    - ansible.builtin.import_tasks: validate_prepared.yml
 
 - name: Фиксация успешно подготовленных размещений текущей библиотеки
   ansible.builtin.set_fact:
@@ -36888,6 +36806,71 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/prepare_deferred.yml","mode":420,"size":1541,"sha256":"45ae101272671385c7f8584e0178e3f0ec199732f9ac2981d8d29aafd6c9cde5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1541}
+---
+# The provider callback and Vault delivery have completed before this first consumer.
+- name: Выбор всех готовых отложенных размещений без архивов на узле
+  ansible.builtin.set_fact:
+    application_bulk_jobs: >-
+      {{ application_library_runtime_jobs |
+         rejectattr('instanceId', 'in', application_prepared_instance_ids) |
+         rejectattr('instanceId', 'in', pending_ids) |
+         rejectattr('archiveConfigs') | list }}
+  vars:
+    pending_ids: >-
+      {{ hostvars['localhost'].application_runtime_inputs.integrations |
+         platform.core.application_pending_instances(hostvars['localhost'].platform_application_completed_batches) |
+         select('match', '^' ~ (application_library_id | regex_escape) ~ '/') |
+         map('regex_replace', '^[^/]+/', '') | list }}
+  no_log: true
+
+- ansible.builtin.import_tasks: prepare_files.yml
+
+- ansible.builtin.import_tasks: validate_prepared.yml
+  vars:
+    application_changed_config_paths: []
+
+- name: Учёт подготовленных отложенных размещений и изменений в томах
+  ansible.builtin.set_fact:
+    application_prepared_instance_ids: >-
+      {{ application_prepared_instance_ids + (application_bulk_jobs | map(attribute='instanceId') | list) }}
+    application_changed_volume_instances: >-
+      {{ (application_changed_volume_instances | default([])) +
+         (application_bulk_compose_check.changed_instances if not ansible_check_mode else []) }}
+  no_log: true
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/prepare_files.yml","mode":420,"size":1528,"sha256":"0709c001b8453b10e31bc99fa859063d20957b3d1f8de82a1b9003db4de690a0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1528}
+---
+- name: Пакетная подготовка файлов размещений на узле
+  platform.core.application_identity_files:
+    prepare_instances: "{{ preparation_jobs }}"
+  vars:
+    preparation_jobs: >-
+      {%- set rows = [] -%}
+      {%- for job in item.1 -%}
+      {%- set values = job | dict2items |
+        selectattr('key', 'in', ['account', 'instancePath', 'instanceId', 'libraryId', 'projectId', 'hostId',
+          'archiveConfigs', 'configs', 'directoryConfigs', 'configContents', 'composeContent', 'agentTemplate', 'pkiPlans']) | items2dict -%}
+      {%- if job.agentTemplate or job.pkiPlans | default([]) -%}
+      {%- set identity = {'account': job.account, 'instance_path': job.instancePath,
+        'user': job.settings.user | default('0:0'), 'agent_required': false,
+        'pki_plans': job.pkiPlans | default([])} -%}
+      {%- if job.agentTemplate -%}
+      {%- set _ = identity.update({'agent_required': true, 'agent': job.agentContent,
+        'role_id': hostvars['localhost'].platform_application_vault_identities[job.libraryId ~ '/' ~ job.instanceId].roleId,
+        'ca': hostvars['localhost'].platform_application_vault_runtime[job.vault.providerId].ca}) -%}
+      {%- endif -%}
+      {%- set _ = values.update({'identity_inputs': identity}) -%}
+      {%- endif -%}
+      {%- set _ = rows.append(values) -%}
+      {%- endfor -%}
+      {{ rows }}
+  loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+  register: application_bulk_preparation
+  no_log: true
+
+@@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/pull_registry.yml","mode":420,"size":1691,"sha256":"a0ca040c02c9b65ee77f3bcfdfe72e0619f9b6ba275df026fed885c181168d88","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1691}
 ---
 - name: Загрузка образа с зафиксированным digest
@@ -37284,6 +37267,73 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/start_container.yml","mode":420,"size":1924,"sha256":"8e2d9b7645d50a1371c4049f2fb5c0fbc0d69fa6efa6038136f95e3e42b9032a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1924}
+---
+- name: Просмотр предыдущего точного контейнера перед согласованием
+  ansible.builtin.command:
+    argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
+  become_user: "{{ application_runtime_job.account }}"
+  environment: "{{ application_runtime_job.dockerEnvironment }}"
+  register: application_container_before
+  changed_when: false
+  failed_when: >-
+    application_container_before.rc == 0 and
+    not (application_container_before.stdout | platform.core.application_owned_container(application_runtime_job, inventory_hostname))
+  no_log: true
+
+- name: Запуск точного экземпляра с одной попыткой восстановления в случае неудачи
+  block:
+    - name: Согласование точного экземпляра без сборки по запросу или запуска зависимостей
+      any_errors_fatal: false
+      ansible.builtin.command:
+        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', application_runtime_job.instanceId] }}"
+      become_user: "{{ application_runtime_job.account }}"
+      environment: "{{ application_runtime_job.dockerEnvironment }}"
+      register: application_compose_up
+      changed_when: false
+      no_log: true
+  rescue:
+    - name: Повторное создание точного экземпляра после сбоя обычного запуска Compose
+      ansible.builtin.command:
+        argv: "{{ application_runtime_job.composeArgv + ['up', '-d', '--no-build', '--pull', 'never', '--no-deps', '--force-recreate', application_runtime_job.instanceId] }}"
+      become_user: "{{ application_runtime_job.account }}"
+      environment: "{{ application_runtime_job.dockerEnvironment }}"
+      changed_when: false
+      no_log: true
+
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/validate_prepared.yml","mode":420,"size":1424,"sha256":"3b725a79fc4191c33f4180865c6a7755095f763d46b70ccf90608097e407a41a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1424}
+---
+- name: Пакетное чтение конфигураций Compose отдельных проектов
+  platform.core.application_docker_batch:
+    compose: >-
+      {%- set rows = [] -%}
+      {%- for job in item.1 -%}
+      {%- set _ = rows.append({'id': job.instanceId, 'argv': job.composeArgv}) -%}
+      {%- endfor -%}
+      {{ rows }}
+  become_user: "{{ item.0 }}"
+  environment: "{{ item.1[0].dockerEnvironment }}"
+  loop: "{{ application_bulk_jobs | groupby('account', case_sensitive=true) }}"
+  when: not ansible_check_mode
+  register: application_bulk_compose
+  no_log: true
+- name: Пакетная проверка Compose и учёт изменений в томах размещений
+  ansible.builtin.set_fact:
+    application_bulk_compose_check: >-
+      {{ application_bulk_jobs | platform.core.application_prepared_volume_changes(
+           application_bulk_preparation.results, application_bulk_compose.results, application_library_changed_paths + (application_changed_config_paths | default([]))) }}
+  when: application_bulk_jobs | length > 0 and not ansible_check_mode
+  no_log: true
+- name: Сообщение об ошибке проверки Compose экземпляра
+  ansible.builtin.fail:
+    msg: "{{ application_bulk_compose_check.failure }}"
+  when:
+    - application_bulk_jobs | length > 0
+    - not ansible_check_mode
+    - application_bulk_compose_check.failure is not none
+
+@@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/verify.yml","mode":420,"size":1284,"sha256":"e83b55a3b40b97f87f41dc9cd820bc4502b3c50e69d8f536d11c2ec1d466ce02","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1284}
 ---
 - name: "Определение путей библиотеки для самостоятельного запуска Verify"
@@ -37331,9 +37381,9 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/verify_container.yml","mode":420,"size":1714,"sha256":"1b3753655ef092921390be9bb0cc1884164870cc025fd3ae2dcf26c0f71c2bc3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1714}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/verify_container.yml","mode":420,"size":1436,"sha256":"4c19fa567521345fb08d3e635b50ba4b88fea8c9e7cc194f140113298cb192cd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1436}
 ---
-- name: Проверка владельца и готовности образа приложения
+- name: Проверка запуска контейнера и заданного режима готовности
   tags: [platform_application_instance_state]
   ansible.builtin.command:
     argv: [docker, container, inspect, "{{ application_runtime_job.placement.containerName }}"]
@@ -37342,15 +37392,14 @@ application_runtime_verify_vault: true
   register: application_container_verified
   vars:
     application_verified_object: "{{ (application_container_verified.stdout | from_json)[0] }}"
-    application_verified_labels: "{{ application_verified_object.Config.Labels | default({}, true) }}"
-  changed_when: false
+  changed_when: >-
+    (application_report_activation | default(false) | bool) and
+    application_container_verified.rc == 0 and
+    (application_container_before.rc != 0 or
+     (application_container_before.stdout | from_json)[0].Id != application_verified_object.Id or
+     not (application_container_before.stdout | from_json)[0].State.Running)
   failed_when: >-
     application_container_verified.rc != 0 or
-    application_verified_object.Image != application_runtime_job.authority.requirement.imageId or
-    application_verified_labels.get('platform.installer.project') != application_runtime_job.projectId or
-    application_verified_labels.get('platform.installer.library') != application_runtime_job.libraryId or
-    application_verified_labels.get('platform.installer.instance') != application_runtime_job.instanceId or
-    application_verified_labels.get('platform.installer.host') != application_runtime_job.hostId or
     not application_verified_object.State.Running or
     (application_runtime_job.settings.readiness.mode | default('container') != 'container' and
      application_verified_object.State.get('Health', {}).get('Status') != 'healthy')
@@ -41856,26 +41905,24 @@ artifactLock:
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/instance-activate.yml","mode":420,"size":324,"sha256":"15ff9fab7675f8b13a5352055849ff5315db72e79d68a3cf8fa96f32b61ecd1a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":324}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/instance-activate.yml","mode":420,"size":765,"sha256":"8ee548e75a84dc12c2a8d3c76bc6a5c280b5bddc714b81d22fa85ca824eca83a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":765}
 ---
 - name: Активация и проверка размещений логического экземпляра приложения
   ansible.builtin.include_role:
     name: platform.core.application_runtime
-    tasks_from: activate_instance
+    tasks_from: >-
+      {{ 'activate_simple' if application_runtime_job.instancePath is defined
+         and not (application_runtime_job.directoryConfigs | default([]))
+         and not (application_runtime_job.archiveConfigs | default([]))
+         and (application_library_id ~ '/' ~ application_instance_id) not in (application_changed_volume_instances | default([]))
+         else 'activate_instance' }}
+  when: application_instance_runtime_jobs | length > 0
   vars:
-    application_runtime_job: "{{ application_ordered_runtime_job }}"
+    application_runtime_job: "{{ application_instance_runtime_jobs | first }}"
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/instance-placement.yml","mode":420,"size":1616,"sha256":"d863e383b25f0c5737800d4e2c4b1e2018449866c8d38051df76026c501b6384","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1616}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/instance-placement.yml","mode":420,"size":1209,"sha256":"44024fb3bc7067762532a4a5e1621759d3b6f006f3fd424a5de81e1062b3d0df","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1209}
 ---
-- name: "Подготовка отложенных файлов агента после полной доставки учётных данных из Vault"
-  ansible.builtin.include_role:
-    name: platform.core.application_runtime
-    tasks_from: apply_instance
-  vars:
-    application_runtime_job: "{{ application_ordered_runtime_job }}"
-  when: application_runtime_job.instanceId not in application_prepared_instance_ids
-
 - name: Выполнение сценариев pre_start экземпляра после доставки всех образов
   ansible.builtin.include_role:
     name: platform.core.application_runtime
@@ -41883,7 +41930,7 @@ artifactLock:
   vars:
     application_script_phase: before_start
     application_script_scope: instance
-    application_runtime_job: "{{ application_ordered_runtime_job }}"
+    application_runtime_job: "{{ application_instance_runtime_jobs | first }}"
   when: >-
     [application_runtime_job] |
     platform.core.application_script_jobs(application_script_phase, application_script_scope) | length > 0
@@ -41897,7 +41944,7 @@ artifactLock:
   vars:
     application_script_phase: after_ready
     application_script_scope: instance
-    application_runtime_job: "{{ application_ordered_runtime_job }}"
+    application_runtime_job: "{{ application_instance_runtime_jobs | first }}"
   when: >-
     [application_runtime_job] |
     platform.core.application_script_jobs(application_script_phase, application_script_scope) | length > 0
@@ -41932,7 +41979,7 @@ artifactLock:
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-instance.yml","mode":420,"size":1775,"sha256":"d4e0654d71a2b7142bb8afc5e1b680c63a52b8fead67786bd8d525ecc3bf78b1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1775}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-instance.yml","mode":420,"size":2109,"sha256":"ed37b0fdf4af607bf8241f323f141f0131436ae724da4d6623f0736a443fb554","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2109}
 ---
 - name: Проверка полноты пакетов провайдеров перед запуском потребителя приложения
   ansible.builtin.assert:
@@ -41943,11 +41990,16 @@ artifactLock:
     fail_msg: APPLICATION_PROVIDER_PREPARATION_INCOMPLETE
   run_once: true
 
-- name: Привязка данных локального размещения перед подготовкой и запуском
-  ansible.builtin.set_fact:
-    application_ordered_runtime_job: "{{ application_instance_runtime_jobs | first }}"
-  when: application_instance_runtime_jobs | length > 0
-  no_log: true
+- name: "Подготовка отложенных файлов агента после полной доставки учётных данных из Vault"
+  ansible.builtin.include_role:
+    name: platform.core.application_runtime
+    tasks_from: "{{ 'apply_instance' if application_runtime_job.archiveConfigs | length else 'prepare_deferred' }}"
+  vars:
+    application_runtime_job: "{{ application_instance_runtime_jobs | first }}"
+  when:
+    - application_instance_id in (application_library_unprepared_ids | default([]))
+    - application_instance_runtime_jobs | length > 0
+    - application_instance_id not in application_prepared_instance_ids
 
 - name: Подготовка и запуск размещений экземпляра на текущем узле
   ansible.builtin.include_tasks: >-
@@ -41966,7 +42018,7 @@ artifactLock:
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":10380,"sha256":"712e619735eabc35a242fe4b6ca34e209bdee4414e2d4e37e8862a7c02a4cb49","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10380}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":11079,"sha256":"01f04b54ab89ccd43ec782e7fa37f77ec12cfc717cc882053c10465273aa6d30","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11079}
 ---
 - name: Фиксация начала установки библиотеки
   ansible.builtin.debug:
@@ -42050,12 +42102,18 @@ artifactLock:
       {{ hostvars['localhost'].platform_endpoint_sources | default({}) | dict2items |
          selectattr('value.publishAfterReady', 'defined') | selectattr('value.publishAfterReady', 'equalto', true) |
          map(attribute='key') | intersect(application_library_instance_ids | default([])) }}
-    application_library_extended_instance_ids: >-
+    application_library_unprepared_ids: >-
       {%- set extended = [] -%}
       {%- for host in ansible_play_batch -%}
         {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
         {%- set prepared = hostvars[host].application_prepared_instance_ids -%}
         {%- set _ = extended.extend(jobs | rejectattr('instanceId', 'in', prepared) | map(attribute='instanceId')) -%}
+      {%- endfor -%}
+      {{ extended | unique(case_sensitive=true) | list }}
+    application_library_extended_instance_ids: >-
+      {%- set extended = [] -%}
+      {%- for host in ansible_play_batch -%}
+        {%- set jobs = hostvars[host].application_library_runtime_jobs -%}
         {%- set _ = extended.extend(jobs | platform.core.application_script_jobs('before_start', 'instance') | map(attribute='instanceId')) -%}
         {%- set _ = extended.extend(jobs | platform.core.application_script_jobs('after_ready', 'instance') | map(attribute='instanceId')) -%}
       {%- endfor -%}
@@ -42064,7 +42122,13 @@ artifactLock:
   no_log: true
 
 - name: "Обработка экземпляров приложения с проверкой завершения каждого этапа"
-  ansible.builtin.include_tasks: ordered-instance.yml
+  # Prepared leaf instances have no provider callbacks or per-instance scripts.
+  ansible.builtin.include_tasks: >-
+    {{ 'ordered-instance.yml' if application_instance_id in application_library_extended_instance_ids
+       or application_instance_id in application_library_provider_batches
+       or application_instance_id in application_library_early_endpoint_ids
+       or application_instance_id in application_library_unprepared_ids
+       else 'instance-activate.yml' }}
   loop: "{{ application_library_instance_ids }}"
   loop_control:
     loop_var: application_instance_id
