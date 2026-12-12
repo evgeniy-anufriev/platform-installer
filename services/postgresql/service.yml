@@ -28,12 +28,6 @@ modes:
         database: {minimum: 2, maximum: 2}
     x-maturity: implemented-postgres-01b
     x-requiredRuntimeSecretSettings: [adminSuperuser, monitorCredential, replicationCredential]
-  patroni:
-    displayName: Patroni
-    description: Deferred compatibility fixture; not implemented by POSTGRES-01
-    memberRoles: [database]
-    placement: {explicit: true, minMembers: 3, distinctHosts: true}
-    x-maturity: deferred
 listeners:
   client: {protocol: tcp, defaultPort: 5432, tlsCapable: true, scope: deployment}
 capabilities: [service.postgresql.client, service.postgresql.database, service.postgresql.schema, service.postgresql.account, service.postgresql.database-access]

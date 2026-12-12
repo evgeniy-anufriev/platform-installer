@@ -24,6 +24,10 @@ class FixtureCatalogTests(unittest.TestCase):
     def test_committed_catalog_is_reproducible(self):
         self.assertEqual(CATALOG.build_catalog(), CATALOG.load_yaml(CATALOG.OUTPUT))
 
+    def test_postgresql_catalog_lists_only_implemented_modes(self):
+        modes = CATALOG.build_catalog()["definitions"]["postgresql"]["modes"]
+        self.assertEqual({"standalone", "pg_auto_failover"}, set(modes))
+
     def test_digest_rule_is_order_independent(self):
         self.assertEqual(
             CATALOG.digest({"a": 1, "b": 2}),

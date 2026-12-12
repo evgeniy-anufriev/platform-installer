@@ -198,7 +198,6 @@ Modes are defined in the pinned service manifest. The project selects a mode but
 Examples:
 
 - `postgresql/standalone` may require exactly one database member;
-- `postgresql/patroni` may require a minimum member count and a DCS dependency;
 - `postgresql/pg_auto_failover` may declare monitor and database roles.
 
 Exact constraints belong to the production service package and are evaluated identically in standalone and Installer workflows.

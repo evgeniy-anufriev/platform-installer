@@ -11,10 +11,6 @@ modes:
     displayName: Standalone
     memberRoles: [database]
     placement: {explicit: true, minMembers: 1, maxMembers: 1, distinctHosts: false}
-  patroni:
-    displayName: Patroni
-    memberRoles: [database]
-    placement: {explicit: true, minMembers: 3, distinctHosts: true}
   pg_auto_failover:
     displayName: pg_auto_failover
     memberRoles: [database, monitor]

@@ -120,7 +120,7 @@ Topology is not reduced to inventory. The project explicitly models:
 Examples supported by the same model:
 
 - one standalone PostgreSQL deployment;
-- one three-node Patroni deployment;
+- one three-node PostgreSQL deployment with pg_auto_failover;
 - two independent `pg_auto_failover` deployments;
 - no PostgreSQL deployment at all.
 
