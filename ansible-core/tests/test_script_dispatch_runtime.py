@@ -179,6 +179,7 @@ elif op!='up':sys.exit(1)
             self.assertEqual([('a', 'second'), ('a', 'first'), ('b', 'other')],
                 [(row['library'], row['instance']) for row in seen if row['step'] == 'image_delivery'])
             self.assertFalse(any(row['step'] == 'run_scripts' for row in seen))
+            self.assertFalse(any(row['step'] == 'verify_container' for row in seen))
 
     def test_preparation_once_per_invocation_with_late_dependencies(self):
         library = yaml.safe_load((ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/apply_library.yml').read_text())

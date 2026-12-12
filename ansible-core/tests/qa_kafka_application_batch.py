@@ -179,20 +179,13 @@ class KafkaApplicationBatchTests(unittest.TestCase):
     def test_activation_still_rejects_an_unhealthy_container_without_vault_probe(self):
         self.container_probe(activate=True, healthy=False)
 
-    def test_library_boundary_needs_no_config_tree_or_vault_access(self):
-        self.container_probe(library_boundary=True)
-
-    def test_library_boundary_still_rejects_an_unhealthy_container(self):
-        self.container_probe(library_boundary=True, healthy=False)
-
     def test_readiness_ignores_image_and_owner_labels(self):
         self.container_probe(unrelated_metadata=True)
-        self.container_probe(library_boundary=True, unrelated_metadata=True, mode='container', healthy=False)
 
     def test_container_mode_requires_running(self):
         self.container_probe(mode='container', running=False)
 
-    def container_probe(self, activate=False, healthy=True, library_boundary=False,
+    def container_probe(self, activate=False, healthy=True,
                         unrelated_metadata=False, mode='healthcheck', running=True):
         with tempfile.TemporaryDirectory(prefix='qa-container-verify-') as directory:
             root = Path(directory)
@@ -224,14 +217,6 @@ class KafkaApplicationBatchTests(unittest.TestCase):
                 # Default direct Verify still requests Vault verification; activation must override it.
                 variables['application_runtime_verify_vault'] = True
             tasks = [{'ansible.builtin.include_tasks': str(role)}]
-            if library_boundary:
-                production = yaml.safe_load((ROOT / 'ansible-core/playbooks/applications/tasks/ordered-library.yml').read_text())
-                selected = next(t for t in production if t['name'] == 'Проверка размещений библиотеки приложений перед обработкой следующей библиотеки')
-                tasks = [{'ansible.builtin.include_role': selected['ansible.builtin.include_role']}]
-                variables['application_runtime_verify_vault'] = True
-                variables['application_runtime_job'].update(
-                    directoryConfigs=[dict(destination='absent-directory')],
-                    archiveConfigs=[dict(destination='absent-archive')])
             probe = root / 'verify.yml'
             probe.write_text(yaml.safe_dump([dict(hosts='localhost', connection='local', gather_facts=False,
                 vars=variables, tasks=tasks)], sort_keys=False))
