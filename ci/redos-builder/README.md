@@ -370,52 +370,62 @@ registry.example/team/worker:2.0.0 artifacts/worker.tar.gz
 
 - `.runtime/ci-output/execution-runtime-bundle.tar.gz`;
 - `.runtime/ci-output/execution-runtime-bundle.tar.gz.sha256`;
-- `.runtime/ci-output/platform-installer` — Linux CLI для проверки на автономном сервере.
+- `.runtime/ci-output/platform-installer` — Linux CLI для проверки;
+- `.runtime/ci-output/build-offline-bundle.py` — скрипт добавления образов.
 
-#### Добавление образов на автономном сервере
+#### Сборка offline bundle на сервере
 
 В GitLab запустите `build-runtime-bundle` с подготовленным `RUNTIME_INPUT`
 без архивов приложений и без переменной `RUNTIME_APPLICATION_IMAGES_FILE`.
-Скачайте все три файла из одной доверенной сборки. На сервере нужны Python 3.10+
-с PyYAML и Linux той архитектуры, для которой собран CLI. Сборщик уже находится
-внутри архива. Исходники проекта, Go, Docker и подключение к registry не требуются.
+Скачайте четыре файла из одной доверенной сборки в отдельный каталог.
+На сервере нужны Python 3.10+ с PyYAML и Linux той архитектуры, для которой
+собран CLI. Запускайте команды из этого каталога на разделе с разрешением
+на запуск программ. Исходники проекта и Go на сервере не требуются.
 
-В отдельную папку, например `/data/images`, поместите архивы `docker save`
-с тегами. Сборщик читает все `.tar`, `.tar.gz` и `.tgz` непосредственно в этой
-папке. Имена файлов произвольные. В индекс попадут все теги из `RepoTags`,
-включая имя registry. Они должны соответствовать ссылкам в проекте.
-Повтор одного образа для одной платформы в разных архивах блокирует сборку.
+Для скачивания из Nexus положите рядом `images.txt` с одним `repository:tag`
+на строку. Поддерживаются полный адрес выбранного registry, пустые строки
+и комментарии с `#` в начале. Повторы скачиваются один раз. Пример списка
 
-Из каталога со скачанными файлами выполните в Bash
-
-```bash
-set -e
-sha256sum -c execution-runtime-bundle.tar.gz.sha256
-tar -xzf execution-runtime-bundle.tar.gz
-chmod +x ./platform-installer
-python3 execution-bundle/ansible-core/tools/build_execution_runtime_bundle.py \
-  --base-bundle ./execution-bundle \
-  --images-dir /data/images \
-  --validator ./platform-installer \
-  --bundle-version offline-1 \
-  --output ./execution-bundle-offline
+```text
+alarm-service:0.4.2-3a1d508c-redos
+evoscada-docker.artifacts.tn.tngrp.ru/team/worker:2
 ```
 
-Для каждой сборки задайте новую версию и свободный путь результата.
-Сборщик проверяет копию базы, добавляет архивы в
-`runtime/artifacts/offline-images/`, проверяет SHA256 слоёв, обновляет
-`components` и `containerImages`, затем проверяет итоговый каталог через
-`validate-bundle`. Для другой подборки образов повторите команду с исходной
-базой. Для импорта используйте `execution-bundle-offline` как новый bundle
-с собственным digest. Публикация и привязка проекта выполняются отдельно.
-
-При необходимости переноса одним файлом упакуйте готовый каталог
+Нужен доступ к Docker daemon. Если переменные авторизации ещё не заданы,
+в Bash введите их интерактивно
 
 ```bash
-tar -czf execution-runtime-bundle-offline.tar.gz \
-  --transform='s,^execution-bundle-offline,execution-bundle,' execution-bundle-offline
-sha256sum execution-runtime-bundle-offline.tar.gz > execution-runtime-bundle-offline.tar.gz.sha256
+read -rp 'Nexus user: ' EVOSCADA_DOCKER_USER
+read -rsp 'Nexus password: ' EVOSCADA_DOCKER_PASSWORD
+echo
+export EVOSCADA_DOCKER_USER EVOSCADA_DOCKER_PASSWORD
+python3 build-offline-bundle.py
+unset EVOSCADA_DOCKER_USER EVOSCADA_DOCKER_PASSWORD
 ```
+
+По умолчанию скрипт выполняет `docker pull --platform linux/amd64` и
+`docker save` для `evoscada-docker.artifacts.tn.tngrp.ru`. Для другого сервера
+укажите `--registry HOST[:PORT]`, для другого списка — `--images-file PATH`.
+Временные архивы и настройки входа удаляются. Скачанные образы остаются в Docker.
+
+На автономном сервере с готовыми архивами Docker, сеть и учётные данные
+для запуска скрипта не нужны. Укажите каталог с файлами `docker save`
+
+```bash
+python3 build-offline-bundle.py --images-dir /data/images
+```
+
+Сборщик читает все `.tar`, `.tar.gz` и `.tgz` непосредственно в указанной
+папке. Имена файлов произвольные. Теги из `RepoTags`, включая имя registry,
+должны соответствовать ссылкам в проекте.
+
+В обоих режимах скрипт проверяет SHA256 и состав базы, запускает встроенный
+сборщик с `--base-bundle`, проверяет результат через `validate-bundle` и создаёт
+`offline/execution-runtime-bundle.tar.gz` и файл `.sha256` рядом с ним.
+Архив содержит каталог `execution-bundle/`. По умолчанию к версии базы добавляется
+`-offline`. Для повторного запуска задайте свободный каталог и новую версию,
+например `--output offline-2 --bundle-version offline-2`. Для импорта распакуйте
+результат отдельно от базы. Публикация и привязка проекта выполняются отдельно.
 
 Проверка `validate-bundle` доказывает целостность и структуру bundle, но не
 полноту offline-установки. Задание не публикует bundle в активный cache и

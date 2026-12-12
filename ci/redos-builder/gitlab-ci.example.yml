@@ -33,12 +33,14 @@ build-runtime-bundle:
     - CGO_ENABLED=0 go build -mod=vendor -trimpath -o .runtime/ci-output/platform-installer ./cmd/platform-installer
     - .runtime/ci-output/platform-installer -command validate-bundle -bundle .runtime/ci-output/execution-bundle > .runtime/ci-output/bundle-validation.json
     - tar -czf .runtime/ci-output/execution-runtime-bundle.tar.gz -C .runtime/ci-output execution-bundle
+    - cp ci/build-offline-bundle.py .runtime/ci-output/
     - cd .runtime/ci-output && sha256sum execution-runtime-bundle.tar.gz > execution-runtime-bundle.tar.gz.sha256
   artifacts:
     paths:
       - .runtime/ci-output/execution-runtime-bundle.tar.gz
       - .runtime/ci-output/execution-runtime-bundle.tar.gz.sha256
       - .runtime/ci-output/platform-installer
+      - .runtime/ci-output/build-offline-bundle.py
 
 frontend-dependencies:
   stage: dependencies
