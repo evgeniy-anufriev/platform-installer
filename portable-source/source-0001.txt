@@ -44629,7 +44629,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_controller.py","mode":420,"size":75871,"sha256":"79ff1ae602bf3d988ea34e2128d9e356e902f29abf87a1fc2f2f1d8b1a51c11f","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"ansible-core/tools/execution_controller.py","mode":420,"size":75926,"sha256":"f362d848060381564dd411cfbb0b50fc20796a2670e9964084c5430c2ed4f90f","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 #!/usr/bin/env python3
 """Fixed Execution Node controller.  It never accepts a command or playbook."""
 from __future__ import print_function
@@ -45395,6 +45395,7 @@ def _materialize_runtime_projection(journal, metadata, manifest):
         "platform_project_root": os.path.join(journal.directory, "project"),
         "platform_project_manifest_path": os.path.join(journal.directory, "project", "project.yml"),
         "platform_generated_state_path": _generated_state_path(journal.root, metadata["projectIdentity"]),
+        "platform_execution_state_root": journal.root,
         "platform_service_catalog_path": os.path.abspath(os.path.join(os.path.dirname(__file__), '../../catalog/service-catalog.yml')),
         "platform_execution_bundle_root": os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')),
         "platform_contracts_root": os.path.abspath(os.path.join(os.path.dirname(__file__), '../../contracts')),
@@ -45483,10 +45484,10 @@ def validate_application_manifest(manifest, external_service_ids=()):
         from schema_validation import SchemaValidator
         from application_post_install import validation_prefix
         contracts = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../contracts'))
-        if SchemaValidator(contracts).validate(manifest, os.path.join(contracts, 'execution-mani
+        if SchemaValidator(contracts).val
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_controller.py","mode":420,"size":75871,"sha256":"79ff1ae602bf3d988ea34e2128d9e356e902f29abf87a1fc2f2f1d8b1a51c11f","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":27871}
-fest/v1alpha7/schema.json')):
+@@PORTABLE {"path":"ansible-core/tools/execution_controller.py","mode":420,"size":75926,"sha256":"f362d848060381564dd411cfbb0b50fc20796a2670e9964084c5430c2ed4f90f","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":27926}
+idate(manifest, os.path.join(contracts, 'execution-manifest/v1alpha7/schema.json')):
             raise LifecycleError('EXECUTION_MANIFEST_INVALID')
         try:
             prefix = validation_prefix(manifest)
@@ -45879,7 +45880,7 @@ if __name__ == "__main__":
         raise SystemExit(2)
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_image_preparation.py","mode":420,"size":6799,"sha256":"bd7b44de21900468abe238035484fd1a40de7d07463b36d8b164d2ad02330e72","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6799}
+@@PORTABLE {"path":"ansible-core/tools/execution_image_preparation.py","mode":420,"size":6819,"sha256":"1028fb793558c5d0d240c206e39ae39c4fc65a12b1ddb43d3c7d69375141f3df","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6819}
 """Fixed image preparation protocol; all registry requests are Ansible tasks."""
 import json
 import os
@@ -45889,7 +45890,7 @@ import sys
 import tempfile
 import time
 
-from execution_lifecycle import LifecycleError, digest
+from execution_lifecycle import EXECUTION_STATE_ROOT, LifecycleError, digest
 import execution_secret_lease as secrets
 import execution_target_trust as trust
 
@@ -45969,7 +45970,7 @@ def prepare(journal, value, release, runtime_release):
                                 ('availability.yml' if inputs.get('availabilityOnly') else 'prepare.yml')), '-e', '@' + variables_path]
         environment = _environment(release, leased_private_key=bool(payload.get('privateKey')))
         environment['ANSIBLE_SSH_ARGS'] = environment['ANSIBLE_SSH_ARGS'].replace(
-            '/var/lib/platform-installer/execution/known_hosts', trust_path)
+            os.path.join(EXECUTION_STATE_ROOT, 'known_hosts'), trust_path)
         child = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         def cancel(_signal, _frame):
             raise LifecycleError('APPLICATION_IMAGE_PREPARATION_CANCELLED')
@@ -45997,7 +45998,7 @@ def prepare(journal, value, release, runtime_release):
     return dict(status='READY', preparationDigest=digest(result))
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_lifecycle.py","mode":420,"size":37250,"sha256":"03f7c5829508f6aee69daac242c0b5264dc3c6b5ee0f25253a167a72a2c5c922","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":37250}
+@@PORTABLE {"path":"ansible-core/tools/execution_lifecycle.py","mode":420,"size":37698,"sha256":"8fc52a641be500ae1b9048d70f8b4a54f9786e82fceabeb419f3e4288ab2984b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":37698}
 """Private, durable Execution Node lifecycle primitives for UI-BE-04C.
 
 This module deliberately has no Installer, SSH or arbitrary-command API.  The
@@ -46019,7 +46020,15 @@ from datetime import datetime, timezone
 
 
 API_VERSION = "platform.installer/execution-runtime/v1alpha1"
-EXECUTION_STATE_ROOT = "/var/lib/platform-installer/execution"
+# Installed controllers and standalone secret-output processes share the
+# state sibling of runtime/. Never take this privileged path from inventory.
+def _execution_state_root(filename):
+    match = re.fullmatch(r"(.+)/runtime/releases/[0-9a-f]{64}/ansible-core/tools/execution_lifecycle\.py",
+                         os.path.realpath(filename))
+    return os.path.join(match.group(1), "execution") if match else "/var/lib/platform-installer/execution"
+
+
+EXECUTION_STATE_ROOT = _execution_state_root(__file__)
 RUN_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")
 TERMINAL = frozenset(("SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED", "CORRUPT_ORPHANED"))
 ACTIVE = frozenset(("PENDING", "STARTING", "RUNNING"))
@@ -46765,7 +46774,7 @@ def _secret_output_retention_pending(root, journal):
     return False
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":86304,"sha256":"9c549bded0e6cd059aedaa2c806b66583096c5a876af335ed618dd1a68065705","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":86533,"sha256":"a44a40c90ed3d25be5dd6fe7e142d35415b8d9997861a932eba8daaefa6da815","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 #!/usr/bin/env python3
 """Fixed JSON protocol for the activated Execution Node runtime.
 
@@ -46789,7 +46798,7 @@ import time
 from pathlib import Path
 import yaml
 
-from execution_lifecycle import ACTIVE, Journal, LifecycleError, digest, recover, validate_ownership
+from execution_lifecycle import ACTIVE, EXECUTION_STATE_ROOT, Journal, LifecycleError, digest, recover, validate_ownership
 import execution_secret_lease
 import execution_target_trust
 import execution_image_preparation as image_preparation
@@ -47326,7 +47335,10 @@ def _write_all(descriptor, value):
 
 
 def _candidate_archive_path(run_id):
-    return os.path.join("/var/tmp/platform-installer/execution-plan", run_id, "project.tar")
+    temporary = os.environ.get("PLATFORM_INSTALLER_TEMPORARY_ROOT", "/var/tmp")
+    if not re.fullmatch(r"(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})+", temporary):
+        raise LifecycleError("PROJECT_CANDIDATE_STAGING_INVALID")
+    return os.path.join(temporary, "platform-installer/execution-plan", run_id, "project.tar")
 
 
 def _write_snapshot_owner(journal, value):
@@ -47529,16 +47541,16 @@ def start(value, state_root, runtime_release, controller, active_bundle_digest="
     fcntl.flock(active_lock, fcntl.LOCK_EX)
     lock = journal.lock()
     try:
-        if os.path.exists(journal.metadata_path):
+        if os.path.exists(journal.metadata
+@@END
+@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":86533,"sha256":"a44a40c90ed3d25be5dd6fe7e142d35415b8d9997861a932eba8daaefa6da815","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":38533}
+_path):
             journal.initialize(metadata)
             owned(journal)
             return {"run": journal.status(), "idempotent": True}
         runs = os.path.join(state_root, "runs")
         for candidate in os.listdir(runs):
-            if c
-@@END
-@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":86304,"sha256":"9c549bded0e6cd059aedaa2c806b66583096c5a876af335ed618dd1a68065705","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":38304}
-andidate == run_id: continue
+            if candidate == run_id: continue
             other = Journal(state_root, candidate)
             try:
                 status, other_meta = other.status(), other.metadata()
@@ -47961,7 +47973,7 @@ def cancel(value, state_root):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--state-root", default="/var/lib/platform-installer/execution")
+    parser.add_argument("--state-root", default=EXECUTION_STATE_ROOT)
     parser.add_argument("--runtime-release", required=True)
     parser.add_argument("--controller", required=True)
     parser.add_argument("--bundle-digest", default="")
@@ -53382,8 +53394,12 @@ func main() {
 func fatal(message string) { fmt.Fprintln(os.Stderr, message); os.Exit(1) }
 
 @@END
-@@PORTABLE {"path":"config/application.yml","mode":420,"size":797,"sha256":"0ca504721b841feb27f9496d87f9ca8a45d778016e0c8467d567c57a591fc2a3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":797}
+@@PORTABLE {"path":"config/application.yml","mode":420,"size":1008,"sha256":"cbcbed2a1463f073c6cc73ac858aa3213294d10e92a0d15b074e44766d21d035","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1008}
 schemaVersion: 3
+# Пути на Linux-узле выполнения. После изменения перезапустите инсталлер.
+executionNode:
+  temporaryRoot: /var/tmp
+  dataRoot: /var/lib/platform-installer
 serverTypes:
   - id: infra
     displayName: Инфраструктура

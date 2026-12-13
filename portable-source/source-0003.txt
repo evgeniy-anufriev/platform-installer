@@ -43188,7 +43188,7 @@ gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 
 @@END
-@@PORTABLE {"path":"internal/appconfig/config.go","mode":420,"size":7290,"sha256":"de5063ce34c645ae984de9a3ff6c56be0d2781b7d3d8686f3c801192099a924f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7290}
+@@PORTABLE {"path":"internal/appconfig/config.go","mode":420,"size":7450,"sha256":"d74d0a7956d1c139765c98a605992e0878133baee88cf3de499a26d68129d1bf","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7450}
 package appconfig
 
 import (
@@ -43231,6 +43231,7 @@ type LibraryExecutionPriority struct {
 }
 
 type Config struct {
+	ExecutionNode              ExecutionNodePaths         `json:"-" yaml:"executionNode"`
 	SchemaVersion              int                        `json:"schemaVersion" yaml:"schemaVersion"`
 	ServerTypes                []ServerType               `json:"serverTypes" yaml:"serverTypes"`
 	ServiceExecutionPriorities []ServiceExecutionPriority `json:"serviceExecutionPriorities" yaml:"serviceExecutionPriorities"`
@@ -43315,6 +43316,9 @@ func openRegularFile(path string) (*os.File, error) {
 }
 
 func Validate(config Config) error {
+	if err := config.ExecutionNode.Validate(); err != nil {
+		return err
+	}
 	if config.SchemaVersion == 1 || config.SchemaVersion == 2 {
 		return &Error{Code: "APPLICATION_CONFIG_UPGRADE_REQUIRED"}
 	}
@@ -43415,6 +43419,52 @@ func isRepositoryDevelopmentRoot(root string) bool {
 		}
 	}
 	return false
+}
+
+@@END
+@@PORTABLE {"path":"internal/appconfig/execution_paths.go","mode":420,"size":1135,"sha256":"7b5ad310cd74807091b9cb27e0c5191ae8a8a573cbfccce980df4dcf8ae7fd98","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1135}
+package appconfig
+
+import (
+	"path"
+	"regexp"
+	"strings"
+)
+
+const (
+	DefaultTemporaryRoot = "/var/tmp"
+	DefaultDataRoot      = "/var/lib/platform-installer"
+)
+
+// These are remote POSIX paths even when the desktop runs on Windows.
+type ExecutionNodePaths struct {
+	TemporaryRoot string `yaml:"temporaryRoot"`
+	DataRoot      string `yaml:"dataRoot"`
+}
+
+func (p ExecutionNodePaths) Effective() ExecutionNodePaths {
+	if p.TemporaryRoot == "" {
+		p.TemporaryRoot = DefaultTemporaryRoot
+	}
+	if p.DataRoot == "" {
+		p.DataRoot = DefaultDataRoot
+	}
+	return p
+}
+
+var remoteDirectory = regexp.MustCompile(`^(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})+$`)
+
+func (p ExecutionNodePaths) Validate() error {
+	p = p.Effective()
+	for _, root := range []string{p.TemporaryRoot, p.DataRoot} {
+		if len(root) > 512 || !remoteDirectory.MatchString(root) || path.Clean(root) != root {
+			return &Error{Code: "APPLICATION_CONFIG_EXECUTION_PATH_INVALID"}
+		}
+	}
+	if strings.HasPrefix(p.DataRoot+"/", p.TemporaryRoot+"/") || strings.HasPrefix(p.TemporaryRoot+"/", p.DataRoot+"/") {
+		return &Error{Code: "APPLICATION_CONFIG_EXECUTION_PATH_INVALID"}
+	}
+	return nil
 }
 
 @@END
@@ -43899,7 +43949,7 @@ func (a *CommandAdapter) BuildSnapshot(ctx context.Context, projectRoot string, 
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118251,"sha256":"78bfee7814d04c95f1edd6732df3422b5afff4724895f7371f9442d4d4a9ecb5","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118495,"sha256":"c360fac902d92de35fa772aa99f9f87cc5f80f1bf6f7a0bf4b5b53db158a7064","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
 package desktop
 
 import (
@@ -45016,7 +45066,7 @@ func (a *App) importPendingDeploymentRuntimeSecretFileBound(input PendingRuntime
 
 func (a *App) pendingRuntimeSecret
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118251,"sha256":"78bfee7814d04c95f1edd6732df3422b5afff4724895f7371f9442d4d4a9ecb5","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118495,"sha256":"c360fac902d92de35fa772aa99f9f87cc5f80f1bf6f7a0bf4b5b53db158a7064","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
 DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, error) {
 	if a.current.Status != "OPEN" || a.current.Project == nil || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || serviceDeployment == "" {
 		return nil, errors.New("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE")
@@ -45998,7 +46048,7 @@ func (a *App) GetServiceConfigurationPreview() (result executionnode.ServiceConf
 	after, err := installer.PreviewProjectRevision(root)
 	if err != nil || a.current.Status != "OPEN" || a.current.Root != root || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || a.current.Managed.ProjectRevision != revision || after != revision || preview
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118251,"sha256":"78bfee7814d04c95f1edd6732df3422b5afff4724895f7371f9442d4d4a9ecb5","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21745}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118495,"sha256":"c360fac902d92de35fa772aa99f9f87cc5f80f1bf6f7a0bf4b5b53db158a7064","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21989}
 .ProjectRevision != revision || !runtimeEvidenceMatchesExpected(preview.Runtime, binding.reader.runtimeRelease) || a.revalidateSavedPreviewBindingLocked(binding) != nil {
 		return executionnode.ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_STALE")
 	}
@@ -46213,6 +46263,8 @@ func projectErrorMessage(code string) string {
 		return "Список сервисов для плана некорректен. Обновите приложение и повторите построение плана."
 	case "DEPLOYMENT_ORDER_REQUEST_VERSION_REQUIRED":
 		return "Runtime узла не поддерживает обязательный формат порядка сервисов. Обновите bundle и подготовьте узел заново."
+	case "APPLICATION_CONFIG_EXECUTION_PATH_INVALID":
+		return "Проверьте executionNode в config/application.yml. Нужны два абсолютных пути Linux без пробелов и вложения друг в друга."
 	case "APPLICATION_CONFIG_NOT_FOUND", "APPLICATION_CONFIG_UNREADABLE", "APPLICATION_CONFIG_UNSAFE_PATH", "APPLICATION_CONFIG_INVALID", "APPLICATION_CONFIG_TOO_LARGE", "APPLICATION_CONFIG_VERSION_UNSUPPORTED", "APPLICATION_CONFIG_SERVER_TYPES_INVALID", "APPLICATION_CONFIG_SERVER_TYPE_ID_INVALID", "APPLICATION_CONFIG_SERVER_TYPE_NAME_INVALID", "APPLICATION_CONFIG_SERVER_TYPE_DUPLICATE", "APPLICATION_CONFIG_UNAVAILABLE":
 		return "Конфигурация приложения недоступна или некорректна. Создание нового сервера заблокировано."
 	case "PROJECT_NOT_OPEN":
@@ -46261,7 +46313,7 @@ func WithInfrastructureVerificationRoot(root string) AppOption {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/app_bootstrap.go","mode":420,"size":4718,"sha256":"a1020e83cba26da944e5323a3a940d04e8e63108993397a869f5cf03e622868e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4718}
+@@PORTABLE {"path":"internal/desktop/app_bootstrap.go","mode":420,"size":4758,"sha256":"c324a4b69f9c842b82ece20c383b5c08ca824a1c4ba8101326bc8341fd8016db","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4758}
 package desktop
 
 import (
@@ -46293,6 +46345,7 @@ func (i desktopIdentity) IdentityFile(string) (string, error) {
 }
 
 func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events ApplicationEventPublisher) (*App, error) {
+	applicationConfig, applicationConfigErr := loadApplicationConfig()
 	bundleRoot, metadata := resolveBundleRoot(settings.Bundle)
 	var reader interface {
 		BuildSnapshot(context.Context, string) (*coreadapter.Snapshot, error)
@@ -46310,7 +46363,7 @@ func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events Ap
 		if metadata.Digest != "" {
 			node := executionnode.Node{ID: "desktop-" + settings.Address, Address: settings.Address, User: settings.User, Port: uint16(settings.Port), CredentialRef: "runtime:ssh", HostKey: executionnode.HostKeyPolicy{State: "TRUSTED", KnownHosts: settings.KnownHosts, Fingerprint: settings.Fingerprint}}
 			release := map[string]any{"bundleDigest": metadata.Digest, "coreVersion": metadata.Manifest.CoreVersion, "catalogDigest": metadata.Manifest.CatalogDigest, "planningProtocol": executionbundle.ProtocolVersion}
-			transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{settings.Identity}}
+			transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{settings.Identity}, Paths: applicationConfig.ExecutionNode}
 			projectReadBinding := projectReader{transport: transport, node: node, runtimeRelease: release}
 			planService := executionnode.NewExecutionService(transport, transport)
 			reader = projectReadBinding
@@ -46318,7 +46371,6 @@ func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events Ap
 		}
 		appOptions = append(appOptions, WithExplicitExecutionNode("desktop-"+settings.Address, settings.Address))
 	}
-	applicationConfig, applicationConfigErr := loadApplicationConfig()
 	appOptions = append(appOptions, WithApplicationConfig(applicationConfig, applicationConfigErr))
 	app := NewApp(reader, projectlifecycle.NewService(sources), appOptions...)
 	if err := configureQASecretFileSelection(app); err != nil {
@@ -49042,7 +49094,7 @@ func (s *executionNodeContextStore) selectProjectServer(hostID string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/execution_node_readiness.go","mode":420,"size":16825,"sha256":"ff3a634c9decc656df139d2ca8b525bb0fed5b19ae8bb0f20f7c3d49c3a1480d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16825}
+@@PORTABLE {"path":"internal/desktop/execution_node_readiness.go","mode":420,"size":16946,"sha256":"ff8174494b31273be786fd5fe1f3f0b926cbf065f9a063d8ccab3e0ec7b50937","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16946}
 package desktop
 
 import (
@@ -49150,6 +49202,9 @@ type verificationContinuation struct {
 }
 
 func (a *App) resolveSelectedExecutionNodeBindingLocked(scope ...sshpassword.Scope) (*executionNodeBinding, error) {
+	if a.configErr != nil && projectErrorCode(a.configErr) != "APPLICATION_CONFIG_NOT_FOUND" {
+		return nil, a.configErr
+	}
 	binding, err := a.resolveTrustedExecutionConnectionLocked(scope...)
 	return a.validateSelectedExecutionBundleLocked(binding, err)
 }
@@ -49886,7 +49941,7 @@ func verifyIsolatedHostKeyConfiguration(knownHosts, address string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/execution_password_transport.go","mode":420,"size":2374,"sha256":"ed2b05be20f091a2eceb796cd6300d1cba2374b021ecdc58410120c0f90cfba6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2374}
+@@PORTABLE {"path":"internal/desktop/execution_password_transport.go","mode":420,"size":2405,"sha256":"d1b1a5a415b24ee3b45591f2b24d283de5bb6b4154ed12ea0f09a1718dc8f4e8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2405}
 package desktop
 
 import (
@@ -49930,7 +49985,7 @@ func (a *App) executionTransport(identity runtimesecret.ExecutionIdentity, bindi
 		}
 		return func() { releaseHost(); releaseKey() }, nil
 	}
-	transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{identity.Path}, ContextCommandGuard: guard, IsolatedHostKeyTrust: true}
+	transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{identity.Path}, ContextCommandGuard: guard, IsolatedHostKeyTrust: true, Paths: a.config.ExecutionNode}
 	transport.CommandGuard = func() (func(), error) { return guard(context.Background()) }
 	if identity.Mode == runtimesecret.SSHPassword {
 		transport.Password = func(ctx context.Context, use func([]byte) error) error {
@@ -57317,7 +57372,7 @@ func validModePlanInput(order []string, mode ExecutionMode, sources map[string]s
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44360,"sha256":"07a9e59d862357f168c136a9cd3e0e8cb1163b854369d82e7e85c9a761aa9f61","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44360}
+@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44577,"sha256":"92482166b03bb6aae359197f5905d4b595bf9fbbad43288f88fef6014ebc4c7a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44577}
 package executionnode
 
 // This adapter is deliberately semantic: all remote paths and shell programs
@@ -57346,6 +57401,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"platform-installer/internal/appconfig"
 	"platform-installer/internal/artifactsource"
 	"platform-installer/internal/commandwindow"
 	"platform-installer/internal/executionbundle"
@@ -57455,14 +57511,13 @@ type OpenSSHTransport struct {
 	SudoPassword         sshpassword.Provider
 	IsolatedHostKeyTrust bool
 	RepositoryRoot       string
-	RuntimeRoot          string
-	StageRoot            string
+	Paths                appconfig.ExecutionNodePaths
 }
 
 func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (Inspection, error) {
 	root := t.runtimeRoot()
-	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk /var/tmp | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
-	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(script))
+	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk $(if [ -d /var/tmp ]; then echo /var/tmp; else dirname /var/tmp; fi) | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
+	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(t.pathChecks()+t.fixedPaths(script)))
 	if err != nil {
 		return Inspection{State: Unreachable}, err
 	}
@@ -57480,7 +57535,7 @@ func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (
 // remains root-owned and traversable; private, payload and /var/lib runtime
 // trees are outside the ownership change.
 func (t OpenSSHTransport) ReconcileWorkspaceOwnership(ctx context.Context, node Node) (bool, error) {
-	output, err := t.ssh(ctx, node, "sh", []string{"-s"}, []byte(reconcileWorkspaceOwnershipScript))
+	output, err := t.ssh(ctx, node, "sh", []string{"-s"}, []byte(t.workspaceSetup()))
 	if err != nil {
 		return false, err
 	}
@@ -57571,7 +57626,7 @@ func (t OpenSSHTransport) AcquireRuntimeClosure(ctx context.Context, node Node, 
 	}
 	defer cleanupRemoteAcquisitionWorkspace(t, node, remote)
 	script := "set -eu\nroot=$1\n" + `case "$root" in /var/tmp/platform-installer-acquisition-??????????) ;; *) exit 64;; esac` + "\ntest -d \"$root\" && test ! -L \"$root\"\nsudo -n dnf -q download --resolve --alldeps --destdir \"$root\" -- python3 ansible-core openssl ca-certificates tar gzip\nrpm=$(find \"$root\" -maxdepth 1 -type f -name '*.rpm' -print -quit)\ntest -n \"$rpm\"\ncd \"$root\"\nsudo -n tar -cf closure.tar -- *.rpm\nsudo -n chmod 0644 closure.tar\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(script)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths(script))); err != nil {
 		return errors.New("EXECUTION_RUNTIME_CLOSURE_FAILED")
 	}
 	identity, err := t.identityFile(node.CredentialRef)
@@ -57607,10 +57662,10 @@ func (t OpenSSHTransport) StageBundle(ctx context.Context, node Node, bundle exe
 		return "", false, err
 	}
 	stage := t.stageRoot() + "-" + hex.EncodeToString(nonce[:])
-	if !validBundleStage(stage) {
+	if !t.validBundleStage(stage) {
 		return "", false, errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
-	probe, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(prepareBundleStageScript+runtimeInstalledProbe+`
+	probe, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(t.fixedPaths(prepareBundleStageScript)+runtimeInstalledProbe+`
 if ! command -v tar >/dev/null 2>&1; then printf 'TAR=0\n'
 elif runtime_prerequisites_installed; then printf 'TAR=1 READY=1\n'
 else printf 'TAR=1\n'; fi
@@ -57672,7 +57727,7 @@ else printf 'TAR=1\n'; fi
 		complete = true
 		return stage, true, nil
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n"+restoreImages)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte(t.fixedPaths("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n")+restoreImages)); err != nil {
 		return "", false, err
 	}
 	complete = true
@@ -57783,10 +57838,10 @@ func (t OpenSSHTransport) transferBundle(ctx context.Context, node Node, identit
 }
 
 func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.ManifestInfo, skipBootstrap bool) (Runtime, error) {
-	if !validBundleStage(stage) {
+	if !t.validBundleStage(stage) {
 		return Runtime{}, errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
-	bootstrapScript, activationScript := runtimePreparationScripts(bundle)
+	bootstrapScript, activationScript := t.runtimePreparationScripts(bundle)
 	platforms := make([]string, 0, len(bundle.Manifest.Platforms))
 	for _, platform := range bundle.Manifest.Platforms {
 		platforms = append(platforms, platform.OS+":"+platform.Version+":"+platform.Architecture)
@@ -57803,7 +57858,7 @@ func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, 
 		if !complete {
 			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 			defer cancel()
-			_, _ = t.ssh(cleanupCtx, node, "sudo", []string{"-n", "sh", "-s", "--", stage}, []byte(runtimeCandidateCleanupScript))
+			_, _ = t.ssh(cleanupCtx, node, "sudo", []string{"-n", "sh", "-s", "--", stage}, []byte(t.fixedPaths(runtimeCandidateCleanupScript)))
 		}
 	}()
 	if !skipBootstrap {
@@ -57828,15 +57883,15 @@ func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, 
 	return Runtime{BundleVersion: bundle.Manifest.BundleVersion, BundleDigest: bundle.Digest, CoreVersion: bundle.Manifest.CoreVersion, Protocol: bundle.Manifest.BootstrapProtocol, Ansible: true, Capabilities: true}, nil
 }
 func (t OpenSSHTransport) DiscardStagedRuntime(ctx context.Context, node Node, stage string) error {
-	if !validBundleStage(stage) {
+	if !t.validBundleStage(stage) {
 		return errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
-	_, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte("case \"$1\" in /var/tmp/platform-installer-bootstrap-*) rm -rf -- \"$1\";; *) exit 64;; esac\n"))
+	_, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(t.fixedPaths("case \"$1\" in /var/tmp/platform-installer-bootstrap-*) rm -rf -- \"$1\";; *) exit 64;; esac\n")))
 	return err
 }
 
-func validBundleStage(stage string) bool {
-	const prefix = "/var/tmp/platform-installer-bootstrap-"
+func (t OpenSSHTransport) validBundleStage(stage string) bool {
+	prefix := t.stageRoot() + "-"
 	if !strings.HasPrefix(stage, prefix) || len(stage) != len(prefix)+32 {
 		return false
 	}
@@ -57872,7 +57927,7 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 	if err != nil {
 		return false, errors.New("SERVICE_EXECUTION_KNOWN_HOSTS_UNAVAILABLE")
 	}
-	remote := serviceWorkspace(request.Target.ID, request.Service)
+	remote := t.fixedPaths(serviceWorkspace(request.Target.ID, request.Service))
 	vars, err := os.CreateTemp("", "platform-service-vars-*.json")
 	if err != nil {
 		return false, err
@@ -57882,7 +57937,7 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 	data, err := json.Marshal(map[string]any{
 		"platform_resolved_artifact_sources_by_target": projections,
 		"platform_resolved_artifact_sources":           "{{ platform_resolved_artifact_sources_by_target[inventory_hostname] | default({}) }}",
-		"platform_service_catalog_path":                "/var/lib/platform-installer/runtime/current/catalog/service-catalog.yml",
+		"platform_service_catalog_path":                t.runtimeRoot() + "/current/catalog/service-catalog.yml",
 		"platform_project_manifest_path":               remote + "/project.yml",
 		"platform_validation_artifact":                 remote + "/validation-result.json",
 		"platform_pki_secret_files":                    request.PKISecretFiles,
@@ -57902,10 +57957,10 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 		return false, err
 	}
 	cleanup := func() {
-		_, _ = t.ssh(context.Background(), request.Target, "sh", []string{"-s", "--", remote}, []byte("case \"$1\" in /var/tmp/platform-installer/service/*) rm -rf -- \"$1\";; *) exit 64;; esac\n"))
+		_, _ = t.ssh(context.Background(), request.Target, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths("case \"$1\" in /var/tmp/platform-installer/service/*) rm -rf -- \"$1\";; *) exit 64;; esac\n")))
 	}
 	defer cleanup()
-	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote}, []byte("set -eu\ncase \"$1\" in /var/tmp/platform-installer/service/*) ;; *) exit 64;; esac\nrm -rf -- \"$1\"\nmkdir -p -- \"$1\"\n")); err != nil {
+	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths("set -eu\ncase \"$1\" in /var/tmp/platform-installer/service/*) ;; *) exit 64;; esac\nrm -rf -- \"$1\"\nmkdir -p -- \"$1\"\n"))); err != nil {
 		return false, err
 	}
 	knownHostsFile, err := os.CreateTemp("", "platform-known-hosts-*")
@@ -57932,7 +57987,7 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 		}
 	}
 	script := "set -eu\nroot=/var/lib/platform-installer/runtime/current\nwork=$1\nplaybook=$2\nservice_collections=$3\ncase \"$work\" in /var/tmp/platform-installer/service/*) ;; *) exit 64;; esac\ncase \"$playbook:$service_collections\" in services/kafka/playbooks/apply.yml:services/kafka/ansible_collections|services/kafka/playbooks/verify.yml:services/kafka/ansible_collections|services/keepalived/playbooks/apply.yml:services/keepalived/ansible_collections|services/keepalived/playbooks/verify.yml:services/keepalived/ansible_collections) ;; *) exit 64;; esac\nsudo -n tar -xf \"$work/project.tar\" -C \"$work\"\nsudo -n rm -f -- \"$work/project.tar\"\nsudo -n test -f \"$work/inventory/hosts.yml\"\nsudo -n test -f \"$root/$playbook\"\nsudo -n env ANSIBLE_CONFIG=\"$root/ansible-core/ansible.cfg\" ANSIBLE_COLLECTIONS_PATH=\"$root/ansible-core/collections:$root/$service_collections\" ansible-playbook -i \"$work/inventory/hosts.yml\" \"$root/$playbook\" -e @\"$work/runtime-vars.json\"\nsudo -n rm -f -- \"$work/runtime-vars.json\"\n"
-	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote, playbook, serviceCollections}, []byte(script)); err != nil {
+	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote, playbook, serviceCollections}, []byte(t.fixedPaths(script))); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -58264,16 +58319,10 @@ func visitTarPath(root, source string, visit func(string, os.FileInfo, *tar.Head
 }
 
 func (t OpenSSHTransport) stageRoot() string {
-	if t.StageRoot != "" {
-		return t.StageRoot
-	}
-	return "/var/tmp/platform-installer-bootstrap"
+	return t.Paths.Effective().TemporaryRoot + "/platform-installer-bootstrap"
 }
 func (t OpenSSHTransport) runtimeRoot() string {
-	if t.RuntimeRoot != "" {
-		return t.RuntimeRoot
-	}
-	return "/var/lib/platform-installer/runtime"
+	return t.Paths.Effective().DataRoot + "/runtime"
 }
 func (t OpenSSHTransport) ssh(ctx context.Context, node Node, program string, args []string, input []byte) ([]byte, error) {
 	identity, err := t.identityFile(node.CredentialRef)
@@ -58428,6 +58477,9 @@ func (t OpenSSHTransport) runSeparatedBounded(ctx context.Context, name string, 
 }
 
 func (t OpenSSHTransport) acquireCommandGuard(ctx context.Context) (func(), error) {
+	if err := t.Paths.Validate(); err != nil {
+		return nil, err
+	}
 	if t.ContextCommandGuard != nil {
 		release, err := t.ContextCommandGuard(ctx)
 		if err != nil || release == nil {
@@ -58459,6 +58511,68 @@ func parseInt64(value string) int64 { var result int64; fmt.Sscan(value, &result
 func containedLocal(root, candidate string) bool {
 	relative, err := filepath.Rel(root, candidate)
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+@@END
+@@PORTABLE {"path":"internal/executionnode/paths.go","mode":420,"size":1861,"sha256":"050e978e713f331e98e469018778429c3c02e4ec0204aed64bbe4ab5625dc06b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1861}
+package executionnode
+
+import (
+	"path"
+	"strings"
+
+	"platform-installer/internal/appconfig"
+)
+
+// Only expand Installer-owned templates. Never rewrite payloads, project
+// contents, manifest component names or local SCP arguments.
+func (t OpenSSHTransport) fixedPaths(template string) string {
+	p := t.Paths.Effective()
+	return strings.NewReplacer(appconfig.DefaultTemporaryRoot, p.TemporaryRoot,
+		appconfig.DefaultDataRoot, p.DataRoot).Replace(template)
+}
+
+// Do not allow the SSH account or another user to redirect privileged
+// operations through a writable parent or symlink. No chmod on existing roots.
+func (t OpenSSHTransport) pathChecks() string {
+	p := t.Paths.Effective()
+	if p == (appconfig.ExecutionNodePaths{}).Effective() {
+		return ""
+	}
+	var checks strings.Builder
+	checks.WriteString(`set -eu
+check_parent() {
+  dir=$1
+  while [ "$dir" != / ]; do
+    [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(stat -c %u -- "$dir")" = 0 ] || exit 64
+    mode=$(stat -c %a -- "$dir")
+    [ "$((0$mode & 022))" = 0 ] || exit 64
+    dir=$(dirname -- "$dir")
+  done
+}
+`)
+	for _, root := range []string{p.TemporaryRoot, p.DataRoot} {
+		checks.WriteString("check_parent " + shellLiteral(path.Dir(root)) + "\n")
+	}
+	checks.WriteString(t.fixedPaths(`if [ -e /var/lib/platform-installer ] || [ -L /var/lib/platform-installer ]; then
+  check_parent /var/lib/platform-installer
+fi
+if [ -e /var/tmp ] || [ -L /var/tmp ]; then
+  [ -d /var/tmp ] && [ ! -L /var/tmp ] && [ "$(stat -c %u:%a /var/tmp)" = 0:1777 ] || exit 64
+fi
+`))
+	return checks.String()
+}
+
+func (t OpenSSHTransport) workspaceSetup() string {
+	script := t.pathChecks()
+	if t.Paths.Effective().TemporaryRoot != appconfig.DefaultTemporaryRoot {
+		script += t.fixedPaths(`if [ ! -e /var/tmp ]; then
+  sudo -n mkdir -m 1777 -- /var/tmp
+fi
+`)
+	}
+	return script + t.fixedPaths(reconcileWorkspaceOwnershipScript)
 }
 
 @@END
@@ -58964,7 +59078,7 @@ func previewArchiveStamp(absolute string) (string, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/project_transfer_cache.go","mode":420,"size":3694,"sha256":"e790f14afc5698b718f715c66ae5069ae90e788e7930253bdb8f8f6f228000d7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3694}
+@@PORTABLE {"path":"internal/executionnode/project_transfer_cache.go","mode":420,"size":3708,"sha256":"fd8f80ac7e9f7d5827c802a15f2071b0ae77b57651469764c0234224726e1cc8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3708}
 package executionnode
 
 import (
@@ -59036,7 +59150,7 @@ func (t OpenSSHTransport) projectArchiveCache(ctx context.Context, node Node, sl
 	if _, err := hex.DecodeString(slot); err != nil {
 		return false, errors.New("PROJECT_TRANSFER_FAILED")
 	}
-	output, err := t.ssh(ctx, node, "sudo", []string{"-n", "sh", "-s", "--", slot, digest, action, runID, purpose, source}, []byte(projectArchiveCacheScript))
+	output, err := t.ssh(ctx, node, "sudo", []string{"-n", "sh", "-s", "--", slot, digest, action, runID, purpose, source}, []byte(t.fixedPaths(projectArchiveCacheScript)))
 	return strings.TrimSpace(string(output)) == "HIT", err
 }
 
@@ -59067,7 +59181,7 @@ func visitProjectArchive(absolute string, visit func(string) error) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/remote_acquisition_workspace.go","mode":420,"size":1546,"sha256":"fd4a07a7722484d006cffeaef02e4dbd6aa706a0001264ac6ccfa9a1588617f7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1546}
+@@PORTABLE {"path":"internal/executionnode/remote_acquisition_workspace.go","mode":420,"size":1643,"sha256":"040717bc2fc026d6cf88b9fc6939aae0d27cc3746327cc61e652319d6e35270f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1643}
 package executionnode
 
 import (
@@ -59079,38 +59193,39 @@ import (
 
 const remoteAcquisitionWorkspacePrefix = "/var/tmp/platform-installer-acquisition-"
 
-var remoteAcquisitionWorkspacePattern = regexp.MustCompile(`^/var/tmp/platform-installer-acquisition-[A-Za-z0-9]{10}$`)
+var remoteAcquisitionSuffix = regexp.MustCompile(`^[A-Za-z0-9]{10}$`)
 
 func createRemoteAcquisitionWorkspace(ctx context.Context, transport OpenSSHTransport, node Node) (string, error) {
 	script := "set -eu\nroot=$(mktemp -d /var/tmp/platform-installer-acquisition-XXXXXXXXXX)\nchmod 700 \"$root\"\nprintf '%s\\n' \"$root\"\n"
-	output, err := transport.ssh(ctx, node, "sh", []string{"-s"}, []byte(script))
+	output, err := transport.ssh(ctx, node, "sh", []string{"-s"}, []byte(transport.pathChecks()+transport.fixedPaths(script)))
 	if err != nil {
 		return "", err
 	}
 	root := strings.TrimSuffix(string(output), "\n")
-	if strings.ContainsAny(root, "\r\n") || !remoteAcquisitionWorkspacePattern.MatchString(root) {
+	if transport.validateRemoteAcquisitionWorkspace(root) != nil {
 		return "", errors.New("EXECUTION_ACQUISITION_WORKSPACE_INVALID")
 	}
 	return root, nil
 }
 
 func cleanupRemoteAcquisitionWorkspace(transport OpenSSHTransport, node Node, root string) {
-	if !remoteAcquisitionWorkspacePattern.MatchString(root) {
+	if transport.validateRemoteAcquisitionWorkspace(root) != nil {
 		return
 	}
 	script := "set -eu\nroot=$1\ncase \"$root\" in /var/tmp/platform-installer-acquisition-??????????) ;; *) exit 64;; esac\ntest -d \"$root\" && test ! -L \"$root\"\nrm -rf -- \"$root\"\n"
-	_, _ = transport.ssh(context.Background(), node, "sh", []string{"-s", "--", root}, []byte(script))
+	_, _ = transport.ssh(context.Background(), node, "sh", []string{"-s", "--", root}, []byte(transport.fixedPaths(script)))
 }
 
-func validateRemoteAcquisitionWorkspace(root string) error {
-	if !remoteAcquisitionWorkspacePattern.MatchString(root) {
+func (t OpenSSHTransport) validateRemoteAcquisitionWorkspace(root string) error {
+	suffix, ok := strings.CutPrefix(root, t.fixedPaths(remoteAcquisitionWorkspacePrefix))
+	if !ok || !remoteAcquisitionSuffix.MatchString(suffix) {
 		return errors.New("EXECUTION_ACQUISITION_WORKSPACE_INVALID")
 	}
 	return nil
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/remote_builder.go","mode":420,"size":6216,"sha256":"a1458652177bd443c0b82d1f66bb6b8a277c7e630836dde94cf14afb78ae3c50","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6216}
+@@PORTABLE {"path":"internal/executionnode/remote_builder.go","mode":420,"size":6246,"sha256":"e04b7c1c9e4174ac12c3ee1201a83c816b397b297a3f27409e0588fd5023d168","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6246}
 package executionnode
 
 import (
@@ -59144,10 +59259,10 @@ func (t OpenSSHTransport) BuildOnExecutionNode(ctx context.Context, node Node, r
 		return "", err
 	}
 	defer cleanupRemoteAcquisitionWorkspace(t, node, remoteRoot)
-	if err := validateRemoteAcquisitionWorkspace(remoteRoot); err != nil {
+	if err := t.validateRemoteAcquisitionWorkspace(remoteRoot); err != nil {
 		return "", err
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remoteRoot}, []byte("set -eu\nroot=$1\ncase \"$root\" in /var/tmp/platform-installer-acquisition-??????????) ;; *) exit 64;; esac\ntest -d \"$root\" && test ! -L \"$root\"\nmkdir -m 700 -- \"$root/source\"\n")); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remoteRoot}, []byte(t.fixedPaths("set -eu\nroot=$1\ncase \"$root\" in /var/tmp/platform-installer-acquisition-??????????) ;; *) exit 64;; esac\ntest -d \"$root\" && test ! -L \"$root\"\nmkdir -m 700 -- \"$root/source\"\n"))); err != nil {
 		return "", err
 	}
 	identity, err := t.Identity.IdentityFile(node.CredentialRef)
@@ -59159,7 +59274,7 @@ func (t OpenSSHTransport) BuildOnExecutionNode(ctx context.Context, node Node, r
 		return "", err
 	}
 	buildScript := "set -eu\nroot=$1; bundle_version=$2; core_version=${3:-0.1.0}\ncase \"$root\" in /var/tmp/platform-installer-acquisition-??????????) ;; *) exit 64;; esac\ntest -d \"$root\" && test ! -L \"$root\"\ntar -xf \"$root/input.tar\" -C \"$root/source\"\nchmod -R u+rwX \"$root/source\"\ncommand -v python3 >/dev/null 2>&1\npython3 \"$root/source/ansible-core/tools/build_execution_runtime_bundle.py\" --output \"$root/bundle\" --runtime-input \"$root/source/runtime-input\" --bundle-version \"$bundle_version\" --core-version \"$core_version\"\ntar -cf \"$root/result.tar\" -C \"$root\" bundle\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remoteRoot, bundleVersion, coreVersion}, []byte(buildScript)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remoteRoot, bundleVersion, coreVersion}, []byte(t.fixedPaths(buildScript))); err != nil {
 		return "", fmt.Errorf("EXECUTION_BUNDLE_REMOTE_BUILD_FAILED: %w", err)
 	}
 	resultArchive := filepath.Join(root, "result.tar")
@@ -60019,7 +60134,7 @@ func waitObserver(ctx context.Context, duration time.Duration) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":14412,"sha256":"c4e6e15864b49e37b4a49486291b796059b98e882f35d05b43d70f17bea4f7e0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14412}
+@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":14573,"sha256":"456d25cd9b44455d6737c17e7f7043c34ced7590230b69fe0d5251f3fb533a01","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14573}
 package executionnode
 
 import (
@@ -60085,7 +60200,7 @@ func bundleImageArchives(bundle executionbundle.ManifestInfo) map[string]bool {
 
 // Bootstrap has no activation side effects. With installed prerequisites the
 // activation phase verifies bytes as it writes a private root-owned candidate.
-func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+func (t OpenSSHTransport) runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
 	imageArchives := bundleImageArchives(bundle)
 	var checks strings.Builder
 	var total, done, last int64
@@ -60125,7 +60240,8 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 			}
 		}
 	}
-	common := strings.Replace(runtimePreparationCommon+runtimeVerifyFunction, "__COMPONENT_CHECKS__", checks.String(), 1)
+	preparation := t.pathChecks() + t.fixedPaths(runtimePreparationCommon)
+	common := strings.Replace(preparation+runtimeVerifyFunction, "__COMPONENT_CHECKS__", checks.String(), 1)
 	manifestSize := int64(-1)
 	if info, err := os.Stat(filepath.Join(bundle.Root, "manifest.yaml")); err == nil {
 		manifestSize = info.Size()
@@ -60145,7 +60261,7 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 done`
 	}
 	bootstrap := strings.Replace(runtimeBootstrapPhase, "__COPY_STAGE__", copyStage, 1)
-	return runtimePreparationCommon + bootstrap, common + runtimeInstalledProbe + unpack + runtimeActivationPhase
+	return preparation + bootstrap, common + runtimeInstalledProbe + unpack + runtimeActivationPhase
 }
 
 const runtimePreparationCommon = `set -eu
@@ -60290,7 +60406,7 @@ if [ "$verified_source" = "$candidate" ]; then
     created=1
 fi
 diagnostic_code=EXECUTION_RUNTIME_PYTHON_INITIALIZATION_FAILED
-env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$release/ansible-core/tools" python3 -c 'from execution_secret_output import _directory; from execution_lifecycle import EXECUTION_STATE_ROOT; exec("with _directory(EXECUTION_STATE_ROOT, create=True):\n    pass")'
+env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$release/ansible-core/tools" python3 -c 'import sys; from execution_secret_output import _directory; from execution_lifecycle import EXECUTION_STATE_ROOT; EXECUTION_STATE_ROOT == sys.argv[1] or sys.exit(64); exec("with _directory(EXECUTION_STATE_ROOT, create=True):\n    pass")' "${root%/runtime}/execution"
 diagnostic_code=EXECUTION_RUNTIME_CAPABILITY_CHECK_FAILED
 env PYTHONDONTWRITEBYTECODE=1 ANSIBLE_CONFIG="$release/ansible-core/ansible.cfg" ANSIBLE_COLLECTIONS_PATH="$release/ansible-core/collections" ansible-playbook -i localhost, "$release/ansible-core/playbooks/execution-capabilities.yml" -e "platform_execution_runtime_root=$release" -e "platform_execution_bundle_digest=$bundle_digest" >/dev/null
 printf 'BUNDLE_VERSION=%s\nBUNDLE_DIGEST=%s\nCORE_VERSION=%s\nPROTOCOL=%s\nANSIBLE=yes\nCAPABILITIES=yes\n' "$bundle_version" "$bundle_digest" "$core_version" "$protocol" > "$backup/new-active"
@@ -60322,7 +60438,7 @@ fi
 `
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":73994,"sha256":"28423261819e1fbc4fe8a2c01acc54fa0f7d519dc0ceb79f76ddf5109b1aa993","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":74159,"sha256":"e4e12ed27bc77e7f36cadec8fd2a4605d908da5a7db7cfb6f431372369161169","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 package executionnode
 
 // Typed access to the fixed UI-BE-04C runtime protocol.  This is transport
@@ -60362,7 +60478,7 @@ func (t OpenSSHTransport) StageRuntimeProjection(ctx context.Context, node Node,
 		"platform_execution_plan_fingerprint":          planFingerprint,
 		"platform_execution_requirements_fingerprint":  requirementsFingerprint,
 		"platform_project_id":                          projectIdentity,
-		"platform_service_catalog_path":                "/var/lib/platform-installer/runtime/current/catalog/service-catalog.yml",
+		"platform_service_catalog_path":                t.runtimeRoot() + "/current/catalog/service-catalog.yml",
 		"platform_resolved_artifact_sources_by_target": projections,
 		"platform_resolved_artifact_sources":           "{{ platform_resolved_artifact_sources_by_target[inventory_hostname] | default({}) }}",
 		"platform_pki_secret_files":                    pkiSecretFiles,
@@ -60388,8 +60504,8 @@ func (t OpenSSHTransport) StageRuntimeProjection(ctx context.Context, node Node,
 	if err != nil {
 		return err
 	}
-	remote := "/var/tmp/platform-installer/execution-projection/" + runID + ".json"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte("set -eu\ncase \"$1\" in /var/tmp/platform-installer/execution-projection/installer-*.json) ;; *) exit 64;; esac\nmkdir -p -- /var/tmp/platform-installer/execution-projection\nrm -f -- \"$1\"\n")); err != nil {
+	remote := t.Paths.Effective().TemporaryRoot + "/platform-installer/execution-projection/" + runID + ".json"
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths("set -eu\ncase \"$1\" in /var/tmp/platform-installer/execution-projection/installer-*.json) ;; *) exit 64;; esac\nmkdir -p -- /var/tmp/platform-installer/execution-projection\nrm -f -- \"$1\"\n"))); err != nil {
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
 	args := append(t.scpBase(node, identity), "-O", "--", localPath, t.destination(node, remote))
@@ -60397,7 +60513,7 @@ func (t OpenSSHTransport) StageRuntimeProjection(ctx context.Context, node Node,
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
 	script := "set -eu\nremote=$1\nrun=$2\ncase \"$remote:$run\" in /var/tmp/platform-installer/execution-projection/installer-*.json:installer-*) ;; *) exit 64;; esac\nsudo -n install -d -m 0700 /var/lib/platform-installer/execution/runs/$run\nsudo -n install -m 0600 \"$remote\" /var/lib/platform-installer/execution/runs/$run/runtime-projection.json\nrm -f -- \"$remote\"\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, runID}, []byte(script)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, runID}, []byte(t.fixedPaths(script))); err != nil {
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
 	return nil
@@ -60608,7 +60724,7 @@ func (t OpenSSHTransport) buildDeploymentPlanRequest(ctx context.Context, node N
 	if err := t.stagePlanProject(ctx, node, projectRoot, runID, "plan"); err != nil {
 		return DeploymentPlan{}, err
 	}
-	request["operation"], request["runId"], request["project"] = "BuildDeploymentPlan", runID, "/var/lib/platform-installer/execution/runs/"+runID+"/project"
+	request["operation"], request["runId"], request["project"] = "BuildDeploymentPlan", runID, t.Paths.Effective().DataRoot+"/execution/runs/"+runID+"/project"
 	if request["apiVersion"] == availabilityPlanRequestVersion || request["apiVersion"] == imagePlanRequestVersion || (request["apiVersion"] == selectionPlanRequestVersion || request["apiVersion"] == serviceSelectionRequestVersion) {
 		feature, _ := capability["applicationImagePlanning"].(map[string]any)
 		canonicalPlanContext := request["apiVersion"] == availabilityPlanRequestVersion && feature["protocol"] == "RegistryAvailabilityPlanning/v1alpha2"
@@ -61040,7 +61156,7 @@ func (t OpenSSHTransport) CheckCandidateProjectSnapshotCapability(ctx context.Co
 	if !validSHA256(expectedDigest) {
 		return errors.New("PROJECT_SNAPSHOT_INPUT_INVALID")
 	}
-	active, err := t.sshBounded(ctx, node, "sudo", []string{"-n", "cat", "/var/lib/platform-installer/runtime/state/active"}, nil, maxExecutionStateProbeBytes)
+	active, err := t.sshBounded(ctx, node, "sudo", []string{"-n", "cat", t.runtimeRoot() + "/state/active"}, nil, maxExecutionStateProbeBytes)
 	if err != nil {
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
@@ -61081,17 +61197,17 @@ func (t OpenSSHTransport) cleanupSnapshotStaging(node Node, runID, requestID, ar
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	script := "set -eu\ncase \"$1:$2:$3\" in installer-*:[0-9a-f][0-9a-f]*:sha256:*) ;; *) exit 64;; esac\nruntime=$(sudo -n readlink -f /var/lib/platform-installer/runtime/current)\ncase \"$runtime\" in /var/lib/platform-installer/runtime/releases/*) ;; *) exit 64;; esac\nsudo -n env PYTHONPATH=\"$runtime/ansible-core/tools\" python3 \"$runtime/ansible-core/tools/execution_protocol.py\" --runtime-release \"$runtime\" --controller \"$runtime/ansible-core/tools/execution_controller.py\" --cleanup-snapshot-run-id \"$1\" --cleanup-request-id \"$2\" --cleanup-archive-digest \"$3\" >/dev/null\ntemporary=/var/tmp/platform-installer/execution-plan/$1\ncase \"$temporary\" in /var/tmp/platform-installer/execution-plan/installer-*) ;; *) exit 64;; esac\nrm -rf -- \"$temporary\"\n"
-	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", runID, requestID, archiveDigest}, []byte(script))
+	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", runID, requestID, archiveDigest}, []byte(t.fixedPaths(script)))
 }
 
 func (t OpenSSHTransport) cleanupSnapshotUpload(parent context.Context, node Node, runID, purpose, remote string) {
-	if remote == "" || remote != projectUploadPath(runID, purpose) {
+	if remote == "" || remote != t.fixedPaths(projectUploadPath(runID, purpose)) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 30*time.Second)
 	defer cancel()
 	script := "set -eu\ntemporary=$1\nrm -rf -- \"$temporary\"\n"
-	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(script))
+	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths(script)))
 }
 
 func projectUploadPath(runID, purpose string) string {
@@ -61172,7 +61288,7 @@ func (t OpenSSHTransport) stageProjectArchive(ctx context.Context, node Node, ar
 	if err != nil {
 		return "", err
 	}
-	remote := projectUploadPath(runID, purpose)
+	remote := t.fixedPaths(projectUploadPath(runID, purpose))
 	if remote == "" {
 		return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 	}
@@ -61180,7 +61296,7 @@ func (t OpenSSHTransport) stageProjectArchive(ctx context.Context, node Node, ar
 	if purpose == "candidate" {
 		claim = "set -eu\ncase \"$1\" in /var/tmp/platform-installer/execution-plan/installer-*) ;; *) exit 64;; esac\n[ -d /var/tmp ] && [ ! -L /var/tmp ] || exit 64\n[ \"$(stat -c %u /var/tmp)\" = 0 ] && [ \"$(stat -c %a /var/tmp)\" = 1777 ] || exit 64\nbase=/var/tmp/platform-installer\nparent=$base/execution-plan\n[ -d \"$base\" ] && [ ! -L \"$base\" ] || exit 64\n[ \"$(stat -c %u \"$base\")\" = 0 ] && [ \"$(stat -c %a \"$base\")\" = 711 ] || exit 64\n[ -d \"$parent\" ] && [ ! -L \"$parent\" ] || exit 64\n[ \"$(stat -c %u \"$parent\")\" = \"$(id -u)\" ] && [ \"$(stat -c %a \"$parent\")\" = 700 ] || exit 64\numask 077\nmkdir -- \"$1\"\n"
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(claim)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths(claim))); err != nil {
 		return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 	}
 	owned := true
@@ -61198,8 +61314,8 @@ func (t OpenSSHTransport) stageProjectArchive(ctx context.Context, node Node, ar
 			return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 		}
 	}
-	script := "set -eu\nrun=$1; archive=$2; run_id=$3; expected=$4; purpose=$5; request_id=${6-}\ncase \"$purpose:$run\" in candidate:/var/tmp/platform-installer/execution-plan/installer-*|plan:/var/tmp/platform-installer-project-installer-*|snapshot:/var/tmp/platform-installer-project-installer-*) ;; *) exit 64;; esac\ncase \"$archive\" in \"$run/project.tar\") ;; *) exit 64;; esac\ncase \"$purpose\" in plan|snapshot|candidate) ;; *) exit 64;; esac\nactual=sha256:$(sha256sum \"$archive\" | awk '{print $1}')\n[ \"$actual\" = \"$expected\" ]\nif [ \"$purpose\" = candidate ]; then\n  runtime=$(sudo -n readlink -f /var/lib/platform-installer/runtime/current)\n  case \"$runtime\" in /var/lib/platform-installer/runtime/releases/*) ;; *) exit 64;; esac\n  sudo -n env PYTHONPATH=\"$runtime/ansible-core/tools\" python3 \"$runtime/ansible-core/tools/execution_protocol.py\" --runtime-release \"$runtime\" --controller \"$runtime/ansible-core/tools/execution_controller.py\" --stage-candidate-archive \"$archive\" --stage-run-id \"$run_id\" --stage-request-id \"$request_id\" --expected-archive-digest \"$expected\" >/dev/null\nelse\n  sudo -n install -d -m 0700 /var/lib/platform-installer/execution/runs/$run_id/project\n  sudo -n sh -c 'umask 077; printf \"%s\\n\" \"$1\" > \"$2\"' -- \"$actual\" /var/lib/platform-installer/execution/runs/$run_id/project-archive.digest\n  sudo -n tar -xf \"$archive\" -C /var/lib/platform-installer/execution/runs/$run_id/project\n  if [ \"$purpose\" = snapshot ]; then\n    sudo -n sh -c 'umask 077; printf \"{\\\"kind\\\":\\\"readonly\\\",\\\"runId\\\":\\\"%s\\\"}\\n\" \"$1\" > \"$2\"' -- \"$run_id\" /var/lib/platform-installer/execution/runs/$run_id/.snapshot-owner.json\n  fi\nfi\nsudo -n rm -f -- \"$archive\"\nrm -rf -- \"$run\"\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, remote + "/project.tar", runID, archiveDigest, purpose, requestID}, []byte(script)); err != nil {
+	script := "set -eu\nrun=$1; archive=$2; run_id=$3; expected=$4; purpose=$5; request_id=${6-}\ncase \"$purpose:$run\" in candidate:/var/tmp/platform-installer/execution-plan/installer-*|plan:/var/tmp/platform-installer-project-installer-*|snapshot:/var/tmp/platform-installer-project-installer-*) ;; *) exit 64;; esac\ncase \"$archive\" in \"$run/project.tar\") ;; *) exit 64;; esac\ncase \"$purpose\" in plan|snapshot|candidate) ;; *) exit 64;; esac\nactual=sha256:$(sha256sum \"$archive\" | awk '{print $1}')\n[ \"$actual\" = \"$expected\" ]\nif [ \"$purpose\" = candidate ]; then\n  runtime=$(sudo -n readlink -f /var/lib/platform-installer/runtime/current)\n  case \"$runtime\" in /var/lib/platform-installer/runtime/releases/*) ;; *) exit 64;; esac\n  sudo -n env PLATFORM_INSTALLER_TEMPORARY_ROOT=/var/tmp PYTHONPATH=\"$runtime/ansible-core/tools\" python3 \"$runtime/ansible-core/tools/execution_protocol.py\" --runtime-release \"$runtime\" --controller \"$runtime/ansible-core/tools/execution_controller.py\" --stage-candidate-archive \"$archive\" --stage-run-id \"$run_id\" --stage-request-id \"$request_id\" --expected-archive-digest \"$expected\" >/dev/null\nelse\n  sudo -n install -d -m 0700 /var/lib/platform-installer/execution/runs/$run_id/project\n  sudo -n sh -c 'umask 077; printf \"%s\\n\" \"$1\" > \"$2\"' -- \"$actual\" /var/lib/platform-installer/execution/runs/$run_id/project-archive.digest\n  sudo -n tar -xf \"$archive\" -C /var/lib/platform-installer/execution/runs/$run_id/project\n  if [ \"$purpose\" = snapshot ]; then\n    sudo -n sh -c 'umask 077; printf \"{\\\"kind\\\":\\\"readonly\\\",\\\"runId\\\":\\\"%s\\\"}\\n\" \"$1\" > \"$2\"' -- \"$run_id\" /var/lib/platform-installer/execution/runs/$run_id/.snapshot-owner.json\n  fi\nfi\nsudo -n rm -f -- \"$archive\"\nrm -rf -- \"$run\"\n"
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, remote + "/project.tar", runID, archiveDigest, purpose, requestID}, []byte(t.fixedPaths(script))); err != nil {
 		return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 	}
 	owned = false
@@ -61249,10 +61365,10 @@ func (t OpenSSHTransport) GetEvents(ctx context.Context, node Node, runID string
 
 func (t OpenSSHTransport) CancelExecution(ctx context.Context, node Node, runID string) (ExecutionRun, error) {
 	ctx = sshpassword.WithScope(ctx, sshpassword.Scope{RunID: runID})
-	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "CancelExecution", "runId": run
+	response, err := 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":73994,"sha256":"28423261819e1fbc4fe8a2c01acc54fa0f7d519dc0ceb79f76ddf5109b1aa993","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":25994}
-ID})
+@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":74159,"sha256":"e4e12ed27bc77e7f36cadec8fd2a4605d908da5a7db7cfb6f431372369161169","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":26159}
+t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "CancelExecution", "runId": runID})
 	if err != nil {
 		return ExecutionRun{}, err
 	}
@@ -61860,7 +61976,7 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"-n", "python3", "-c", "'" + strings.ReplaceAll(runtimeProtocolLauncher, "'", "'\\''") + "'"}
+	args := []string{"-n", "python3", "-c", "'" + strings.ReplaceAll(t.fixedPaths(runtimeProtocolLauncher), "'", "'\\''") + "'"}
 	if flag != "" {
 		if flag != "--stage-target-host-trust" || len(payload) > 65536 {
 			return nil, errors.New("TARGET_HOST_TRUST_INVALID")
@@ -62045,7 +62161,7 @@ if __name__ == "__main__":
         sys.exit(78)
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/secret_output_protocol.go","mode":420,"size":11296,"sha256":"06d9db2719c12a24e2aa59f73d44d85109473779f41e13c77d5a4ac9138d1e64","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11296}
+@@PORTABLE {"path":"internal/executionnode/secret_output_protocol.go","mode":420,"size":11274,"sha256":"06bc89dad7ad846cc4fc25f57a9855ecb62d5903f1c621744acc1ab606bb8fc1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11274}
 package executionnode
 
 import (
@@ -62216,7 +62332,7 @@ func (t OpenSSHTransport) callSecretOutputProtocol(ctx context.Context, node Nod
 	if err != nil || len(input) > maxSecretOutputRequestBytes {
 		return nil, errSecretOutputProtocol
 	}
-	root := "/var/lib/platform-installer/runtime"
+	root := t.runtimeRoot()
 	releaseOutput, err := t.sshBounded(ctx, node, "sudo", []string{"-n", "readlink", "-f", root + "/current"}, nil, maxExecutionReleaseProbeBytes)
 	if err != nil {
 		return nil, errSecretOutputProtocol
