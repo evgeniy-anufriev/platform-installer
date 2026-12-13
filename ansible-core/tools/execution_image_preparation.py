@@ -7,7 +7,7 @@ import sys
 import tempfile
 import time
 
-from execution_lifecycle import LifecycleError, digest
+from execution_lifecycle import EXECUTION_STATE_ROOT, LifecycleError, digest
 import execution_secret_lease as secrets
 import execution_target_trust as trust
 
@@ -87,7 +87,7 @@ def prepare(journal, value, release, runtime_release):
                                 ('availability.yml' if inputs.get('availabilityOnly') else 'prepare.yml')), '-e', '@' + variables_path]
         environment = _environment(release, leased_private_key=bool(payload.get('privateKey')))
         environment['ANSIBLE_SSH_ARGS'] = environment['ANSIBLE_SSH_ARGS'].replace(
-            '/var/lib/platform-installer/execution/known_hosts', trust_path)
+            os.path.join(EXECUTION_STATE_ROOT, 'known_hosts'), trust_path)
         child = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         def cancel(_signal, _frame):
             raise LifecycleError('APPLICATION_IMAGE_PREPARATION_CANCELLED')

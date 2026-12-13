@@ -19,7 +19,15 @@ from datetime import datetime, timezone
 
 
 API_VERSION = "platform.installer/execution-runtime/v1alpha1"
-EXECUTION_STATE_ROOT = "/var/lib/platform-installer/execution"
+# Installed controllers and standalone secret-output processes share the
+# state sibling of runtime/. Never take this privileged path from inventory.
+def _execution_state_root(filename):
+    match = re.fullmatch(r"(.+)/runtime/releases/[0-9a-f]{64}/ansible-core/tools/execution_lifecycle\.py",
+                         os.path.realpath(filename))
+    return os.path.join(match.group(1), "execution") if match else "/var/lib/platform-installer/execution"
+
+
+EXECUTION_STATE_ROOT = _execution_state_root(__file__)
 RUN_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")
 TERMINAL = frozenset(("SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED", "CORRUPT_ORPHANED"))
 ACTIVE = frozenset(("PENDING", "STARTING", "RUNNING"))

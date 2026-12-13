@@ -168,7 +168,7 @@ func (t OpenSSHTransport) callSecretOutputProtocol(ctx context.Context, node Nod
 	if err != nil || len(input) > maxSecretOutputRequestBytes {
 		return nil, errSecretOutputProtocol
 	}
-	root := "/var/lib/platform-installer/runtime"
+	root := t.runtimeRoot()
 	releaseOutput, err := t.sshBounded(ctx, node, "sudo", []string{"-n", "readlink", "-f", root + "/current"}, nil, maxExecutionReleaseProbeBytes)
 	if err != nil {
 		return nil, errSecretOutputProtocol

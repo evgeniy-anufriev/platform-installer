@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 import yaml
 
-from execution_lifecycle import ACTIVE, Journal, LifecycleError, digest, recover, validate_ownership
+from execution_lifecycle import ACTIVE, EXECUTION_STATE_ROOT, Journal, LifecycleError, digest, recover, validate_ownership
 import execution_secret_lease
 import execution_target_trust
 import execution_image_preparation as image_preparation
@@ -558,7 +558,10 @@ def _write_all(descriptor, value):
 
 
 def _candidate_archive_path(run_id):
-    return os.path.join("/var/tmp/platform-installer/execution-plan", run_id, "project.tar")
+    temporary = os.environ.get("PLATFORM_INSTALLER_TEMPORARY_ROOT", "/var/tmp")
+    if not re.fullmatch(r"(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})+", temporary):
+        raise LifecycleError("PROJECT_CANDIDATE_STAGING_INVALID")
+    return os.path.join(temporary, "platform-installer/execution-plan", run_id, "project.tar")
 
 
 def _write_snapshot_owner(journal, value):
@@ -1190,7 +1193,7 @@ def cancel(value, state_root):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--state-root", default="/var/lib/platform-installer/execution")
+    parser.add_argument("--state-root", default=EXECUTION_STATE_ROOT)
     parser.add_argument("--runtime-release", required=True)
     parser.add_argument("--controller", required=True)
     parser.add_argument("--bundle-digest", default="")

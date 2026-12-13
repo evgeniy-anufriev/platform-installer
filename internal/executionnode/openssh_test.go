@@ -180,7 +180,7 @@ func TestRemoteAcquisitionWorkspaceIsUniqueBoundedAndCleanedSafely(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validateRemoteAcquisitionWorkspace(root); err != nil {
+	if err := (OpenSSHTransport{}).validateRemoteAcquisitionWorkspace(root); err != nil {
 		t.Fatal(err)
 	}
 	cleanupRemoteAcquisitionWorkspace(transport, testNode(), root)
@@ -207,7 +207,7 @@ func TestRemoteAcquisitionWorkspaceRejectsUntrustedPaths(t *testing.T) {
 		"/var/tmp/platform-installer-acquisition-1234567890/child",
 		"/var/tmp/platform-installer-acquisition-1234567890\n/foreign",
 	} {
-		if err := validateRemoteAcquisitionWorkspace(root); err == nil {
+		if err := (OpenSSHTransport{}).validateRemoteAcquisitionWorkspace(root); err == nil {
 			t.Errorf("accepted untrusted workspace path %q", root)
 		}
 	}

@@ -29,6 +29,7 @@ func (i desktopIdentity) IdentityFile(string) (string, error) {
 }
 
 func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events ApplicationEventPublisher) (*App, error) {
+	applicationConfig, applicationConfigErr := loadApplicationConfig()
 	bundleRoot, metadata := resolveBundleRoot(settings.Bundle)
 	var reader interface {
 		BuildSnapshot(context.Context, string) (*coreadapter.Snapshot, error)
@@ -46,7 +47,7 @@ func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events Ap
 		if metadata.Digest != "" {
 			node := executionnode.Node{ID: "desktop-" + settings.Address, Address: settings.Address, User: settings.User, Port: uint16(settings.Port), CredentialRef: "runtime:ssh", HostKey: executionnode.HostKeyPolicy{State: "TRUSTED", KnownHosts: settings.KnownHosts, Fingerprint: settings.Fingerprint}}
 			release := map[string]any{"bundleDigest": metadata.Digest, "coreVersion": metadata.Manifest.CoreVersion, "catalogDigest": metadata.Manifest.CatalogDigest, "planningProtocol": executionbundle.ProtocolVersion}
-			transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{settings.Identity}}
+			transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{settings.Identity}, Paths: applicationConfig.ExecutionNode}
 			projectReadBinding := projectReader{transport: transport, node: node, runtimeRelease: release}
 			planService := executionnode.NewExecutionService(transport, transport)
 			reader = projectReadBinding
@@ -54,7 +55,6 @@ func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events Ap
 		}
 		appOptions = append(appOptions, WithExplicitExecutionNode("desktop-"+settings.Address, settings.Address))
 	}
-	applicationConfig, applicationConfigErr := loadApplicationConfig()
 	appOptions = append(appOptions, WithApplicationConfig(applicationConfig, applicationConfigErr))
 	app := NewApp(reader, projectlifecycle.NewService(sources), appOptions...)
 	if err := configureQASecretFileSelection(app); err != nil {

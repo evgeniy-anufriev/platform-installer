@@ -63,7 +63,7 @@ func bundleImageArchives(bundle executionbundle.ManifestInfo) map[string]bool {
 
 // Bootstrap has no activation side effects. With installed prerequisites the
 // activation phase verifies bytes as it writes a private root-owned candidate.
-func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+func (t OpenSSHTransport) runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
 	imageArchives := bundleImageArchives(bundle)
 	var checks strings.Builder
 	var total, done, last int64
@@ -103,7 +103,8 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 			}
 		}
 	}
-	common := strings.Replace(runtimePreparationCommon+runtimeVerifyFunction, "__COMPONENT_CHECKS__", checks.String(), 1)
+	preparation := t.pathChecks() + t.fixedPaths(runtimePreparationCommon)
+	common := strings.Replace(preparation+runtimeVerifyFunction, "__COMPONENT_CHECKS__", checks.String(), 1)
 	manifestSize := int64(-1)
 	if info, err := os.Stat(filepath.Join(bundle.Root, "manifest.yaml")); err == nil {
 		manifestSize = info.Size()
@@ -123,7 +124,7 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 done`
 	}
 	bootstrap := strings.Replace(runtimeBootstrapPhase, "__COPY_STAGE__", copyStage, 1)
-	return runtimePreparationCommon + bootstrap, common + runtimeInstalledProbe + unpack + runtimeActivationPhase
+	return preparation + bootstrap, common + runtimeInstalledProbe + unpack + runtimeActivationPhase
 }
 
 const runtimePreparationCommon = `set -eu
@@ -268,7 +269,7 @@ if [ "$verified_source" = "$candidate" ]; then
     created=1
 fi
 diagnostic_code=EXECUTION_RUNTIME_PYTHON_INITIALIZATION_FAILED
-env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$release/ansible-core/tools" python3 -c 'from execution_secret_output import _directory; from execution_lifecycle import EXECUTION_STATE_ROOT; exec("with _directory(EXECUTION_STATE_ROOT, create=True):\n    pass")'
+env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$release/ansible-core/tools" python3 -c 'import sys; from execution_secret_output import _directory; from execution_lifecycle import EXECUTION_STATE_ROOT; EXECUTION_STATE_ROOT == sys.argv[1] or sys.exit(64); exec("with _directory(EXECUTION_STATE_ROOT, create=True):\n    pass")' "${root%/runtime}/execution"
 diagnostic_code=EXECUTION_RUNTIME_CAPABILITY_CHECK_FAILED
 env PYTHONDONTWRITEBYTECODE=1 ANSIBLE_CONFIG="$release/ansible-core/ansible.cfg" ANSIBLE_COLLECTIONS_PATH="$release/ansible-core/collections" ansible-playbook -i localhost, "$release/ansible-core/playbooks/execution-capabilities.yml" -e "platform_execution_runtime_root=$release" -e "platform_execution_bundle_digest=$bundle_digest" >/dev/null
 printf 'BUNDLE_VERSION=%s\nBUNDLE_DIGEST=%s\nCORE_VERSION=%s\nPROTOCOL=%s\nANSIBLE=yes\nCAPABILITIES=yes\n' "$bundle_version" "$bundle_digest" "$core_version" "$protocol" > "$backup/new-active"

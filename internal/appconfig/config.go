@@ -40,6 +40,7 @@ type LibraryExecutionPriority struct {
 }
 
 type Config struct {
+	ExecutionNode              ExecutionNodePaths         `json:"-" yaml:"executionNode"`
 	SchemaVersion              int                        `json:"schemaVersion" yaml:"schemaVersion"`
 	ServerTypes                []ServerType               `json:"serverTypes" yaml:"serverTypes"`
 	ServiceExecutionPriorities []ServiceExecutionPriority `json:"serviceExecutionPriorities" yaml:"serviceExecutionPriorities"`
@@ -124,6 +125,9 @@ func openRegularFile(path string) (*os.File, error) {
 }
 
 func Validate(config Config) error {
+	if err := config.ExecutionNode.Validate(); err != nil {
+		return err
+	}
 	if config.SchemaVersion == 1 || config.SchemaVersion == 2 {
 		return &Error{Code: "APPLICATION_CONFIG_UPGRADE_REQUIRED"}
 	}

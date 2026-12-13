@@ -1,5 +1,35 @@
 # Standalone Ansible Core
 
+## Каталоги узла выполнения
+
+Для запуска через инсталлер укажите в `config/application.yml` пути на Linux-узле выполнения.
+Если секцию пропустить, действуют прежние значения.
+
+```yaml
+executionNode:
+  temporaryRoot: /var/tmp
+  dataRoot: /var/lib/platform-installer
+```
+
+В `temporaryRoot` инсталлер загружает bundle, архив образов и файлы проекта.
+В `dataRoot/runtime` хранятся версии runtime с распакованными образами, в
+`dataRoot/execution` — состояние запусков, ключи и данные PKI. Во время подготовки
+нужно место одновременно для архива и распакованных файлов. Учитывайте предыдущие
+версии runtime. На узле с tmpfs в `/tmp` размер архива ограничен также доступной памятью.
+
+Пример для отдельного диска — `temporaryRoot: /data/installer-tmp` и
+`dataRoot: /data/platform-installer`. Используйте непересекающиеся абсолютные пути
+без пробелов, символических ссылок и завершающего слеша. Родительские каталоги
+должны существовать, принадлежать root и запрещать запись группе и остальным.
+Инсталлер создаёт недостающие конечные каталоги. Для существующего временного
+каталога нужны владелец root и режим 1777, для постоянного — root и отсутствие
+записи у группы и остальных.
+
+Используйте обновлённый инсталлер и bundle с обновлённым Core. После изменения
+путей перезапустите инсталлер и подготовьте узел. Автоматического переноса старых
+данных нет. Перед сменой `dataRoot` на действующем узле сохраните состояние,
+включая ключи и PKI. Настройки временных каталогов целевых Docker-узлов независимы.
+
 PKI wildcard SANs and endpoint wildcard DNS records have independent policies.
 `platform_pki_policy_defaults.sanPolicy.includeEndpointWildcard` defaults to
 `true`: certificates include `*.domain` for their resolved endpoint groups even

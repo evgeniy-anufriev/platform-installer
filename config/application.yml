@@ -1,4 +1,8 @@
 schemaVersion: 3
+# Пути на Linux-узле выполнения. После изменения перезапустите инсталлер.
+executionNode:
+  temporaryRoot: /var/tmp
+  dataRoot: /var/lib/platform-installer
 serverTypes:
   - id: infra
     displayName: Инфраструктура

@@ -763,6 +763,7 @@ def _materialize_runtime_projection(journal, metadata, manifest):
         "platform_project_root": os.path.join(journal.directory, "project"),
         "platform_project_manifest_path": os.path.join(journal.directory, "project", "project.yml"),
         "platform_generated_state_path": _generated_state_path(journal.root, metadata["projectIdentity"]),
+        "platform_execution_state_root": journal.root,
         "platform_service_catalog_path": os.path.abspath(os.path.join(os.path.dirname(__file__), '../../catalog/service-catalog.yml')),
         "platform_execution_bundle_root": os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')),
         "platform_contracts_root": os.path.abspath(os.path.join(os.path.dirname(__file__), '../../contracts')),

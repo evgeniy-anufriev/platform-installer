@@ -105,6 +105,9 @@ type verificationContinuation struct {
 }
 
 func (a *App) resolveSelectedExecutionNodeBindingLocked(scope ...sshpassword.Scope) (*executionNodeBinding, error) {
+	if a.configErr != nil && projectErrorCode(a.configErr) != "APPLICATION_CONFIG_NOT_FOUND" {
+		return nil, a.configErr
+	}
 	binding, err := a.resolveTrustedExecutionConnectionLocked(scope...)
 	return a.validateSelectedExecutionBundleLocked(binding, err)
 }

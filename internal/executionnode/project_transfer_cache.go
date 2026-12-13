@@ -69,7 +69,7 @@ func (t OpenSSHTransport) projectArchiveCache(ctx context.Context, node Node, sl
 	if _, err := hex.DecodeString(slot); err != nil {
 		return false, errors.New("PROJECT_TRANSFER_FAILED")
 	}
-	output, err := t.ssh(ctx, node, "sudo", []string{"-n", "sh", "-s", "--", slot, digest, action, runID, purpose, source}, []byte(projectArchiveCacheScript))
+	output, err := t.ssh(ctx, node, "sudo", []string{"-n", "sh", "-s", "--", slot, digest, action, runID, purpose, source}, []byte(t.fixedPaths(projectArchiveCacheScript)))
 	return strings.TrimSpace(string(output)) == "HIT", err
 }
 

@@ -26,6 +26,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"platform-installer/internal/appconfig"
 	"platform-installer/internal/artifactsource"
 	"platform-installer/internal/commandwindow"
 	"platform-installer/internal/executionbundle"
@@ -135,14 +136,13 @@ type OpenSSHTransport struct {
 	SudoPassword         sshpassword.Provider
 	IsolatedHostKeyTrust bool
 	RepositoryRoot       string
-	RuntimeRoot          string
-	StageRoot            string
+	Paths                appconfig.ExecutionNodePaths
 }
 
 func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (Inspection, error) {
 	root := t.runtimeRoot()
-	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk /var/tmp | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
-	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(script))
+	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk $(if [ -d /var/tmp ]; then echo /var/tmp; else dirname /var/tmp; fi) | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
+	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(t.pathChecks()+t.fixedPaths(script)))
 	if err != nil {
 		return Inspection{State: Unreachable}, err
 	}
@@ -160,7 +160,7 @@ func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (
 // remains root-owned and traversable; private, payload and /var/lib runtime
 // trees are outside the ownership change.
 func (t OpenSSHTransport) ReconcileWorkspaceOwnership(ctx context.Context, node Node) (bool, error) {
-	output, err := t.ssh(ctx, node, "sh", []string{"-s"}, []byte(reconcileWorkspaceOwnershipScript))
+	output, err := t.ssh(ctx, node, "sh", []string{"-s"}, []byte(t.workspaceSetup()))
 	if err != nil {
 		return false, err
 	}
@@ -251,7 +251,7 @@ func (t OpenSSHTransport) AcquireRuntimeClosure(ctx context.Context, node Node, 
 	}
 	defer cleanupRemoteAcquisitionWorkspace(t, node, remote)
 	script := "set -eu\nroot=$1\n" + `case "$root" in /var/tmp/platform-installer-acquisition-??????????) ;; *) exit 64;; esac` + "\ntest -d \"$root\" && test ! -L \"$root\"\nsudo -n dnf -q download --resolve --alldeps --destdir \"$root\" -- python3 ansible-core openssl ca-certificates tar gzip\nrpm=$(find \"$root\" -maxdepth 1 -type f -name '*.rpm' -print -quit)\ntest -n \"$rpm\"\ncd \"$root\"\nsudo -n tar -cf closure.tar -- *.rpm\nsudo -n chmod 0644 closure.tar\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(script)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths(script))); err != nil {
 		return errors.New("EXECUTION_RUNTIME_CLOSURE_FAILED")
 	}
 	identity, err := t.identityFile(node.CredentialRef)
@@ -287,10 +287,10 @@ func (t OpenSSHTransport) StageBundle(ctx context.Context, node Node, bundle exe
 		return "", false, err
 	}
 	stage := t.stageRoot() + "-" + hex.EncodeToString(nonce[:])
-	if !validBundleStage(stage) {
+	if !t.validBundleStage(stage) {
 		return "", false, errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
-	probe, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(prepareBundleStageScript+runtimeInstalledProbe+`
+	probe, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(t.fixedPaths(prepareBundleStageScript)+runtimeInstalledProbe+`
 if ! command -v tar >/dev/null 2>&1; then printf 'TAR=0\n'
 elif runtime_prerequisites_installed; then printf 'TAR=1 READY=1\n'
 else printf 'TAR=1\n'; fi
@@ -352,7 +352,7 @@ else printf 'TAR=1\n'; fi
 		complete = true
 		return stage, true, nil
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n"+restoreImages)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte(t.fixedPaths("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n")+restoreImages)); err != nil {
 		return "", false, err
 	}
 	complete = true
@@ -463,10 +463,10 @@ func (t OpenSSHTransport) transferBundle(ctx context.Context, node Node, identit
 }
 
 func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.ManifestInfo, skipBootstrap bool) (Runtime, error) {
-	if !validBundleStage(stage) {
+	if !t.validBundleStage(stage) {
 		return Runtime{}, errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
-	bootstrapScript, activationScript := runtimePreparationScripts(bundle)
+	bootstrapScript, activationScript := t.runtimePreparationScripts(bundle)
 	platforms := make([]string, 0, len(bundle.Manifest.Platforms))
 	for _, platform := range bundle.Manifest.Platforms {
 		platforms = append(platforms, platform.OS+":"+platform.Version+":"+platform.Architecture)
@@ -483,7 +483,7 @@ func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, 
 		if !complete {
 			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 			defer cancel()
-			_, _ = t.ssh(cleanupCtx, node, "sudo", []string{"-n", "sh", "-s", "--", stage}, []byte(runtimeCandidateCleanupScript))
+			_, _ = t.ssh(cleanupCtx, node, "sudo", []string{"-n", "sh", "-s", "--", stage}, []byte(t.fixedPaths(runtimeCandidateCleanupScript)))
 		}
 	}()
 	if !skipBootstrap {
@@ -508,15 +508,15 @@ func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, 
 	return Runtime{BundleVersion: bundle.Manifest.BundleVersion, BundleDigest: bundle.Digest, CoreVersion: bundle.Manifest.CoreVersion, Protocol: bundle.Manifest.BootstrapProtocol, Ansible: true, Capabilities: true}, nil
 }
 func (t OpenSSHTransport) DiscardStagedRuntime(ctx context.Context, node Node, stage string) error {
-	if !validBundleStage(stage) {
+	if !t.validBundleStage(stage) {
 		return errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
-	_, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte("case \"$1\" in /var/tmp/platform-installer-bootstrap-*) rm -rf -- \"$1\";; *) exit 64;; esac\n"))
+	_, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(t.fixedPaths("case \"$1\" in /var/tmp/platform-installer-bootstrap-*) rm -rf -- \"$1\";; *) exit 64;; esac\n")))
 	return err
 }
 
-func validBundleStage(stage string) bool {
-	const prefix = "/var/tmp/platform-installer-bootstrap-"
+func (t OpenSSHTransport) validBundleStage(stage string) bool {
+	prefix := t.stageRoot() + "-"
 	if !strings.HasPrefix(stage, prefix) || len(stage) != len(prefix)+32 {
 		return false
 	}
@@ -552,7 +552,7 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 	if err != nil {
 		return false, errors.New("SERVICE_EXECUTION_KNOWN_HOSTS_UNAVAILABLE")
 	}
-	remote := serviceWorkspace(request.Target.ID, request.Service)
+	remote := t.fixedPaths(serviceWorkspace(request.Target.ID, request.Service))
 	vars, err := os.CreateTemp("", "platform-service-vars-*.json")
 	if err != nil {
 		return false, err
@@ -562,7 +562,7 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 	data, err := json.Marshal(map[string]any{
 		"platform_resolved_artifact_sources_by_target": projections,
 		"platform_resolved_artifact_sources":           "{{ platform_resolved_artifact_sources_by_target[inventory_hostname] | default({}) }}",
-		"platform_service_catalog_path":                "/var/lib/platform-installer/runtime/current/catalog/service-catalog.yml",
+		"platform_service_catalog_path":                t.runtimeRoot() + "/current/catalog/service-catalog.yml",
 		"platform_project_manifest_path":               remote + "/project.yml",
 		"platform_validation_artifact":                 remote + "/validation-result.json",
 		"platform_pki_secret_files":                    request.PKISecretFiles,
@@ -582,10 +582,10 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 		return false, err
 	}
 	cleanup := func() {
-		_, _ = t.ssh(context.Background(), request.Target, "sh", []string{"-s", "--", remote}, []byte("case \"$1\" in /var/tmp/platform-installer/service/*) rm -rf -- \"$1\";; *) exit 64;; esac\n"))
+		_, _ = t.ssh(context.Background(), request.Target, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths("case \"$1\" in /var/tmp/platform-installer/service/*) rm -rf -- \"$1\";; *) exit 64;; esac\n")))
 	}
 	defer cleanup()
-	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote}, []byte("set -eu\ncase \"$1\" in /var/tmp/platform-installer/service/*) ;; *) exit 64;; esac\nrm -rf -- \"$1\"\nmkdir -p -- \"$1\"\n")); err != nil {
+	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths("set -eu\ncase \"$1\" in /var/tmp/platform-installer/service/*) ;; *) exit 64;; esac\nrm -rf -- \"$1\"\nmkdir -p -- \"$1\"\n"))); err != nil {
 		return false, err
 	}
 	knownHostsFile, err := os.CreateTemp("", "platform-known-hosts-*")
@@ -612,7 +612,7 @@ func (t OpenSSHTransport) ExecuteService(ctx context.Context, request ServiceExe
 		}
 	}
 	script := "set -eu\nroot=/var/lib/platform-installer/runtime/current\nwork=$1\nplaybook=$2\nservice_collections=$3\ncase \"$work\" in /var/tmp/platform-installer/service/*) ;; *) exit 64;; esac\ncase \"$playbook:$service_collections\" in services/kafka/playbooks/apply.yml:services/kafka/ansible_collections|services/kafka/playbooks/verify.yml:services/kafka/ansible_collections|services/keepalived/playbooks/apply.yml:services/keepalived/ansible_collections|services/keepalived/playbooks/verify.yml:services/keepalived/ansible_collections) ;; *) exit 64;; esac\nsudo -n tar -xf \"$work/project.tar\" -C \"$work\"\nsudo -n rm -f -- \"$work/project.tar\"\nsudo -n test -f \"$work/inventory/hosts.yml\"\nsudo -n test -f \"$root/$playbook\"\nsudo -n env ANSIBLE_CONFIG=\"$root/ansible-core/ansible.cfg\" ANSIBLE_COLLECTIONS_PATH=\"$root/ansible-core/collections:$root/$service_collections\" ansible-playbook -i \"$work/inventory/hosts.yml\" \"$root/$playbook\" -e @\"$work/runtime-vars.json\"\nsudo -n rm -f -- \"$work/runtime-vars.json\"\n"
-	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote, playbook, serviceCollections}, []byte(script)); err != nil {
+	if _, err := t.ssh(ctx, request.Target, "sh", []string{"-s", "--", remote, playbook, serviceCollections}, []byte(t.fixedPaths(script))); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -944,16 +944,10 @@ func visitTarPath(root, source string, visit func(string, os.FileInfo, *tar.Head
 }
 
 func (t OpenSSHTransport) stageRoot() string {
-	if t.StageRoot != "" {
-		return t.StageRoot
-	}
-	return "/var/tmp/platform-installer-bootstrap"
+	return t.Paths.Effective().TemporaryRoot + "/platform-installer-bootstrap"
 }
 func (t OpenSSHTransport) runtimeRoot() string {
-	if t.RuntimeRoot != "" {
-		return t.RuntimeRoot
-	}
-	return "/var/lib/platform-installer/runtime"
+	return t.Paths.Effective().DataRoot + "/runtime"
 }
 func (t OpenSSHTransport) ssh(ctx context.Context, node Node, program string, args []string, input []byte) ([]byte, error) {
 	identity, err := t.identityFile(node.CredentialRef)
@@ -1108,6 +1102,9 @@ func (t OpenSSHTransport) runSeparatedBounded(ctx context.Context, name string, 
 }
 
 func (t OpenSSHTransport) acquireCommandGuard(ctx context.Context) (func(), error) {
+	if err := t.Paths.Validate(); err != nil {
+		return nil, err
+	}
 	if t.ContextCommandGuard != nil {
 		release, err := t.ContextCommandGuard(ctx)
 		if err != nil || release == nil {

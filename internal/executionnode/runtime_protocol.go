@@ -37,7 +37,7 @@ func (t OpenSSHTransport) StageRuntimeProjection(ctx context.Context, node Node,
 		"platform_execution_plan_fingerprint":          planFingerprint,
 		"platform_execution_requirements_fingerprint":  requirementsFingerprint,
 		"platform_project_id":                          projectIdentity,
-		"platform_service_catalog_path":                "/var/lib/platform-installer/runtime/current/catalog/service-catalog.yml",
+		"platform_service_catalog_path":                t.runtimeRoot() + "/current/catalog/service-catalog.yml",
 		"platform_resolved_artifact_sources_by_target": projections,
 		"platform_resolved_artifact_sources":           "{{ platform_resolved_artifact_sources_by_target[inventory_hostname] | default({}) }}",
 		"platform_pki_secret_files":                    pkiSecretFiles,
@@ -63,8 +63,8 @@ func (t OpenSSHTransport) StageRuntimeProjection(ctx context.Context, node Node,
 	if err != nil {
 		return err
 	}
-	remote := "/var/tmp/platform-installer/execution-projection/" + runID + ".json"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte("set -eu\ncase \"$1\" in /var/tmp/platform-installer/execution-projection/installer-*.json) ;; *) exit 64;; esac\nmkdir -p -- /var/tmp/platform-installer/execution-projection\nrm -f -- \"$1\"\n")); err != nil {
+	remote := t.Paths.Effective().TemporaryRoot + "/platform-installer/execution-projection/" + runID + ".json"
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths("set -eu\ncase \"$1\" in /var/tmp/platform-installer/execution-projection/installer-*.json) ;; *) exit 64;; esac\nmkdir -p -- /var/tmp/platform-installer/execution-projection\nrm -f -- \"$1\"\n"))); err != nil {
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
 	args := append(t.scpBase(node, identity), "-O", "--", localPath, t.destination(node, remote))
@@ -72,7 +72,7 @@ func (t OpenSSHTransport) StageRuntimeProjection(ctx context.Context, node Node,
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
 	script := "set -eu\nremote=$1\nrun=$2\ncase \"$remote:$run\" in /var/tmp/platform-installer/execution-projection/installer-*.json:installer-*) ;; *) exit 64;; esac\nsudo -n install -d -m 0700 /var/lib/platform-installer/execution/runs/$run\nsudo -n install -m 0600 \"$remote\" /var/lib/platform-installer/execution/runs/$run/runtime-projection.json\nrm -f -- \"$remote\"\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, runID}, []byte(script)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, runID}, []byte(t.fixedPaths(script))); err != nil {
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
 	return nil
@@ -283,7 +283,7 @@ func (t OpenSSHTransport) buildDeploymentPlanRequest(ctx context.Context, node N
 	if err := t.stagePlanProject(ctx, node, projectRoot, runID, "plan"); err != nil {
 		return DeploymentPlan{}, err
 	}
-	request["operation"], request["runId"], request["project"] = "BuildDeploymentPlan", runID, "/var/lib/platform-installer/execution/runs/"+runID+"/project"
+	request["operation"], request["runId"], request["project"] = "BuildDeploymentPlan", runID, t.Paths.Effective().DataRoot+"/execution/runs/"+runID+"/project"
 	if request["apiVersion"] == availabilityPlanRequestVersion || request["apiVersion"] == imagePlanRequestVersion || (request["apiVersion"] == selectionPlanRequestVersion || request["apiVersion"] == serviceSelectionRequestVersion) {
 		feature, _ := capability["applicationImagePlanning"].(map[string]any)
 		canonicalPlanContext := request["apiVersion"] == availabilityPlanRequestVersion && feature["protocol"] == "RegistryAvailabilityPlanning/v1alpha2"
@@ -715,7 +715,7 @@ func (t OpenSSHTransport) CheckCandidateProjectSnapshotCapability(ctx context.Co
 	if !validSHA256(expectedDigest) {
 		return errors.New("PROJECT_SNAPSHOT_INPUT_INVALID")
 	}
-	active, err := t.sshBounded(ctx, node, "sudo", []string{"-n", "cat", "/var/lib/platform-installer/runtime/state/active"}, nil, maxExecutionStateProbeBytes)
+	active, err := t.sshBounded(ctx, node, "sudo", []string{"-n", "cat", t.runtimeRoot() + "/state/active"}, nil, maxExecutionStateProbeBytes)
 	if err != nil {
 		return &ExecutionError{Code: ExecutionNodeUnavailable}
 	}
@@ -756,17 +756,17 @@ func (t OpenSSHTransport) cleanupSnapshotStaging(node Node, runID, requestID, ar
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	script := "set -eu\ncase \"$1:$2:$3\" in installer-*:[0-9a-f][0-9a-f]*:sha256:*) ;; *) exit 64;; esac\nruntime=$(sudo -n readlink -f /var/lib/platform-installer/runtime/current)\ncase \"$runtime\" in /var/lib/platform-installer/runtime/releases/*) ;; *) exit 64;; esac\nsudo -n env PYTHONPATH=\"$runtime/ansible-core/tools\" python3 \"$runtime/ansible-core/tools/execution_protocol.py\" --runtime-release \"$runtime\" --controller \"$runtime/ansible-core/tools/execution_controller.py\" --cleanup-snapshot-run-id \"$1\" --cleanup-request-id \"$2\" --cleanup-archive-digest \"$3\" >/dev/null\ntemporary=/var/tmp/platform-installer/execution-plan/$1\ncase \"$temporary\" in /var/tmp/platform-installer/execution-plan/installer-*) ;; *) exit 64;; esac\nrm -rf -- \"$temporary\"\n"
-	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", runID, requestID, archiveDigest}, []byte(script))
+	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", runID, requestID, archiveDigest}, []byte(t.fixedPaths(script)))
 }
 
 func (t OpenSSHTransport) cleanupSnapshotUpload(parent context.Context, node Node, runID, purpose, remote string) {
-	if remote == "" || remote != projectUploadPath(runID, purpose) {
+	if remote == "" || remote != t.fixedPaths(projectUploadPath(runID, purpose)) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 30*time.Second)
 	defer cancel()
 	script := "set -eu\ntemporary=$1\nrm -rf -- \"$temporary\"\n"
-	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(script))
+	_, _ = t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths(script)))
 }
 
 func projectUploadPath(runID, purpose string) string {
@@ -847,7 +847,7 @@ func (t OpenSSHTransport) stageProjectArchive(ctx context.Context, node Node, ar
 	if err != nil {
 		return "", err
 	}
-	remote := projectUploadPath(runID, purpose)
+	remote := t.fixedPaths(projectUploadPath(runID, purpose))
 	if remote == "" {
 		return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 	}
@@ -855,7 +855,7 @@ func (t OpenSSHTransport) stageProjectArchive(ctx context.Context, node Node, ar
 	if purpose == "candidate" {
 		claim = "set -eu\ncase \"$1\" in /var/tmp/platform-installer/execution-plan/installer-*) ;; *) exit 64;; esac\n[ -d /var/tmp ] && [ ! -L /var/tmp ] || exit 64\n[ \"$(stat -c %u /var/tmp)\" = 0 ] && [ \"$(stat -c %a /var/tmp)\" = 1777 ] || exit 64\nbase=/var/tmp/platform-installer\nparent=$base/execution-plan\n[ -d \"$base\" ] && [ ! -L \"$base\" ] || exit 64\n[ \"$(stat -c %u \"$base\")\" = 0 ] && [ \"$(stat -c %a \"$base\")\" = 711 ] || exit 64\n[ -d \"$parent\" ] && [ ! -L \"$parent\" ] || exit 64\n[ \"$(stat -c %u \"$parent\")\" = \"$(id -u)\" ] && [ \"$(stat -c %a \"$parent\")\" = 700 ] || exit 64\numask 077\nmkdir -- \"$1\"\n"
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(claim)); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote}, []byte(t.fixedPaths(claim))); err != nil {
 		return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 	}
 	owned := true
@@ -873,8 +873,8 @@ func (t OpenSSHTransport) stageProjectArchive(ctx context.Context, node Node, ar
 			return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 		}
 	}
-	script := "set -eu\nrun=$1; archive=$2; run_id=$3; expected=$4; purpose=$5; request_id=${6-}\ncase \"$purpose:$run\" in candidate:/var/tmp/platform-installer/execution-plan/installer-*|plan:/var/tmp/platform-installer-project-installer-*|snapshot:/var/tmp/platform-installer-project-installer-*) ;; *) exit 64;; esac\ncase \"$archive\" in \"$run/project.tar\") ;; *) exit 64;; esac\ncase \"$purpose\" in plan|snapshot|candidate) ;; *) exit 64;; esac\nactual=sha256:$(sha256sum \"$archive\" | awk '{print $1}')\n[ \"$actual\" = \"$expected\" ]\nif [ \"$purpose\" = candidate ]; then\n  runtime=$(sudo -n readlink -f /var/lib/platform-installer/runtime/current)\n  case \"$runtime\" in /var/lib/platform-installer/runtime/releases/*) ;; *) exit 64;; esac\n  sudo -n env PYTHONPATH=\"$runtime/ansible-core/tools\" python3 \"$runtime/ansible-core/tools/execution_protocol.py\" --runtime-release \"$runtime\" --controller \"$runtime/ansible-core/tools/execution_controller.py\" --stage-candidate-archive \"$archive\" --stage-run-id \"$run_id\" --stage-request-id \"$request_id\" --expected-archive-digest \"$expected\" >/dev/null\nelse\n  sudo -n install -d -m 0700 /var/lib/platform-installer/execution/runs/$run_id/project\n  sudo -n sh -c 'umask 077; printf \"%s\\n\" \"$1\" > \"$2\"' -- \"$actual\" /var/lib/platform-installer/execution/runs/$run_id/project-archive.digest\n  sudo -n tar -xf \"$archive\" -C /var/lib/platform-installer/execution/runs/$run_id/project\n  if [ \"$purpose\" = snapshot ]; then\n    sudo -n sh -c 'umask 077; printf \"{\\\"kind\\\":\\\"readonly\\\",\\\"runId\\\":\\\"%s\\\"}\\n\" \"$1\" > \"$2\"' -- \"$run_id\" /var/lib/platform-installer/execution/runs/$run_id/.snapshot-owner.json\n  fi\nfi\nsudo -n rm -f -- \"$archive\"\nrm -rf -- \"$run\"\n"
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, remote + "/project.tar", runID, archiveDigest, purpose, requestID}, []byte(script)); err != nil {
+	script := "set -eu\nrun=$1; archive=$2; run_id=$3; expected=$4; purpose=$5; request_id=${6-}\ncase \"$purpose:$run\" in candidate:/var/tmp/platform-installer/execution-plan/installer-*|plan:/var/tmp/platform-installer-project-installer-*|snapshot:/var/tmp/platform-installer-project-installer-*) ;; *) exit 64;; esac\ncase \"$archive\" in \"$run/project.tar\") ;; *) exit 64;; esac\ncase \"$purpose\" in plan|snapshot|candidate) ;; *) exit 64;; esac\nactual=sha256:$(sha256sum \"$archive\" | awk '{print $1}')\n[ \"$actual\" = \"$expected\" ]\nif [ \"$purpose\" = candidate ]; then\n  runtime=$(sudo -n readlink -f /var/lib/platform-installer/runtime/current)\n  case \"$runtime\" in /var/lib/platform-installer/runtime/releases/*) ;; *) exit 64;; esac\n  sudo -n env PLATFORM_INSTALLER_TEMPORARY_ROOT=/var/tmp PYTHONPATH=\"$runtime/ansible-core/tools\" python3 \"$runtime/ansible-core/tools/execution_protocol.py\" --runtime-release \"$runtime\" --controller \"$runtime/ansible-core/tools/execution_controller.py\" --stage-candidate-archive \"$archive\" --stage-run-id \"$run_id\" --stage-request-id \"$request_id\" --expected-archive-digest \"$expected\" >/dev/null\nelse\n  sudo -n install -d -m 0700 /var/lib/platform-installer/execution/runs/$run_id/project\n  sudo -n sh -c 'umask 077; printf \"%s\\n\" \"$1\" > \"$2\"' -- \"$actual\" /var/lib/platform-installer/execution/runs/$run_id/project-archive.digest\n  sudo -n tar -xf \"$archive\" -C /var/lib/platform-installer/execution/runs/$run_id/project\n  if [ \"$purpose\" = snapshot ]; then\n    sudo -n sh -c 'umask 077; printf \"{\\\"kind\\\":\\\"readonly\\\",\\\"runId\\\":\\\"%s\\\"}\\n\" \"$1\" > \"$2\"' -- \"$run_id\" /var/lib/platform-installer/execution/runs/$run_id/.snapshot-owner.json\n  fi\nfi\nsudo -n rm -f -- \"$archive\"\nrm -rf -- \"$run\"\n"
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", remote, remote + "/project.tar", runID, archiveDigest, purpose, requestID}, []byte(t.fixedPaths(script))); err != nil {
 		return "", &ExecutionError{Code: "PROJECT_TRANSFER_FAILED"}
 	}
 	owned = false
@@ -1532,7 +1532,7 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"-n", "python3", "-c", "'" + strings.ReplaceAll(runtimeProtocolLauncher, "'", "'\\''") + "'"}
+	args := []string{"-n", "python3", "-c", "'" + strings.ReplaceAll(t.fixedPaths(runtimeProtocolLauncher), "'", "'\\''") + "'"}
 	if flag != "" {
 		if flag != "--stage-target-host-trust" || len(payload) > 65536 {
 			return nil, errors.New("TARGET_HOST_TRUST_INVALID")

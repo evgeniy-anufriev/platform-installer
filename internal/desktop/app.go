@@ -2305,6 +2305,8 @@ func projectErrorMessage(code string) string {
 		return "Список сервисов для плана некорректен. Обновите приложение и повторите построение плана."
 	case "DEPLOYMENT_ORDER_REQUEST_VERSION_REQUIRED":
 		return "Runtime узла не поддерживает обязательный формат порядка сервисов. Обновите bundle и подготовьте узел заново."
+	case "APPLICATION_CONFIG_EXECUTION_PATH_INVALID":
+		return "Проверьте executionNode в config/application.yml. Нужны два абсолютных пути Linux без пробелов и вложения друг в друга."
 	case "APPLICATION_CONFIG_NOT_FOUND", "APPLICATION_CONFIG_UNREADABLE", "APPLICATION_CONFIG_UNSAFE_PATH", "APPLICATION_CONFIG_INVALID", "APPLICATION_CONFIG_TOO_LARGE", "APPLICATION_CONFIG_VERSION_UNSUPPORTED", "APPLICATION_CONFIG_SERVER_TYPES_INVALID", "APPLICATION_CONFIG_SERVER_TYPE_ID_INVALID", "APPLICATION_CONFIG_SERVER_TYPE_NAME_INVALID", "APPLICATION_CONFIG_SERVER_TYPE_DUPLICATE", "APPLICATION_CONFIG_UNAVAILABLE":
 		return "Конфигурация приложения недоступна или некорректна. Создание нового сервера заблокировано."
 	case "PROJECT_NOT_OPEN":

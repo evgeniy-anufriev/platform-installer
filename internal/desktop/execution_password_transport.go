@@ -41,7 +41,7 @@ func (a *App) executionTransport(identity runtimesecret.ExecutionIdentity, bindi
 		}
 		return func() { releaseHost(); releaseKey() }, nil
 	}
-	transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{identity.Path}, ContextCommandGuard: guard, IsolatedHostKeyTrust: true}
+	transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{identity.Path}, ContextCommandGuard: guard, IsolatedHostKeyTrust: true, Paths: a.config.ExecutionNode}
 	transport.CommandGuard = func() (func(), error) { return guard(context.Background()) }
 	if identity.Mode == runtimesecret.SSHPassword {
 		transport.Password = func(ctx context.Context, use func([]byte) error) error {

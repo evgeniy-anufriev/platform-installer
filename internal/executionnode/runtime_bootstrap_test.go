@@ -330,7 +330,7 @@ func testRuntimeActivation(t *testing.T, packed bool) {
 			t.Fatal(err)
 		}
 	}
-	bootstrap, activation := runtimePreparationScripts(bundle)
+	bootstrap, activation := (OpenSSHTransport{}).runtimePreparationScripts(bundle)
 	adapt := func(script string) string {
 		script = strings.ReplaceAll(script, "/var/lib/platform-installer", base)
 		return strings.ReplaceAll(script, "/var/tmp/platform-installer-bootstrap-", filepath.Join(root, "stage-"))
