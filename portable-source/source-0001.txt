@@ -52489,8 +52489,8 @@ for name in ("Dockerfile", "build-target.sh"):
 print("Tools-only Docker context: " + str(output))
 
 @@END
-@@PORTABLE {"path":"ci/restore-bundle-manifest.ps1","mode":420,"size":10578,"sha256":"5f066cd8160d92f33eebd7575bf4a4f76b8742473e1927ed2174d54b8137a979","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10578}
-#requires -Version 7.3
+@@PORTABLE {"path":"ci/restore-bundle-manifest.ps1","mode":420,"size":15990,"sha256":"c39bbf089b97ddc992fae811dbd71b5bafc69ae7b19969795e333034658e1c3e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15990}
+#requires -Version 5.1
 <#
 .SYNOPSIS
 Rebuild the offline image index of an execution bundle from its Docker-save archives.
@@ -52516,14 +52516,126 @@ $components = [Collections.Generic.SortedDictionary[string,object]]::new($ordina
 $images = [Collections.Generic.SortedDictionary[string,object]]::new($ordinal)
 $imagePattern = '^runtime/artifacts/offline-images/[^/\\]+\.(tar|tar\.gz|tgz)$'
 
+# Windows PowerShell lacks System.Formats.Tar. Expose one bounded entry stream
+# at a time so nested Docker archives never need a second copy on disk.
+if (-not ('System.Formats.Tar.TarReader' -as [type]) -and -not ('BundleTarStream' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Text;
+
+public sealed class BundleTarStream : Stream {
+    readonly Stream source;
+    readonly byte[] header = new byte[512];
+    readonly UTF8Encoding utf8 = new UTF8Encoding(false, true);
+    long remaining, length;
+    public string Name { get; private set; }
+    public string EntryType { get; private set; }
+    public Stream DataStream { get { return this; } }
+    public BundleTarStream(Stream input) { source = input; }
+
+    void Fill(byte[] buffer, int count) {
+        int offset = 0;
+        while (offset < count) {
+            int n = source.Read(buffer, offset, count - offset);
+            if (n == 0) throw new EndOfStreamException("Truncated TAR");
+            offset += n;
+        }
+    }
+
+    string Field(int offset, int count) {
+        int end = Array.IndexOf(header, (byte)0, offset, count);
+        return utf8.GetString(header, offset, end < 0 ? count : end - offset);
+    }
+
+    public BundleTarStream GetNextEntry() {
+        string longName = null;
+        long? paxSize = null;
+        for (;;) {
+            if (remaining != 0) throw new InvalidDataException("Incomplete TAR entry");
+            Fill(header, (int)((512 - length % 512) % 512));
+            Fill(header, 512);
+            int sum = 0;
+            for (int i = 0; i < 512; i++) sum += header[i];
+            if (sum == 0) return null;
+            for (int i = 148; i < 156; i++) sum += 32 - header[i];
+            if (sum != Convert.ToInt32(Field(148, 8).Trim(), 8))
+                throw new InvalidDataException("Invalid TAR checksum");
+            char kind = (char)header[156];
+            length = Convert.ToInt64(Field(124, 12).Trim(), 8);
+            if (kind == 'x' || kind == 'L') {
+                if (length < 0 || length > 1048576) throw new InvalidDataException("Invalid TAR metadata");
+                byte[] meta = new byte[(int)length];
+                Fill(meta, meta.Length);
+                if (kind == 'L') longName = utf8.GetString(meta).TrimEnd('\0');
+                else {
+                    for (int pos = 0; pos < meta.Length;) {
+                        int space = Array.IndexOf(meta, (byte)32, pos);
+                        if (space < 0) throw new InvalidDataException("Invalid PAX header");
+                        int size = int.Parse(utf8.GetString(meta, pos, space - pos));
+                        if (size <= space - pos + 2 || size > meta.Length - pos || meta[pos+size-1] != 10)
+                            throw new InvalidDataException("Invalid PAX record");
+                        string value = utf8.GetString(meta, space+1, pos+size-space-2);
+                        if (value.StartsWith("path=")) longName = value.Substring(5);
+                        if (value.StartsWith("size=")) paxSize = long.Parse(value.Substring(5));
+                        pos += size;
+                    }
+                }
+                continue;
+            }
+            length = paxSize ?? length;
+            if (length < 0 || (kind != '0' && kind != '\0' && kind != '5') || (kind == '5' && length != 0))
+                throw new InvalidDataException("Unsupported TAR entry");
+            string prefix = Field(257, 6) == "ustar" ? Field(345, 155) : "";
+            Name = longName ?? (prefix.Length == 0 ? "" : prefix + "/") + Field(0, 100);
+            EntryType = kind == '5' ? "Directory" : "RegularFile";
+            remaining = length;
+            return this;
+        }
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) {
+        if (remaining == 0 || count == 0) return 0;
+        int n = source.Read(buffer, offset, (int)Math.Min(remaining, count));
+        if (n == 0) throw new EndOfStreamException("Truncated TAR entry");
+        remaining -= n;
+        return n;
+    }
+    public override long Length { get { return length; } }
+    public override long Position { get { return length - remaining; } set { throw new NotSupportedException(); } }
+    public override bool CanRead { get { return true; } }
+    public override bool CanWrite { get { return false; } }
+    public override bool CanSeek { get { return false; } }
+    public override void Flush() {}
+    public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+    public override void SetLength(long value) { throw new NotSupportedException(); }
+    public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+}
+'@
+}
+
+function New-BundleTarReader([IO.Stream]$Stream) {
+    if ('System.Formats.Tar.TarReader' -as [type]) {
+        return [System.Formats.Tar.TarReader]::new($Stream, $true)
+    }
+    return [BundleTarStream]::new($Stream)
+}
+
 function Get-Digest([IO.Stream]$Stream) {
-    'sha256:' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Stream)).ToLowerInvariant()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { 'sha256:' + [BitConverter]::ToString($sha.ComputeHash($Stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
 }
 
 function Read-Bytes([IO.Stream]$Stream, [long]$Length) {
     if ($Length -gt 8MB) { throw 'JSON metadata exceeds 8 MiB' }
     $bytes = [byte[]]::new($Length)
-    if ($Length) { $Stream.ReadExactly($bytes, 0, $bytes.Length) }
+    $offset = 0
+    while ($offset -lt $Length) {
+        $count = $Stream.Read($bytes, $offset, $bytes.Length - $offset)
+        if (!$count) { throw 'Truncated metadata' }
+        $offset += $count
+    }
     return ,$bytes
 }
 
@@ -52531,7 +52643,7 @@ function Get-ImageReference([string]$Name) {
     if ($Name -cnotmatch '^[a-z0-9][a-z0-9._:/-]*(?::[A-Za-z0-9_][A-Za-z0-9_.-]*)?$') {
         throw "Invalid Docker tag: $Name"
     }
-    $parts = $Name.Split('/', 2)
+    $parts = $Name -split '/', 2
     if ($parts.Count -eq 1) { $Name = "docker.io/library/$Name" }
     elseif ($parts[0] -notmatch '[.:]|^localhost$') { $Name = "docker.io/$Name" }
     if ($Name.Split('/')[-1] -notmatch ':') { $Name += ':latest' }
@@ -52546,7 +52658,7 @@ function Read-ImageArchive([IO.Stream]$Source, [string]$Path) {
     if ($Path -cmatch '\.(tar\.gz|tgz)$') {
         $data = [IO.Compression.GZipStream]::new($raw, [IO.Compression.CompressionMode]::Decompress, $true)
     }
-    $reader = [System.Formats.Tar.TarReader]::new($data, $true)
+    $reader = New-BundleTarReader $data
     $digests = [Collections.Generic.Dictionary[string,string]]::new($ordinal)
     $configs = [Collections.Generic.Dictionary[string,object]]::new($ordinal)
     $entries = $null
@@ -52556,14 +52668,17 @@ function Read-ImageArchive([IO.Stream]$Source, [string]$Path) {
             $name = $entry.Name
             if ($entry.EntryType -notin 'RegularFile','V7RegularFile' -or $digests.ContainsKey($name) -or
                 $name -match '\\|(^|/)(\.{1,2}|)(/|$)') { throw "Invalid Docker TAR entry in $Path" }
-            $body = $entry.DataStream ?? [IO.Stream]::Null
+            $body = $entry.DataStream
+            if ($null -eq $body) { $body = [IO.Stream]::Null }
             if ($entry.Length -le 8MB -and $name -cmatch '(\.json$|^blobs/sha256/[0-9a-f]{64}$)') {
                 $bytes = Read-Bytes $body $entry.Length
                 $digests[$name] = Get-Digest ([IO.MemoryStream]::new($bytes))
                 if ($name -ceq 'manifest.json') {
-                    $entries = ConvertFrom-Json -InputObject $utf8.GetString($bytes) -AsHashtable -NoEnumerate
+                    $json = $utf8.GetString($bytes)
+                    if (!$json.TrimStart().StartsWith('[')) { throw "Invalid manifest in $Path" }
+                    $entries = (ConvertFrom-Json -InputObject ('{"items":' + $json + '}')).items
                 } elseif ($bytes.Length -and $bytes[0] -eq 123) {
-                    $config = ConvertFrom-Json -InputObject $utf8.GetString($bytes) -AsHashtable
+                    $config = ConvertFrom-Json -InputObject $utf8.GetString($bytes)
                     if ($config.rootfs) { $configs[$name] = $config }
                 }
             } else {
@@ -52572,7 +52687,7 @@ function Read-ImageArchive([IO.Stream]$Source, [string]$Path) {
         }
         $data.CopyTo([IO.Stream]::Null)
         $raw.CopyTo([IO.Stream]::Null)
-        $archiveHash = 'sha256:' + [Convert]::ToHexString($hash.Hash).ToLowerInvariant()
+        $archiveHash = 'sha256:' + [BitConverter]::ToString($hash.Hash).Replace('-', '').ToLowerInvariant()
     } finally {
         $reader.Dispose()
         if ($data -ne $raw) { $data.Dispose() }
@@ -52635,7 +52750,7 @@ if ($source.PSIsContainer) {
     foreach ($file in Get-ChildItem -LiteralPath $source.FullName -Recurse -Force) {
         if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Link in bundle: $file" }
         if ($file.PSIsContainer) { continue }
-        $relative = [IO.Path]::GetRelativePath($source.FullName, $file.FullName).Replace('\','/')
+        $relative = $file.FullName.Substring($source.FullName.TrimEnd('\','/').Length + 1).Replace('\','/')
         $stream = $file.OpenRead()
         try { Read-Component $relative $stream $stream.Length } finally { $stream.Dispose() }
     }
@@ -52643,13 +52758,15 @@ if ($source.PSIsContainer) {
     $destination = $source.FullName + '.manifest.yaml'
     $stream = $source.OpenRead()
     $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
-    $tar = [System.Formats.Tar.TarReader]::new($gzip)
+    $tar = New-BundleTarReader $gzip
     try {
         while ($null -ne ($member = $tar.GetNextEntry())) {
             if ($member.EntryType -eq 'Directory') { continue }
             if ($member.EntryType -notin 'RegularFile','V7RegularFile' -or
                 $member.Name -cnotmatch '^execution-bundle/(.+)$') { throw "Invalid entry: $($member.Name)" }
-            Read-Component $Matches[1] ($member.DataStream ?? [IO.Stream]::Null) $member.Length
+            $body = $member.DataStream
+            if ($null -eq $body) { $body = [IO.Stream]::Null }
+            Read-Component $Matches[1] $body $member.Length
         }
         $gzip.CopyTo([IO.Stream]::Null)
     } finally { $tar.Dispose(); $gzip.Dispose(); $stream.Dispose() }
