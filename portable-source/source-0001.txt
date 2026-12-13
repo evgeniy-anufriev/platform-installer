@@ -3060,6 +3060,32 @@ class ActionModule(ActionBase):
             return dict(changed=changed, failed=True, msg='APPLICATION_PROVIDER_SCRIPT_QUEUE_FAILED')
 
 @@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/transfer_image_archive.py","mode":420,"size":964,"sha256":"dad903f5d22833cb9014b286e579ff34514643717270f7a390f97180d3f61a3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":964}
+"""Transfer a Docker-save archive without the two SHA-1 passes of builtin.copy."""
+import os
+import posixpath
+
+from ansible.errors import AnsibleActionFail
+from ansible.plugins.action import ActionBase
+
+
+class ActionModule(ActionBase):
+    TRANSFERS_FILES = True
+    _supports_check_mode = False
+
+    def run(self, tmp=None, task_vars=None):
+        result = super().run(tmp, task_vars)
+        source = self._task.args['src']
+        directory = self._task.args['directory']
+        if (not os.path.isabs(source) or os.path.islink(source) or not os.path.isfile(source)
+                or not posixpath.isabs(directory) or posixpath.normpath(directory) != directory
+                or not posixpath.basename(directory).startswith('.application-image-')):
+            raise AnsibleActionFail('APPLICATION_IMAGE_ARCHIVE_PATH_INVALID')
+        self._transfer_file(source, posixpath.join(directory, 'image.tar'))
+        result['changed'] = True
+        return result
+
+@@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/validate_project.py","mode":420,"size":7752,"sha256":"4f1d2902e09aa73af82ed7f96986abfdd793dedd2850c1978cb37382704589c2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7752}
 from __future__ import absolute_import, division, print_function
 
@@ -26582,7 +26608,7 @@ def split_provider_jobs(providers):
     return library_jobs, instance_jobs
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_runtime.py","mode":420,"size":22540,"sha256":"eb68ebe9b96e72c61f98d5670cd572d003510a702e926f2460265e83ed430efd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22540}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_runtime.py","mode":420,"size":22271,"sha256":"72ba1021415a8392633805bcd180b3c236cad6cbca6c539b9128a1f8d7e5f4a1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22271}
 """Typed A2 preflight. Ansible owns precedence, templates and target execution."""
 import base64
 import hashlib
@@ -26659,7 +26685,7 @@ def resolve_image_lock(native_lock, manifest_lock, prepared=None):
 
 
 def bundle_archive(root, digest, record, loader):
-    """Verify the locked manifest and selected component; no bundle mutation."""
+    """Bind the selected path to the locked manifest without reading the Docker TAR."""
     manifest_path = checked_file(root, "manifest.yaml")
     with open(manifest_path, "rb") as stream:
         if "sha256:" + hashlib.sha256(stream.read()).hexdigest() != digest:
@@ -26668,7 +26694,7 @@ def bundle_archive(root, digest, record, loader):
     if manifest.get("apiVersion") != "platform.installer/execution-bundle/v1alpha1" or manifest.get("kind") != "ExecutionRuntimeBundle":
         raise ValueError("APPLICATION_BUNDLE_MANIFEST_INVALID")
     matches = [x for x in manifest.get("components", []) if x.get("path") == record["ref"]]
-    if len(matches) != 1 or matches[0].get("sha256") != record["sha256"] or matches[0].get("size") != record["size"]:
+    if len(matches) != 1 or matches[0].get("size") != record["size"]:
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_NOT_LOCKED")
     if not safe_relative(record["ref"]) or not record["ref"].startswith("runtime/artifacts/"):
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_PATH_INVALID")
@@ -26679,17 +26705,13 @@ def bundle_archive(root, digest, record, loader):
             raise ValueError("APPLICATION_IMAGE_ARCHIVE_PATH_INVALID")
     if not os.path.isfile(path):
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_MISSING")
-    sha = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            sha.update(chunk)
-    if "sha256:" + sha.hexdigest() != record["sha256"] or os.path.getsize(path) != record["size"]:
+    if os.path.getsize(path) != record["size"]:
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_INVALID")
     return path
 
 
 def selected_archive(root, source, offline, loader):
-    """Validate fallback bytes only after the target selected the fallback."""
+    """Check the selected offline archive's path and size."""
     if source == "REPOSITORY":
         return None
     if source != "OFFLINE_BUNDLE" or not offline:
@@ -36006,12 +36028,14 @@ if __name__ == "__main__":
     main()
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml","mode":420,"size":353,"sha256":"0114e04174f34f7cb2d8504d4fafa814a708ef2e8e1c00aea3639eadd5255c0c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":353}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml","mode":420,"size":461,"sha256":"67e19e15b308067de9471d3bb68281f1d00f594aef04f96e99362f29c1d41c65","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":461}
 ---
 # Effective paths/accounts come from ordinary variables and the selected runtime.
 
 platform_application_approved_registries: []
 platform_application_registry_config_directory: ''
+# Existing directory on the Docker host, writable by the SSH user.
+platform_application_image_tmp_dir: /tmp
 
 # Direct role Verify also verifies AppRole secret reads; container activation
 # and library Verify disable this additional probe.
@@ -36418,38 +36442,40 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/load_offline_image.yml","mode":420,"size":2624,"sha256":"93bd2d68abc0c35fff13b536df5a207b7657fa7577beec61c2a7412395c10ae7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2624}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/load_offline_image.yml","mode":420,"size":2398,"sha256":"1dc4c52992374f7dcdedba43c19edcaaaa5cc6802f73ab238df3d50222486dff","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2398}
 ---
-- name: Защищённое размещение проверенного архива для учётной записи Docker
+- name: Размещение архива для учётной записи Docker
   block:
     - name: "Создание защищённого временного каталога архива для пользователя Docker"
       ansible.builtin.tempfile:
         state: directory
         prefix: .application-image-
-        path: "{{ application_runtime_job.libraryPath }}"
+        path: "{{ platform_application_image_tmp_dir }}"
+      become: false
       register: application_image_stage
-    - name: "Предоставление выбранной учётной записи доступа к временному каталогу"
+    - name: Передача TAR через соединение Ansible в закрытый каталог SSH
+      platform.core.transfer_image_archive:
+        src: "{{ application_runtime_job.archivePath }}"
+        directory: "{{ application_image_stage.path }}"
+      become: false
+    - name: Предоставление доступа к каталогу и архиву только пользователю Docker
       ansible.builtin.file:
         path: "{{ application_image_stage.path }}"
+        state: directory
+        recurse: true
         owner: "{{ application_runtime_job.account }}"
-        mode: '0700'
-    - name: "Копирование архива с зафиксированной контрольной суммой из проверенного пакета узла выполнения"
-      ansible.builtin.copy:
-        src: "{{ application_runtime_job.archivePath }}"
-        dest: "{{ application_image_stage.path }}/image.tar"
-        owner: "{{ application_runtime_job.account }}"
-        mode: '0600'
-    - name: Проверка содержимого и размера целевого архива
+        mode: 'u=rwX,g=,o='
+    - name: Проверка типа и размера целевого архива
       ansible.builtin.stat:
         path: "{{ application_image_stage.path }}/image.tar"
-        checksum_algorithm: sha256
+        get_checksum: false
         get_mime: false
         get_attributes: false
       register: application_target_archive
-    - name: "Проверка контрольной суммы и размера доставленного архива"
+    - name: Проверка размера доставленного архива
       ansible.builtin.assert:
         that:
-          - "'sha256:' ~ application_target_archive.stat.checksum == application_runtime_job.authority.offlineBundle.sha256"
+          - application_target_archive.stat.isreg | default(false)
           - application_target_archive.stat.size == application_runtime_job.authority.offlineBundle.size
         fail_msg: APPLICATION_IMAGE_ARCHIVE_INVALID
     - name: Загрузка образа в выбранный Docker без прав root

@@ -8155,12 +8155,13 @@ catalogLock:
 </svg>
 
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":141758,"sha256":"f9bde885ed6085cbc53be6caa5d7ab9f03b4622863b3de7e9706ea564b970be5","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142297,"sha256":"9b1716db29c240cf6b4622495664f80affbc98013be1e512ec13b619a067d88d","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
   ExecutionNodeContext,
   ExecutionNodePreparation,
+  PreparationProgress,
   ExecutionNodeReadiness,
   HostKeyProbeResult,
   ServerInformationResult,
@@ -9133,7 +9134,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   const verificationRuntimeRef = useRef(executionNode?.runtimeDigest);
   verificationRuntimeRef.current = executionNode?.runtimeDigest;
   const [nodePreparation, setNodePreparation] = useState<{
-    binding: string; value: ExecutionNodePreparation;
+    binding: string; value: ExecutionNodePreparation; progress?: PreparationProgress;
   } | null>(null);
   const currentPreparation = nodePreparation?.binding === informationBinding
     ? nodePreparation.value : null;
@@ -9148,7 +9149,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         label: serviceConfigurationPreviewError ? "Ошибка получения данных Core" : coreUnavailable ? "Данные Core недоступны" : "Получение данных Core…",
         tone: serviceConfigurationPreviewError || coreUnavailable ? "danger" : "warning",
       }
-    : nodeStatus;
+    : { ...nodeStatus, progress: currentPreparation?.status === "PREPARING" ? nodePreparation?.progress : undefined };
   const probeServerInformation = useCallback(
     (hostId: string) => {
       if (!api.probeServerInformation)
@@ -9482,15 +9483,15 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
       }
       await refreshInstallationState();
     } finally {
-      setInstallationStarting(false);
+      setInstallationSt
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142297,"sha256":"9b1716db29c240cf6b4622495664f80affbc98013be1e512ec13b619a067d88d","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
+arting(false);
       setInstallationBusy(false);
     }
   };
   const cancelInstallationRun = async (runId: string) => {
-    if (!api.cancelInstallationRun) r
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":141758,"sha256":"f9bde885ed6085cbc53be6caa5d7ab9f03b4622863b3de7e9706ea564b970be5","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
-eturn;
+    if (!api.cancelInstallationRun) return;
     setInstallationBusy(true);
     try {
       const operation = await api.cancelInstallationRun(runId);
@@ -10501,13 +10502,22 @@ eturn;
     const requestToken = ++endpointPreviewRequest.current;
     setVerifiedPKI(undefined);
     setEndpointPreview(undefined);
-    setNodePreparation({ binding, value: { status: "PREPARING" } });
+    setNodePreparation({ binding, value: { status: "PREPARING", planId } });
     let preparation: ExecutionNodePreparation;
+    const unsubscribe = api.subscribePreparationProgress?.((progress) => {
+      if (progress.planId !== planId) return;
+      setNodePreparation((current) =>
+        current?.binding === binding && current.value.status === "PREPARING" && current.value.planId === planId
+          ? { ...current, progress } : current,
+      );
+    });
     try {
       preparation = await api.prepareExecutionNode(planId);
     } catch (error) {
       setNodePreparation({ binding, value: { status: "BLOCKED", error: { code: "EXECUTION_NODE_PREPARATION_UNAVAILABLE", message: "Не удалось выполнить подготовку узла." } } });
       throw error;
+    } finally {
+      unsubscribe?.();
     }
     if (binding !== informationBindingRef.current)
       throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
@@ -10849,7 +10859,10 @@ eturn;
               exportAvailable={
                 !sessionId &&
                 !refreshRequired &&
-                !!api.planProjectExport &&
+                !!api.planProjectExport
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142297,"sha256":"9b1716db29c240cf6b4622495664f80affbc98013be1e512ec13b619a067d88d","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":42938}
+ &&
                 !!api.commitProjectExport
               }
               onExport={openExport}
@@ -10864,10 +10877,7 @@ eturn;
               snapshot={snapshot}
               managed={managed}
               empty={!!empty}
-              intents={intents.fi
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":141758,"sha256":"f9bde885ed6085cbc53be6caa5d7ab9f03b4622863b3de7e9706ea564b970be5","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":42399}
-lter(
+              intents={intents.filter(
                 (intent): intent is ServerIntent =>
                   intent.operation === "CreateServer" ||
                   intent.operation === "UpdateServer" ||
@@ -23296,7 +23306,7 @@ export function ServerInformationDialog({ hostId, onProbe, onCheck, onResult, on
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":56592,"sha256":"5c01dc29b92c4b22bbca6bdf0be9c0b3dc369b85de6e00faf35d763a4108f2cb","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":51104}
+@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":57366,"sha256":"290a0e63cba50373dd29e50e62a20f98ff08805bb9e3b0bce69a8d676fdd35fd","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":51217}
 import { useEffect, useState, type ReactNode } from "react";
 import type {
   ExecutionNodeContext,
@@ -24002,6 +24012,14 @@ function ExecutionNodePanel({
     readiness || cachedReadiness || { status: effective.status }, preparation,
   );
   const headingStatus = { ...combinedStatus, label: combinedStatus.label.replace(/^Проверен: /, "") };
+  const progress = combinedStatus.progress;
+  const progressLabel = progress && {
+    PACKING: "Упаковка набора установки",
+    TRANSFER: "Передача на узел выполнения",
+    STAGING: "Размещение файлов на узле",
+    VERIFY: "Распаковка и проверка на узле",
+    ACTIVATE: "Активация окружения",
+  }[progress.phase];
   const checkedNode = readiness || cachedReadiness;
   const useServerInformation =
     !!onInformationCheck && context?.selectionKind === "PROJECT_SERVER";
@@ -24059,6 +24077,13 @@ function ExecutionNodePanel({
           {headingStatus.label}
         </StatusChip>
       </div>
+      {progress && (
+        <div className="node-preparation-progress" role="status">
+          <span>{progressLabel}{progress.phase === "VERIFY" && ` · ${progress.percent}%`}</span>
+          <progress aria-label={progressLabel} max={100}
+            value={progress.phase === "VERIFY" ? progress.percent : undefined} />
+        </div>
+      )}
       <div className="execution-node-detail">
         <span>Выбранный узел</span>
         <b>{effective.safeLabel || "Не выбран"}</b>
@@ -24729,7 +24754,10 @@ function ServerDialog({
         desiredHostname,
         address,
       };
-      if (portMode === "explicit") intent.sshPort = numericPort;
+      if (portMode === "explicit
+@@END
+@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":57366,"sha256":"290a0e63cba50373dd29e50e62a20f98ff08805bb9e3b0bce69a8d676fdd35fd","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":6149}
+") intent.sshPort = numericPort;
       await onAppend(intent);
       return;
     }
@@ -24746,10 +24774,7 @@ function ServerDialog({
     }
     await onAppend(intent);
   };
-  const typeDisabled = !!configError || (mode === "edit" && !!con
-@@END
-@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":56592,"sha256":"5c01dc29b92c4b22bbca6bdf0be9c0b3dc369b85de6e00faf35d763a4108f2cb","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":5488}
-figError);
+  const typeDisabled = !!configError || (mode === "edit" && !!configError);
   return (
     <div className="modal" role="presentation">
       <form
@@ -31494,7 +31519,7 @@ export function applicationDraft(
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/backend.ts","mode":420,"size":29880,"sha256":"66cfbdb7dd7c8006efcc9e156b65e5f92422ef5c71e2997cbdcb61134a9cebe8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":29880}
+@@PORTABLE {"path":"frontend/src/backend.ts","mode":420,"size":30216,"sha256":"3a99476a88647cac2ea1904a8f2f1b3ca1b2a4fa4dbb319c3b835e035ca03dcd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30216}
 import {
   ProbeServerInformation,
   CheckServerInformation,
@@ -32056,7 +32081,14 @@ export function secretOutputDeliveryUnavailable(): SecretOutputDeliveryOperation
     },
   };
 }
+export type PreparationProgress = {
+  planId: string;
+  phase: "PACKING" | "TRANSFER" | "STAGING" | "VERIFY" | "ACTIVATE";
+  percent: number;
+};
+
 export interface ProjectBackend {
+  subscribePreparationProgress?(handler: (event: PreparationProgress) => void): () => void;
   exitApplication?(): Promise<{ status: "EXITING" | "EXIT_AFTER_RUN" }>;
   subscribeInstallationRunEvents?(
     handler: (value: {
@@ -32200,6 +32232,8 @@ export interface ProjectBackend {
 }
 
 export const backend: ProjectBackend = {
+  subscribePreparationProgress: (handler) =>
+    EventsOn("execution-node-preparation", handler),
   subscribeInstallationRunEvents: (handler) =>
     EventsOn("installation-run-event", handler),
   chooseRuntimeBundleUpdate: ChooseRuntimeBundleUpdate,
@@ -32393,8 +32427,8 @@ void window.__PI_BROWSER_READY__
   .catch(() => undefined);
 
 @@END
-@@PORTABLE {"path":"frontend/src/browser_backend.ts","mode":420,"size":13944,"sha256":"0bcf9f2d48d55136d65e13298aa28c2426e914a2b12d8f0e09a92cc31568f744","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13944}
-import type { InstallationEventView, ProjectBackend } from "./backend";
+@@PORTABLE {"path":"frontend/src/browser_backend.ts","mode":420,"size":13838,"sha256":"43b13309f349cec9ee0a44bc7a55337d60a9ce7ef837330d87f9131ee5390431","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13838}
+import type { ProjectBackend } from "./backend";
 
 declare global {
   interface Window {
@@ -32485,13 +32519,7 @@ function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-function subscribeEvents(
-  handler: (value: {
-    subscriptionId?: string;
-    event?: InstallationEventView;
-    errorCode?: string;
-  }) => void,
-): () => void {
+function subscribeEvents<T>(name: string, handler: (value: T) => void): () => void {
   let stopped = false;
   let lastEventID = "";
   let controller: AbortController | undefined;
@@ -32507,13 +32535,9 @@ function subscribeEvents(
         try {
           const message = JSON.parse(frame.data.join("\n")) as {
             name?: string;
-            payload?: {
-              subscriptionId?: string;
-              event?: InstallationEventView;
-              errorCode?: string;
-            };
+            payload?: T;
           };
-          if (message.name === "installation-run-event" && message.payload)
+          if (message.name === name && message.payload)
             handler(message.payload);
         } catch {
           // Ignore malformed event frames; the next frame remains usable.
@@ -32655,7 +32679,8 @@ export function startBrowserActivityKeepAlive(): () => void {
 
 export const browserBackend: ProjectBackend = {
   exitApplication: requestExit,
-  subscribeInstallationRunEvents: subscribeEvents,
+  subscribeInstallationRunEvents: (handler) => subscribeEvents("installation-run-event", handler),
+  subscribePreparationProgress: (handler) => subscribeEvents("execution-node-preparation", handler),
   chooseRuntimeBundleUpdate: () => invoke("chooseRuntimeBundleUpdate"),
   confirmRuntimeBundleUpdate: (previewId) =>
     invoke("confirmRuntimeBundleUpdate", [previewId]),
@@ -33472,7 +33497,7 @@ export function taskNameWithoutRole(
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/executionNodeLabels.ts","mode":420,"size":5784,"sha256":"ef96e5acfa83d5808b5a64cee1a05b43901ee5573bf04ba9f92f33ba51958e9d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5784}
+@@PORTABLE {"path":"frontend/src/executionNodeLabels.ts","mode":420,"size":5838,"sha256":"e3695ff40cdd51762fee2ab342e6ac8889b4a8a9da45707509c97774fe2c0f2e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5838}
 // Presentation only: runtime identity and capability decisions remain in Go.
 export function executionNodeStatusLabel(status?: string): string {
   switch (status) {
@@ -33517,6 +33542,7 @@ type ExecutionNodeStatusInput = {
 };
 
 export type ExecutionNodeCombinedStatus = {
+  progress?: import("./backend").PreparationProgress;
   label: string;
   tone: "success" | "warning" | "danger" | "neutral";
   detail?: string;
@@ -33894,7 +33920,7 @@ const qaE4 =
 renderApplication(qaE4 ? qaE4Backend : backend);
 
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76326,"sha256":"cee3b710058c175a4bd156cbce7f07a4688d0ce56a916c4decc301bdbc0640de","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48107}
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76562,"sha256":"8ff4647dddc4083ec6f77bf35e0d614816830075f5ce101a8f6e98f0e58e5865","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48107}
 /* Desktop target from UI-DESIGN-01. Work regions, not the window, own overflow. */
 :root {
   --evo-navy: #00447c;
@@ -34463,6 +34489,17 @@ button.primary {
 }
 .execution-node-panel > .execution-node-heading {
   grid-column: 1 / -1;
+}
+.execution-node-panel > .node-preparation-progress[role="status"] {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.node-preparation-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #087443;
 }
 .execution-node-panel .execution-node-heading h2 {
   margin: 0;
@@ -36017,7 +36054,10 @@ button:disabled {
   background: #edf5ff;
   box-shadow: inset 3px 0 #3278bd;
 }
-.workspace-content:has(> .topology-title)
+.workspace-content:has(> .topology-ti
+@@END
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76562,"sha256":"8ff4647dddc4083ec6f77bf35e0d614816830075f5ce101a8f6e98f0e58e5865","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":28455}
+tle)
   .topology-grid:not(.topology-servers-grid)
   > .topology-list
   .topology-row:hover:not(.selected) {
@@ -36025,10 +36065,7 @@ button:disabled {
 }
 .workspace-content:has(> .topology-title)
   .topology-grid:not(.topology-servers-grid)
-  > .topology-li
-@@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76326,"sha256":"cee3b710058c175a4bd156cbce7f07a4688d0ce56a916c4decc301bdbc0640de","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":28219}
-st
+  > .topology-list
   .topology-row.draft-deleting {
   opacity: 1;
   border-bottom-color: transparent;
@@ -46224,7 +46261,7 @@ func WithInfrastructureVerificationRoot(root string) AppOption {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/app_bootstrap.go","mode":420,"size":4516,"sha256":"44779f4dfd1084b18162184e0da0b104f6ec9649ed98370324ca1ec8cf283ee6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4516}
+@@PORTABLE {"path":"internal/desktop/app_bootstrap.go","mode":420,"size":4718,"sha256":"a1020e83cba26da944e5323a3a940d04e8e63108993397a869f5cf03e622868e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4718}
 package desktop
 
 import (
@@ -46256,7 +46293,7 @@ func (i desktopIdentity) IdentityFile(string) (string, error) {
 }
 
 func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events ApplicationEventPublisher) (*App, error) {
-	bundleRoot := resolveBundleRoot(settings.Bundle)
+	bundleRoot, metadata := resolveBundleRoot(settings.Bundle)
 	var reader interface {
 		BuildSnapshot(context.Context, string) (*coreadapter.Snapshot, error)
 	} = unavailableProjectReader{}
@@ -46265,16 +46302,14 @@ func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events Ap
 		appOptions = append(appOptions, WithBundleCacheRoot(bundleCacheDirectory(executable)))
 	}
 	sources := map[string]string{}
-	if bundleRoot != "" {
-		if _, err := executionbundle.ValidateRoot(bundleRoot); err == nil {
-			sources[projectlifecycle.DefaultCompatibilitySourceID] = bundleRoot
-		}
+	if metadata.Digest != "" {
+		sources[projectlifecycle.DefaultCompatibilitySourceID] = bundleRoot
 	}
 	configuredNode := settings.Address != "" && settings.User != "" && settings.Identity != "" && settings.KnownHosts != "" && settings.Fingerprint != "" && bundleRoot != "" && settings.Port > 0 && settings.Port <= 65535
 	if configuredNode {
-		if verified, err := executionbundle.ValidateRoot(bundleRoot); err == nil {
+		if metadata.Digest != "" {
 			node := executionnode.Node{ID: "desktop-" + settings.Address, Address: settings.Address, User: settings.User, Port: uint16(settings.Port), CredentialRef: "runtime:ssh", HostKey: executionnode.HostKeyPolicy{State: "TRUSTED", KnownHosts: settings.KnownHosts, Fingerprint: settings.Fingerprint}}
-			release := map[string]any{"bundleDigest": verified.Digest, "coreVersion": verified.Manifest.CoreVersion, "catalogDigest": verified.Manifest.CatalogDigest, "planningProtocol": executionbundle.ProtocolVersion}
+			release := map[string]any{"bundleDigest": metadata.Digest, "coreVersion": metadata.Manifest.CoreVersion, "catalogDigest": metadata.Manifest.CatalogDigest, "planningProtocol": executionbundle.ProtocolVersion}
 			transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{settings.Identity}}
 			projectReadBinding := projectReader{transport: transport, node: node, runtimeRelease: release}
 			planService := executionnode.NewExecutionService(transport, transport)
@@ -46302,37 +46337,40 @@ func loadApplicationConfig() (appconfig.Config, error) {
 	return appconfig.Load(path)
 }
 
-func resolveBundleRoot(explicit string) string {
+func resolveBundleRoot(explicit string) (string, executionbundle.ManifestInfo) {
 	if explicit != "" {
-		return explicit
+		metadata, _ := executionbundle.InspectManifest(explicit)
+		return explicit, metadata
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return ""
+		return "", executionbundle.ManifestInfo{}
 	}
 	cacheRoot := bundleCacheDirectory(executable)
-	if found := verifiedBundleInCache(cacheRoot); found != "" {
-		return found
+	for _, root := range []string{cacheRoot, filepath.Join(filepath.Dir(cacheRoot), "bundle")} {
+		if found := bundleInCache(root); found.Root != "" {
+			return found.Root, found
+		}
 	}
-	return verifiedBundleInCache(filepath.Join(filepath.Dir(cacheRoot), "bundle"))
+	return "", executionbundle.ManifestInfo{}
 }
 
-func verifiedBundleInCache(cacheRoot string) string {
+func bundleInCache(cacheRoot string) executionbundle.ManifestInfo {
 	entries, err := os.ReadDir(cacheRoot)
 	if err != nil {
-		return ""
+		return executionbundle.ManifestInfo{}
 	}
-	var found string
+	var found executionbundle.ManifestInfo
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || entry.Name()[0] == '.' {
 			continue
 		}
-		candidate := filepath.Join(cacheRoot, entry.Name())
-		if _, err := executionbundle.ValidateRoot(candidate); err != nil {
+		candidate, err := executionbundle.InspectManifest(filepath.Join(cacheRoot, entry.Name()))
+		if err != nil {
 			continue
 		}
-		if found != "" {
-			return ""
+		if found.Root != "" {
+			return executionbundle.ManifestInfo{}
 		}
 		found = candidate
 	}
@@ -49004,7 +49042,7 @@ func (s *executionNodeContextStore) selectProjectServer(hostID string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/execution_node_readiness.go","mode":420,"size":17558,"sha256":"ffa55176e53cf51b5b621a9b0f28cd587b7132bb8a216ccbdaafd8c06c87803d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17558}
+@@PORTABLE {"path":"internal/desktop/execution_node_readiness.go","mode":420,"size":16825,"sha256":"ff3a634c9decc656df139d2ca8b525bb0fed5b19ae8bb0f20f7c3d49c3a1480d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16825}
 package desktop
 
 import (
@@ -49012,7 +49050,6 @@ import (
 	"errors"
 	"time"
 
-	"platform-installer/internal/executionbundle"
 	"platform-installer/internal/executionnode"
 	"platform-installer/internal/installer"
 	"platform-installer/internal/sshpassword"
@@ -49122,31 +49159,10 @@ func (a *App) validateSelectedExecutionBundleLocked(binding *executionNodeBindin
 		return nil, errors.New("BINDING_REQUIRED")
 	}
 	if binding.dynamic {
-		verified, err := a.verifySelectedBundleLocked()
+		verified, err := a.selectedBundleManifestLocked()
 		if err != nil || verified.Digest != binding.reader.runtimeRelease["bundleDigest"] {
 			return nil, errors.New("BINDING_REQUIRED")
 		}
-	}
-	return binding, nil
-}
-
-// Prepare's service checks component bytes when it consumes them. Confirm the
-// connection and locked manifest here without rereading the payload each time
-// the same binding is checked inside the operation.
-func (a *App) resolvePreparingExecutionNodeBindingLocked() (*executionNodeBinding, error) {
-	binding, err := a.resolveTrustedExecutionConnectionLocked()
-	if err != nil || binding == nil {
-		return nil, errors.New("BINDING_REQUIRED")
-	}
-	if _, ok := binding.service.(*executionnode.Service); !binding.dynamic || !ok {
-		return a.validateSelectedExecutionBundleLocked(binding, nil)
-	}
-	if a.current.Project == nil || binding.bundleRoot == "" || binding.bundleRoot != a.availableBundleRoot {
-		return a.validateSelectedExecutionBundleLocked(binding, nil)
-	}
-	locked := a.current.Project.Source
-	if locked.BundleDigest != binding.reader.runtimeRelease["bundleDigest"] || !executionbundle.DeclaresManifestIdentity(binding.bundleRoot, locked.BundleDigest, locked.CatalogDigest) {
-		return a.validateSelectedExecutionBundleLocked(binding, nil)
 	}
 	return binding, nil
 }
@@ -49325,6 +49341,9 @@ func (a *App) PlanExecutionNodePreparation() ExecutionNodePreparation {
 	if err != nil {
 		return preparationFailure(err)
 	}
+	if binding.dynamic && plan.BundleDigest != binding.reader.runtimeRelease["bundleDigest"] {
+		return preparationFailure(errors.New("BINDING_REQUIRED"))
+	}
 	if err := a.revalidateBindingBeforePublicationLocked(binding); err != nil {
 		return preparationFailure(err)
 	}
@@ -49369,22 +49388,29 @@ func (a *App) PrepareExecutionNode(planID string) ExecutionNodePreparation {
 		}
 		return preparationFailure(err)
 	}
-	binding, err := a.resolvePreparingExecutionNodeBindingLocked()
+	binding, err := a.resolveSelectedExecutionNodeBindingLocked()
 	if err != nil || binding.node.ID != continuation.bindingID {
 		if err == nil {
 			err = errors.New("BINDING_REQUIRED")
 		}
 		return preparationFailure(err)
 	}
-	// Bundle transfer and extraction can exceed five minutes for offline images.
-	ctx, cancel := a.operationContext(20 * time.Minute)
+	// Offline bundles may contain tens of GiB of Docker archives.
+	ctx, cancel := a.operationContext(2 * time.Hour)
 	defer cancel()
+	if a.events != nil {
+		ctx = executionnode.WithPreparationProgress(ctx, func(phase string, percent int) {
+			a.events.Publish(a.ctx, "execution-node-preparation", map[string]any{
+				"planId": planID, "phase": phase, "percent": percent,
+			})
+		})
+	}
 	result, err := binding.service.Prepare(ctx, binding.node, binding.bundleRoot, continuation.planID)
 	if err != nil {
 		a.execution.setStatus(executionNodeNotPrepared)
 		return preparationFailure(err)
 	}
-	if current, err := a.resolvePreparingExecutionNodeBindingLocked(); err != nil || current != binding {
+	if current, err := a.resolveSelectedExecutionNodeBindingLocked(); err != nil || current != binding {
 		return preparationFailure(errors.New("BINDING_REQUIRED"))
 	}
 	a.execution.setStatus(string(result.State))
@@ -49412,7 +49438,7 @@ func (a *App) PrepareExecutionNode(planID string) ExecutionNodePreparation {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/execution_node_ui_binding.go","mode":420,"size":17780,"sha256":"88bcf3a8de8aaaa101801bed1ab046ff66d8286b49abb2d332d362bd6c038632","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17780}
+@@PORTABLE {"path":"internal/desktop/execution_node_ui_binding.go","mode":420,"size":17799,"sha256":"7d4141dab4db31067a1bad97f57b6e0ca981354957e3a0f412267f4c64bbb9d2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17799}
 package desktop
 
 import (
@@ -49604,7 +49630,7 @@ func (a *App) ApproveExecutionNodeHostKey(probeID string) HostKeyProbeResult {
 	if a.recoveredRunActiveLocked() && (id != a.recoveredRun.NodeID || address != a.recoveredRun.NodeAddress || port != a.recoveredRun.NodePort || identity.Username != a.recoveredRun.NodeUser || pending.fingerprint != a.recoveredRun.HostKeyFingerprint) {
 		return hostKeyProbeFailure("ORPHAN_RUN_IDENTITY_UNVERIFIED")
 	}
-	verified, bundleErr := a.verifySelectedBundleLocked()
+	verified, bundleErr := a.selectedBundleManifestLocked()
 	if previous := a.binding; previous != nil && previous.dynamic &&
 		previous.node.ID == id && previous.node.Address == address && previous.node.Port == port &&
 		previous.node.User == identity.Username && previous.credentialGeneration == identity.Generation &&
@@ -49657,13 +49683,13 @@ func (a *App) bindDynamicExecutionNode(binding *executionNodeBinding) {
 	a.configureTargetHostTrust()
 }
 
-func (a *App) verifySelectedBundleLocked() (executionbundle.Verified, error) {
+func (a *App) selectedBundleManifestLocked() (executionbundle.ManifestInfo, error) {
 	if a.availableBundleRoot == "" || a.current.Project == nil {
-		return executionbundle.Verified{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
+		return executionbundle.ManifestInfo{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
 	}
-	verified, err := executionbundle.ValidateRoot(a.availableBundleRoot)
+	verified, err := executionbundle.InspectManifest(a.availableBundleRoot)
 	if err != nil || verified.Digest != a.current.Project.Source.BundleDigest || verified.Manifest.CatalogDigest != a.current.Project.Source.CatalogDigest {
-		return executionbundle.Verified{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
+		return executionbundle.ManifestInfo{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
 	}
 	return verified, nil
 }
@@ -53462,7 +53488,7 @@ func verifiedPKIConsumers(raw any) ([]VerifiedPKIConsumer, bool) {
 var errVerifiedPKIView = errors.New("verified PKI view invalid")
 
 @@END
-@@PORTABLE {"path":"internal/executionbundle/cache.go","mode":420,"size":5458,"sha256":"508f3ed2ec55e70eb9f4b90ee6d3d3706dc3dfc273c8ae0c01af6ed58fc37bc0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5458}
+@@PORTABLE {"path":"internal/executionbundle/cache.go","mode":420,"size":5787,"sha256":"029a13ec545b8ef7c6e7deaae453fac993c4ca0776d74c7fe492bb4ec458d703","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5787}
 package executionbundle
 
 import (
@@ -53564,37 +53590,46 @@ func digestDirectory(name string) bool {
 }
 
 func (c Cache) Resolve(override string, platform Platform) (Verified, error) {
+	return resolveCache(c, override, platform, ValidateRoot)
+}
+
+func (c Cache) Inspect(override string, platform Platform) (ManifestInfo, error) {
+	return resolveCache(c, override, platform, InspectManifest)
+}
+
+func resolveCache[T Verified | ManifestInfo](c Cache, override string, platform Platform, read func(string) (T, error)) (T, error) {
+	var zero T
 	if override != "" {
-		verified, err := ValidateRoot(override)
+		verified, err := read(override)
 		if err != nil {
-			return Verified{}, err
+			return zero, err
 		}
-		if supports(verified.Manifest, platform) {
+		if supports(ManifestInfo(verified).Manifest, platform) {
 			return verified, nil
 		}
-		return Verified{}, errors.New("EXECUTION_BUNDLE_INCOMPATIBLE")
+		return zero, errors.New("EXECUTION_BUNDLE_INCOMPATIBLE")
 	}
 	root, err := cacheRoot(c.Root)
 	if err != nil {
-		return Verified{}, err
+		return zero, err
 	}
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) {
-		return Verified{}, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
+		return zero, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
 	}
 	if err != nil {
-		return Verified{}, fmt.Errorf("read bundle cache: %w", err)
+		return zero, fmt.Errorf("read bundle cache: %w", err)
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		verified, validationErr := ValidateRoot(filepath.Join(root, entry.Name()))
-		if validationErr == nil && supports(verified.Manifest, platform) {
+		verified, validationErr := read(filepath.Join(root, entry.Name()))
+		if validationErr == nil && supports(ManifestInfo(verified).Manifest, platform) {
 			return verified, nil
 		}
 	}
-	return Verified{}, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
+	return zero, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
 }
 
 func cacheRoot(root string) (string, error) {
@@ -53661,7 +53696,7 @@ func copyVerifiedTree(source, destination string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionbundle/component.go","mode":420,"size":3074,"sha256":"14c6a811a71d5045022e1db43cf343566dfba55fcab338e57d852567c814d28a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3074}
+@@PORTABLE {"path":"internal/executionbundle/component.go","mode":420,"size":3092,"sha256":"0b95faffb648878e9dbd19b714d20767066189f65fe9792920113f7bea516c6d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3092}
 package executionbundle
 
 import (
@@ -53674,7 +53709,7 @@ import (
 
 // RecheckManifest binds a planned bundle to the same directory and manifest.
 // Callers still need to verify every component when they consume its bytes.
-func (v Verified) RecheckManifest(root string) error {
+func (v ManifestInfo) RecheckManifest(root string) error {
 	absolute, err := filepath.Abs(root)
 	if err != nil || absolute != v.Root || v.rootIdentity == "" {
 		return errors.New("EXECUTION_NODE_BUNDLE_CHANGED")
@@ -53726,8 +53761,8 @@ func ReadVerifiedComponent(verified Verified, componentPath string, limit int64)
 // ReadVerifiedCatalog is the only catalog-component read surface used by the
 // Installer. Keeping the fixed path and limit here prevents callers from
 // turning ReadVerifiedComponent into a repository browser.
-func ReadVerifiedCatalog(verified Verified) ([]byte, error) {
-	return ReadVerifiedComponent(verified, "catalog/service-catalog.yml", maxCatalogComponentBytes)
+func ReadVerifiedCatalog(verified ManifestInfo) ([]byte, error) {
+	return ReadVerifiedComponent(Verified(verified), "catalog/service-catalog.yml", maxCatalogComponentBytes)
 }
 
 // DeclaresManifestIdentity performs only the narrow, handle-bound manifest
@@ -54146,7 +54181,7 @@ func copyTree(source, destination string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionbundle/manifest.go","mode":420,"size":10353,"sha256":"089e941cfb369a65da6829b8a54e77acd71b281ac18e5a24236fcacad407d448","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10353}
+@@PORTABLE {"path":"internal/executionbundle/manifest.go","mode":420,"size":11010,"sha256":"15e39611721af139749629797155c99fc8d097e39f72221697c4fa60ddafb54d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11010}
 // Package executionbundle validates the offline runtime directory distributed
 // beside the Installer. It is intentionally limited to bundle integrity and
 // compatibility; it contains no infrastructure or service semantics.
@@ -54158,6 +54193,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -54233,54 +54269,84 @@ type Verified struct {
 	rootIdentity string
 }
 
-func ValidateRoot(root string) (Verified, error) {
+// ManifestInfo describes a candidate. It provides no proof of component bytes.
+type ManifestInfo Verified
+
+// InspectManifest validates metadata without opening any payload files.
+func InspectManifest(root string) (ManifestInfo, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return Verified{}, fmt.Errorf("resolve bundle root: %w", err)
+		return ManifestInfo{}, fmt.Errorf("resolve bundle root: %w", err)
 	}
 	info, err := os.Stat(root)
 	if err != nil || !info.IsDir() {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
 	}
 	rootIdentity, err := verifiedRootIdentity(root)
 	if err != nil {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
 	}
-	manifestPath := filepath.Join(root, "manifest.yaml")
-	data, err := os.ReadFile(manifestPath)
+	data, err := readBundleManifest(root)
 	if err != nil {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_MISSING")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_MISSING")
 	}
 	var manifest Manifest
 	if err := yaml.Unmarshal(data, &manifest); err != nil {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
 	}
 	if manifest.APIVersion != "platform.installer/execution-bundle/v1alpha1" || manifest.Kind != "ExecutionRuntimeBundle" || manifest.BundleVersion == "" || manifest.BootstrapProtocol != ProtocolVersion || manifest.CoreVersion == "" || !digestValid(manifest.CatalogDigest) || !digestValid(manifest.SchemaDigest) {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
 	}
 	if len(manifest.Platforms) == 0 || len(manifest.Components) == 0 {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_CONTENT_MISSING")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_CONTENT_MISSING")
 	}
 	for _, platform := range manifest.Platforms {
 		if !safeToken(platform.OS) || !safeToken(platform.Version) || !safeToken(platform.Architecture) {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_PLATFORM_INVALID")
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_PLATFORM_INVALID")
 		}
 	}
 	paths := make(map[string]bool, len(manifest.Components))
 	components := append([]Component(nil), manifest.Components...)
 	sort.Slice(components, func(i, j int) bool { return components[i].Path < components[j].Path })
 	if !equalComponents(components, manifest.Components) {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_NOT_DETERMINISTIC")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_NOT_DETERMINISTIC")
 	}
+	var total int64
 	for _, component := range manifest.Components {
-		if !safeRelative(component.Path) || paths[component.Path] || !digestValid(component.SHA256) || component.Size < 0 {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
+		if !safeRelative(component.Path) || paths[component.Path] || !digestValid(component.SHA256) || component.Size < 0 || component.Size > math.MaxInt64-total {
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
 		}
+		total += component.Size
 		paths[component.Path] = true
 		path := filepath.Join(root, filepath.FromSlash(component.Path))
 		if !contained(root, path) {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_PATH_INVALID")
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_COMPONENT_PATH_INVALID")
 		}
+	}
+	if err := validateArtifactSources(manifest.ArtifactSources, manifest.Components); err != nil {
+		return ManifestInfo{}, err
+	}
+	seenImages := map[string]bool{}
+	for _, image := range manifest.ContainerImages {
+		key := image.Reference + "\x00" + image.Platform.OS + "\x00" + image.Platform.Architecture + "\x00" + image.Platform.Variant
+		if image.Reference == "" || !digestValid(image.ImageID) || image.Platform.OS != "linux" ||
+			(image.Platform.Architecture != "amd64" && image.Platform.Architecture != "arm64") ||
+			!paths[image.ArchiveRef] || !strings.HasPrefix(image.ArchiveRef, "runtime/artifacts/") || seenImages[key] {
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_CONTAINER_IMAGE_INVALID")
+		}
+		seenImages[key] = true
+	}
+	return ManifestInfo{Root: root, Manifest: manifest, Digest: bytesDigest(data), rootIdentity: rootIdentity}, nil
+}
+
+func ValidateRoot(root string) (Verified, error) {
+
+	info, err := InspectManifest(root)
+	if err != nil {
+		return Verified{}, err
+	}
+	for _, component := range info.Manifest.Components {
+		path := filepath.Join(info.Root, filepath.FromSlash(component.Path))
 		info, err := os.Lstat(path)
 		if err != nil {
 			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_MISSING")
@@ -54296,20 +54362,10 @@ func ValidateRoot(root string) (Verified, error) {
 			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_CHECKSUM_MISMATCH")
 		}
 	}
-	if err := validateArtifactSources(manifest.ArtifactSources, manifest.Components); err != nil {
+	if err := info.RecheckManifest(info.Root); err != nil {
 		return Verified{}, err
 	}
-	seenImages := map[string]bool{}
-	for _, image := range manifest.ContainerImages {
-		key := image.Reference + "\x00" + image.Platform.OS + "\x00" + image.Platform.Architecture + "\x00" + image.Platform.Variant
-		if image.Reference == "" || !digestValid(image.ImageID) || image.Platform.OS != "linux" ||
-			(image.Platform.Architecture != "amd64" && image.Platform.Architecture != "arm64") ||
-			!paths[image.ArchiveRef] || !strings.HasPrefix(image.ArchiveRef, "runtime/artifacts/") || seenImages[key] {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_CONTAINER_IMAGE_INVALID")
-		}
-		seenImages[key] = true
-	}
-	return Verified{Root: root, Manifest: manifest, Digest: bytesDigest(data), rootIdentity: rootIdentity}, nil
+	return Verified(info), nil
 }
 
 func validateArtifactSources(sources []ArtifactSource, components []Component) error {
@@ -57109,7 +57165,7 @@ func validModePlanInput(order []string, mode ExecutionMode, sources map[string]s
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":45229,"sha256":"dd1a4df1263a0935376b19365921e4d69190aa0f764a515904b0c7f89b4aa514","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":45229}
+@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":43872,"sha256":"0f5b491066de9dba5c4c0d49cc362d4ff4e38fa5462cdd7b353ab507ce5a4917","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":43872}
 package executionnode
 
 // This adapter is deliberately semantic: all remote paths and shell programs
@@ -57196,6 +57252,9 @@ func (r osRunner) RunSeparatedBounded(ctx context.Context, name string, args []s
 	stdout := &boundedOutput{limit: stdoutLimit}
 	stderr := &boundedOutput{limit: stderrLimit}
 	command.Stdout, command.Stderr = stdout, stderr
+	if ctx.Value(preparationProgressKey{}) != nil {
+		command.Stdout = io.MultiWriter(stdout, &preparationOutput{ctx: ctx, last: -1})
+	}
 	err := r.execute(ctx, command)
 	if stdout.overflow || stderr.overflow {
 		return stdout.Bytes(), nil, errors.New("EXECUTION_NODE_OUTPUT_LIMIT")
@@ -57251,7 +57310,6 @@ type OpenSSHTransport struct {
 func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (Inspection, error) {
 	root := t.runtimeRoot()
 	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk /var/tmp | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
-	script += "if command -v tar >/dev/null 2>&1; then printf 'ARCHIVE_STAGE=yes\\n'; fi\n"
 	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(script))
 	if err != nil {
 		return Inspection{State: Unreachable}, err
@@ -57262,7 +57320,7 @@ func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (
 	if values["RUNTIME"] == "yes" {
 		state = Ready
 	}
-	return Inspection{State: state, OS: values["OS"], OSVersion: values["VERSION"], Architecture: values["ARCH"], Elevation: values["ELEVATION"] == "yes", FreeBytes: parseInt64(values["FREE"]), Runtime: runtime, archiveStaging: values["ARCHIVE_STAGE"] == "yes"}, nil
+	return Inspection{State: state, OS: values["OS"], OSVersion: values["VERSION"], Architecture: values["ARCH"], Elevation: values["ELEVATION"] == "yes", FreeBytes: parseInt64(values["FREE"]), Runtime: runtime}, nil
 }
 
 // ReconcileWorkspaceOwnership keeps the fixed candidate staging path writable
@@ -57391,16 +57449,7 @@ func (t OpenSSHTransport) AcquireRuntimeClosure(ctx context.Context, node Node, 
 	return os.WriteFile(filepath.Join(absolute, "python", "runtime-source.txt"), []byte("python3 from configured dnf closure\n"), 0o600)
 }
 
-func (t OpenSSHTransport) StageVerifiedBundle(ctx context.Context, node Node, bundle executionbundle.Verified) (string, error) {
-	stage, _, err := t.stageBundle(ctx, node, bundle, "")
-	return stage, err
-}
-
-func (t OpenSSHTransport) stagePlannedBundle(ctx context.Context, node Node, bundle executionbundle.Verified, archive string) (string, bool, error) {
-	return t.stageBundle(ctx, node, bundle, archive)
-}
-
-func (t OpenSSHTransport) stageBundle(ctx context.Context, node Node, bundle executionbundle.Verified, archivePath string) (string, bool, error) {
+func (t OpenSSHTransport) StageBundle(ctx context.Context, node Node, bundle executionbundle.ManifestInfo) (string, bool, error) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return "", false, err
@@ -57431,18 +57480,11 @@ else printf 'TAR=1\n'; fi
 	}
 	archiveMode := strings.TrimSpace(string(probe))
 	if archiveMode == "TAR=0" {
-		if archivePath != "" {
-			verified, err := executionbundle.ValidateRoot(bundle.Root)
-			if err != nil || verified.Digest != bundle.Digest {
-				return "", false, errors.New("EXECUTION_NODE_BUNDLE_CHANGED")
-			}
-		}
+		reportPreparation(ctx, "TRANSFER", 0)
 		if err := t.transferBundle(ctx, node, identity, stage, bundle.Root); err != nil {
 			return "", false, err
 		}
-		if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(remoteChecks(bundle))); err != nil {
-			return "", false, err
-		}
+
 		complete = true
 		return stage, false, nil
 	}
@@ -57450,13 +57492,13 @@ else printf 'TAR=1\n'; fi
 		return "", false, errors.New("EXECUTION_BUNDLE_TRANSFER_PREREQUISITE_INVALID")
 	}
 	fast := archiveMode == "TAR=1 READY=1" && runtimeBootstrapMode(bundle) == "2"
-	if archivePath == "" {
-		archivePath, err = createBundleArchive(bundle, false)
-		if err != nil {
-			return "", false, err
-		}
-		defer os.Remove(archivePath)
+	reportPreparation(ctx, "PACKING", 0)
+	archivePath, err := createBundleArchive(ctx, bundle)
+	if err != nil {
+		return "", false, err
 	}
+	defer os.Remove(archivePath)
+	reportPreparation(ctx, "TRANSFER", 0)
 	archiveRemote := path.Join(stage, "bundle.tar")
 	args := append(t.scpBase(node, identity), "-O", "--", archivePath, t.destination(node, archiveRemote))
 	if _, err := t.run(ctx, "scp", args, nil); err != nil {
@@ -57467,10 +57509,6 @@ else printf 'TAR=1\n'; fi
 		return stage, true, nil
 	}
 	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n")); err != nil {
-		return "", false, err
-	}
-	script := remoteChecks(bundle)
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(script)); err != nil {
 		return "", false, err
 	}
 	complete = true
@@ -57491,7 +57529,7 @@ umask 077
 mkdir -m 0700 -- "$stage"
 `
 
-func createBundleArchive(bundle executionbundle.Verified, verify bool) (string, error) {
+func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInfo) (string, error) {
 	root, err := os.OpenRoot(bundle.Root)
 	if err != nil {
 		return "", err
@@ -57510,7 +57548,10 @@ func createBundleArchive(bundle executionbundle.Verified, verify bool) (string, 
 	writer := tar.NewWriter(file)
 	files := append([]executionbundle.Component{{Path: "manifest.yaml", SHA256: bundle.Digest, Size: -1}}, bundle.Manifest.Components...)
 	for _, component := range files {
-		if err := writeBundleComponent(writer, root, component, verify); err != nil {
+		if err := ctx.Err(); err != nil {
+			return cleanup(err)
+		}
+		if err := writeBundleComponent(writer, root, component); err != nil {
 			return cleanup(err)
 		}
 	}
@@ -57524,7 +57565,7 @@ func createBundleArchive(bundle executionbundle.Verified, verify bool) (string, 
 	return name, nil
 }
 
-func writeBundleComponent(writer *tar.Writer, root *os.Root, component executionbundle.Component, verify bool) error {
+func writeBundleComponent(writer *tar.Writer, root *os.Root, component executionbundle.Component) error {
 	name := filepath.FromSlash(component.Path)
 	before, err := root.Lstat(name)
 	if err != nil || !before.Mode().IsRegular() || isUnsafeFilesystemLink(before) {
@@ -57536,7 +57577,7 @@ func writeBundleComponent(writer *tar.Writer, root *os.Root, component execution
 	}
 	defer input.Close()
 	info, err := input.Stat()
-	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) || (verify && component.Size >= 0 && component.Size != info.Size()) {
+	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) || (component.Size >= 0 && component.Size != info.Size()) {
 		return errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
 	}
 	header, err := tar.FileInfoHeader(info, "")
@@ -57547,22 +57588,20 @@ func writeBundleComponent(writer *tar.Writer, root *os.Root, component execution
 	if err := writer.WriteHeader(header); err != nil {
 		return err
 	}
-	if !verify {
-		_, err := io.Copy(writer, input)
-		return err
-	}
-	hash := sha256.New()
-	count, err := io.Copy(io.MultiWriter(writer, hash), input)
-	if err != nil || count != info.Size() || !strings.EqualFold("sha256:"+hex.EncodeToString(hash.Sum(nil)), component.SHA256) {
-		return errors.New("EXECUTION_BUNDLE_COMPONENT_CHECKSUM_MISMATCH")
-	}
-	return nil
+	_, err = io.Copy(writer, input)
+	return err
 }
 
 func (t OpenSSHTransport) transferBundle(ctx context.Context, node Node, identity, stage, root string) error {
 	for _, name := range []string{"ansible-core", "catalog", "contracts", "runtime", "services"} {
 		source := filepath.Join(root, name)
-		if info, err := os.Stat(source); err != nil || !info.IsDir() {
+		// Recursive scp follows links. Reject them before handing it a tree.
+		if err := filepath.Walk(source, func(p string, info os.FileInfo, err error) error {
+			if err != nil || isUnsafeFilesystemLink(info) || (!info.IsDir() && (p == source || !info.Mode().IsRegular())) {
+				return errors.New("EXECUTION_BUNDLE_LAYOUT_INVALID")
+			}
+			return nil
+		}); err != nil {
 			return errors.New("EXECUTION_BUNDLE_LAYOUT_INVALID")
 		}
 		args := append(t.scpBase(node, identity), "-O", "-r", "--", source, t.destination(node, stage))
@@ -57576,11 +57615,7 @@ func (t OpenSSHTransport) transferBundle(ctx context.Context, node Node, identit
 	return err
 }
 
-func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.Verified) (Runtime, error) {
-	return t.activateRuntime(ctx, node, stage, bundle, false)
-}
-
-func (t OpenSSHTransport) activateRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.Verified, skipBootstrap bool) (Runtime, error) {
+func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.ManifestInfo, skipBootstrap bool) (Runtime, error) {
 	if !validBundleStage(stage) {
 		return Runtime{}, errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
@@ -57605,6 +57640,7 @@ func (t OpenSSHTransport) activateRuntime(ctx context.Context, node Node, stage 
 		}
 	}()
 	if !skipBootstrap {
+		reportPreparation(ctx, "STAGING", 0)
 		if output, err := t.sshBounded(ctx, node, "sudo", args, []byte(bootstrapScript), 16384); err != nil {
 			if ctx.Err() != nil {
 				err = ctx.Err()
@@ -58241,14 +58277,6 @@ func (t OpenSSHTransport) acquireCommandGuard(ctx context.Context) (func(), erro
 	}
 	return release, nil
 }
-func remoteChecks(bundle executionbundle.Verified) string {
-	var b strings.Builder
-	b.WriteString("set -eu\ncd -- \"$1\"\n")
-	for _, c := range bundle.Manifest.Components {
-		fmt.Fprintf(&b, "test -f %q\n[ \"$(wc -c < %q)\" = %d ]\nprintf '%%s  %%s\\n' %q %q | sha256sum -c -\n", c.Path, c.Path, c.Size, strings.TrimPrefix(c.SHA256, "sha256:"), c.Path)
-	}
-	return b.String()
-}
 func parseFacts(raw string) map[string]string {
 	values := map[string]string{}
 	for _, line := range strings.Split(raw, "\n") {
@@ -58359,6 +58387,60 @@ func serviceConfigurationPreviewSupported(capabilities map[string]any) bool {
 	default:
 		return false
 	}
+}
+
+@@END
+@@PORTABLE {"path":"internal/executionnode/preparation_progress.go","mode":420,"size":1360,"sha256":"f7170bbc74f1dc6cbdaf36ca6f995bff0ce40925b05b8588a4fb2cdb7497a109","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1360}
+package executionnode
+
+import (
+	"context"
+	"strconv"
+	"strings"
+)
+
+type preparationProgressKey struct{}
+
+// WithPreparationProgress scopes delivery events to one confirmed operation.
+func WithPreparationProgress(ctx context.Context, emit func(string, int)) context.Context {
+	return context.WithValue(ctx, preparationProgressKey{}, emit)
+}
+
+func reportPreparation(ctx context.Context, phase string, percent int) {
+	if emit, ok := ctx.Value(preparationProgressKey{}).(func(string, int)); ok && ctx.Err() == nil {
+		emit(phase, percent)
+	}
+}
+
+// Decode only the fixed, bounded progress markers from the activation command.
+// The command's exit status remains the sole authority for success.
+type preparationOutput struct {
+	ctx  context.Context
+	line []byte
+	last int
+}
+
+func (p *preparationOutput) Write(data []byte) (int, error) {
+	for _, b := range data {
+		if b != '\n' {
+			if len(p.line) < 32 {
+				p.line = append(p.line, b)
+			}
+			continue
+		}
+		line := string(p.line)
+		p.line = p.line[:0]
+		if value, ok := strings.CutPrefix(line, "PI_VERIFY="); ok {
+			n, err := strconv.Atoi(value)
+			if err == nil && n > p.last && n <= 100 && strconv.Itoa(n) == value {
+				p.last = n
+				reportPreparation(p.ctx, "VERIFY", n)
+			}
+		} else if line == "PI_ACTIVATE" && p.last == 100 {
+			reportPreparation(p.ctx, "ACTIVATE", 100)
+		}
+	}
+	return len(data), nil
 }
 
 @@END
@@ -59770,7 +59852,7 @@ func waitObserver(ctx context.Context, duration time.Duration) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":11582,"sha256":"b0638d8ca8b62bad482d256a03b58518273d27193593c93558bea621ffe87c1b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11582}
+@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":13065,"sha256":"0f1d84c56b83a87f93ac5da465e6141616af7a637134998489d0dd504051e455","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13065}
 package executionnode
 
 import (
@@ -59791,7 +59873,7 @@ const installedOnlyBootstrapDigest = "sha256:37d88a70b2c97cd6c35f52da73e1fb90c86
 //go:embed runtime_unpack.py
 var runtimeUnpack string
 
-func runtimeBootstrapMode(bundle executionbundle.Verified) string {
+func runtimeBootstrapMode(bundle executionbundle.ManifestInfo) string {
 	for _, component := range bundle.Manifest.Components {
 		if component.Path == runtimeBootstrapComponent {
 			// Only skip the known script's INSTALLED branch. Other versions
@@ -59823,16 +59905,40 @@ func shellLiteral(value string) string { return "'" + strings.ReplaceAll(value, 
 
 // Bootstrap has no activation side effects. With installed prerequisites the
 // activation phase verifies bytes as it writes a private root-owned candidate.
-func runtimePreparationScripts(bundle executionbundle.Verified) (string, string) {
+func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+	// Only declared Docker payloads are size-only. A service artifact must
+	// never lose its checksum if a manifest happens to reference it twice.
+	imageArchives := make(map[string]bool, len(bundle.Manifest.ContainerImages))
+	for _, image := range bundle.Manifest.ContainerImages {
+		imageArchives[image.ArchiveRef] = true
+	}
+	for _, source := range bundle.Manifest.ArtifactSources {
+		delete(imageArchives, source.Ref)
+	}
 	var checks strings.Builder
+	var total, done, last int64
+	for _, c := range bundle.Manifest.Components {
+		total += c.Size
+	}
 	fmt.Fprintf(&checks, "[ \"$actual_files\" = %d ]\n", len(bundle.Manifest.Components)+1)
 	fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s manifest.yaml | sha256sum -c - >/dev/null\n", shellLiteral(strings.TrimPrefix(bundle.Digest, "sha256:")))
 	for _, component := range bundle.Manifest.Components {
 		file := shellLiteral(component.Path)
-		fmt.Fprintf(&checks, "[ -f %s ] && [ ! -L %s ] && [ \"$(stat -c %%u -- %s)\" = 0 ]\n", file, file, file)
-		fmt.Fprintf(&checks, "[ \"$(wc -c < %s)\" = %d ]\nprintf '%%s  %%s\\n' %s %s | sha256sum -c - >/dev/null\n", file, component.Size, shellLiteral(strings.TrimPrefix(component.SHA256, "sha256:")), file)
+		fmt.Fprintf(&checks, "[ -f %s ] && [ ! -L %s ] && [ \"$(stat -c %%u -- %s)\" = 0 ] || exit 78\n", file, file, file)
+		fmt.Fprintf(&checks, "[ \"$(stat -c %%s -- %s)\" = %d ] || exit 78\n", file, component.Size)
+		if !imageArchives[component.Path] {
+			fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s %s | sha256sum -c - >/dev/null || exit 78\n", shellLiteral(strings.TrimPrefix(component.SHA256, "sha256:")), file)
+		}
+		done += component.Size
+		if total > 0 {
+			percent := int64(100 * float64(done) / float64(total))
+			if percent > last && percent < 100 {
+				fmt.Fprintf(&checks, "printf 'PI_VERIFY=%d\\n'\n", percent)
+				last = percent
+			}
+		}
 	}
-	common := strings.Replace(runtimePreparationCommon, "__COMPONENT_CHECKS__", checks.String(), 1)
+	common := strings.Replace(runtimePreparationCommon+runtimeVerifyFunction, "__COMPONENT_CHECKS__", checks.String(), 1)
 	manifestSize := int64(-1)
 	if info, err := os.Stat(filepath.Join(bundle.Root, "manifest.yaml")); err == nil {
 		manifestSize = info.Size()
@@ -59840,10 +59946,11 @@ func runtimePreparationScripts(bundle executionbundle.Verified) (string, string)
 	files := append([]executionbundle.Component{{Path: "manifest.yaml", SHA256: bundle.Digest, Size: manifestSize}}, bundle.Manifest.Components...)
 	// Component contains only strings and integers, which JSON always encodes.
 	expected, _ := json.Marshal(files)
+	archiveNames, _ := json.Marshal(imageArchives)
 	activation := strings.Replace(runtimeActivationPhase, "__VERIFIED_UNPACK__",
 		"python3 -I - \"$stage\" \"$candidate\" <<'PLATFORM_BUNDLE_UNPACK'\n"+
-			"verified_manifest = '"+base64.StdEncoding.EncodeToString(expected)+"'\n"+runtimeUnpack+"\nPLATFORM_BUNDLE_UNPACK", 1)
-	return common + runtimeBootstrapPhase, common + runtimeInstalledProbe + activation
+			"verified_manifest = '"+base64.StdEncoding.EncodeToString(expected)+"'\nimage_archives = '"+base64.StdEncoding.EncodeToString(archiveNames)+"'\n"+runtimeUnpack+"\nPLATFORM_BUNDLE_UNPACK", 1)
+	return runtimePreparationCommon + runtimeBootstrapPhase, common + runtimeInstalledProbe + activation
 }
 
 const runtimePreparationCommon = `set -eu
@@ -59878,12 +59985,14 @@ fi
 umask 077
 exec 9>"$root/state/prepare.lock"
 flock -n 9 || fail EXECUTION_RUNTIME_PREPARATION_BUSY
-verify_bundle() (
+`
+
+const runtimeVerifyFunction = `verify_bundle() (
     directory=$1
     allow_cache=${2-0}
     [ -d "$directory" ] && [ ! -L "$directory" ] && [ "$(stat -c %u "$directory")" = 0 ] || exit 78
     cd -- "$directory"
-    [ -z "$(find . -type l -o \( ! -type f -a ! -type d \) -print -quit)" ] || exit 78
+    [ -z "$(find . \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)" ] || exit 78
     [ -z "$(find . -perm /022 -print -quit)" ] || exit 78
     [ -z "$(find . ! -uid 0 -print -quit)" ] || exit 78
     if [ "$allow_cache" = 1 ]; then
@@ -59908,25 +60017,14 @@ trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 install -d -m 0700 "$candidate"
 cp -R --no-dereference -- "$stage/." "$candidate/"
-[ -z "$(find "$candidate" -type l -o \( ! -type f -a ! -type d \) -print -quit)" ] || fail EXECUTION_RUNTIME_CANDIDATE_UNSAFE
+[ -z "$(find "$candidate" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)" ] || fail EXECUTION_RUNTIME_CANDIDATE_UNSAFE
 chown -R root:root -- "$candidate"
 find "$candidate" -type d -exec chmod 0750 {} +
 find "$candidate" -type f -exec chmod 0640 {} +
-verify_bundle "$candidate" || fail EXECUTION_RUNTIME_CANDIDATE_INVALID
-if [ "$bootstrap" != 0 ]; then
-    diagnostic_code=EXECUTION_BOOTSTRAP_COMMAND_FAILED
-    sh "$candidate/ansible-core/tools/bootstrap_execution_runtime.sh" "$candidate" "$platforms"
-else
-    # Legacy bundles remain usable with manually installed prerequisites.
-    command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
-fi
 success=1
 `
 
 const runtimeActivationPhase = `
-if [ -e "$candidate" ] || [ -L "$candidate" ]; then
-    verify_bundle "$candidate" || fail EXECUTION_RUNTIME_CANDIDATE_INVALID
-fi
 created=0; switching=0; success=0
 diagnostic_code=EXECUTION_RUNTIME_STATE_INITIALIZATION_FAILED
 backup=$root/state/.prepare-$nonce
@@ -59943,7 +60041,18 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
-if [ ! -e "$candidate" ]; then
+# Verify only the tree that will be used. On a same-digest retry the
+# existing immutable release is selected instead of the unused stage.
+printf 'PI_VERIFY=0\n'
+verified_source=$candidate
+if [ -e "$release" ] || [ -L "$release" ]; then
+    diagnostic_code=EXECUTION_RUNTIME_EXISTING_RELEASE_INVALID
+    verify_bundle "$release" 1
+    verified_source=$release
+elif [ -e "$candidate" ] || [ -L "$candidate" ]; then
+    diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
+    verify_bundle "$candidate"
+else
     [ "$bootstrap" = 2 ] && runtime_prerequisites_installed || fail EXECUTION_BOOTSTRAP_PREREQUISITES_CHANGED
     [ -r /etc/os-release ] || fail EXECUTION_BOOTSTRAP_OS_RELEASE_MISSING
     . /etc/os-release
@@ -59955,6 +60064,18 @@ if [ ! -e "$candidate" ]; then
     install -d -m 0750 "$candidate"
     __VERIFIED_UNPACK__
 fi
+printf 'PI_VERIFY=100\n'
+if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
+    if [ "$bootstrap" != 0 ]; then
+        diagnostic_code=EXECUTION_BOOTSTRAP_COMMAND_FAILED
+        sh "$verified_source/ansible-core/tools/bootstrap_execution_runtime.sh" "$verified_source" "$platforms"
+    else
+        # Legacy bundles remain usable with manually installed prerequisites.
+        command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
+    fi
+fi
+diagnostic_code=EXECUTION_RUNTIME_STATE_INITIALIZATION_FAILED
+printf 'PI_ACTIVATE\n'
 if [ -e "$root/current" ] || [ -L "$root/current" ]; then
     [ -L "$root/current" ] || fail EXECUTION_RUNTIME_CURRENT_UNSAFE
     previous=$(readlink "$root/current")
@@ -59965,9 +60086,7 @@ if [ -e "$root/state/active" ] || [ -L "$root/state/active" ]; then
     [ -f "$root/state/active" ] && [ ! -L "$root/state/active" ] && [ "$(stat -c %u "$root/state/active")" = 0 ] || fail EXECUTION_RUNTIME_ACTIVE_UNSAFE
     cp -p -- "$root/state/active" "$backup/active"
 fi
-if [ -e "$release" ] || [ -L "$release" ]; then
-    verify_bundle "$release" 1 || fail EXECUTION_RUNTIME_EXISTING_RELEASE_INVALID
-else
+if [ "$verified_source" = "$candidate" ]; then
     mv -- "$candidate" "$release"
     created=1
 fi
@@ -61581,7 +61700,7 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":3452,"sha256":"6fa5b23f600ab40d40b9b8a1a3704fcd8a92243f2e0c313eb673a475ab78db8a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3452}
+@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":4165,"sha256":"9efd8d40125b372260b2d4ea43a1d9c7cd7a9f3240887c87c46f9e74f3be1927","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4165}
 # Sent by the Installer over authenticated SSH, before using any bundle code.
 import base64
 import hashlib
@@ -61620,7 +61739,7 @@ class BoundedHeader(tarfile.TarInfo):
     _proc_gnusparse_10 = _reject_sparse
 
 
-def verified_unpack(stage, candidate, entries):
+def verified_unpack(stage, candidate, entries, images=()):
     expected = {}
     for entry in entries:
         name = entry["path"]
@@ -61628,6 +61747,10 @@ def verified_unpack(stage, candidate, entries):
             raise ValueError("invalid expected path")
         expected[name] = (entry["size"], entry["sha256"])
 
+    if any(not name.startswith("runtime/artifacts/") or name not in expected for name in images):
+        raise ValueError("invalid image archive reference")
+    total = sum(size for size, _ in expected.values())
+    done = last = 0
     directory = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         descriptor = os.open("bundle.tar", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -61642,12 +61765,18 @@ def verified_unpack(stage, candidate, entries):
                         raise ValueError("unexpected member type or size")
                     target = candidate / member.name
                     target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-                    checksum = hashlib.sha256()
+                    checksum = None if member.name in images else hashlib.sha256()
                     with archive.extractfile(member) as data, target.open("xb") as output:
                         while block := data.read(1024 * 1024):
-                            checksum.update(block)
+                            if checksum is not None:
+                                checksum.update(block)
                             output.write(block)
-                    if "sha256:" + checksum.hexdigest() != digest:
+                            done += len(block)
+                            percent = min(99, done * 100 // total)
+                            if percent > last:
+                                print(f"PI_VERIFY={percent}", flush=True)
+                                last = percent
+                    if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
                         raise ValueError("component checksum mismatch")
             if expected:
                 raise ValueError("bundle components missing")
@@ -61660,7 +61789,8 @@ def verified_unpack(stage, candidate, entries):
 if __name__ == "__main__":
     os.umask(0o027)
     try:
-        verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)))
+        verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)),
+                        json.loads(base64.b64decode(image_archives)))
     except (OSError, EOFError, ValueError, KeyError, tarfile.TarError):
         sys.exit(78)
 
@@ -62025,7 +62155,7 @@ func parseServerInformation(output []byte) (ServerInformation, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/service.go","mode":420,"size":18472,"sha256":"a6f1b4d0b0d04ec145539ae31be48a5d19be4ab208fe55512b6afc71f9bc56a2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18472}
+@@PORTABLE {"path":"internal/executionnode/service.go","mode":420,"size":17236,"sha256":"e59ff83739eafd05364938aa8559791fbde824eb57c2d0f6df6860bb5e76595d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17236}
 // Package executionnode owns the narrow pre-Core readiness lifecycle.
 package executionnode
 
@@ -62036,7 +62166,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -62083,7 +62212,6 @@ type Inspection struct {
 	FreeBytes                   int64
 	Runtime                     Runtime
 	Findings                    []Finding
-	archiveStaging              bool
 }
 type Step struct {
 	ID, Action string
@@ -62096,7 +62224,7 @@ type Plan struct {
 	Steps                                []Step
 	Findings                             []Finding
 	ExpiresAt                            time.Time
-	bundle                               executionbundle.Verified
+	bundle                               executionbundle.ManifestInfo
 }
 type Result struct {
 	APIVersion, Kind, PlanID string
@@ -62217,8 +62345,8 @@ func (s *ServiceExecutionService) Resolve(ctx context.Context, request ServiceEx
 type Transport interface {
 	InspectExecutionNode(context.Context, Node) (Inspection, error)
 	ReconcileWorkspaceOwnership(context.Context, Node) (bool, error)
-	StageVerifiedBundle(context.Context, Node, executionbundle.Verified) (string, error)
-	ActivateStagedRuntime(context.Context, Node, string, executionbundle.Verified) (Runtime, error)
+	StageBundle(context.Context, Node, executionbundle.ManifestInfo) (string, bool, error)
+	ActivateStagedRuntime(context.Context, Node, string, executionbundle.ManifestInfo, bool) (Runtime, error)
 	DiscardStagedRuntime(context.Context, Node, string) error
 }
 
@@ -62277,9 +62405,7 @@ func (s *Service) PlanExecutionNodePreparation(ctx context.Context, node Node, b
 		findings = append(findings, platformMismatchFinding(inspection, bundle.Manifest.Platforms))
 	}
 	plan := Plan{APIVersion: APIVersion, Kind: "ExecutionNodePreparationPlan", NodeID: node.ID, State: state, BundleDigest: bundle.Digest, Steps: preparationSteps(state), Findings: findings, ExpiresAt: s.now().UTC().Add(s.ttl)}
-	if bundleRoot != "" && (state == PreparationRequired || state == UpdateRequired || state == Unprepared) {
-		plan.bundle = bundle
-	}
+	plan.bundle = bundle
 	plan.Digest, plan.ID = planDigest(plan), planDigest(plan)
 	s.mu.Lock()
 	for id, previous := range s.plans {
@@ -62351,18 +62477,10 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_INSPECT_FAILED", cause: err}
 	}
 	bundle := plan.bundle
-	plannedTransport, planned := s.transport.(interface {
-		stagePlannedBundle(context.Context, Node, executionbundle.Verified, string) (string, bool, error)
-		activateRuntime(context.Context, Node, string, executionbundle.Verified, bool) (Runtime, error)
-	})
-	planned = planned && inspection.archiveStaging && bundle.Root != "" && bundleRoot != "" && requiredState(inspection, bundle) != Ready
-	if planned && bundle.RecheckManifest(bundleRoot) != nil {
-		planned = false
+	if bundleRoot == "" {
+		bundleRoot = bundle.Root
 	}
-	if !planned {
-		bundle, err = s.resolveBundle(bundleRoot, inspection)
-	}
-	if err != nil || bundle.Digest != plan.BundleDigest {
+	if bundle.Digest != plan.BundleDigest || bundle.RecheckManifest(bundleRoot) != nil {
 		result.State = Broken
 		result.Findings = []Finding{{Code: "EXECUTION_NODE_BUNDLE_CHANGED", SafeMessage: "Offline runtime bundle changed after planning"}}
 		return result, nil
@@ -62372,16 +62490,6 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 		result.State, result.Findings = state, inspection.Findings
 		return result, nil
 	}
-	var archive string
-	if planned {
-		// Establish a proof of the bytes before any privileged workspace change.
-		// The closed archive created here is the exact input to SCP below.
-		archive, err = createBundleArchive(bundle, true)
-		if err != nil {
-			return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_STAGE_FAILED", cause: err}
-		}
-		defer os.Remove(archive)
-	}
 	workspaceChanged, err := s.transport.ReconcileWorkspaceOwnership(ctx, node)
 	if err != nil {
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_WORKSPACE_FAILED", cause: err}
@@ -62390,22 +62498,11 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 		result.State, result.Runtime, result.Changed = Ready, inspection.Runtime, workspaceChanged
 		return result, nil
 	}
-	var stage string
-	var fast bool
-	if planned {
-		stage, fast, err = plannedTransport.stagePlannedBundle(ctx, node, bundle, archive)
-	} else {
-		stage, err = s.transport.StageVerifiedBundle(ctx, node, bundle)
-	}
+	stage, fast, err := s.transport.StageBundle(ctx, node, bundle)
 	if err != nil {
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_STAGE_FAILED", cause: err}
 	}
-	var runtime Runtime
-	if fast {
-		runtime, err = plannedTransport.activateRuntime(ctx, node, stage, bundle, true)
-	} else {
-		runtime, err = s.transport.ActivateStagedRuntime(ctx, node, stage, bundle)
-	}
+	runtime, err := s.transport.ActivateStagedRuntime(ctx, node, stage, bundle, fast)
 	if err != nil {
 		_ = s.transport.DiscardStagedRuntime(context.Background(), node, stage)
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_ACTIVATE_FAILED", cause: err}
@@ -62422,16 +62519,16 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 	return result, nil
 }
 
-func (s *Service) resolveBundle(override string, inspection Inspection) (executionbundle.Verified, error) {
+func (s *Service) resolveBundle(override string, inspection Inspection) (executionbundle.ManifestInfo, error) {
 	if s.cache.Root == "" {
-		return executionbundle.ValidateRoot(override)
+		return executionbundle.InspectManifest(override)
 	}
-	return s.cache.Resolve(override, executionbundle.Platform{
+	return s.cache.Inspect(override, executionbundle.Platform{
 		OS: inspection.OS, Version: inspection.OSVersion, Architecture: inspection.Architecture,
 	})
 }
 
-func requiredState(i Inspection, bundle executionbundle.Verified) State {
+func requiredState(i Inspection, bundle executionbundle.ManifestInfo) State {
 	if i.State == Unreachable || i.State == Incompatible || i.State == Broken {
 		return i.State
 	}
@@ -62469,7 +62566,7 @@ func preparationSteps(state State) []Step {
 	if state == Incompatible || state == Broken || state == Unreachable {
 		return []Step{{"blocked", "BLOCKED", false}}
 	}
-	return []Step{{"verify-bundle", "VERIFY", false}, {"reconcile-workspace", "RECONCILE", true}, {"stage-runtime", "TRANSFER", true}, {"ensure-runtime-packages", "BOOTSTRAP", true}, {"activate-runtime", "ACTIVATE", true}, {"capability-handshake", "VERIFY", false}}
+	return []Step{{"reconcile-workspace", "RECONCILE", true}, {"stage-runtime", "TRANSFER", true}, {"verify-bundle", "VERIFY", false}, {"ensure-runtime-packages", "BOOTSTRAP", true}, {"activate-runtime", "ACTIVATE", true}, {"capability-handshake", "VERIFY", false}}
 }
 func planDigest(plan Plan) string {
 	plan.ID, plan.Digest, plan.ExpiresAt = "", "", time.Time{}
@@ -74392,7 +74489,7 @@ func deterministicYAML(document map[string]any) ([]byte, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55088,"sha256":"0ff6aada948569ced766596a55cd5a24bf765907c308bd0d5df77e48712475e0","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55196,"sha256":"81eb5c378fd5c60196b5c09c0ba24241a524322ba39bc32f8028d6d151dfa254","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 // Package projectlifecycle owns the local, metadata-only project lifecycle.
 // It deliberately does not load Ansible, contact an Execution Node or create
 // any first-save inventory documents.
@@ -74750,7 +74847,7 @@ func ValidateArtifactLockCandidate(ctx context.Context, root, bundleRoot, digest
 	if verified.Digest != digest {
 		return errors.New("ARTIFACT_LOCK_BUNDLE_DIGEST_MISMATCH")
 	}
-	catalog, err := readCatalog(verified)
+	catalog, err := readCatalog(executionbundle.ManifestInfo(verified))
 	if err != nil || verified.Manifest.CatalogDigest != project.CatalogLock.Digest || !catalogMatchesLock(catalog, project.CatalogLock) {
 		return errors.New("ARTIFACT_LOCK_COMPATIBILITY_INVALID")
 	}
@@ -74762,7 +74859,7 @@ func (s *Service) compatibilitySource(id string) (compatibility, error) {
 	if !ok || id == "" || entry.root == "" {
 		return compatibility{}, errors.New("PROJECT_COMPATIBILITY_SOURCE_UNAVAILABLE")
 	}
-	verified, err := executionbundle.ValidateRoot(entry.root)
+	verified, err := executionbundle.InspectManifest(entry.root)
 	if err != nil {
 		return compatibility{}, errors.New("PROJECT_COMPATIBILITY_SOURCE_UNAVAILABLE")
 	}
@@ -74775,7 +74872,7 @@ func (s *Service) compatibilitySource(id string) (compatibility, error) {
 
 type compatibility struct {
 	id       string
-	verified executionbundle.Verified
+	verified executionbundle.ManifestInfo
 	catalog  catalog
 }
 
@@ -74859,7 +74956,7 @@ var catalogRoleVariablePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 var catalogSettingIDPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]{0,127}$`)
 var catalogSecretInputRefPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
-func readCatalog(verified executionbundle.Verified) (catalog, error) {
+func readCatalog(verified executionbundle.ManifestInfo) (catalog, error) {
 	var value catalog
 	data, err := executionbundle.ReadVerifiedCatalog(verified)
 	if err != nil || duplicateYAMLKeys(data) || yaml.Unmarshal(data, &value) != nil || value.APIVersion != "platform.installer/catalog/v1alpha1" || value.Kind != "ServiceCatalog" || !validDigest(value.Digest) || len(value.Definitions) == 0 || len(value.Definitions) > 4096 {
@@ -75125,7 +75222,7 @@ func (s *Service) resolveProjectCatalog(project manifest) *ProjectCatalogView {
 	exactDeclared := false
 	for _, id := range ids {
 		entry := s.sources[id]
-		verified, err := executionbundle.ValidateRoot(entry.root)
+		verified, err := executionbundle.InspectManifest(entry.root)
 		if err != nil {
 			exactDeclared = exactDeclared || executionbundle.DeclaresManifestIdentity(entry.root, project.ArtifactLock.Digest, project.CatalogLock.Digest)
 			continue
@@ -75163,7 +75260,7 @@ func catalogMatchesLock(value catalog, lock struct {
 	return true
 }
 
-func (value catalog) view(verified executionbundle.Verified) *ProjectCatalogView {
+func (value catalog) view(verified executionbundle.ManifestInfo) *ProjectCatalogView {
 	staticDefaults := readUIStaticDefaults(verified)
 	services := make([]ProjectCatalogService, 0, len(value.Definitions))
 	for id, definition := range value.Definitions {
@@ -75214,7 +75311,7 @@ type uiStaticDefaultEntry struct {
 	Value any    `json:"value,omitempty"`
 }
 
-func readUIStaticDefaults(verified executionbundle.Verified) map[string]map[string]uiStaticDefaultEntry {
+func readUIStaticDefaults(verified executionbundle.ManifestInfo) map[string]map[string]uiStaticDefaultEntry {
 	const component = "catalog/ui-static-defaults.json"
 	found := false
 	for _, item := range verified.Manifest.Components {
@@ -75226,7 +75323,7 @@ func readUIStaticDefaults(verified executionbundle.Verified) map[string]map[stri
 	if !found {
 		return nil // Compatibility with previously published immutable bundles.
 	}
-	data, err := executionbundle.ReadVerifiedComponent(verified, component, 1024*1024)
+	data, err := executionbundle.ReadVerifiedComponent(executionbundle.Verified(verified), component, 1024*1024)
 	if err != nil {
 		return nil
 	}
@@ -75663,13 +75760,13 @@ func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, d
 	}
 	root, err := existingRoot(root)
 	if err != nil {
-		return RuntimeLockUpgradeCandidate{}, err
+		retur
+@@END
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55196,"sha256":"81eb5c378fd5c60196b5c09c0ba24241a524322ba39bc32f8028d6d151dfa254","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7196}
+n RuntimeLockUpgradeCandidate{}, err
 	}
 	project, err := readManifest(root)
-	i
-@@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55088,"sha256":"0ff6aada948569ced766596a55cd5a24bf765907c308bd0d5df77e48712475e0","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7088}
-f err != nil || project.Metadata.Labels[managedProjectLabel] != managedProjectMarker || !validEmptyManifest(project) {
+	if err != nil || project.Metadata.Labels[managedProjectLabel] != managedProjectMarker || !validEmptyManifest(project) {
 		return RuntimeLockUpgradeCandidate{}, errors.New("MANAGED_PROJECT_INVALID")
 	}
 	verified, err := executionbundle.ValidateRoot(bundleRoot)
@@ -75679,7 +75776,7 @@ f err != nil || project.Metadata.Labels[managedProjectLabel] != managedProjectMa
 	if verified.Digest != digest {
 		return RuntimeLockUpgradeCandidate{}, errors.New("ARTIFACT_LOCK_BUNDLE_DIGEST_MISMATCH")
 	}
-	catalog, err := readCatalog(verified)
+	catalog, err := readCatalog(executionbundle.ManifestInfo(verified))
 	if err != nil || catalog.Digest != verified.Manifest.CatalogDigest || len(catalog.Definitions) == 0 {
 		return RuntimeLockUpgradeCandidate{}, errors.New("ARTIFACT_LOCK_COMPATIBILITY_INVALID")
 	}
