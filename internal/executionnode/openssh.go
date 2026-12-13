@@ -178,7 +178,7 @@ const reconcileWorkspaceOwnershipScript = `set -eu
 base=/var/tmp/platform-installer
 workspace=$base/execution-plan
 [ -d /var/tmp ] && [ ! -L /var/tmp ] || exit 64
-[ "$(stat -c %u /var/tmp)" = 0 ] && [ "$(stat -c %a /var/tmp)" = 1777 ] || exit 64
+[ "$(stat -c %a /var/tmp)" = 1777 ] || exit 64
 uid=$(id -u)
 gid=$(id -g)
 changed=no
@@ -359,7 +359,7 @@ else printf 'TAR=1\n'; fi
 	return stage, false, nil
 }
 
-// Root-owned sticky /var/tmp protects the private stage from other SSH users.
+// The sticky bit limits removal of private stages by other users.
 // Exclusive unprivileged mkdir claims only this attempt, without chown or repair.
 const prepareBundleStageScript = `set -eu
 stage=$1
@@ -368,7 +368,7 @@ suffix=${stage#/var/tmp/platform-installer-bootstrap-}
 case "$suffix" in ''|*[!0-9a-f]*) exit 64;; esac
 [ "${#suffix}" = 32 ] || exit 64
 [ -d /var/tmp ] && [ ! -L /var/tmp ] || exit 64
-[ "$(stat -c %u /var/tmp)" = 0 ] && [ "$(stat -c %a /var/tmp)" = 1777 ] || exit 64
+[ "$(stat -c %a /var/tmp)" = 1777 ] || exit 64
 umask 077
 mkdir -m 0700 -- "$stage"
 `

@@ -15,8 +15,8 @@ func (t OpenSSHTransport) fixedPaths(template string) string {
 		appconfig.DefaultDataRoot, p.DataRoot).Replace(template)
 }
 
-// Do not allow the SSH account or another user to redirect privileged
-// operations through a writable parent or symlink. No chmod on existing roots.
+// Configured directory owners are trusted by the operator. Reject symlinks
+// and group/other writes on ancestors without changing their permissions.
 func (t OpenSSHTransport) pathChecks() string {
 	p := t.Paths.Effective()
 	if p == (appconfig.ExecutionNodePaths{}).Effective() {
@@ -27,7 +27,7 @@ func (t OpenSSHTransport) pathChecks() string {
 check_parent() {
   dir=$1
   while [ "$dir" != / ]; do
-    [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(stat -c %u -- "$dir")" = 0 ] || exit 64
+    [ -d "$dir" ] && [ ! -L "$dir" ] || exit 64
     mode=$(stat -c %a -- "$dir")
     [ "$((0$mode & 022))" = 0 ] || exit 64
     dir=$(dirname -- "$dir")
@@ -41,7 +41,7 @@ check_parent() {
   check_parent /var/lib/platform-installer
 fi
 if [ -e /var/tmp ] || [ -L /var/tmp ]; then
-  [ -d /var/tmp ] && [ ! -L /var/tmp ] && [ "$(stat -c %u:%a /var/tmp)" = 0:1777 ] || exit 64
+  [ -d /var/tmp ] && [ ! -L /var/tmp ] && [ "$(stat -c %a /var/tmp)" = 1777 ] || exit 64
 fi
 `))
 	return checks.String()

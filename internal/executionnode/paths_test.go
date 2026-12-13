@@ -41,3 +41,21 @@ func TestCustomExecutionPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestConfiguredPathOwnersAreIndependentOfRuntimeOwnership(t *testing.T) {
+	tr := OpenSSHTransport{Paths: appconfig.ExecutionNodePaths{TemporaryRoot: "/tmp", DataRoot: "/data/platform-installer"}}
+	checks := tr.pathChecks()
+	if strings.Contains(checks, "stat -c %u") || !strings.Contains(checks, "stat -c %a /tmp") ||
+		!strings.Contains(checks, "0$mode & 022") || !strings.Contains(checks, "! -L") {
+		t.Fatal("configured paths must check permissions and links independently of UID")
+	}
+	for _, script := range []string{tr.workspaceSetup(), tr.fixedPaths(prepareBundleStageScript), tr.fixedPaths(runtimePreparationCommon)} {
+		if strings.Contains(script, "stat -c %u /tmp") || strings.Contains(script, "stat -c %u /data") {
+			t.Fatal("configured path owner checked during preparation")
+		}
+	}
+	if !strings.Contains(runtimePreparationCommon, `[ "$directory" != "${root%/runtime}" ]`) ||
+		!strings.Contains(runtimePreparationCommon, `stat -c %u "$directory"`) {
+		t.Fatal("only the configured root is exempt from runtime directory ownership checks")
+	}
+}

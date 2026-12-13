@@ -142,7 +142,10 @@ release=$root/releases/$id
 for directory in /var/lib/platform-installer "$root" "$root/releases" "$root/state"; do
     [ ! -L "$directory" ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
     if [ -e "$directory" ]; then
-        [ -d "$directory" ] && [ "$(stat -c %u "$directory")" = 0 ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
+        [ -d "$directory" ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
+        if [ "$directory" != "${root%/runtime}" ]; then
+            [ "$(stat -c %u "$directory")" = 0 ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
+        fi
         mode=$(stat -c %a "$directory")
         [ "$((0$mode & 022))" = 0 ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
     else
