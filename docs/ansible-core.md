@@ -30,6 +30,16 @@ root. Владельцы и права уже существующих наст�
 сохраняются. Временный каталог должен иметь режим `1777`, каталог данных и
 родительские каталоги должны запрещать запись группе и остальным.
 Если вы планируете использовать отдельный диск, смонтируйте его до подготовки.
+
+При обновлении подготовленного узла с установленными зависимостями инсталлер
+сначала передаёт основную часть бандла. Если в активной и новой версиях совпадают
+метаданные `offline-images.tar.gz` и записи TAR в манифестах, инсталлер создаёт
+жёсткие ссылки на распакованные файлы активной версии. Архив остаётся в локальном
+бандле для обычной доставки при отсутствии файлов, несовпадении метаданных или
+недоступности жёстких ссылок. При установке зависимостей и для старых сценариев
+подготовки сохраняется обычная доставка. Содержимое TAR повторно не хешируется,
+поэтому повреждения без изменения размера могут остаться незамеченными.
+Распакованные образы нельзя редактировать на месте — у версий общие данные.
 Владельцы этих каталогов и их родителей могут подменять вложенные каталоги.
 Используйте только пути, владельцам которых доверяете выполнение кода с правами root.
 Для внутренних каталогов runtime и файлов с секретами проверки владельца сохраняются.
@@ -796,13 +806,23 @@ for older bundles without this key. This bootstrap option is read from the
 packaged defaults before Ansible runs, so inventory overrides do not apply.
 The existing recursive transfer fallback still applies when tar is unavailable.
 
-The `platform.core.application_runtime` role creates a private directory per
-image under `platform_application_image_tmp_dir` on each Docker host (default
+The `platform.core.application_runtime` role creates one private directory per
+library under `platform_application_image_tmp_dir` on each Docker host (default
 `/tmp`). Override it in inventory, for example with
 `platform_application_image_tmp_dir: /data/docker-tmp` in group variables.
 Use an existing absolute path writable by the SSH user and traversable by the
-Docker account, with space for the TAR. The role removes its private directory
-after the load, including on failure.
+Docker account. Reserve room for the two largest missing TARs on each node,
+in addition to Docker storage. The library play dispatches one delivery
+task across hosts up to Ansible's fork limit. Each host processes the missing
+archives independently, grouped by Docker account. When the SSH and Docker
+accounts differ, the host needs `setfacl` and ACL support for the staging
+directory. Docker receives read access to its TAR only. Each host loads one image at
+a time. While Docker loads the current TAR, Ansible transfers the next one.
+The next load waits for the previous command to succeed. The last or only
+load runs synchronously. The role removes the private directories after use,
+including on task failure. The default background load timeout is 7200 seconds
+(`platform_application_image_load_timeout`). No registry credentials are needed
+for this offline flow.
 
 The native `applications/images/inputs.yml` and `applications/images/prepare.yml`
 playbooks resolve inputs locally, then use built-in setup/uri tasks on selected

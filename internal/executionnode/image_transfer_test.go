@@ -181,3 +181,52 @@ func TestPackedImagesTransferredAsOneOpaqueFile(t *testing.T) {
 		t.Fatal("expected a direct transfer of the original compressed file")
 	}
 }
+
+type archiveRequestRunner struct {
+	installedPrerequisitesRunner
+	request bool
+}
+
+func (r *archiveRequestRunner) Run(ctx context.Context, name string, args []string, input []byte) ([]byte, error) {
+	out, err := r.installedPrerequisitesRunner.Run(ctx, name, args, input)
+	if r.request && strings.Contains(string(input), "PI_NEED_ARCHIVE") {
+		r.request = false
+		return []byte("PI_NEED_ARCHIVE\n"), io.ErrUnexpectedEOF
+	}
+	return out, err
+}
+
+func TestPackedArchiveSentOnlyOnNodeRequest(t *testing.T) {
+	for _, request := range []bool{false, true} {
+		bundle := imageTransferFixture(t, "")
+		bootstrap := filepath.Join(bundle.Root, runtimeBootstrapComponent)
+		if err := os.MkdirAll(filepath.Dir(bootstrap), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(bootstrap, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		bundle.Manifest.Components = append(bundle.Manifest.Components, executionbundle.Component{
+			Path: runtimeBootstrapComponent, SHA256: installedOnlyBootstrapDigest,
+		})
+		bundle.Manifest.ImageArchive = &executionbundle.Component{Path: executionbundle.ImageArchivePath, Size: 1}
+		if err := os.WriteFile(filepath.Join(bundle.Root, executionbundle.ImageArchivePath), []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		runner := &archiveRequestRunner{request: request}
+		tr := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
+		ctx := context.Background()
+		stage, fast, err := tr.StageBundle(ctx, testNode(), bundle)
+		if err != nil || !fast || len(runner.calls) != 2 {
+			t.Fatalf("stage: fast=%v err=%v calls=%d", fast, err, len(runner.calls))
+		}
+		if _, err := tr.ActivateStagedRuntime(ctx, testNode(), stage, bundle, fast); err != nil {
+			t.Fatal(err)
+		}
+		calls := runner.calls
+		if !request && len(calls) != 3 || request && (len(calls) != 5 || calls[3].name != "scp" ||
+			!strings.HasSuffix(calls[3].args[len(calls[3].args)-1], "/offline-images.tar.gz")) {
+			t.Fatalf("request=%v calls=%d", request, len(calls))
+		}
+	}
+}

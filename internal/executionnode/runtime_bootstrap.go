@@ -71,9 +71,11 @@ func (t OpenSSHTransport) runtimePreparationScripts(bundle executionbundle.Manif
 		total += c.Size
 	}
 	var packedSize int64
+	var packedDigest string
 	fmt.Fprintf(&checks, "expected_files=%d\n", len(bundle.Manifest.Components)+1)
 	if archive := bundle.Manifest.ImageArchive; archive != nil {
 		packedSize = archive.Size
+		packedDigest = archive.SHA256
 		// The cold candidate has only the base until Python is bootstrapped.
 		fmt.Fprintf(&checks, "if [ \"$allow_cache\" = 0 ]; then expected_files=$((expected_files - %d)); fi\n", len(imageArchives))
 	}
@@ -113,7 +115,7 @@ func (t OpenSSHTransport) runtimePreparationScripts(bundle executionbundle.Manif
 	// Component contains only strings and integers, which JSON always encodes.
 	expected, _ := json.Marshal(files)
 	archiveNames, _ := json.Marshal(imageArchives)
-	unpack := fmt.Sprintf("packed_image_size=%d\nunpack_bundle() {\npython3 -I - \"$stage\" \"$candidate\" \"$1\" <<'PLATFORM_BUNDLE_UNPACK'\npacked_image_size = %d\n", packedSize, packedSize) +
+	unpack := fmt.Sprintf("packed_image_size=%d\nunpack_bundle() {\npython3 -I - \"$stage\" \"$candidate\" \"$1\" <<'PLATFORM_BUNDLE_UNPACK'\npacked_image_size = %d\npacked_digest = %q\n", packedSize, packedSize, packedDigest) +
 		"verified_manifest = '" + base64.StdEncoding.EncodeToString(expected) + "'\nimage_archives = '" + base64.StdEncoding.EncodeToString(archiveNames) + "'\n" + runtimeUnpack + "\nPLATFORM_BUNDLE_UNPACK\n}\n"
 	copyStage := `cp -R --no-dereference -- "$stage/." "$candidate/"`
 	if packedSize > 0 {
@@ -220,13 +222,15 @@ trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 # Verify only the tree that will be used. On a same-digest retry the
 # existing immutable release is selected instead of the unused stage.
-printf 'PI_VERIFY=0\n'
+reuse_images=0
 verified_source=$candidate
 if [ -e "$release" ] || [ -L "$release" ]; then
+    printf 'PI_VERIFY=0\n'
     diagnostic_code=EXECUTION_RUNTIME_EXISTING_RELEASE_INVALID
     verify_bundle "$release" 1
     verified_source=$release
 elif [ -e "$candidate" ] || [ -L "$candidate" ]; then
+    printf 'PI_VERIFY=0\n'
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     verify_bundle "$candidate"
 else
@@ -239,6 +243,14 @@ else
     case " $platforms " in *" $ID:$VERSION_ID:$architecture "*) ;; *) fail EXECUTION_BOOTSTRAP_PLATFORM_MISMATCH ;; esac
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     install -d -m 0750 "$candidate"
+    if [ "$packed_image_size" -gt 0 ] && [ ! -e "$stage/offline-images.tar.gz" ]; then
+        if ! unpack_bundle reuse; then
+            printf 'PI_NEED_ARCHIVE\n'
+            exit 78
+        fi
+        reuse_images=1
+    fi
+    printf 'PI_VERIFY=0\n'
     unpack_bundle base
 fi
 if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
@@ -250,7 +262,7 @@ if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
         command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
     fi
 fi
-if [ "$packed_image_size" -gt 0 ] && [ "$verified_source" = "$candidate" ]; then
+if [ "$packed_image_size" -gt 0 ] && [ "$reuse_images" = 0 ] && [ "$verified_source" = "$candidate" ]; then
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     unpack_bundle images
 fi

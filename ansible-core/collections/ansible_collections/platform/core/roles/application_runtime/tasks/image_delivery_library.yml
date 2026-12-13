@@ -10,13 +10,42 @@
     label: "{{ application_registry_pull_group.job.authority.repository.reference }}"
   no_log: true
 
-- name: Загрузка образов библиотеки из проверенных offline-архивов
-  ansible.builtin.include_tasks: load_offline_image.yml
-  loop: "{{ application_image_delivery.offline }}"
-  loop_control:
-    loop_var: application_runtime_job
-    label: "{{ application_runtime_job.settings.image }}"
-  no_log: true
+- name: Доставка выбранных TAR на Docker-узел
+  when: application_image_delivery.offline | length > 0
+  block:
+    - name: Создание закрытого каталога для образов библиотеки
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: .application-image-
+        path: "{{ platform_application_image_tmp_dir }}"
+      become: false
+      register: application_image_stage
+
+    - name: Передача TAR и загрузка образов в выбранный Docker без прав root
+      platform.core.transfer_image_archive:
+        directory: "{{ application_image_stage.path }}"
+        archives: "{{ image_group.1 | map(attribute='archivePath') | list }}"
+        sizes: "{{ image_group.1 | map(attribute='authority.offlineBundle.size') | list }}"
+        timeout: "{{ platform_application_image_load_timeout }}"
+        account: "{{ image_group.0 }}"
+      loop: "{{ application_image_delivery.offline | groupby('account', case_sensitive=true) }}"
+      loop_control:
+        loop_var: image_group
+        index_var: image_group_index
+        break_when: application_archive_result is failed
+      register: application_archive_result
+      become_user: "{{ image_group.0 }}"
+      environment: "{{ image_group.1[0].dockerEnvironment }}"
+      vars:
+        ansible_async_dir: "{{ application_image_stage.path }}/jobs-{{ image_group_index }}"
+      no_log: true
+  always:
+    - name: Удаление временного каталога доставки образов библиотеки
+      ansible.builtin.file:
+        path: "{{ application_image_stage.path }}"
+        state: absent
+      become: false
+      when: application_image_stage.path is defined
 
 - name: Сохранение ссылок на исходные образы приложений библиотеки
   ansible.builtin.command:

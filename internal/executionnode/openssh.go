@@ -342,9 +342,14 @@ else printf 'TAR=1\n'; fi
 	if _, err := t.run(ctx, "scp", args, nil); err != nil {
 		return "", false, err
 	}
-	restoreImages, err := t.sendBundleImages(ctx, node, identity, stage, bundle, images)
-	if err != nil {
-		return "", false, err
+	// A prepared node can link the existing images under the activation lock.
+	// Defer the large SCP until the node explicitly requests it.
+	var restoreImages string
+	if bundle.Manifest.ImageArchive == nil || !fast {
+		restoreImages, err = t.sendBundleImages(ctx, node, identity, stage, bundle, images)
+		if err != nil {
+			return "", false, err
+		}
 	}
 	if fast {
 		complete = true
@@ -496,7 +501,22 @@ func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, 
 	if err := ctx.Err(); err != nil {
 		return Runtime{}, err
 	}
-	if output, err := t.sshBounded(ctx, node, "sudo", args, []byte(activationScript), 16384); err != nil {
+	activate := func() ([]byte, error) {
+		return t.sshBounded(ctx, node, "sudo", args, []byte(activationScript), 16384)
+	}
+	output, err := activate()
+	if skipBootstrap && bundle.Manifest.ImageArchive != nil && ctx.Err() == nil &&
+		err != nil && strings.TrimSpace(string(output)) == "PI_NEED_ARCHIVE" {
+		identity, identityErr := t.identityFile(node.CredentialRef)
+		if identityErr != nil {
+			return Runtime{}, identityErr
+		}
+		if _, transferErr := t.sendBundleImages(ctx, node, identity, stage, bundle, nil); transferErr != nil {
+			return Runtime{}, transferErr
+		}
+		output, err = activate()
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}

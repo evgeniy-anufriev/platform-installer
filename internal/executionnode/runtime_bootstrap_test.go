@@ -113,6 +113,58 @@ for case in ("valid", "corrupt", "missing", "extra", "unsafe", "link", "duplicat
         assert not (stage / "escape").exists()
 `
 
+func TestNativePackedImageReuse(t *testing.T) {
+	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
+		t.Skip("requires Linux root in isolated QA workspace")
+	}
+	script := `import base64, hashlib, json, os, tempfile
+from pathlib import Path
+namespace = {"__name__": "runtime_unpack_test"}
+exec(base64.b64decode("` + base64.StdEncoding.EncodeToString([]byte(runtimeUnpack)) + `"), namespace)
+os.umask(0o027)
+name = "runtime/artifacts/offline-images/0001.tar"
+digest = "sha256:" + "a"*64
+component = {"path": name, "size": 3, "sha256": digest}
+archive = {"path": "offline-images.tar.gz", "size": 1234, "sha256": digest}
+manifest = json.dumps({"components": [component], "imageArchive": archive,
+                       "containerImages": [{"archiveRef": name}]}).encode()
+for case in ("match", "changed", "missing", "short", "link", "writable", "bad-manifest", "different-component"):
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        old = root / "releases" / hashlib.sha256(manifest).hexdigest()
+        candidate = old.parent / ".prepare-test"
+        source = old / name
+        source.parent.mkdir(parents=True)
+        candidate.mkdir()
+        (root / "current").symlink_to(old)
+        (old / "manifest.yaml").write_bytes(manifest + (b" " if case == "bad-manifest" else b""))
+        if case == "link":
+            (old / "other").write_bytes(b"abc")
+            source.symlink_to(old / "other")
+        elif case != "missing":
+            source.write_bytes(b"a" if case == "short" else b"abc")
+        if case == "writable":
+            source.chmod(0o666)
+        changed = "sha256:" + "b"*64
+        entry = dict(component, sha256=changed) if case == "different-component" else component
+        try:
+            namespace["reuse_images"](candidate, [entry], [name], 1234, changed if case == "changed" else digest)
+        except (ValueError, OSError):
+            assert case != "match", case
+            assert not (candidate / name).exists()
+        else:
+            assert case == "match", case
+            assert (candidate / name).samefile(source)
+            source.unlink()
+            assert (candidate / name).read_bytes() == b"abc"
+`
+	command := exec.Command("python3", "-I", "-")
+	command.Stdin = strings.NewReader(script)
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("packed image reuse: %v\n%s", err, output)
+	}
+}
+
 type bootstrapCancelRunner struct {
 	calls  []recordedCommand
 	cancel context.CancelFunc

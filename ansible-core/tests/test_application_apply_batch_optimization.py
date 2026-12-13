@@ -97,6 +97,7 @@ class BatchImageTests(unittest.TestCase):
             source = yaml.safe_load((ROOT / 'ansible-core/playbooks/applications/tasks/ordered-library.yml').read_text())
             tasks = [task for task in source if task['name'] in (
                 'Пакетная проверка образов библиотеки для каждой учётной записи узла',
+                'Формирование очереди недостающих образов библиотеки на каждом узле',
                 'Доставка выбранных образов библиотеки перед выполнением сценариев pre_start')]
             play = root / 'play.yml'
             play.write_text(yaml.safe_dump([dict(hosts='localhost', connection='local', gather_facts=False,

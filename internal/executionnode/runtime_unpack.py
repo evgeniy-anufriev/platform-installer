@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import sys
 import tarfile
@@ -36,6 +37,53 @@ class BoundedHeader(tarfile.TarInfo):
     _proc_gnusparse_00 = _reject_sparse
     _proc_gnusparse_01 = _reject_sparse
     _proc_gnusparse_10 = _reject_sparse
+
+
+def reuse_images(candidate, entries, images, size, digest):
+    """Run under prepare.lock. Link only immutable TARs from the active release."""
+    import yaml
+
+    def checked(path, directory=False):
+        info = path.lstat()
+        kind = stat.S_ISDIR if directory else stat.S_ISREG
+        if not kind(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("unsafe runtime entry")
+        return info
+
+    releases = candidate.parent
+    root = releases.parent
+    active = Path(os.readlink(root / "current"))
+    if active.parent != releases or not re.fullmatch("[0-9a-f]{64}", active.name):
+        raise ValueError("unexpected active release")
+    checked(active, True)
+    manifest = active / "manifest.yaml"
+    if checked(manifest).st_size > 16 * 1024 * 1024:
+        raise ValueError("oversized manifest")
+    raw = manifest.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != active.name:
+        raise ValueError("active manifest changed")
+    old = yaml.safe_load(raw)
+    if old["imageArchive"] != {"path": "offline-images.tar.gz", "size": size, "sha256": digest}:
+        raise ValueError("different archive")
+    expected = {item["path"]: item for item in entries if item["path"] in images}
+    if not expected or set(expected) != {image["archiveRef"] for image in old["containerImages"]}:
+        raise ValueError("different image index")
+    existing = {item["path"]: item for item in old["components"] if item["path"] in expected}
+    if existing != expected:
+        raise ValueError("different image components")
+    for name, item in expected.items():
+        if not name.startswith("runtime/artifacts/offline-images/") or any(
+                part in ("", ".", "..") for part in name.split("/")):
+            raise ValueError("invalid archive path")
+        source = active
+        for part in Path(name).parts[:-1]:
+            source = source / part
+            checked(source, True)
+        if checked(active / name).st_size != item["size"]:
+            raise ValueError("incomplete image")
+        target = candidate / name
+        target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
+        os.link(active / name, target, follow_symlinks=False)
 
 
 def verified_unpack(stage, candidate, entries, images=(), packed_size=0, images_only=False):
@@ -137,7 +185,11 @@ def verified_unpack(stage, candidate, entries, images=(), packed_size=0, images_
 if __name__ == "__main__":
     os.umask(0o027)
     try:
-        verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)),
-                        json.loads(base64.b64decode(image_archives)), packed_image_size, sys.argv[3] == "images")
+        entries = json.loads(base64.b64decode(verified_manifest))
+        images = json.loads(base64.b64decode(image_archives))
+        if sys.argv[3] == "reuse":
+            reuse_images(Path(sys.argv[2]), entries, images, packed_image_size, packed_digest)
+        else:
+            verified_unpack(sys.argv[1], Path(sys.argv[2]), entries, images, packed_image_size, sys.argv[3] == "images")
     except (OSError, EOFError, ValueError, KeyError, tarfile.TarError, zlib.error):
         sys.exit(78)

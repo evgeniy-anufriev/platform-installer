@@ -5,6 +5,8 @@ platform_application_approved_registries: []
 platform_application_registry_config_directory: ''
 # Existing directory on the Docker host, writable by the SSH user.
 platform_application_image_tmp_dir: /tmp
+# Maximum duration of a background docker load while the next TAR is sent.
+platform_application_image_load_timeout: 7200
 # Execution Node bootstrap reads this literal from the packaged role defaults.
 # Set true before building the bundle to include Docker TARs in bundle.tar.
 platform_application_archive_images: false

@@ -41,14 +41,15 @@
   failed_when: application_library_image_inventory.rc not in [0, 1]
   no_log: true
 
+- name: Формирование очереди недостающих образов библиотеки на каждом узле
+  ansible.builtin.set_fact:
+    application_image_delivery: "{{ application_library_runtime_jobs | platform.core.application_image_delivery_batch(application_library_image_inventory.results | default([])) }}"
+  no_log: true
+
 - name: Доставка выбранных образов библиотеки перед выполнением сценариев pre_start
   ansible.builtin.include_role:
     name: platform.core.application_runtime
     tasks_from: image_delivery_library
-  loop: "{{ [application_library_runtime_jobs | platform.core.application_image_delivery_batch(application_library_image_inventory.results | default([]))] }}"
-  loop_control:
-    loop_var: application_image_delivery
-    label: "{{ application_library_id | default('library') }}"
   when: application_image_delivery.tags | length > 0
   no_log: true
 
