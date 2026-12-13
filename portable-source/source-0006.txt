@@ -1606,6 +1606,61 @@ sudo find /var/lib/platform-installer/execution/runs \
   
 
 @@END
+@@PORTABLE {"path":"scripts/diagnose_alarm_view_endpoint.py","mode":420,"size":2019,"sha256":"ee613be6d114a729efd6d5a336702be9bcefc93ff4bcbc3abb251eb6bc437815","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2019}
+#!/usr/bin/env python3
+"""Compare alarm-view-service endpoint keys with the active Installer schema."""
+
+import argparse
+import json
+from pathlib import Path
+import tarfile
+
+import yaml
+
+
+DEFAULT_SCHEMA = Path(
+    "/var/lib/platform-installer/runtime/current/contracts/"
+    "application-libraries/v1alpha1/settings.schema.json"
+)
+DEFAULTS_MEMBER = (
+    "application-packages/alarm-view-service/1.0.0/"
+    "roles/application_alarm-view-service/defaults/main.yml"
+)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path, help="path to the cached project.tar")
+    parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA,
+                        help="path to settings.schema.json (defaults to the active runtime)")
+    args = parser.parse_args()
+
+    try:
+        schema = json.loads(args.schema.read_text(encoding="utf-8"))
+        allowed = schema["$defs"]["settings"]["properties"]["endpoint"]["properties"]
+        with tarfile.open(args.archive) as archive:
+            member = archive.getmember(DEFAULTS_MEMBER) if DEFAULTS_MEMBER in archive.getnames() else (
+                archive.getmember("./" + DEFAULTS_MEMBER)
+            )
+            if not member.isfile():
+                parser.exit(2, "Archive entry for application defaults is not a regular file.\n")
+            with archive.extractfile(member) as stream:
+                endpoint = yaml.safe_load(stream)["defaults"]["endpoint"]
+        if not isinstance(endpoint, dict):
+            parser.exit(2, "defaults.endpoint must be a mapping.\n")
+    except (OSError, tarfile.TarError, ValueError, yaml.YAMLError, KeyError, TypeError) as error:
+        parser.exit(2, f"Could not read the archive or schema ({type(error).__name__}).\n")
+
+    extra = set(endpoint) - set(allowed)
+    print("Archive keys:", sorted(map(ascii, endpoint)))
+    print("Unknown keys:", sorted(map(ascii, extra)))
+    return int(bool(extra))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+@@END
 @@PORTABLE {"path":"scripts/diagnose_application_image_preparation.sh","mode":420,"size":1835,"sha256":"05fe43bb00f8566bd172b7e3f7dbd765d88e848c41e6978cbf219fa04fc7f246","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1835}
 #!/bin/sh
 # Run on the Execution Node. This reads only the stored image preparation inputs.
