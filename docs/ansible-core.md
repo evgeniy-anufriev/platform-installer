@@ -740,6 +740,15 @@ Same-size corruption may escape detection. Docker load and image identity
 checks still apply. Explicit full bundle validation and publication retain
 component checksums.
 
+During Execution Node preparation the Installer sends indexed Docker TARs
+directly via SCP, once per archive. Other components travel in `bundle.tar`.
+To include the images in that archive too, set
+`platform_application_archive_images: true` in the `application_runtime` role's
+`defaults/main.yml` before building the bundle. The default is `false`, including
+for older bundles without this key. This bootstrap option is read from the
+packaged defaults before Ansible runs, so inventory overrides do not apply.
+The existing recursive transfer fallback still applies when tar is unavailable.
+
 The `platform.core.application_runtime` role creates a private directory per
 image under `platform_application_image_tmp_dir` on each Docker host (default
 `/tmp`). Override it in inventory, for example with

@@ -93,7 +93,7 @@ func TestPlannedBundleRejectsWrongSizeBeforeSCP(t *testing.T) {
 	}
 	bundle := executionbundle.ManifestInfo{Root: root, Digest: fmt.Sprintf("sha256:%x", sha256.Sum256(manifest))}
 	bundle.Manifest.Components = []executionbundle.Component{{Path: "artifact", Size: 8, SHA256: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("planned")))}}
-	if _, err := createBundleArchive(context.Background(), bundle); err == nil || err.Error() != "EXECUTION_BUNDLE_COMPONENT_INVALID" {
+	if _, err := createBundleArchive(context.Background(), bundle, nil); err == nil || err.Error() != "EXECUTION_BUNDLE_COMPONENT_INVALID" {
 		t.Fatalf("changed bundle must fail during archive construction: %v", err)
 	}
 }

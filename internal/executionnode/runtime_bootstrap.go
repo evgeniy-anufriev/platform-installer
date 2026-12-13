@@ -48,9 +48,7 @@ runtime_prerequisites_installed() {
 
 func shellLiteral(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
 
-// Bootstrap has no activation side effects. With installed prerequisites the
-// activation phase verifies bytes as it writes a private root-owned candidate.
-func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+func bundleImageArchives(bundle executionbundle.ManifestInfo) map[string]bool {
 	// Only declared Docker payloads are size-only. A service artifact must
 	// never lose its checksum if a manifest happens to reference it twice.
 	imageArchives := make(map[string]bool, len(bundle.Manifest.ContainerImages))
@@ -60,6 +58,13 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 	for _, source := range bundle.Manifest.ArtifactSources {
 		delete(imageArchives, source.Ref)
 	}
+	return imageArchives
+}
+
+// Bootstrap has no activation side effects. With installed prerequisites the
+// activation phase verifies bytes as it writes a private root-owned candidate.
+func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+	imageArchives := bundleImageArchives(bundle)
 	var checks strings.Builder
 	var total, done, last int64
 	for _, c := range bundle.Manifest.Components {

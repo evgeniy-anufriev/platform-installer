@@ -325,7 +325,11 @@ else printf 'TAR=1\n'; fi
 	}
 	fast := archiveMode == "TAR=1 READY=1" && runtimeBootstrapMode(bundle) == "2"
 	reportPreparation(ctx, "PACKING", 0)
-	archivePath, err := createBundleArchive(ctx, bundle)
+	images, err := directBundleImages(bundle)
+	if err != nil {
+		return "", false, err
+	}
+	archivePath, err := createBundleArchive(ctx, bundle, images)
 	if err != nil {
 		return "", false, err
 	}
@@ -336,11 +340,15 @@ else printf 'TAR=1\n'; fi
 	if _, err := t.run(ctx, "scp", args, nil); err != nil {
 		return "", false, err
 	}
+	restoreImages, err := t.sendBundleImages(ctx, node, identity, stage, bundle, images)
+	if err != nil {
+		return "", false, err
+	}
 	if fast {
 		complete = true
 		return stage, true, nil
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n")); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n"+restoreImages)); err != nil {
 		return "", false, err
 	}
 	complete = true
@@ -361,7 +369,7 @@ umask 077
 mkdir -m 0700 -- "$stage"
 `
 
-func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInfo) (string, error) {
+func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInfo, directImages map[string]bool) (string, error) {
 	root, err := os.OpenRoot(bundle.Root)
 	if err != nil {
 		return "", err
@@ -382,6 +390,9 @@ func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInf
 	for _, component := range files {
 		if err := ctx.Err(); err != nil {
 			return cleanup(err)
+		}
+		if directImages[component.Path] {
+			continue
 		}
 		if err := writeBundleComponent(writer, root, component); err != nil {
 			return cleanup(err)

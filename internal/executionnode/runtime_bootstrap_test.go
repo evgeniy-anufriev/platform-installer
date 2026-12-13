@@ -49,14 +49,20 @@ def entry(archive, name, data, kind=tarfile.REGTYPE):
 
 image = "runtime/artifacts/offline-images/0001.tar"
 files.append(dict(files[0], path=image))
-for case in ("valid", "corrupt", "extra", "unsafe", "extension", "short-image", "unindexed"):
+for case in ("valid", "corrupt", "extra", "unsafe", "extension", "short-image", "unindexed",
+             "direct", "direct-short", "direct-link", "direct-missing"):
     with tempfile.TemporaryDirectory() as directory:
         stage = Path(directory)
         candidate = stage / "candidate"
         candidate.mkdir()
         with tarfile.open(stage / "bundle.tar", "w") as archive:
             entry(archive, "runtime/file", b"corrupted" if case == "corrupt" else value)
-            entry(archive, image, b"short" if case == "short-image" else b"corrupted")
+            if not case.startswith("direct"):
+                entry(archive, image, b"short" if case == "short-image" else b"corrupted")
+            elif case == "direct-link":
+                (stage / "image-1").symlink_to(stage / "bundle.tar")
+            elif case != "direct-missing":
+                (stage / "image-1").write_bytes(b"short" if case == "direct-short" else b"corrupted")
             if case == "extra":
                 entry(archive, "unexpected", value)
             if case == "unsafe":
@@ -65,10 +71,11 @@ for case in ("valid", "corrupt", "extra", "unsafe", "extension", "short-image", 
                 entry(archive, "pax", b"0" * 65537, tarfile.XHDTYPE)
         try:
             namespace["verified_unpack"](stage, candidate, files, [] if case == "unindexed" else [image])
-        except (KeyError, ValueError):
-            assert case != "valid", case
+        except (KeyError, ValueError, OSError):
+            assert case not in ("valid", "direct"), case
         else:
-            assert case == "valid", case
+            assert case in ("valid", "direct"), case
+            assert (candidate / image).read_bytes() == b"corrupted"
             assert (candidate / "runtime/file").read_bytes() == value
             assert (candidate / "runtime/packages").is_dir()
             assert (candidate / "runtime/python").is_dir()

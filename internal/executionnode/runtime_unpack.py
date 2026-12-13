@@ -48,6 +48,31 @@ def verified_unpack(stage, candidate, entries, images=()):
         raise ValueError("invalid image archive reference")
     total = sum(size for size, _ in expected.values())
     done = last = 0
+
+    def write_component(name, data, size, digest):
+        nonlocal done, last
+        target = candidate / name
+        target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
+        checksum = None if name in images else hashlib.sha256()
+        with target.open("xb") as output:
+            while size:
+                block = data.read(min(size, 1024 * 1024))
+                if not block:
+                    raise ValueError("truncated component")
+                if checksum is not None:
+                    checksum.update(block)
+                output.write(block)
+                size -= len(block)
+                done += len(block)
+                percent = min(99, done * 100 // total)
+                if percent > last:
+                    print(f"PI_VERIFY={percent}", flush=True)
+                    last = percent
+            if data.read(1):
+                raise ValueError("oversized component")
+        if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
+            raise ValueError("component checksum mismatch")
+
     directory = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         descriptor = os.open("bundle.tar", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -60,21 +85,21 @@ def verified_unpack(stage, candidate, entries, images=()):
                     size, digest = expected.pop(member.name)
                     if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or member.size != size:
                         raise ValueError("unexpected member type or size")
-                    target = candidate / member.name
-                    target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-                    checksum = None if member.name in images else hashlib.sha256()
-                    with archive.extractfile(member) as data, target.open("xb") as output:
-                        while block := data.read(1024 * 1024):
-                            if checksum is not None:
-                                checksum.update(block)
-                            output.write(block)
-                            done += len(block)
-                            percent = min(99, done * 100 // total)
-                            if percent > last:
-                                print(f"PI_VERIFY={percent}", flush=True)
-                                last = percent
-                    if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
-                        raise ValueError("component checksum mismatch")
+                    with archive.extractfile(member) as data:
+                        write_component(member.name, data, size, digest)
+            # Direct SCP uses the manifest component index, with manifest.yaml at zero.
+            for index, entry in enumerate(entries):
+                name = entry["path"]
+                if name not in expected or name not in images:
+                    continue
+                size, digest = expected.pop(name)
+                fd = os.open(f"image-{index}", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+                with os.fdopen(fd, "rb") as data:
+                    info = os.fstat(data.fileno())
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                            or info.st_uid != os.fstat(directory).st_uid or info.st_size != size):
+                        raise ValueError("unsafe or incomplete image")
+                    write_component(name, data, size, digest)
             if expected:
                 raise ValueError("bundle components missing")
             for directory_name in ("runtime/packages", "runtime/python"):
