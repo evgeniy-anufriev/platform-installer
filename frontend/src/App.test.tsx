@@ -1780,18 +1780,24 @@ describe("UI-01E2 server editor", () => {
 
   it("keeps all node indicators synchronized during preparation and page navigation", async () => {
     let finish!: (result: { status: string }) => void;
+    let progress!: (event: import("./backend").PreparationProgress) => void;
+    const unsubscribe = vi.fn();
     const context = { status: "PREPARATION_REQUIRED", selectionKind: "EXPLICIT_EXTERNAL", selectionSource: "EXPLICIT", safeLabel: "execution-node", locked: false };
     const value = api({
       getExecutionNodeContext: vi.fn().mockResolvedValue(context),
       checkExecutionNode: vi.fn().mockResolvedValue({ status: "READY" }),
       planExecutionNodePreparation: vi.fn().mockResolvedValue({ status: "CONFIRMATION_REQUIRED", planId: "prepare-1", steps: [{ id: "activate", action: "ACTIVATE", mutates: true }] }),
       prepareExecutionNode: vi.fn().mockImplementation(() => new Promise((resolve) => { finish = resolve; })),
+      subscribePreparationProgress: (handler: typeof progress) => { progress = handler; return unsubscribe; },
     });
     await openServers(value);
     await userEvent.click(screen.getByRole("button", { name: "Спланировать подготовку" }));
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await userEvent.click(await screen.findByRole("button", { name: "Подтвердить подготовку" }));
     expect(screen.getByRole("button", { name: "Открыть узел выполнения" }).textContent).toContain("Выполняется подготовка");
+    act(() => progress({ planId: "prepare-1", phase: "VERIFY", percent: 42 }));
+    act(() => progress({ planId: "other", phase: "VERIFY", percent: 99 }));
+    expect(screen.getByText(/Распаковка и проверка на узле · 42%/)).toBeTruthy();
     expect(screen.getAllByText("Выполняется подготовка")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Проект" }));
     await userEvent.click(screen.getByRole("button", { name: "Серверы" }));
@@ -1799,6 +1805,7 @@ describe("UI-01E2 server editor", () => {
     expect(screen.getByRole("button", { name: "Спланировать подготовку" })).toHaveProperty("disabled", true);
     vi.mocked(value.getExecutionNodeContext!).mockResolvedValue({ ...context, status: "READY", runtimeDigest: "sha256:runtime-a" });
     await act(async () => finish({ status: "PREPARED" }));
+    expect(unsubscribe).toHaveBeenCalledOnce();
     expect(await screen.findByText("Проверен: Подготовлен")).toBeTruthy();
     expect(screen.getByText("Подготовлен")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Открыть узел выполнения" }).textContent).toContain("Подготовлен");

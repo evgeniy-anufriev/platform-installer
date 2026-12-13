@@ -44,16 +44,24 @@ class BatchImageTests(unittest.TestCase):
                     dockerEnvironment=dict(PATH=str(root) + ':' + os.environ['PATH']),
                     source=dict(source='OFFLINE_BUNDLE'), libraryPath=str(root), archivePath=str(archive))
                 job['authority']['offlineBundle'] = dict(
-                    sha256='sha256:' + hashlib.sha256(archive.read_bytes()).hexdigest(), size=archive.stat().st_size)
+                    sha256='sha256:' + '0' * 64, size=archive.stat().st_size)
                 if observation != 'unobserved':
                     job['observedLocalImage'] = observation
                 play = root / 'play.yml'
+                variables = dict(application_runtime_job=job)
+                expected_parent = Path('/tmp')
+                if observation == 'unobserved':
+                    expected_parent = root / 'image staging'
+                    expected_parent.mkdir()
+                    variables['platform_application_image_tmp_dir'] = str(expected_parent)
                 play.write_text(yaml.safe_dump([dict(hosts='localhost', connection='local', gather_facts=False,
-                    vars=dict(application_runtime_job=job), tasks=[dict(
+                    vars=variables, tasks=[dict(
                         name='Deliver the selected image through actual tasks',
-                        **{'ansible.builtin.include_tasks': str(ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/image_delivery.yml')})])], sort_keys=False))
+                        **{'ansible.builtin.include_role': dict(name='platform.core.application_runtime',
+                                                              tasks_from='image_delivery')})])], sort_keys=False))
                 result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(play)],
-                    capture_output=True, text=True, timeout=90)
+                    capture_output=True, text=True, timeout=90,
+                    env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')))
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                 commands = calls.read_text().splitlines()
                 self.assertEqual(0 if present else 1,
@@ -61,7 +69,11 @@ class BatchImageTests(unittest.TestCase):
                 self.assertEqual(int(observation == 'unobserved'),
                     sum(line.startswith('image inspect ') for line in commands))
                 self.assertEqual('tag sha256:a qa:one', commands[-1])
-                self.assertFalse(list(root.glob('.application-image-*')))
+                if not present:
+                    loaded = Path(next(line.removeprefix('load --input ') for line in commands
+                                       if line.startswith('load --input ')))
+                    self.assertEqual(expected_parent, loaded.parent.parent)
+                    self.assertFalse(loaded.parent.exists())
 
     def job(self, account='first'):
         return dict(account=account, settings=dict(image='qa:one'),

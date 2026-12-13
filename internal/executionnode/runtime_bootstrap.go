@@ -18,7 +18,7 @@ const installedOnlyBootstrapDigest = "sha256:37d88a70b2c97cd6c35f52da73e1fb90c86
 //go:embed runtime_unpack.py
 var runtimeUnpack string
 
-func runtimeBootstrapMode(bundle executionbundle.Verified) string {
+func runtimeBootstrapMode(bundle executionbundle.ManifestInfo) string {
 	for _, component := range bundle.Manifest.Components {
 		if component.Path == runtimeBootstrapComponent {
 			// Only skip the known script's INSTALLED branch. Other versions
@@ -50,16 +50,40 @@ func shellLiteral(value string) string { return "'" + strings.ReplaceAll(value, 
 
 // Bootstrap has no activation side effects. With installed prerequisites the
 // activation phase verifies bytes as it writes a private root-owned candidate.
-func runtimePreparationScripts(bundle executionbundle.Verified) (string, string) {
+func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+	// Only declared Docker payloads are size-only. A service artifact must
+	// never lose its checksum if a manifest happens to reference it twice.
+	imageArchives := make(map[string]bool, len(bundle.Manifest.ContainerImages))
+	for _, image := range bundle.Manifest.ContainerImages {
+		imageArchives[image.ArchiveRef] = true
+	}
+	for _, source := range bundle.Manifest.ArtifactSources {
+		delete(imageArchives, source.Ref)
+	}
 	var checks strings.Builder
+	var total, done, last int64
+	for _, c := range bundle.Manifest.Components {
+		total += c.Size
+	}
 	fmt.Fprintf(&checks, "[ \"$actual_files\" = %d ]\n", len(bundle.Manifest.Components)+1)
 	fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s manifest.yaml | sha256sum -c - >/dev/null\n", shellLiteral(strings.TrimPrefix(bundle.Digest, "sha256:")))
 	for _, component := range bundle.Manifest.Components {
 		file := shellLiteral(component.Path)
-		fmt.Fprintf(&checks, "[ -f %s ] && [ ! -L %s ] && [ \"$(stat -c %%u -- %s)\" = 0 ]\n", file, file, file)
-		fmt.Fprintf(&checks, "[ \"$(wc -c < %s)\" = %d ]\nprintf '%%s  %%s\\n' %s %s | sha256sum -c - >/dev/null\n", file, component.Size, shellLiteral(strings.TrimPrefix(component.SHA256, "sha256:")), file)
+		fmt.Fprintf(&checks, "[ -f %s ] && [ ! -L %s ] && [ \"$(stat -c %%u -- %s)\" = 0 ] || exit 78\n", file, file, file)
+		fmt.Fprintf(&checks, "[ \"$(stat -c %%s -- %s)\" = %d ] || exit 78\n", file, component.Size)
+		if !imageArchives[component.Path] {
+			fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s %s | sha256sum -c - >/dev/null || exit 78\n", shellLiteral(strings.TrimPrefix(component.SHA256, "sha256:")), file)
+		}
+		done += component.Size
+		if total > 0 {
+			percent := int64(100 * float64(done) / float64(total))
+			if percent > last && percent < 100 {
+				fmt.Fprintf(&checks, "printf 'PI_VERIFY=%d\\n'\n", percent)
+				last = percent
+			}
+		}
 	}
-	common := strings.Replace(runtimePreparationCommon, "__COMPONENT_CHECKS__", checks.String(), 1)
+	common := strings.Replace(runtimePreparationCommon+runtimeVerifyFunction, "__COMPONENT_CHECKS__", checks.String(), 1)
 	manifestSize := int64(-1)
 	if info, err := os.Stat(filepath.Join(bundle.Root, "manifest.yaml")); err == nil {
 		manifestSize = info.Size()
@@ -67,10 +91,11 @@ func runtimePreparationScripts(bundle executionbundle.Verified) (string, string)
 	files := append([]executionbundle.Component{{Path: "manifest.yaml", SHA256: bundle.Digest, Size: manifestSize}}, bundle.Manifest.Components...)
 	// Component contains only strings and integers, which JSON always encodes.
 	expected, _ := json.Marshal(files)
+	archiveNames, _ := json.Marshal(imageArchives)
 	activation := strings.Replace(runtimeActivationPhase, "__VERIFIED_UNPACK__",
 		"python3 -I - \"$stage\" \"$candidate\" <<'PLATFORM_BUNDLE_UNPACK'\n"+
-			"verified_manifest = '"+base64.StdEncoding.EncodeToString(expected)+"'\n"+runtimeUnpack+"\nPLATFORM_BUNDLE_UNPACK", 1)
-	return common + runtimeBootstrapPhase, common + runtimeInstalledProbe + activation
+			"verified_manifest = '"+base64.StdEncoding.EncodeToString(expected)+"'\nimage_archives = '"+base64.StdEncoding.EncodeToString(archiveNames)+"'\n"+runtimeUnpack+"\nPLATFORM_BUNDLE_UNPACK", 1)
+	return runtimePreparationCommon + runtimeBootstrapPhase, common + runtimeInstalledProbe + activation
 }
 
 const runtimePreparationCommon = `set -eu
@@ -105,12 +130,14 @@ fi
 umask 077
 exec 9>"$root/state/prepare.lock"
 flock -n 9 || fail EXECUTION_RUNTIME_PREPARATION_BUSY
-verify_bundle() (
+`
+
+const runtimeVerifyFunction = `verify_bundle() (
     directory=$1
     allow_cache=${2-0}
     [ -d "$directory" ] && [ ! -L "$directory" ] && [ "$(stat -c %u "$directory")" = 0 ] || exit 78
     cd -- "$directory"
-    [ -z "$(find . -type l -o \( ! -type f -a ! -type d \) -print -quit)" ] || exit 78
+    [ -z "$(find . \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)" ] || exit 78
     [ -z "$(find . -perm /022 -print -quit)" ] || exit 78
     [ -z "$(find . ! -uid 0 -print -quit)" ] || exit 78
     if [ "$allow_cache" = 1 ]; then
@@ -135,25 +162,14 @@ trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 install -d -m 0700 "$candidate"
 cp -R --no-dereference -- "$stage/." "$candidate/"
-[ -z "$(find "$candidate" -type l -o \( ! -type f -a ! -type d \) -print -quit)" ] || fail EXECUTION_RUNTIME_CANDIDATE_UNSAFE
+[ -z "$(find "$candidate" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)" ] || fail EXECUTION_RUNTIME_CANDIDATE_UNSAFE
 chown -R root:root -- "$candidate"
 find "$candidate" -type d -exec chmod 0750 {} +
 find "$candidate" -type f -exec chmod 0640 {} +
-verify_bundle "$candidate" || fail EXECUTION_RUNTIME_CANDIDATE_INVALID
-if [ "$bootstrap" != 0 ]; then
-    diagnostic_code=EXECUTION_BOOTSTRAP_COMMAND_FAILED
-    sh "$candidate/ansible-core/tools/bootstrap_execution_runtime.sh" "$candidate" "$platforms"
-else
-    # Legacy bundles remain usable with manually installed prerequisites.
-    command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
-fi
 success=1
 `
 
 const runtimeActivationPhase = `
-if [ -e "$candidate" ] || [ -L "$candidate" ]; then
-    verify_bundle "$candidate" || fail EXECUTION_RUNTIME_CANDIDATE_INVALID
-fi
 created=0; switching=0; success=0
 diagnostic_code=EXECUTION_RUNTIME_STATE_INITIALIZATION_FAILED
 backup=$root/state/.prepare-$nonce
@@ -170,7 +186,18 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
-if [ ! -e "$candidate" ]; then
+# Verify only the tree that will be used. On a same-digest retry the
+# existing immutable release is selected instead of the unused stage.
+printf 'PI_VERIFY=0\n'
+verified_source=$candidate
+if [ -e "$release" ] || [ -L "$release" ]; then
+    diagnostic_code=EXECUTION_RUNTIME_EXISTING_RELEASE_INVALID
+    verify_bundle "$release" 1
+    verified_source=$release
+elif [ -e "$candidate" ] || [ -L "$candidate" ]; then
+    diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
+    verify_bundle "$candidate"
+else
     [ "$bootstrap" = 2 ] && runtime_prerequisites_installed || fail EXECUTION_BOOTSTRAP_PREREQUISITES_CHANGED
     [ -r /etc/os-release ] || fail EXECUTION_BOOTSTRAP_OS_RELEASE_MISSING
     . /etc/os-release
@@ -182,6 +209,18 @@ if [ ! -e "$candidate" ]; then
     install -d -m 0750 "$candidate"
     __VERIFIED_UNPACK__
 fi
+printf 'PI_VERIFY=100\n'
+if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
+    if [ "$bootstrap" != 0 ]; then
+        diagnostic_code=EXECUTION_BOOTSTRAP_COMMAND_FAILED
+        sh "$verified_source/ansible-core/tools/bootstrap_execution_runtime.sh" "$verified_source" "$platforms"
+    else
+        # Legacy bundles remain usable with manually installed prerequisites.
+        command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
+    fi
+fi
+diagnostic_code=EXECUTION_RUNTIME_STATE_INITIALIZATION_FAILED
+printf 'PI_ACTIVATE\n'
 if [ -e "$root/current" ] || [ -L "$root/current" ]; then
     [ -L "$root/current" ] || fail EXECUTION_RUNTIME_CURRENT_UNSAFE
     previous=$(readlink "$root/current")
@@ -192,9 +231,7 @@ if [ -e "$root/state/active" ] || [ -L "$root/state/active" ]; then
     [ -f "$root/state/active" ] && [ ! -L "$root/state/active" ] && [ "$(stat -c %u "$root/state/active")" = 0 ] || fail EXECUTION_RUNTIME_ACTIVE_UNSAFE
     cp -p -- "$root/state/active" "$backup/active"
 fi
-if [ -e "$release" ] || [ -L "$release" ]; then
-    verify_bundle "$release" 1 || fail EXECUTION_RUNTIME_EXISTING_RELEASE_INVALID
-else
+if [ "$verified_source" = "$candidate" ]; then
     mv -- "$candidate" "$release"
     created=1
 fi

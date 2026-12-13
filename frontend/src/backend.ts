@@ -559,7 +559,14 @@ export function secretOutputDeliveryUnavailable(): SecretOutputDeliveryOperation
     },
   };
 }
+export type PreparationProgress = {
+  planId: string;
+  phase: "PACKING" | "TRANSFER" | "STAGING" | "VERIFY" | "ACTIVATE";
+  percent: number;
+};
+
 export interface ProjectBackend {
+  subscribePreparationProgress?(handler: (event: PreparationProgress) => void): () => void;
   exitApplication?(): Promise<{ status: "EXITING" | "EXIT_AFTER_RUN" }>;
   subscribeInstallationRunEvents?(
     handler: (value: {
@@ -703,6 +710,8 @@ export interface ProjectBackend {
 }
 
 export const backend: ProjectBackend = {
+  subscribePreparationProgress: (handler) =>
+    EventsOn("execution-node-preparation", handler),
   subscribeInstallationRunEvents: (handler) =>
     EventsOn("installation-run-event", handler),
   chooseRuntimeBundleUpdate: ChooseRuntimeBundleUpdate,

@@ -29,7 +29,7 @@ func (i desktopIdentity) IdentityFile(string) (string, error) {
 }
 
 func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events ApplicationEventPublisher) (*App, error) {
-	bundleRoot := resolveBundleRoot(settings.Bundle)
+	bundleRoot, metadata := resolveBundleRoot(settings.Bundle)
 	var reader interface {
 		BuildSnapshot(context.Context, string) (*coreadapter.Snapshot, error)
 	} = unavailableProjectReader{}
@@ -38,16 +38,14 @@ func newConfiguredApp(settings LaunchSettings, dialogs DialogProvider, events Ap
 		appOptions = append(appOptions, WithBundleCacheRoot(bundleCacheDirectory(executable)))
 	}
 	sources := map[string]string{}
-	if bundleRoot != "" {
-		if _, err := executionbundle.ValidateRoot(bundleRoot); err == nil {
-			sources[projectlifecycle.DefaultCompatibilitySourceID] = bundleRoot
-		}
+	if metadata.Digest != "" {
+		sources[projectlifecycle.DefaultCompatibilitySourceID] = bundleRoot
 	}
 	configuredNode := settings.Address != "" && settings.User != "" && settings.Identity != "" && settings.KnownHosts != "" && settings.Fingerprint != "" && bundleRoot != "" && settings.Port > 0 && settings.Port <= 65535
 	if configuredNode {
-		if verified, err := executionbundle.ValidateRoot(bundleRoot); err == nil {
+		if metadata.Digest != "" {
 			node := executionnode.Node{ID: "desktop-" + settings.Address, Address: settings.Address, User: settings.User, Port: uint16(settings.Port), CredentialRef: "runtime:ssh", HostKey: executionnode.HostKeyPolicy{State: "TRUSTED", KnownHosts: settings.KnownHosts, Fingerprint: settings.Fingerprint}}
-			release := map[string]any{"bundleDigest": verified.Digest, "coreVersion": verified.Manifest.CoreVersion, "catalogDigest": verified.Manifest.CatalogDigest, "planningProtocol": executionbundle.ProtocolVersion}
+			release := map[string]any{"bundleDigest": metadata.Digest, "coreVersion": metadata.Manifest.CoreVersion, "catalogDigest": metadata.Manifest.CatalogDigest, "planningProtocol": executionbundle.ProtocolVersion}
 			transport := executionnode.OpenSSHTransport{Identity: desktopIdentity{settings.Identity}}
 			projectReadBinding := projectReader{transport: transport, node: node, runtimeRelease: release}
 			planService := executionnode.NewExecutionService(transport, transport)
@@ -75,37 +73,40 @@ func loadApplicationConfig() (appconfig.Config, error) {
 	return appconfig.Load(path)
 }
 
-func resolveBundleRoot(explicit string) string {
+func resolveBundleRoot(explicit string) (string, executionbundle.ManifestInfo) {
 	if explicit != "" {
-		return explicit
+		metadata, _ := executionbundle.InspectManifest(explicit)
+		return explicit, metadata
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return ""
+		return "", executionbundle.ManifestInfo{}
 	}
 	cacheRoot := bundleCacheDirectory(executable)
-	if found := verifiedBundleInCache(cacheRoot); found != "" {
-		return found
+	for _, root := range []string{cacheRoot, filepath.Join(filepath.Dir(cacheRoot), "bundle")} {
+		if found := bundleInCache(root); found.Root != "" {
+			return found.Root, found
+		}
 	}
-	return verifiedBundleInCache(filepath.Join(filepath.Dir(cacheRoot), "bundle"))
+	return "", executionbundle.ManifestInfo{}
 }
 
-func verifiedBundleInCache(cacheRoot string) string {
+func bundleInCache(cacheRoot string) executionbundle.ManifestInfo {
 	entries, err := os.ReadDir(cacheRoot)
 	if err != nil {
-		return ""
+		return executionbundle.ManifestInfo{}
 	}
-	var found string
+	var found executionbundle.ManifestInfo
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || entry.Name()[0] == '.' {
 			continue
 		}
-		candidate := filepath.Join(cacheRoot, entry.Name())
-		if _, err := executionbundle.ValidateRoot(candidate); err != nil {
+		candidate, err := executionbundle.InspectManifest(filepath.Join(cacheRoot, entry.Name()))
+		if err != nil {
 			continue
 		}
-		if found != "" {
-			return ""
+		if found.Root != "" {
+			return executionbundle.ManifestInfo{}
 		}
 		found = candidate
 	}

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -55,7 +54,6 @@ type Inspection struct {
 	FreeBytes                   int64
 	Runtime                     Runtime
 	Findings                    []Finding
-	archiveStaging              bool
 }
 type Step struct {
 	ID, Action string
@@ -68,7 +66,7 @@ type Plan struct {
 	Steps                                []Step
 	Findings                             []Finding
 	ExpiresAt                            time.Time
-	bundle                               executionbundle.Verified
+	bundle                               executionbundle.ManifestInfo
 }
 type Result struct {
 	APIVersion, Kind, PlanID string
@@ -189,8 +187,8 @@ func (s *ServiceExecutionService) Resolve(ctx context.Context, request ServiceEx
 type Transport interface {
 	InspectExecutionNode(context.Context, Node) (Inspection, error)
 	ReconcileWorkspaceOwnership(context.Context, Node) (bool, error)
-	StageVerifiedBundle(context.Context, Node, executionbundle.Verified) (string, error)
-	ActivateStagedRuntime(context.Context, Node, string, executionbundle.Verified) (Runtime, error)
+	StageBundle(context.Context, Node, executionbundle.ManifestInfo) (string, bool, error)
+	ActivateStagedRuntime(context.Context, Node, string, executionbundle.ManifestInfo, bool) (Runtime, error)
 	DiscardStagedRuntime(context.Context, Node, string) error
 }
 
@@ -249,9 +247,7 @@ func (s *Service) PlanExecutionNodePreparation(ctx context.Context, node Node, b
 		findings = append(findings, platformMismatchFinding(inspection, bundle.Manifest.Platforms))
 	}
 	plan := Plan{APIVersion: APIVersion, Kind: "ExecutionNodePreparationPlan", NodeID: node.ID, State: state, BundleDigest: bundle.Digest, Steps: preparationSteps(state), Findings: findings, ExpiresAt: s.now().UTC().Add(s.ttl)}
-	if bundleRoot != "" && (state == PreparationRequired || state == UpdateRequired || state == Unprepared) {
-		plan.bundle = bundle
-	}
+	plan.bundle = bundle
 	plan.Digest, plan.ID = planDigest(plan), planDigest(plan)
 	s.mu.Lock()
 	for id, previous := range s.plans {
@@ -323,18 +319,10 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_INSPECT_FAILED", cause: err}
 	}
 	bundle := plan.bundle
-	plannedTransport, planned := s.transport.(interface {
-		stagePlannedBundle(context.Context, Node, executionbundle.Verified, string) (string, bool, error)
-		activateRuntime(context.Context, Node, string, executionbundle.Verified, bool) (Runtime, error)
-	})
-	planned = planned && inspection.archiveStaging && bundle.Root != "" && bundleRoot != "" && requiredState(inspection, bundle) != Ready
-	if planned && bundle.RecheckManifest(bundleRoot) != nil {
-		planned = false
+	if bundleRoot == "" {
+		bundleRoot = bundle.Root
 	}
-	if !planned {
-		bundle, err = s.resolveBundle(bundleRoot, inspection)
-	}
-	if err != nil || bundle.Digest != plan.BundleDigest {
+	if bundle.Digest != plan.BundleDigest || bundle.RecheckManifest(bundleRoot) != nil {
 		result.State = Broken
 		result.Findings = []Finding{{Code: "EXECUTION_NODE_BUNDLE_CHANGED", SafeMessage: "Offline runtime bundle changed after planning"}}
 		return result, nil
@@ -344,16 +332,6 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 		result.State, result.Findings = state, inspection.Findings
 		return result, nil
 	}
-	var archive string
-	if planned {
-		// Establish a proof of the bytes before any privileged workspace change.
-		// The closed archive created here is the exact input to SCP below.
-		archive, err = createBundleArchive(bundle, true)
-		if err != nil {
-			return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_STAGE_FAILED", cause: err}
-		}
-		defer os.Remove(archive)
-	}
 	workspaceChanged, err := s.transport.ReconcileWorkspaceOwnership(ctx, node)
 	if err != nil {
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_WORKSPACE_FAILED", cause: err}
@@ -362,22 +340,11 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 		result.State, result.Runtime, result.Changed = Ready, inspection.Runtime, workspaceChanged
 		return result, nil
 	}
-	var stage string
-	var fast bool
-	if planned {
-		stage, fast, err = plannedTransport.stagePlannedBundle(ctx, node, bundle, archive)
-	} else {
-		stage, err = s.transport.StageVerifiedBundle(ctx, node, bundle)
-	}
+	stage, fast, err := s.transport.StageBundle(ctx, node, bundle)
 	if err != nil {
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_STAGE_FAILED", cause: err}
 	}
-	var runtime Runtime
-	if fast {
-		runtime, err = plannedTransport.activateRuntime(ctx, node, stage, bundle, true)
-	} else {
-		runtime, err = s.transport.ActivateStagedRuntime(ctx, node, stage, bundle)
-	}
+	runtime, err := s.transport.ActivateStagedRuntime(ctx, node, stage, bundle, fast)
 	if err != nil {
 		_ = s.transport.DiscardStagedRuntime(context.Background(), node, stage)
 		return Result{}, &PreparationStepError{Code: "EXECUTION_NODE_PREPARE_ACTIVATE_FAILED", cause: err}
@@ -394,16 +361,16 @@ func (s *Service) Prepare(ctx context.Context, node Node, bundleRoot, planID str
 	return result, nil
 }
 
-func (s *Service) resolveBundle(override string, inspection Inspection) (executionbundle.Verified, error) {
+func (s *Service) resolveBundle(override string, inspection Inspection) (executionbundle.ManifestInfo, error) {
 	if s.cache.Root == "" {
-		return executionbundle.ValidateRoot(override)
+		return executionbundle.InspectManifest(override)
 	}
-	return s.cache.Resolve(override, executionbundle.Platform{
+	return s.cache.Inspect(override, executionbundle.Platform{
 		OS: inspection.OS, Version: inspection.OSVersion, Architecture: inspection.Architecture,
 	})
 }
 
-func requiredState(i Inspection, bundle executionbundle.Verified) State {
+func requiredState(i Inspection, bundle executionbundle.ManifestInfo) State {
 	if i.State == Unreachable || i.State == Incompatible || i.State == Broken {
 		return i.State
 	}
@@ -441,7 +408,7 @@ func preparationSteps(state State) []Step {
 	if state == Incompatible || state == Broken || state == Unreachable {
 		return []Step{{"blocked", "BLOCKED", false}}
 	}
-	return []Step{{"verify-bundle", "VERIFY", false}, {"reconcile-workspace", "RECONCILE", true}, {"stage-runtime", "TRANSFER", true}, {"ensure-runtime-packages", "BOOTSTRAP", true}, {"activate-runtime", "ACTIVATE", true}, {"capability-handshake", "VERIFY", false}}
+	return []Step{{"reconcile-workspace", "RECONCILE", true}, {"stage-runtime", "TRANSFER", true}, {"verify-bundle", "VERIFY", false}, {"ensure-runtime-packages", "BOOTSTRAP", true}, {"activate-runtime", "ACTIVATE", true}, {"capability-handshake", "VERIFY", false}}
 }
 func planDigest(plan Plan) string {
 	plan.ID, plan.Digest, plan.ExpiresAt = "", "", time.Time{}

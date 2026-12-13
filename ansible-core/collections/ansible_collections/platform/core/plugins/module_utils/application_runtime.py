@@ -74,7 +74,7 @@ def resolve_image_lock(native_lock, manifest_lock, prepared=None):
 
 
 def bundle_archive(root, digest, record, loader):
-    """Verify the locked manifest and selected component; no bundle mutation."""
+    """Bind the selected path to the locked manifest without reading the Docker TAR."""
     manifest_path = checked_file(root, "manifest.yaml")
     with open(manifest_path, "rb") as stream:
         if "sha256:" + hashlib.sha256(stream.read()).hexdigest() != digest:
@@ -83,7 +83,7 @@ def bundle_archive(root, digest, record, loader):
     if manifest.get("apiVersion") != "platform.installer/execution-bundle/v1alpha1" or manifest.get("kind") != "ExecutionRuntimeBundle":
         raise ValueError("APPLICATION_BUNDLE_MANIFEST_INVALID")
     matches = [x for x in manifest.get("components", []) if x.get("path") == record["ref"]]
-    if len(matches) != 1 or matches[0].get("sha256") != record["sha256"] or matches[0].get("size") != record["size"]:
+    if len(matches) != 1 or matches[0].get("size") != record["size"]:
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_NOT_LOCKED")
     if not safe_relative(record["ref"]) or not record["ref"].startswith("runtime/artifacts/"):
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_PATH_INVALID")
@@ -94,17 +94,13 @@ def bundle_archive(root, digest, record, loader):
             raise ValueError("APPLICATION_IMAGE_ARCHIVE_PATH_INVALID")
     if not os.path.isfile(path):
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_MISSING")
-    sha = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            sha.update(chunk)
-    if "sha256:" + sha.hexdigest() != record["sha256"] or os.path.getsize(path) != record["size"]:
+    if os.path.getsize(path) != record["size"]:
         raise ValueError("APPLICATION_IMAGE_ARCHIVE_INVALID")
     return path
 
 
 def selected_archive(root, source, offline, loader):
-    """Validate fallback bytes only after the target selected the fallback."""
+    """Check the selected offline archive's path and size."""
     if source == "REPOSITORY":
         return None
     if source != "OFFLINE_BUNDLE" or not offline:

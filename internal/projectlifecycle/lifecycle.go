@@ -355,7 +355,7 @@ func ValidateArtifactLockCandidate(ctx context.Context, root, bundleRoot, digest
 	if verified.Digest != digest {
 		return errors.New("ARTIFACT_LOCK_BUNDLE_DIGEST_MISMATCH")
 	}
-	catalog, err := readCatalog(verified)
+	catalog, err := readCatalog(executionbundle.ManifestInfo(verified))
 	if err != nil || verified.Manifest.CatalogDigest != project.CatalogLock.Digest || !catalogMatchesLock(catalog, project.CatalogLock) {
 		return errors.New("ARTIFACT_LOCK_COMPATIBILITY_INVALID")
 	}
@@ -367,7 +367,7 @@ func (s *Service) compatibilitySource(id string) (compatibility, error) {
 	if !ok || id == "" || entry.root == "" {
 		return compatibility{}, errors.New("PROJECT_COMPATIBILITY_SOURCE_UNAVAILABLE")
 	}
-	verified, err := executionbundle.ValidateRoot(entry.root)
+	verified, err := executionbundle.InspectManifest(entry.root)
 	if err != nil {
 		return compatibility{}, errors.New("PROJECT_COMPATIBILITY_SOURCE_UNAVAILABLE")
 	}
@@ -380,7 +380,7 @@ func (s *Service) compatibilitySource(id string) (compatibility, error) {
 
 type compatibility struct {
 	id       string
-	verified executionbundle.Verified
+	verified executionbundle.ManifestInfo
 	catalog  catalog
 }
 
@@ -464,7 +464,7 @@ var catalogRoleVariablePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 var catalogSettingIDPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]{0,127}$`)
 var catalogSecretInputRefPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
-func readCatalog(verified executionbundle.Verified) (catalog, error) {
+func readCatalog(verified executionbundle.ManifestInfo) (catalog, error) {
 	var value catalog
 	data, err := executionbundle.ReadVerifiedCatalog(verified)
 	if err != nil || duplicateYAMLKeys(data) || yaml.Unmarshal(data, &value) != nil || value.APIVersion != "platform.installer/catalog/v1alpha1" || value.Kind != "ServiceCatalog" || !validDigest(value.Digest) || len(value.Definitions) == 0 || len(value.Definitions) > 4096 {
@@ -730,7 +730,7 @@ func (s *Service) resolveProjectCatalog(project manifest) *ProjectCatalogView {
 	exactDeclared := false
 	for _, id := range ids {
 		entry := s.sources[id]
-		verified, err := executionbundle.ValidateRoot(entry.root)
+		verified, err := executionbundle.InspectManifest(entry.root)
 		if err != nil {
 			exactDeclared = exactDeclared || executionbundle.DeclaresManifestIdentity(entry.root, project.ArtifactLock.Digest, project.CatalogLock.Digest)
 			continue
@@ -768,7 +768,7 @@ func catalogMatchesLock(value catalog, lock struct {
 	return true
 }
 
-func (value catalog) view(verified executionbundle.Verified) *ProjectCatalogView {
+func (value catalog) view(verified executionbundle.ManifestInfo) *ProjectCatalogView {
 	staticDefaults := readUIStaticDefaults(verified)
 	services := make([]ProjectCatalogService, 0, len(value.Definitions))
 	for id, definition := range value.Definitions {
@@ -819,7 +819,7 @@ type uiStaticDefaultEntry struct {
 	Value any    `json:"value,omitempty"`
 }
 
-func readUIStaticDefaults(verified executionbundle.Verified) map[string]map[string]uiStaticDefaultEntry {
+func readUIStaticDefaults(verified executionbundle.ManifestInfo) map[string]map[string]uiStaticDefaultEntry {
 	const component = "catalog/ui-static-defaults.json"
 	found := false
 	for _, item := range verified.Manifest.Components {
@@ -831,7 +831,7 @@ func readUIStaticDefaults(verified executionbundle.Verified) map[string]map[stri
 	if !found {
 		return nil // Compatibility with previously published immutable bundles.
 	}
-	data, err := executionbundle.ReadVerifiedComponent(verified, component, 1024*1024)
+	data, err := executionbundle.ReadVerifiedComponent(executionbundle.Verified(verified), component, 1024*1024)
 	if err != nil {
 		return nil
 	}
@@ -1281,7 +1281,7 @@ func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, d
 	if verified.Digest != digest {
 		return RuntimeLockUpgradeCandidate{}, errors.New("ARTIFACT_LOCK_BUNDLE_DIGEST_MISMATCH")
 	}
-	catalog, err := readCatalog(verified)
+	catalog, err := readCatalog(executionbundle.ManifestInfo(verified))
 	if err != nil || catalog.Digest != verified.Manifest.CatalogDigest || len(catalog.Definitions) == 0 {
 		return RuntimeLockUpgradeCandidate{}, errors.New("ARTIFACT_LOCK_COMPATIBILITY_INVALID")
 	}

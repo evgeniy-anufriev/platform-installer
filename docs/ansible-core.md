@@ -731,6 +731,23 @@ The builder indexes each Docker-save archive without loading it. Its image ID is
 digest; its archive digest and size belong to `components`, not the image entry.
 Docker-save archives do not prove a registry manifest digest for an @digest alias.
 
+Installer startup reads the bundle manifest without scanning component files.
+During preparation the Execution Node checks non-image components once before
+use. Docker TARs indexed by `containerImages[].archiveRef` are checked by path,
+file type and size only, including during delivery to Docker hosts. A file also
+declared as a service artifact retains the service checksum requirement.
+Same-size corruption may escape detection. Docker load and image identity
+checks still apply. Explicit full bundle validation and publication retain
+component checksums.
+
+The `platform.core.application_runtime` role creates a private directory per
+image under `platform_application_image_tmp_dir` on each Docker host (default
+`/tmp`). Override it in inventory, for example with
+`platform_application_image_tmp_dir: /data/docker-tmp` in group variables.
+Use an existing absolute path writable by the SSH user and traversable by the
+Docker account, with space for the TAR. The role removes its private directory
+after the load, including on failure.
+
 The native `applications/images/inputs.yml` and `applications/images/prepare.yml`
 playbooks resolve inputs locally, then use built-in setup/uri tasks on selected
 targets. They require no Docker daemon for metadata inspection. Config/manifest

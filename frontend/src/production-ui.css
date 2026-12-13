@@ -567,6 +567,17 @@ button.primary {
 .execution-node-panel > .execution-node-heading {
   grid-column: 1 / -1;
 }
+.execution-node-panel > .node-preparation-progress[role="status"] {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.node-preparation-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #087443;
+}
 .execution-node-panel .execution-node-heading h2 {
   margin: 0;
   font-size: 13px;

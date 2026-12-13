@@ -703,6 +703,14 @@ function ExecutionNodePanel({
     readiness || cachedReadiness || { status: effective.status }, preparation,
   );
   const headingStatus = { ...combinedStatus, label: combinedStatus.label.replace(/^Проверен: /, "") };
+  const progress = combinedStatus.progress;
+  const progressLabel = progress && {
+    PACKING: "Упаковка набора установки",
+    TRANSFER: "Передача на узел выполнения",
+    STAGING: "Размещение файлов на узле",
+    VERIFY: "Распаковка и проверка на узле",
+    ACTIVATE: "Активация окружения",
+  }[progress.phase];
   const checkedNode = readiness || cachedReadiness;
   const useServerInformation =
     !!onInformationCheck && context?.selectionKind === "PROJECT_SERVER";
@@ -760,6 +768,13 @@ function ExecutionNodePanel({
           {headingStatus.label}
         </StatusChip>
       </div>
+      {progress && (
+        <div className="node-preparation-progress" role="status">
+          <span>{progressLabel}{progress.phase === "VERIFY" && ` · ${progress.percent}%`}</span>
+          <progress aria-label={progressLabel} max={100}
+            value={progress.phase === "VERIFY" ? progress.percent : undefined} />
+        </div>
+      )}
       <div className="execution-node-detail">
         <span>Выбранный узел</span>
         <b>{effective.safeLabel || "Не выбран"}</b>

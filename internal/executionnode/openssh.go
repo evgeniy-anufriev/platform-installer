@@ -84,6 +84,9 @@ func (r osRunner) RunSeparatedBounded(ctx context.Context, name string, args []s
 	stdout := &boundedOutput{limit: stdoutLimit}
 	stderr := &boundedOutput{limit: stderrLimit}
 	command.Stdout, command.Stderr = stdout, stderr
+	if ctx.Value(preparationProgressKey{}) != nil {
+		command.Stdout = io.MultiWriter(stdout, &preparationOutput{ctx: ctx, last: -1})
+	}
 	err := r.execute(ctx, command)
 	if stdout.overflow || stderr.overflow {
 		return stdout.Bytes(), nil, errors.New("EXECUTION_NODE_OUTPUT_LIMIT")
@@ -139,7 +142,6 @@ type OpenSSHTransport struct {
 func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (Inspection, error) {
 	root := t.runtimeRoot()
 	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk /var/tmp | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
-	script += "if command -v tar >/dev/null 2>&1; then printf 'ARCHIVE_STAGE=yes\\n'; fi\n"
 	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(script))
 	if err != nil {
 		return Inspection{State: Unreachable}, err
@@ -150,7 +152,7 @@ func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (
 	if values["RUNTIME"] == "yes" {
 		state = Ready
 	}
-	return Inspection{State: state, OS: values["OS"], OSVersion: values["VERSION"], Architecture: values["ARCH"], Elevation: values["ELEVATION"] == "yes", FreeBytes: parseInt64(values["FREE"]), Runtime: runtime, archiveStaging: values["ARCHIVE_STAGE"] == "yes"}, nil
+	return Inspection{State: state, OS: values["OS"], OSVersion: values["VERSION"], Architecture: values["ARCH"], Elevation: values["ELEVATION"] == "yes", FreeBytes: parseInt64(values["FREE"]), Runtime: runtime}, nil
 }
 
 // ReconcileWorkspaceOwnership keeps the fixed candidate staging path writable
@@ -279,16 +281,7 @@ func (t OpenSSHTransport) AcquireRuntimeClosure(ctx context.Context, node Node, 
 	return os.WriteFile(filepath.Join(absolute, "python", "runtime-source.txt"), []byte("python3 from configured dnf closure\n"), 0o600)
 }
 
-func (t OpenSSHTransport) StageVerifiedBundle(ctx context.Context, node Node, bundle executionbundle.Verified) (string, error) {
-	stage, _, err := t.stageBundle(ctx, node, bundle, "")
-	return stage, err
-}
-
-func (t OpenSSHTransport) stagePlannedBundle(ctx context.Context, node Node, bundle executionbundle.Verified, archive string) (string, bool, error) {
-	return t.stageBundle(ctx, node, bundle, archive)
-}
-
-func (t OpenSSHTransport) stageBundle(ctx context.Context, node Node, bundle executionbundle.Verified, archivePath string) (string, bool, error) {
+func (t OpenSSHTransport) StageBundle(ctx context.Context, node Node, bundle executionbundle.ManifestInfo) (string, bool, error) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return "", false, err
@@ -319,18 +312,11 @@ else printf 'TAR=1\n'; fi
 	}
 	archiveMode := strings.TrimSpace(string(probe))
 	if archiveMode == "TAR=0" {
-		if archivePath != "" {
-			verified, err := executionbundle.ValidateRoot(bundle.Root)
-			if err != nil || verified.Digest != bundle.Digest {
-				return "", false, errors.New("EXECUTION_NODE_BUNDLE_CHANGED")
-			}
-		}
+		reportPreparation(ctx, "TRANSFER", 0)
 		if err := t.transferBundle(ctx, node, identity, stage, bundle.Root); err != nil {
 			return "", false, err
 		}
-		if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(remoteChecks(bundle))); err != nil {
-			return "", false, err
-		}
+
 		complete = true
 		return stage, false, nil
 	}
@@ -338,13 +324,13 @@ else printf 'TAR=1\n'; fi
 		return "", false, errors.New("EXECUTION_BUNDLE_TRANSFER_PREREQUISITE_INVALID")
 	}
 	fast := archiveMode == "TAR=1 READY=1" && runtimeBootstrapMode(bundle) == "2"
-	if archivePath == "" {
-		archivePath, err = createBundleArchive(bundle, false)
-		if err != nil {
-			return "", false, err
-		}
-		defer os.Remove(archivePath)
+	reportPreparation(ctx, "PACKING", 0)
+	archivePath, err := createBundleArchive(ctx, bundle)
+	if err != nil {
+		return "", false, err
 	}
+	defer os.Remove(archivePath)
+	reportPreparation(ctx, "TRANSFER", 0)
 	archiveRemote := path.Join(stage, "bundle.tar")
 	args := append(t.scpBase(node, identity), "-O", "--", archivePath, t.destination(node, archiveRemote))
 	if _, err := t.run(ctx, "scp", args, nil); err != nil {
@@ -355,10 +341,6 @@ else printf 'TAR=1\n'; fi
 		return stage, true, nil
 	}
 	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n")); err != nil {
-		return "", false, err
-	}
-	script := remoteChecks(bundle)
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage}, []byte(script)); err != nil {
 		return "", false, err
 	}
 	complete = true
@@ -379,7 +361,7 @@ umask 077
 mkdir -m 0700 -- "$stage"
 `
 
-func createBundleArchive(bundle executionbundle.Verified, verify bool) (string, error) {
+func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInfo) (string, error) {
 	root, err := os.OpenRoot(bundle.Root)
 	if err != nil {
 		return "", err
@@ -398,7 +380,10 @@ func createBundleArchive(bundle executionbundle.Verified, verify bool) (string, 
 	writer := tar.NewWriter(file)
 	files := append([]executionbundle.Component{{Path: "manifest.yaml", SHA256: bundle.Digest, Size: -1}}, bundle.Manifest.Components...)
 	for _, component := range files {
-		if err := writeBundleComponent(writer, root, component, verify); err != nil {
+		if err := ctx.Err(); err != nil {
+			return cleanup(err)
+		}
+		if err := writeBundleComponent(writer, root, component); err != nil {
 			return cleanup(err)
 		}
 	}
@@ -412,7 +397,7 @@ func createBundleArchive(bundle executionbundle.Verified, verify bool) (string, 
 	return name, nil
 }
 
-func writeBundleComponent(writer *tar.Writer, root *os.Root, component executionbundle.Component, verify bool) error {
+func writeBundleComponent(writer *tar.Writer, root *os.Root, component executionbundle.Component) error {
 	name := filepath.FromSlash(component.Path)
 	before, err := root.Lstat(name)
 	if err != nil || !before.Mode().IsRegular() || isUnsafeFilesystemLink(before) {
@@ -424,7 +409,7 @@ func writeBundleComponent(writer *tar.Writer, root *os.Root, component execution
 	}
 	defer input.Close()
 	info, err := input.Stat()
-	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) || (verify && component.Size >= 0 && component.Size != info.Size()) {
+	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) || (component.Size >= 0 && component.Size != info.Size()) {
 		return errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
 	}
 	header, err := tar.FileInfoHeader(info, "")
@@ -435,22 +420,20 @@ func writeBundleComponent(writer *tar.Writer, root *os.Root, component execution
 	if err := writer.WriteHeader(header); err != nil {
 		return err
 	}
-	if !verify {
-		_, err := io.Copy(writer, input)
-		return err
-	}
-	hash := sha256.New()
-	count, err := io.Copy(io.MultiWriter(writer, hash), input)
-	if err != nil || count != info.Size() || !strings.EqualFold("sha256:"+hex.EncodeToString(hash.Sum(nil)), component.SHA256) {
-		return errors.New("EXECUTION_BUNDLE_COMPONENT_CHECKSUM_MISMATCH")
-	}
-	return nil
+	_, err = io.Copy(writer, input)
+	return err
 }
 
 func (t OpenSSHTransport) transferBundle(ctx context.Context, node Node, identity, stage, root string) error {
 	for _, name := range []string{"ansible-core", "catalog", "contracts", "runtime", "services"} {
 		source := filepath.Join(root, name)
-		if info, err := os.Stat(source); err != nil || !info.IsDir() {
+		// Recursive scp follows links. Reject them before handing it a tree.
+		if err := filepath.Walk(source, func(p string, info os.FileInfo, err error) error {
+			if err != nil || isUnsafeFilesystemLink(info) || (!info.IsDir() && (p == source || !info.Mode().IsRegular())) {
+				return errors.New("EXECUTION_BUNDLE_LAYOUT_INVALID")
+			}
+			return nil
+		}); err != nil {
 			return errors.New("EXECUTION_BUNDLE_LAYOUT_INVALID")
 		}
 		args := append(t.scpBase(node, identity), "-O", "-r", "--", source, t.destination(node, stage))
@@ -464,11 +447,7 @@ func (t OpenSSHTransport) transferBundle(ctx context.Context, node Node, identit
 	return err
 }
 
-func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.Verified) (Runtime, error) {
-	return t.activateRuntime(ctx, node, stage, bundle, false)
-}
-
-func (t OpenSSHTransport) activateRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.Verified, skipBootstrap bool) (Runtime, error) {
+func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, stage string, bundle executionbundle.ManifestInfo, skipBootstrap bool) (Runtime, error) {
 	if !validBundleStage(stage) {
 		return Runtime{}, errors.New("EXECUTION_BUNDLE_STAGE_INVALID")
 	}
@@ -493,6 +472,7 @@ func (t OpenSSHTransport) activateRuntime(ctx context.Context, node Node, stage 
 		}
 	}()
 	if !skipBootstrap {
+		reportPreparation(ctx, "STAGING", 0)
 		if output, err := t.sshBounded(ctx, node, "sudo", args, []byte(bootstrapScript), 16384); err != nil {
 			if ctx.Err() != nil {
 				err = ctx.Err()
@@ -1128,14 +1108,6 @@ func (t OpenSSHTransport) acquireCommandGuard(ctx context.Context) (func(), erro
 		return nil, errors.New("EXECUTION_NODE_BINDING_INVALID")
 	}
 	return release, nil
-}
-func remoteChecks(bundle executionbundle.Verified) string {
-	var b strings.Builder
-	b.WriteString("set -eu\ncd -- \"$1\"\n")
-	for _, c := range bundle.Manifest.Components {
-		fmt.Fprintf(&b, "test -f %q\n[ \"$(wc -c < %q)\" = %d ]\nprintf '%%s  %%s\\n' %q %q | sha256sum -c -\n", c.Path, c.Path, c.Size, strings.TrimPrefix(c.SHA256, "sha256:"), c.Path)
-	}
-	return b.String()
 }
 func parseFacts(raw string) map[string]string {
 	values := map[string]string{}

@@ -42,6 +42,7 @@ type ExecutionNodeStatusInput = {
 };
 
 export type ExecutionNodeCombinedStatus = {
+  progress?: import("./backend").PreparationProgress;
   label: string;
   tone: "success" | "warning" | "danger" | "neutral";
   detail?: string;

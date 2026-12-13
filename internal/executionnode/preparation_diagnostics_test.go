@@ -20,7 +20,7 @@ func TestPreparationRetainsDeadlineAcrossTransportRedaction(t *testing.T) {
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: preparationFailureRunner{}}
-	_, err := transport.ActivateStagedRuntime(ctx, testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("a", 32), executionbundle.Verified{Digest: "sha256:" + strings.Repeat("b", 64)})
+	_, err := transport.ActivateStagedRuntime(ctx, testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("a", 32), executionbundle.ManifestInfo{Digest: "sha256:" + strings.Repeat("b", 64)}, false)
 	var failure *RuntimePreparationError
 	if !errors.As(err, &failure) || failure.Finding.Code != "EXECUTION_RUNTIME_PREPARATION_TIMEOUT" || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("deadline lost: %v", err)
@@ -34,11 +34,11 @@ func TestPreparationQuotesAllEightRemoteArgumentsWithMultiplePlatforms(t *testin
 		if password {
 			transport.SudoPassword = func(ctx context.Context, consume func([]byte) error) error { return consume([]byte("TEST_SUDO_VALUE")) }
 		}
-		bundle := executionbundle.Verified{Digest: "sha256:" + strings.Repeat("b", 64), Manifest: executionbundle.Manifest{
+		bundle := executionbundle.ManifestInfo{Digest: "sha256:" + strings.Repeat("b", 64), Manifest: executionbundle.Manifest{
 			BundleVersion: "test", Platforms: []executionbundle.Platform{{OS: "redos", Version: "8.0", Architecture: "x86_64"}, {OS: "redos", Version: "8.0.3", Architecture: "x86_64"}},
 			Components: []executionbundle.Component{{Path: runtimeBootstrapComponent}},
 		}}
-		_, err := transport.ActivateStagedRuntime(context.Background(), testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("a", 32), bundle)
+		_, err := transport.ActivateStagedRuntime(context.Background(), testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("a", 32), bundle, false)
 		if err != nil {
 			t.Fatal(err)
 		}

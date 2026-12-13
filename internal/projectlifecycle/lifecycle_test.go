@@ -70,7 +70,7 @@ func TestCreateProjectPublishesOneManagedManifest(t *testing.T) {
 
 func TestProjectCatalogViewIsClosedStableAndPreservesRoleOrder(t *testing.T) {
 	bundle := testBundleWithCatalog(t, "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  zeta:\n    metadata: {id: zeta, version: 1.0.0, displayName: Zeta, category: test}\n    modes:\n      mode:\n        displayName: Mode\n        memberRoles: [second, first]\n        placement:\n          minMembers: 1\n          distinctHosts: true\n          roleCardinality:\n            first: {minimum: 1}\n            second: {minimum: 1, maximum: 2}\n    endpoint: {}\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  alpha:\n    metadata: {id: alpha, version: 1.0.0, displayName: Alpha}\n    modes:\n      mode:\n        displayName: Mode\n        memberRoles: []\n        placement: {hostScoped: true, minMembers: 0, distinctHosts: false}\n    endpointProvider: {}\n    x-definitionDigest: sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\n")
-	verified, err := executionbundle.ValidateRoot(bundle)
+	verified, err := executionbundle.InspectManifest(bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestProjectCatalogViewIsClosedStableAndPreservesRoleOrder(t *testing.T) {
 
 func TestProjectCatalogModeProjectsOnlyTrustedRequiredRuntimeSecretSettings(t *testing.T) {
 	catalogText := "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  redis:\n    metadata: {id: redis, version: 1.0.0, displayName: Redis}\n    modes:\n      standalone:\n        displayName: Standalone\n        memberRoles: [redis]\n        x-requiredRuntimeSecretSettings: [redisCredential]\n        placement: {minMembers: 1, distinctHosts: false}\n    configuration:\n      settings:\n        redisCredential:\n          kind: MANAGED\n          roleVariable: platform_redis_credential\n          type: object\n          scopes: [deployment]\n          validation: {required: [passwordSecretRef]}\n          schema:\n            type: object\n            additionalProperties: false\n            required: [passwordSecretRef]\n            properties:\n              passwordSecretRef: {type: string, minLength: 1}\n          ui:\n            x-runtimeSecretRequirement: {requirementRef: redis-password, purpose: SERVICE_PASSWORD}\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
-	verified, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, catalogText))
+	verified, err := executionbundle.InspectManifest(testBundleWithCatalog(t, catalogText))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestProjectCatalogModeProjectsOnlyTrustedRequiredRuntimeSecretSettings(t *t
 				candidate = strings.Replace(candidate, "[redisCredential]", "[redisCredential, redisCredential]", 1)
 			}
 			bundle := testBundleWithCatalog(t, candidate)
-			verified, err := executionbundle.ValidateRoot(bundle)
+			verified, err := executionbundle.InspectManifest(bundle)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -127,7 +127,7 @@ func TestProjectCatalogModeProjectsOnlyTrustedRequiredRuntimeSecretSettings(t *t
 
 func TestProjectCatalogProjectsClosedSecretInputMetadata(t *testing.T) {
 	catalogText := "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  vault:\n    metadata: {id: vault, version: 1.21.2, displayName: Vault}\n    modes:\n      standalone: {displayName: Standalone, memberRoles: [vault], placement: {minMembers: 1}}\n    x-secretInputs:\n      apiVersion: ServiceSecretInputs/v1alpha1\n      inputs:\n        - {requirementRef: vault-admin-token, purpose: SERVICE_ADMIN_TOKEN, displayLabel: Administrative token, requiredWhen: INITIALIZED, operations: [SERVICE_APPLY, SERVICE_VERIFY]}\n        - {requirementRef: vault-unseal-shares, purpose: SERVICE_UNSEAL_SHARES, displayLabel: Unseal keys, requiredWhen: SEALED, operations: [SERVICE_APPLY]}\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
-	verified, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, catalogText))
+	verified, err := executionbundle.InspectManifest(testBundleWithCatalog(t, catalogText))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestProjectCatalogProjectsClosedSecretInputMetadata(t *testing.T) {
 	}
 	for index, candidate := range invalids {
 		t.Run(strconv.Itoa(index), func(t *testing.T) {
-			bundle, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, candidate))
+			bundle, err := executionbundle.InspectManifest(testBundleWithCatalog(t, candidate))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -182,7 +182,7 @@ func TestCatalogSecretOutputProjectionAcceptsOnlyFixedProtocolEntries(t *testing
 
 func TestReadCatalogAcceptsPublishedIdentifierGrammar(t *testing.T) {
 	bundle := testBundleWithCatalog(t, "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  postgresql:\n    metadata: {id: postgresql, version: 1.0.0, displayName: PostgreSQL}\n    modes:\n      pg_auto_failover:\n        displayName: pg_auto_failover\n        memberRoles: [data_member]\n        placement:\n          minMembers: 1\n          roleCardinality:\n            data_member: {minimum: 1}\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n")
-	verified, err := executionbundle.ValidateRoot(bundle)
+	verified, err := executionbundle.InspectManifest(bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func TestH1ClosedEnumRequiresExactDeclaredJSONTypeAndSafeIntegers(t *testing.T) 
 
 func TestH1VerifiedCatalogProjectsStableBoundedSettingsWithoutRawSchema(t *testing.T) {
 	catalogText := "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  kafka:\n    metadata: {id: kafka, version: 1.0.0, displayName: Kafka}\n    modes:\n      kraft: {displayName: KRaft, memberRoles: [broker], placement: {minMembers: 1}}\n    configuration:\n      settings:\n        tlsProfile:\n          kind: MANAGED\n          roleVariable: platform_kafka_tls_profile\n          type: string\n          scopes: [member, deployment]\n          validation: {minLength: 1}\n          ui: {label: TLS profile, section: TLS, order: 20, x-referenceKind: TLS_PROFILE}\n        port:\n          kind: MANAGED\n          roleVariable: platform_kafka_port\n          type: integer\n          scopes: [deployment]\n          validation: {minimum: 1, maximum: 65535}\n          ui: {label: Port, section: Network, order: 10}\n        listeners:\n          kind: MANAGED\n          roleVariable: platform_kafka_listeners\n          type: object\n          scopes: [deployment]\n          validation: {}\n          schema: {type: object, additionalProperties: true}\n          ui: {label: Listeners}\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
-	verified, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, catalogText))
+	verified, err := executionbundle.InspectManifest(testBundleWithCatalog(t, catalogText))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +362,7 @@ func TestH1GeneratedCatalogSettingsAreAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	verified, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, string(content)))
+	verified, err := executionbundle.InspectManifest(testBundleWithCatalog(t, string(content)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +435,7 @@ func TestReadCatalogRejectsMalformedKnownFieldsAndDuplicateRoles(t *testing.T) {
 		"endpoint multiple fields": "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  kafka:\n    metadata: {id: kafka, version: 1.0.0, displayName: Kafka}\n    modes:\n      single: {displayName: Single, memberRoles: [], placement: {minMembers: 1}}\n    endpointProvider: {unexpected: true, another: false}\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			verified, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, catalogText))
+			verified, err := executionbundle.InspectManifest(testBundleWithCatalog(t, catalogText))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -450,7 +450,7 @@ func TestReadCatalogAcceptsEmptyOrAbsentGenericEndpoint(t *testing.T) {
 	for name, capability := range map[string]string{"empty": "endpoint: {}", "absent": ""} {
 		t.Run(name, func(t *testing.T) {
 			catalogText := "apiVersion: platform.installer/catalog/v1alpha1\nkind: ServiceCatalog\ndigest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ndefinitions:\n  kafka:\n    metadata: {id: kafka, version: 1.0.0, displayName: Kafka}\n    modes:\n      single: {displayName: Single, memberRoles: [], placement: {minMembers: 1}}\n    " + capability + "\n    x-definitionDigest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
-			verified, err := executionbundle.ValidateRoot(testBundleWithCatalog(t, catalogText))
+			verified, err := executionbundle.InspectManifest(testBundleWithCatalog(t, catalogText))
 			if err != nil {
 				t.Fatal(err)
 			}

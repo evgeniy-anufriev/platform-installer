@@ -10,7 +10,7 @@ import (
 
 // RecheckManifest binds a planned bundle to the same directory and manifest.
 // Callers still need to verify every component when they consume its bytes.
-func (v Verified) RecheckManifest(root string) error {
+func (v ManifestInfo) RecheckManifest(root string) error {
 	absolute, err := filepath.Abs(root)
 	if err != nil || absolute != v.Root || v.rootIdentity == "" {
 		return errors.New("EXECUTION_NODE_BUNDLE_CHANGED")
@@ -62,8 +62,8 @@ func ReadVerifiedComponent(verified Verified, componentPath string, limit int64)
 // ReadVerifiedCatalog is the only catalog-component read surface used by the
 // Installer. Keeping the fixed path and limit here prevents callers from
 // turning ReadVerifiedComponent into a repository browser.
-func ReadVerifiedCatalog(verified Verified) ([]byte, error) {
-	return ReadVerifiedComponent(verified, "catalog/service-catalog.yml", maxCatalogComponentBytes)
+func ReadVerifiedCatalog(verified ManifestInfo) ([]byte, error) {
+	return ReadVerifiedComponent(Verified(verified), "catalog/service-catalog.yml", maxCatalogComponentBytes)
 }
 
 // DeclaresManifestIdentity performs only the narrow, handle-bound manifest

@@ -189,7 +189,7 @@ func (a *App) ApproveExecutionNodeHostKey(probeID string) HostKeyProbeResult {
 	if a.recoveredRunActiveLocked() && (id != a.recoveredRun.NodeID || address != a.recoveredRun.NodeAddress || port != a.recoveredRun.NodePort || identity.Username != a.recoveredRun.NodeUser || pending.fingerprint != a.recoveredRun.HostKeyFingerprint) {
 		return hostKeyProbeFailure("ORPHAN_RUN_IDENTITY_UNVERIFIED")
 	}
-	verified, bundleErr := a.verifySelectedBundleLocked()
+	verified, bundleErr := a.selectedBundleManifestLocked()
 	if previous := a.binding; previous != nil && previous.dynamic &&
 		previous.node.ID == id && previous.node.Address == address && previous.node.Port == port &&
 		previous.node.User == identity.Username && previous.credentialGeneration == identity.Generation &&
@@ -242,13 +242,13 @@ func (a *App) bindDynamicExecutionNode(binding *executionNodeBinding) {
 	a.configureTargetHostTrust()
 }
 
-func (a *App) verifySelectedBundleLocked() (executionbundle.Verified, error) {
+func (a *App) selectedBundleManifestLocked() (executionbundle.ManifestInfo, error) {
 	if a.availableBundleRoot == "" || a.current.Project == nil {
-		return executionbundle.Verified{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
+		return executionbundle.ManifestInfo{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
 	}
-	verified, err := executionbundle.ValidateRoot(a.availableBundleRoot)
+	verified, err := executionbundle.InspectManifest(a.availableBundleRoot)
 	if err != nil || verified.Digest != a.current.Project.Source.BundleDigest || verified.Manifest.CatalogDigest != a.current.Project.Source.CatalogDigest {
-		return executionbundle.Verified{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
+		return executionbundle.ManifestInfo{}, errors.New("EXECUTION_BUNDLE_UNAVAILABLE")
 	}
 	return verified, nil
 }

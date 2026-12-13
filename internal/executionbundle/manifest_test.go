@@ -74,6 +74,15 @@ func TestValidateRootAcceptsVerifiedDeterministicBundle(t *testing.T) {
 	if _, err := ReadVerifiedComponent(verified, "core/missing.yml", 8); err == nil || err.Error() != "EXECUTION_BUNDLE_COMPONENT_INVALID" {
 		t.Fatalf("err=%v", err)
 	}
+	if err := os.Remove(filepath.Join(root, "core", "capabilities.yml")); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := InspectManifest(root); err != nil || info.Digest != verified.Digest {
+		t.Fatalf("manifest inspection required payload: %v", err)
+	}
+	if _, err := ValidateRoot(root); err == nil {
+		t.Fatal("explicit validation accepted missing payload")
+	}
 }
 
 func TestValidateRootRejectsTraversalAndSymlink(t *testing.T) {

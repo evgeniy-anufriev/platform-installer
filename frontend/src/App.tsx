@@ -3,6 +3,7 @@ import type {
   EditResult,
   ExecutionNodeContext,
   ExecutionNodePreparation,
+  PreparationProgress,
   ExecutionNodeReadiness,
   HostKeyProbeResult,
   ServerInformationResult,
@@ -975,7 +976,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   const verificationRuntimeRef = useRef(executionNode?.runtimeDigest);
   verificationRuntimeRef.current = executionNode?.runtimeDigest;
   const [nodePreparation, setNodePreparation] = useState<{
-    binding: string; value: ExecutionNodePreparation;
+    binding: string; value: ExecutionNodePreparation; progress?: PreparationProgress;
   } | null>(null);
   const currentPreparation = nodePreparation?.binding === informationBinding
     ? nodePreparation.value : null;
@@ -990,7 +991,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         label: serviceConfigurationPreviewError ? "Ошибка получения данных Core" : coreUnavailable ? "Данные Core недоступны" : "Получение данных Core…",
         tone: serviceConfigurationPreviewError || coreUnavailable ? "danger" : "warning",
       }
-    : nodeStatus;
+    : { ...nodeStatus, progress: currentPreparation?.status === "PREPARING" ? nodePreparation?.progress : undefined };
   const probeServerInformation = useCallback(
     (hostId: string) => {
       if (!api.probeServerInformation)
@@ -2340,13 +2341,22 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     const requestToken = ++endpointPreviewRequest.current;
     setVerifiedPKI(undefined);
     setEndpointPreview(undefined);
-    setNodePreparation({ binding, value: { status: "PREPARING" } });
+    setNodePreparation({ binding, value: { status: "PREPARING", planId } });
     let preparation: ExecutionNodePreparation;
+    const unsubscribe = api.subscribePreparationProgress?.((progress) => {
+      if (progress.planId !== planId) return;
+      setNodePreparation((current) =>
+        current?.binding === binding && current.value.status === "PREPARING" && current.value.planId === planId
+          ? { ...current, progress } : current,
+      );
+    });
     try {
       preparation = await api.prepareExecutionNode(planId);
     } catch (error) {
       setNodePreparation({ binding, value: { status: "BLOCKED", error: { code: "EXECUTION_NODE_PREPARATION_UNAVAILABLE", message: "Не удалось выполнить подготовку узла." } } });
       throw error;
+    } finally {
+      unsubscribe?.();
     }
     if (binding !== informationBindingRef.current)
       throw new Error("SERVER_INFORMATION_BINDING_CHANGED");

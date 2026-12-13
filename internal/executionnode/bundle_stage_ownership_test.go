@@ -34,10 +34,10 @@ func TestInstalledPrerequisitesStageBundleWithOneUnchangedSCP(t *testing.T) {
 	if err := os.WriteFile(bootstrap, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	bundle := executionbundle.Verified{Root: root, Manifest: executionbundle.Manifest{Components: []executionbundle.Component{{Path: runtimeBootstrapComponent, SHA256: installedOnlyBootstrapDigest}}}}
+	bundle := executionbundle.ManifestInfo{Root: root, Manifest: executionbundle.Manifest{Components: []executionbundle.Component{{Path: runtimeBootstrapComponent, SHA256: installedOnlyBootstrapDigest}}}}
 	runner := &installedPrerequisitesRunner{}
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
-	stage, err := transport.StageVerifiedBundle(context.Background(), testNode(), bundle)
+	stage, _, err := transport.StageBundle(context.Background(), testNode(), bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,10 +46,10 @@ func TestInstalledPrerequisitesStageBundleWithOneUnchangedSCP(t *testing.T) {
 	}
 	bundle.Manifest.Components[0].SHA256 = "sha256:" + strings.Repeat("f", 64)
 	runner.calls = nil
-	if _, err := transport.StageVerifiedBundle(context.Background(), testNode(), bundle); err != nil {
+	if _, _, err := transport.StageBundle(context.Background(), testNode(), bundle); err != nil {
 		t.Fatal(err)
 	}
-	if len(runner.calls) != 4 || !strings.Contains(runner.calls[2].input, "tar -xf") {
+	if len(runner.calls) != 3 || !strings.Contains(runner.calls[2].input, "tar -xf") {
 		t.Fatal("an unknown bootstrap script must keep the checked legacy path")
 	}
 }
@@ -61,12 +61,12 @@ func TestBundleStageIsPrivateFreshAndArchiveInsideClaimedDirectory(t *testing.T)
 	}
 	runner := &recordingRunner{}
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
-	bundle := executionbundle.Verified{Root: root, Digest: "sha256:" + strings.Repeat("a", 64)}
-	first, err := transport.StageVerifiedBundle(context.Background(), testNode(), bundle)
+	bundle := executionbundle.ManifestInfo{Root: root, Digest: "sha256:" + strings.Repeat("a", 64)}
+	first, _, err := transport.StageBundle(context.Background(), testNode(), bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := transport.StageVerifiedBundle(context.Background(), testNode(), bundle)
+	second, _, err := transport.StageBundle(context.Background(), testNode(), bundle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestBundleStageIsPrivateFreshAndArchiveInsideClaimedDirectory(t *testing.T)
 	}
 }
 
-func TestPlannedBundleVerifiesComponentBeforeSCP(t *testing.T) {
+func TestPlannedBundleRejectsWrongSizeBeforeSCP(t *testing.T) {
 	root := t.TempDir()
 	manifest := []byte("fixture")
 	if err := os.WriteFile(filepath.Join(root, "manifest.yaml"), manifest, 0600); err != nil {
@@ -91,9 +91,9 @@ func TestPlannedBundleVerifiesComponentBeforeSCP(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "artifact"), []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	bundle := executionbundle.Verified{Root: root, Digest: fmt.Sprintf("sha256:%x", sha256.Sum256(manifest))}
-	bundle.Manifest.Components = []executionbundle.Component{{Path: "artifact", Size: 7, SHA256: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("planned")))}}
-	if _, err := createBundleArchive(bundle, true); err == nil || err.Error() != "EXECUTION_BUNDLE_COMPONENT_CHECKSUM_MISMATCH" {
+	bundle := executionbundle.ManifestInfo{Root: root, Digest: fmt.Sprintf("sha256:%x", sha256.Sum256(manifest))}
+	bundle.Manifest.Components = []executionbundle.Component{{Path: "artifact", Size: 8, SHA256: fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("planned")))}}
+	if _, err := createBundleArchive(context.Background(), bundle); err == nil || err.Error() != "EXECUTION_BUNDLE_COMPONENT_INVALID" {
 		t.Fatalf("changed bundle must fail during archive construction: %v", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestReadinessBlocksPreparationWithoutNoninteractiveSudo(t *testing.T) {
 	if err != nil || inspection.State != Broken || len(inspection.Findings) != 1 || inspection.Findings[0].Code != "EXECUTION_NODE_ELEVATION_REQUIRED" {
 		t.Fatalf("%+v %v", inspection, err)
 	}
-	if got := preparationSteps(requiredState(transport.inspection, executionbundle.Verified{})); len(got) != 1 || got[0].Action != "BLOCKED" || got[0].Mutates {
+	if got := preparationSteps(requiredState(transport.inspection, executionbundle.ManifestInfo{})); len(got) != 1 || got[0].Action != "BLOCKED" || got[0].Mutates {
 		t.Fatalf("preparation allowed without sudo: %+v", got)
 	}
 }
@@ -113,7 +113,7 @@ func TestInvalidBundleStageCannotActivateOrCleanOutsideNamespace(t *testing.T) {
 	runner := &recordingRunner{}
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
 	for _, stage := range []string{"/var/tmp/platform-installer/bootstrap/old", "/var/tmp/platform-installer-bootstrap-../etc", "/var/tmp/platform-installer-bootstrap-" + strings.Repeat("A", 32), "/var/tmp/platform-installer-bootstrap-" + strings.Repeat("a", 32) + "/child"} {
-		if _, err := transport.ActivateStagedRuntime(context.Background(), testNode(), stage, executionbundle.Verified{}); err == nil {
+		if _, err := transport.ActivateStagedRuntime(context.Background(), testNode(), stage, executionbundle.ManifestInfo{}, false); err == nil {
 			t.Fatal("invalid activation path accepted")
 		}
 		if err := transport.DiscardStagedRuntime(context.Background(), testNode(), stage); err == nil {

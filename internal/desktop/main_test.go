@@ -14,7 +14,7 @@ func TestBundleCacheDirectoryUsesExecutableLocation(t *testing.T) {
 }
 
 func TestExplicitBundleRootWinsWithoutDiscovery(t *testing.T) {
-	if got := resolveBundleRoot(`C:\approved\bundle`); got != `C:\approved\bundle` {
+	if got, _ := resolveBundleRoot(`C:\approved\bundle`); got != `C:\approved\bundle` {
 		t.Fatalf("bundle root=%q", got)
 	}
 }

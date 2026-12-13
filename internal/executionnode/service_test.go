@@ -40,8 +40,8 @@ func (f *fakeTransport) ReconcileWorkspaceOwnership(context.Context, Node) (bool
 	f.workspaceCalls++
 	return f.workspaceChanged, f.workspaceErr
 }
-func (f *fakeTransport) StageVerifiedBundle(context.Context, Node, executionbundle.Verified) (string, error) {
-	return "stage", nil
+func (f *fakeTransport) StageBundle(context.Context, Node, executionbundle.ManifestInfo) (string, bool, error) {
+	return "stage", false, nil
 }
 
 type plannedPreparationRecorder struct {
@@ -49,14 +49,14 @@ type plannedPreparationRecorder struct {
 	staged, activated int
 }
 
-func (r *plannedPreparationRecorder) stagePlannedBundle(context.Context, Node, executionbundle.Verified, string) (string, bool, error) {
+func (r *plannedPreparationRecorder) StageBundle(context.Context, Node, executionbundle.ManifestInfo) (string, bool, error) {
 	r.staged++
 	return "stage", true, nil
 }
 
-func (r *plannedPreparationRecorder) activateRuntime(context.Context, Node, string, executionbundle.Verified, bool) (Runtime, error) {
+func (r *plannedPreparationRecorder) ActivateStagedRuntime(context.Context, Node, string, executionbundle.ManifestInfo, bool) (Runtime, error) {
 	r.activated++
-	return Runtime{}, nil
+	return Runtime{}, errors.New("EXECUTION_RUNTIME_CANDIDATE_INVALID")
 }
 
 func TestPreparationPlanIncludesWorkspaceOwnershipReconciliation(t *testing.T) {
@@ -110,7 +110,7 @@ func TestPrepareReconcilesWorkspaceEvenWhenRuntimeIsAlreadyReady(t *testing.T) {
 	}
 }
 
-func TestPlannedPreparationRejectsChangedBytesBeforeRemoteMutations(t *testing.T) {
+func TestPreparationLeavesComponentVerificationToReceivingNode(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "capabilities.yml")
 	if err := os.WriteFile(file, []byte("---\n"), 0600); err != nil {
@@ -136,7 +136,7 @@ components:
 		t.Fatal(err)
 	}
 	transport := &plannedPreparationRecorder{fakeTransport: fakeTransport{inspection: Inspection{
-		State: PreparationRequired, OS: "redos", OSVersion: "8", Architecture: "x86_64", Elevation: true, FreeBytes: 1, archiveStaging: true,
+		State: PreparationRequired, OS: "redos", OSVersion: "8", Architecture: "x86_64", Elevation: true, FreeBytes: 1,
 	}}}
 	service := NewService(transport)
 	ctx := context.Background()
@@ -149,14 +149,14 @@ components:
 	}
 	_, err = service.Prepare(ctx, testNode(), root, plan.ID)
 	var step *PreparationStepError
-	if !errors.As(err, &step) || step.Code != "EXECUTION_NODE_PREPARE_STAGE_FAILED" || step.Unwrap().Error() != "EXECUTION_BUNDLE_COMPONENT_CHECKSUM_MISMATCH" {
+	if !errors.As(err, &step) || step.Code != "EXECUTION_NODE_PREPARE_ACTIVATE_FAILED" || step.Unwrap().Error() != "EXECUTION_RUNTIME_CANDIDATE_INVALID" {
 		t.Fatalf("expected checksum rejection, got %v", err)
 	}
-	if transport.workspaceCalls != 0 || transport.staged != 0 || transport.activated != 0 {
-		t.Fatal("changed bytes caused a remote mutation")
+	if transport.workspaceCalls != 1 || transport.staged != 1 || transport.activated != 1 {
+		t.Fatal("payload was not checked at the receiving node")
 	}
 }
-func (f *fakeTransport) ActivateStagedRuntime(context.Context, Node, string, executionbundle.Verified) (Runtime, error) {
+func (f *fakeTransport) ActivateStagedRuntime(context.Context, Node, string, executionbundle.ManifestInfo, bool) (Runtime, error) {
 	return f.inspection.Runtime, nil
 }
 func (f *fakeTransport) DiscardStagedRuntime(context.Context, Node, string) error { return nil }
@@ -189,7 +189,7 @@ func TestPreparationPlanDefaultTTLIsOneHour(t *testing.T) {
 }
 
 func TestRequiredStateRejectsIncompatibleBundle(t *testing.T) {
-	bundle := executionbundle.Verified{Manifest: executionbundle.Manifest{Platforms: []executionbundle.Platform{{OS: "alt", Version: "10", Architecture: "x86_64"}}}}
+	bundle := executionbundle.ManifestInfo{Manifest: executionbundle.Manifest{Platforms: []executionbundle.Platform{{OS: "alt", Version: "10", Architecture: "x86_64"}}}}
 	inspection := Inspection{OS: "redos", OSVersion: "8.0.3", Architecture: "x86_64", Elevation: true, FreeBytes: 1}
 	if got := requiredState(inspection, bundle); got != Incompatible {
 		t.Fatalf("expected incompatible, got %s", got)

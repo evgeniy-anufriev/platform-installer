@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"platform-installer/internal/executionbundle"
 	"platform-installer/internal/executionnode"
 	"platform-installer/internal/installer"
 	"platform-installer/internal/sshpassword"
@@ -115,31 +114,10 @@ func (a *App) validateSelectedExecutionBundleLocked(binding *executionNodeBindin
 		return nil, errors.New("BINDING_REQUIRED")
 	}
 	if binding.dynamic {
-		verified, err := a.verifySelectedBundleLocked()
+		verified, err := a.selectedBundleManifestLocked()
 		if err != nil || verified.Digest != binding.reader.runtimeRelease["bundleDigest"] {
 			return nil, errors.New("BINDING_REQUIRED")
 		}
-	}
-	return binding, nil
-}
-
-// Prepare's service checks component bytes when it consumes them. Confirm the
-// connection and locked manifest here without rereading the payload each time
-// the same binding is checked inside the operation.
-func (a *App) resolvePreparingExecutionNodeBindingLocked() (*executionNodeBinding, error) {
-	binding, err := a.resolveTrustedExecutionConnectionLocked()
-	if err != nil || binding == nil {
-		return nil, errors.New("BINDING_REQUIRED")
-	}
-	if _, ok := binding.service.(*executionnode.Service); !binding.dynamic || !ok {
-		return a.validateSelectedExecutionBundleLocked(binding, nil)
-	}
-	if a.current.Project == nil || binding.bundleRoot == "" || binding.bundleRoot != a.availableBundleRoot {
-		return a.validateSelectedExecutionBundleLocked(binding, nil)
-	}
-	locked := a.current.Project.Source
-	if locked.BundleDigest != binding.reader.runtimeRelease["bundleDigest"] || !executionbundle.DeclaresManifestIdentity(binding.bundleRoot, locked.BundleDigest, locked.CatalogDigest) {
-		return a.validateSelectedExecutionBundleLocked(binding, nil)
 	}
 	return binding, nil
 }
@@ -318,6 +296,9 @@ func (a *App) PlanExecutionNodePreparation() ExecutionNodePreparation {
 	if err != nil {
 		return preparationFailure(err)
 	}
+	if binding.dynamic && plan.BundleDigest != binding.reader.runtimeRelease["bundleDigest"] {
+		return preparationFailure(errors.New("BINDING_REQUIRED"))
+	}
 	if err := a.revalidateBindingBeforePublicationLocked(binding); err != nil {
 		return preparationFailure(err)
 	}
@@ -362,22 +343,29 @@ func (a *App) PrepareExecutionNode(planID string) ExecutionNodePreparation {
 		}
 		return preparationFailure(err)
 	}
-	binding, err := a.resolvePreparingExecutionNodeBindingLocked()
+	binding, err := a.resolveSelectedExecutionNodeBindingLocked()
 	if err != nil || binding.node.ID != continuation.bindingID {
 		if err == nil {
 			err = errors.New("BINDING_REQUIRED")
 		}
 		return preparationFailure(err)
 	}
-	// Bundle transfer and extraction can exceed five minutes for offline images.
-	ctx, cancel := a.operationContext(20 * time.Minute)
+	// Offline bundles may contain tens of GiB of Docker archives.
+	ctx, cancel := a.operationContext(2 * time.Hour)
 	defer cancel()
+	if a.events != nil {
+		ctx = executionnode.WithPreparationProgress(ctx, func(phase string, percent int) {
+			a.events.Publish(a.ctx, "execution-node-preparation", map[string]any{
+				"planId": planID, "phase": phase, "percent": percent,
+			})
+		})
+	}
 	result, err := binding.service.Prepare(ctx, binding.node, binding.bundleRoot, continuation.planID)
 	if err != nil {
 		a.execution.setStatus(executionNodeNotPrepared)
 		return preparationFailure(err)
 	}
-	if current, err := a.resolvePreparingExecutionNodeBindingLocked(); err != nil || current != binding {
+	if current, err := a.resolveSelectedExecutionNodeBindingLocked(); err != nil || current != binding {
 		return preparationFailure(errors.New("BINDING_REQUIRED"))
 	}
 	a.execution.setStatus(string(result.State))

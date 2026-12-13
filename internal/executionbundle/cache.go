@@ -99,37 +99,46 @@ func digestDirectory(name string) bool {
 }
 
 func (c Cache) Resolve(override string, platform Platform) (Verified, error) {
+	return resolveCache(c, override, platform, ValidateRoot)
+}
+
+func (c Cache) Inspect(override string, platform Platform) (ManifestInfo, error) {
+	return resolveCache(c, override, platform, InspectManifest)
+}
+
+func resolveCache[T Verified | ManifestInfo](c Cache, override string, platform Platform, read func(string) (T, error)) (T, error) {
+	var zero T
 	if override != "" {
-		verified, err := ValidateRoot(override)
+		verified, err := read(override)
 		if err != nil {
-			return Verified{}, err
+			return zero, err
 		}
-		if supports(verified.Manifest, platform) {
+		if supports(ManifestInfo(verified).Manifest, platform) {
 			return verified, nil
 		}
-		return Verified{}, errors.New("EXECUTION_BUNDLE_INCOMPATIBLE")
+		return zero, errors.New("EXECUTION_BUNDLE_INCOMPATIBLE")
 	}
 	root, err := cacheRoot(c.Root)
 	if err != nil {
-		return Verified{}, err
+		return zero, err
 	}
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) {
-		return Verified{}, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
+		return zero, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
 	}
 	if err != nil {
-		return Verified{}, fmt.Errorf("read bundle cache: %w", err)
+		return zero, fmt.Errorf("read bundle cache: %w", err)
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
-		verified, validationErr := ValidateRoot(filepath.Join(root, entry.Name()))
-		if validationErr == nil && supports(verified.Manifest, platform) {
+		verified, validationErr := read(filepath.Join(root, entry.Name()))
+		if validationErr == nil && supports(ManifestInfo(verified).Manifest, platform) {
 			return verified, nil
 		}
 	}
-	return Verified{}, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
+	return zero, errors.New("EXECUTION_NODE_BUNDLE_MISSING")
 }
 
 func cacheRoot(root string) (string, error) {

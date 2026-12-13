@@ -301,7 +301,7 @@ class ApplicationRuntimeTests(unittest.TestCase):
             with self.subTest(reference=reference), self.assertRaises(ValueError):
                 image_requirement("dm", reference, image)
 
-    def test_verified_archive_and_symlink_or_changed_bytes_fail(self):
+    def test_archive_uses_size_and_type_without_hashing(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             archive = root / "runtime/artifacts/probe/image.tar"
@@ -315,6 +315,8 @@ class ApplicationRuntimeTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest))
             digest = "sha256:" + hashlib.sha256(manifest_path.read_bytes()).hexdigest()
             loader = lambda path: json.loads(Path(path).read_text())
+            self.assertEqual(str(archive), bundle_archive(str(root), digest, record, loader))
+            archive.write_bytes(b"edited archive")
             self.assertEqual(str(archive), bundle_archive(str(root), digest, record, loader))
             archive.write_bytes(b"tampered")
             with self.assertRaises(ValueError):

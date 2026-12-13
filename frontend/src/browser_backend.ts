@@ -1,4 +1,4 @@
-import type { InstallationEventView, ProjectBackend } from "./backend";
+import type { ProjectBackend } from "./backend";
 
 declare global {
   interface Window {
@@ -89,13 +89,7 @@ function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-function subscribeEvents(
-  handler: (value: {
-    subscriptionId?: string;
-    event?: InstallationEventView;
-    errorCode?: string;
-  }) => void,
-): () => void {
+function subscribeEvents<T>(name: string, handler: (value: T) => void): () => void {
   let stopped = false;
   let lastEventID = "";
   let controller: AbortController | undefined;
@@ -111,13 +105,9 @@ function subscribeEvents(
         try {
           const message = JSON.parse(frame.data.join("\n")) as {
             name?: string;
-            payload?: {
-              subscriptionId?: string;
-              event?: InstallationEventView;
-              errorCode?: string;
-            };
+            payload?: T;
           };
-          if (message.name === "installation-run-event" && message.payload)
+          if (message.name === name && message.payload)
             handler(message.payload);
         } catch {
           // Ignore malformed event frames; the next frame remains usable.
@@ -259,7 +249,8 @@ export function startBrowserActivityKeepAlive(): () => void {
 
 export const browserBackend: ProjectBackend = {
   exitApplication: requestExit,
-  subscribeInstallationRunEvents: subscribeEvents,
+  subscribeInstallationRunEvents: (handler) => subscribeEvents("installation-run-event", handler),
+  subscribePreparationProgress: (handler) => subscribeEvents("execution-node-preparation", handler),
   chooseRuntimeBundleUpdate: () => invoke("chooseRuntimeBundleUpdate"),
   confirmRuntimeBundleUpdate: (previewId) =>
     invoke("confirmRuntimeBundleUpdate", [previewId]),

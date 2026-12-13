@@ -47,13 +47,16 @@ def entry(archive, name, data, kind=tarfile.REGTYPE):
     member.size = len(data)
     archive.addfile(member, io.BytesIO(data))
 
-for case in ("valid", "corrupt", "extra", "unsafe", "extension"):
+image = "runtime/artifacts/offline-images/0001.tar"
+files.append(dict(files[0], path=image))
+for case in ("valid", "corrupt", "extra", "unsafe", "extension", "short-image", "unindexed"):
     with tempfile.TemporaryDirectory() as directory:
         stage = Path(directory)
         candidate = stage / "candidate"
         candidate.mkdir()
         with tarfile.open(stage / "bundle.tar", "w") as archive:
             entry(archive, "runtime/file", b"corrupted" if case == "corrupt" else value)
+            entry(archive, image, b"short" if case == "short-image" else b"corrupted")
             if case == "extra":
                 entry(archive, "unexpected", value)
             if case == "unsafe":
@@ -61,7 +64,7 @@ for case in ("valid", "corrupt", "extra", "unsafe", "extension"):
             if case == "extension":
                 entry(archive, "pax", b"0" * 65537, tarfile.XHDTYPE)
         try:
-            namespace["verified_unpack"](stage, candidate, files)
+            namespace["verified_unpack"](stage, candidate, files, [] if case == "unindexed" else [image])
         except (KeyError, ValueError):
             assert case != "valid", case
         else:
@@ -90,7 +93,7 @@ func TestCancelledBootstrapNeverDispatchesActivation(t *testing.T) {
 	defer cancel()
 	runner := &bootstrapCancelRunner{cancel: cancel}
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
-	_, err := transport.ActivateStagedRuntime(ctx, testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("a", 32), executionbundle.Verified{Digest: "sha256:" + strings.Repeat("b", 64)})
+	_, err := transport.ActivateStagedRuntime(ctx, testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("a", 32), executionbundle.ManifestInfo{Digest: "sha256:" + strings.Repeat("b", 64)}, false)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err=%v", err)
 	}
@@ -104,13 +107,13 @@ func TestCancelledBootstrapNeverDispatchesActivation(t *testing.T) {
 func TestPlannedInstalledRuntimeActivatesWithOnePrivilegedCall(t *testing.T) {
 	runner := &recordingRunner{}
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
-	bundle := executionbundle.Verified{
+	bundle := executionbundle.ManifestInfo{
 		Digest: "sha256:" + strings.Repeat("a", 64),
 		Manifest: executionbundle.Manifest{Components: []executionbundle.Component{
 			{Path: runtimeBootstrapComponent, SHA256: installedOnlyBootstrapDigest},
 		}},
 	}
-	_, err := transport.activateRuntime(context.Background(), testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("b", 32), bundle, true)
+	_, err := transport.ActivateStagedRuntime(context.Background(), testNode(), "/var/tmp/platform-installer-bootstrap-"+strings.Repeat("b", 32), bundle, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +144,7 @@ func TestBundleWithoutTarUsesExistingDirectoryTransfer(t *testing.T) {
 	}
 	runner := &noTarRunner{}
 	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
-	_, err := transport.StageVerifiedBundle(context.Background(), testNode(), executionbundle.Verified{Root: root})
+	_, _, err := transport.StageBundle(context.Background(), testNode(), executionbundle.ManifestInfo{Root: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +243,10 @@ func TestNativeRuntimeActivationPreservesReleaseAndSerializesAttempts(t *testing
 		t.Fatal(err)
 	}
 	files := map[string][]byte{runtimeBootstrapComponent: []byte("#!/bin/sh\nexit 0\n"), "ansible-core/playbooks/execution-capabilities.yml": []byte("fixture"), "ansible-core/tools/execution_lifecycle.py": []byte("fixture")}
-	bundle := executionbundle.Verified{Manifest: executionbundle.Manifest{BundleVersion: "test", CoreVersion: "0.1.0", BootstrapProtocol: "v1alpha1", Platforms: []executionbundle.Platform{{OS: "redos", Version: "8", Architecture: "x86_64"}}}}
+	bundle := executionbundle.ManifestInfo{Manifest: executionbundle.Manifest{BundleVersion: "test", CoreVersion: "0.1.0", BootstrapProtocol: "v1alpha1", Platforms: []executionbundle.Platform{{OS: "redos", Version: "8", Architecture: "x86_64"}}}}
+	const archive = "runtime/artifacts/offline-images/0001.tar"
+	files[archive] = []byte("test image")
+	bundle.Manifest.ContainerImages = []executionbundle.ContainerImage{{ArchiveRef: archive}}
 	for relative, data := range files {
 		target := filepath.Join(stage, filepath.FromSlash(relative))
 		if err := os.MkdirAll(filepath.Dir(target), 0750); err != nil {
@@ -250,6 +256,9 @@ func TestNativeRuntimeActivationPreservesReleaseAndSerializesAttempts(t *testing
 			t.Fatal(err)
 		}
 		sum := sha256.Sum256(data)
+		if relative == archive {
+			sum = sha256.Sum256([]byte("different!"))
+		}
 		bundle.Manifest.Components = append(bundle.Manifest.Components, executionbundle.Component{Path: relative, Size: int64(len(data)), SHA256: "sha256:" + hex.EncodeToString(sum[:])})
 	}
 	manifest := []byte("fixture manifest")

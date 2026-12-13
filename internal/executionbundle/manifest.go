@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -84,54 +85,84 @@ type Verified struct {
 	rootIdentity string
 }
 
-func ValidateRoot(root string) (Verified, error) {
+// ManifestInfo describes a candidate. It provides no proof of component bytes.
+type ManifestInfo Verified
+
+// InspectManifest validates metadata without opening any payload files.
+func InspectManifest(root string) (ManifestInfo, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return Verified{}, fmt.Errorf("resolve bundle root: %w", err)
+		return ManifestInfo{}, fmt.Errorf("resolve bundle root: %w", err)
 	}
 	info, err := os.Stat(root)
 	if err != nil || !info.IsDir() {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
 	}
 	rootIdentity, err := verifiedRootIdentity(root)
 	if err != nil {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_ROOT_INVALID")
 	}
-	manifestPath := filepath.Join(root, "manifest.yaml")
-	data, err := os.ReadFile(manifestPath)
+	data, err := readBundleManifest(root)
 	if err != nil {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_MISSING")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_MISSING")
 	}
 	var manifest Manifest
 	if err := yaml.Unmarshal(data, &manifest); err != nil {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
 	}
 	if manifest.APIVersion != "platform.installer/execution-bundle/v1alpha1" || manifest.Kind != "ExecutionRuntimeBundle" || manifest.BundleVersion == "" || manifest.BootstrapProtocol != ProtocolVersion || manifest.CoreVersion == "" || !digestValid(manifest.CatalogDigest) || !digestValid(manifest.SchemaDigest) {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_INVALID")
 	}
 	if len(manifest.Platforms) == 0 || len(manifest.Components) == 0 {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_CONTENT_MISSING")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_CONTENT_MISSING")
 	}
 	for _, platform := range manifest.Platforms {
 		if !safeToken(platform.OS) || !safeToken(platform.Version) || !safeToken(platform.Architecture) {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_PLATFORM_INVALID")
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_PLATFORM_INVALID")
 		}
 	}
 	paths := make(map[string]bool, len(manifest.Components))
 	components := append([]Component(nil), manifest.Components...)
 	sort.Slice(components, func(i, j int) bool { return components[i].Path < components[j].Path })
 	if !equalComponents(components, manifest.Components) {
-		return Verified{}, errors.New("EXECUTION_BUNDLE_MANIFEST_NOT_DETERMINISTIC")
+		return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_MANIFEST_NOT_DETERMINISTIC")
 	}
+	var total int64
 	for _, component := range manifest.Components {
-		if !safeRelative(component.Path) || paths[component.Path] || !digestValid(component.SHA256) || component.Size < 0 {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
+		if !safeRelative(component.Path) || paths[component.Path] || !digestValid(component.SHA256) || component.Size < 0 || component.Size > math.MaxInt64-total {
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
 		}
+		total += component.Size
 		paths[component.Path] = true
 		path := filepath.Join(root, filepath.FromSlash(component.Path))
 		if !contained(root, path) {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_PATH_INVALID")
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_COMPONENT_PATH_INVALID")
 		}
+	}
+	if err := validateArtifactSources(manifest.ArtifactSources, manifest.Components); err != nil {
+		return ManifestInfo{}, err
+	}
+	seenImages := map[string]bool{}
+	for _, image := range manifest.ContainerImages {
+		key := image.Reference + "\x00" + image.Platform.OS + "\x00" + image.Platform.Architecture + "\x00" + image.Platform.Variant
+		if image.Reference == "" || !digestValid(image.ImageID) || image.Platform.OS != "linux" ||
+			(image.Platform.Architecture != "amd64" && image.Platform.Architecture != "arm64") ||
+			!paths[image.ArchiveRef] || !strings.HasPrefix(image.ArchiveRef, "runtime/artifacts/") || seenImages[key] {
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_CONTAINER_IMAGE_INVALID")
+		}
+		seenImages[key] = true
+	}
+	return ManifestInfo{Root: root, Manifest: manifest, Digest: bytesDigest(data), rootIdentity: rootIdentity}, nil
+}
+
+func ValidateRoot(root string) (Verified, error) {
+
+	info, err := InspectManifest(root)
+	if err != nil {
+		return Verified{}, err
+	}
+	for _, component := range info.Manifest.Components {
+		path := filepath.Join(info.Root, filepath.FromSlash(component.Path))
 		info, err := os.Lstat(path)
 		if err != nil {
 			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_MISSING")
@@ -147,20 +178,10 @@ func ValidateRoot(root string) (Verified, error) {
 			return Verified{}, errors.New("EXECUTION_BUNDLE_COMPONENT_CHECKSUM_MISMATCH")
 		}
 	}
-	if err := validateArtifactSources(manifest.ArtifactSources, manifest.Components); err != nil {
+	if err := info.RecheckManifest(info.Root); err != nil {
 		return Verified{}, err
 	}
-	seenImages := map[string]bool{}
-	for _, image := range manifest.ContainerImages {
-		key := image.Reference + "\x00" + image.Platform.OS + "\x00" + image.Platform.Architecture + "\x00" + image.Platform.Variant
-		if image.Reference == "" || !digestValid(image.ImageID) || image.Platform.OS != "linux" ||
-			(image.Platform.Architecture != "amd64" && image.Platform.Architecture != "arm64") ||
-			!paths[image.ArchiveRef] || !strings.HasPrefix(image.ArchiveRef, "runtime/artifacts/") || seenImages[key] {
-			return Verified{}, errors.New("EXECUTION_BUNDLE_CONTAINER_IMAGE_INVALID")
-		}
-		seenImages[key] = true
-	}
-	return Verified{Root: root, Manifest: manifest, Digest: bytesDigest(data), rootIdentity: rootIdentity}, nil
+	return Verified(info), nil
 }
 
 func validateArtifactSources(sources []ArtifactSource, components []Component) error {

@@ -36,7 +36,7 @@ class BoundedHeader(tarfile.TarInfo):
     _proc_gnusparse_10 = _reject_sparse
 
 
-def verified_unpack(stage, candidate, entries):
+def verified_unpack(stage, candidate, entries, images=()):
     expected = {}
     for entry in entries:
         name = entry["path"]
@@ -44,6 +44,10 @@ def verified_unpack(stage, candidate, entries):
             raise ValueError("invalid expected path")
         expected[name] = (entry["size"], entry["sha256"])
 
+    if any(not name.startswith("runtime/artifacts/") or name not in expected for name in images):
+        raise ValueError("invalid image archive reference")
+    total = sum(size for size, _ in expected.values())
+    done = last = 0
     directory = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         descriptor = os.open("bundle.tar", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -58,12 +62,18 @@ def verified_unpack(stage, candidate, entries):
                         raise ValueError("unexpected member type or size")
                     target = candidate / member.name
                     target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-                    checksum = hashlib.sha256()
+                    checksum = None if member.name in images else hashlib.sha256()
                     with archive.extractfile(member) as data, target.open("xb") as output:
                         while block := data.read(1024 * 1024):
-                            checksum.update(block)
+                            if checksum is not None:
+                                checksum.update(block)
                             output.write(block)
-                    if "sha256:" + checksum.hexdigest() != digest:
+                            done += len(block)
+                            percent = min(99, done * 100 // total)
+                            if percent > last:
+                                print(f"PI_VERIFY={percent}", flush=True)
+                                last = percent
+                    if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
                         raise ValueError("component checksum mismatch")
             if expected:
                 raise ValueError("bundle components missing")
@@ -76,6 +86,7 @@ def verified_unpack(stage, candidate, entries):
 if __name__ == "__main__":
     os.umask(0o027)
     try:
-        verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)))
+        verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)),
+                        json.loads(base64.b64decode(image_archives)))
     except (OSError, EOFError, ValueError, KeyError, tarfile.TarError):
         sys.exit(78)

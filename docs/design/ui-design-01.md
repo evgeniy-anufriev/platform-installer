@@ -723,7 +723,9 @@ bundle digest with the verified project bundle and explains a mismatch before
 plan creation or execution. A newer preparation result replaces the older
 check state; a later check supersedes the prior preparation display. After the
 operator confirms preparation, the status reads **Выполняется подготовка**
-until the operation returns its final result.
+until the operation returns its final result. The inline panel shows packing,
+transfer, staging, verification and activation for the confirmed plan. The
+percentage describes processing on the Execution Node only.
 
 The current Servers screen uses an inline Execution Node panel where the static
 mockup shows an older dialog. A soft green outline marks the next available
