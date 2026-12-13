@@ -43704,7 +43704,7 @@ func (a *CommandAdapter) BuildSnapshot(ctx context.Context, projectRoot string, 
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118013,"sha256":"ce48e5c72cb4ea74c09e45fd429ececfee6e6192dfb452435e578478b3e6f2b4","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118251,"sha256":"78bfee7814d04c95f1edd6732df3422b5afff4724895f7371f9442d4d4a9ecb5","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
 package desktop
 
 import (
@@ -44821,7 +44821,7 @@ func (a *App) importPendingDeploymentRuntimeSecretFileBound(input PendingRuntime
 
 func (a *App) pendingRuntimeSecret
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118013,"sha256":"ce48e5c72cb4ea74c09e45fd429ececfee6e6192dfb452435e578478b3e6f2b4","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118251,"sha256":"78bfee7814d04c95f1edd6732df3422b5afff4724895f7371f9442d4d4a9ecb5","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
 DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, error) {
 	if a.current.Status != "OPEN" || a.current.Project == nil || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || serviceDeployment == "" {
 		return nil, errors.New("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE")
@@ -45803,7 +45803,7 @@ func (a *App) GetServiceConfigurationPreview() (result executionnode.ServiceConf
 	after, err := installer.PreviewProjectRevision(root)
 	if err != nil || a.current.Status != "OPEN" || a.current.Root != root || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || a.current.Managed.ProjectRevision != revision || after != revision || preview
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118013,"sha256":"ce48e5c72cb4ea74c09e45fd429ececfee6e6192dfb452435e578478b3e6f2b4","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21507}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118251,"sha256":"78bfee7814d04c95f1edd6732df3422b5afff4724895f7371f9442d4d4a9ecb5","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21745}
 .ProjectRevision != revision || !runtimeEvidenceMatchesExpected(preview.Runtime, binding.reader.runtimeRelease) || a.revalidateSavedPreviewBindingLocked(binding) != nil {
 		return executionnode.ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_STALE")
 	}
@@ -46004,6 +46004,8 @@ func projectErrorMessage(code string) string {
 		return "Проект или предварительный просмотр экспорта изменились. Создайте предварительный просмотр заново."
 	case "EXPORT_WRITE_FAILED", "EXPORT_PUBLISH_FAILED":
 		return "Экспорт не был опубликован. Исходный проект не изменён."
+	case "EXPORT_PARTIAL_RETAINED":
+		return "Экспорт не завершён. В выбранной папке осталась неполная копия. Для повторной попытки выберите новое имя."
 	case "EXPORT_STAGING_RETAINED":
 		return "Экспорт не завершён. Временная папка сохранена, потому что безопасное автоматическое удаление не удалось доказать."
 	case "APPLICATION_CONFIG_UPGRADE_REQUIRED":
@@ -52494,7 +52496,7 @@ package desktop
 func configureQASecretFileSelection(*App) error { return nil }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/secret_output_delivery.go","mode":420,"size":11665,"sha256":"3707edf6e1eeddaa264cca33358f42e74f04cf44254cc5248e94b6c4fcef6809","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11665}
+@@PORTABLE {"path":"internal/desktop/secret_output_delivery.go","mode":420,"size":11740,"sha256":"64f5d17099c7e554bef417f3ed90532650cf89c97ac03e2f14adc7a6d1527501","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11740}
 package desktop
 
 import (
@@ -52707,7 +52709,7 @@ func (a *App) DeliverPendingSecretOutput(input SecretOutputDeliveryInput) Secret
 		if transferErr != nil {
 			var retained *installer.SecretOutputStagingRetainedError
 			if errors.As(localStorageErr, &retained) {
-				return SecretOutputDeliveryOperation{Status: "STAGING_RETAINED", Package: selected, StagingPath: retained.Path, Error: &ProjectOpenError{Code: "EXPORT_STAGING_RETAINED", Message: "Не удалось сохранить пакет Vault. Этап: " + retained.Operation + ". Зашифрованный временный каталог сохранён."}}
+				return SecretOutputDeliveryOperation{Status: "STAGING_RETAINED", Package: selected, StagingPath: retained.Path, Error: &ProjectOpenError{Code: "EXPORT_STAGING_RETAINED", Message: "Не удалось сохранить пакет Vault. Этап: " + retained.Operation + ". Зашифрованные файлы могли остаться в указанном каталоге. Удалённый пакет сохранён."}}
 			}
 			return secretOutputDeliveryFailure("SECRET_OUTPUT_TRANSFER_FAILED", "Проверка или безопасное сохранение выходных файлов не завершились; удалённый пакет сохранён.")
 		}
@@ -67726,7 +67728,7 @@ func tryProcessFileLock(file *os.File) (func() error, bool, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export.go","mode":420,"size":22054,"sha256":"02b3dd253f83ca4f7dbc9c49394307f92f9106de9ed506ed62b6b12f56a1b950","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22054}
+@@PORTABLE {"path":"internal/installer/project_export.go","mode":420,"size":22771,"sha256":"51703fdd19a96cce749a17b2560c4566a659c4b8d6a5b5d6a62a1295c7e24aba","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22771}
 package installer
 
 import (
@@ -67736,10 +67738,13 @@ import (
 	"errors"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 )
+
+const directExportDirectory = runtime.GOOS == "windows"
 
 const (
 	projectExportAPIVersion   = "platform.installer/project-export/v1alpha1"
@@ -67899,14 +67904,16 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 		}
 		return result
 	}
-	staging, stagingName, err := export.destination.createStaging(export.directoryName)
+	staging, stagingName, err := createExportOutputDirectory(export.destination, export.directoryName)
 	if err != nil {
 		result.ErrorCode = "EXPORT_WRITE_FAILED"
 		return result
 	}
 	published := false
 	defer func() {
-		if !published {
+		if !published && directExportDirectory {
+			result.ErrorCode = "EXPORT_PARTIAL_RETAINED"
+		} else if !published {
 			if cleanupErr := export.destination.removeOwnedTree(staging, stagingName); cleanupErr != nil {
 				result.ErrorCode = exportErrorCode(cleanupErr, "EXPORT_STAGING_RETAINED")
 			}
@@ -67930,21 +67937,40 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 		result.ErrorCode = "PROJECT_CHANGED"
 		return result
 	}
-	if exists, existErr := export.destination.exists(export.directoryName); existErr != nil || exists {
-		if existErr != nil {
-			result.ErrorCode = "EXPORT_DESTINATION_UNSAFE"
-		} else {
-			result.ErrorCode = "EXPORT_DESTINATION_EXISTS"
+	if directExportDirectory {
+		destination, err := export.destination.openDirectory([]string{export.directoryName})
+		if err != nil {
+			return result
 		}
-		return result
-	}
-	if err := publishExportDirectory(export.destination, staging, stagingName, export.directoryName); err != nil {
-		result.ErrorCode = "EXPORT_PUBLISH_FAILED"
-		result.PublishStatus = exportPublishStatus(err)
-		return result
+		defer destination.close()
+		if destination.identity() != staging.identity() {
+			return result
+		}
+	} else {
+		if exists, existErr := export.destination.exists(export.directoryName); existErr != nil || exists {
+			if existErr != nil {
+				result.ErrorCode = "EXPORT_DESTINATION_UNSAFE"
+			} else {
+				result.ErrorCode = "EXPORT_DESTINATION_EXISTS"
+			}
+			return result
+		}
+		if err := publishExportDirectory(export.destination, staging, stagingName, export.directoryName); err != nil {
+			result.ErrorCode = "EXPORT_PUBLISH_FAILED"
+			result.PublishStatus = exportPublishStatus(err)
+			return result
+		}
 	}
 	published = true
 	return ProjectExportResult{APIVersion: projectExportAPIVersion, Kind: "ProjectExportResult", Status: "EXPORTED", DestinationRoot: filepath.Join(export.destDisplay, export.directoryName), SourceProjectRevision: observation.revision, DocumentCount: len(output.documents), AggregateSize: output.total}
+}
+
+func createExportOutputDirectory(parent *exportDirectory, name string) (*exportDirectory, string, error) {
+	if directExportDirectory {
+		directory, err := parent.createDirectory(name)
+		return directory, name, err
+	}
+	return parent.createStaging(name)
 }
 
 type exportRecord struct {
@@ -69546,7 +69572,7 @@ func atomicReplace(source, destination string) error {
 func syncDirectory(path string) error { return nil }
 
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_files.go","mode":420,"size":14078,"sha256":"352392dd976168bb49c6011ac5482c25a83163312cc01a4a5946f7ba615e67a7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14078}
+@@PORTABLE {"path":"internal/installer/secret_output_files.go","mode":420,"size":14470,"sha256":"1f660e71c46866bcc10bba67741bcf1345450888db101b7645327e4dcf94e6e7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14470}
 package installer
 
 import (
@@ -69603,9 +69629,8 @@ type secretOutputLocalReceipt struct {
 
 // PublishSecretOutputFiles writes only the two encrypted, fixed-name output
 // entries and their completion receipt. It uses the existing platform-safe
-// directory-handle writer, never overwrites a package, and publishes by one
-// no-replace directory rename. On failure it does not guess that pathname
-// cleanup is identity-safe.
+// directory-handle writer and never overwrites a package. Windows writes directly
+// to the package directory and writes the completion receipt after both files.
 func PublishSecretOutputFiles(parent, projectID, deploymentID, packageID, sourceRunID string, generation int, runtimeDigest string, adminTokenAge, unsealSharesAge []byte) (SecretOutputFileReceipt, error) {
 	return publishSecretOutputFiles(parent, projectID, deploymentID, packageID, sourceRunID, generation, runtimeDigest, adminTokenAge, unsealSharesAge, nil)
 }
@@ -69664,7 +69689,7 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	}
 	root = deployment
 	parent = filepath.Join(parent, "secrets", deploymentID)
-	staging, stagingName, err := root.createStaging(name)
+	staging, stagingName, err := createExportOutputDirectory(root, name)
 	if err != nil {
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles
 	}
@@ -69689,6 +69714,14 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 			return SecretOutputFileReceipt{}, retained("проверка " + entry.name)
 		}
 	}
+	if directExportDirectory {
+		if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
+			return SecretOutputFileReceipt{}, retained("синхронизация каталога пакета")
+		}
+		if check("publish") != nil {
+			return SecretOutputFileReceipt{}, retained("завершение записи пакета")
+		}
+	}
 	if err := staging.writeFile("complete", encodedReceipt); err != nil {
 		return SecretOutputFileReceipt{}, retained("запись квитанции complete")
 	}
@@ -69696,14 +69729,16 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	if err != nil || string(readBack) != string(encodedReceipt) {
 		return SecretOutputFileReceipt{}, retained("проверка квитанции complete")
 	}
-	if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
-		return SecretOutputFileReceipt{}, retained("синхронизация временного каталога")
-	}
-	if check("publish") != nil {
-		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
-	}
-	if err := publishExportDirectory(root, staging, stagingName, name); err != nil {
-		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
+	if !directExportDirectory {
+		if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
+			return SecretOutputFileReceipt{}, retained("синхронизация временного каталога")
+		}
+		if check("publish") != nil {
+			return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
+		}
+		if err := publishExportDirectory(root, staging, stagingName, name); err != nil {
+			return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
+		}
 	}
 	if check("published-flush") != nil {
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles
