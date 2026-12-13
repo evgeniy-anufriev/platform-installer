@@ -54181,7 +54181,7 @@ func copyTree(source, destination string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionbundle/manifest.go","mode":420,"size":11010,"sha256":"15e39611721af139749629797155c99fc8d097e39f72221697c4fa60ddafb54d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11010}
+@@PORTABLE {"path":"internal/executionbundle/manifest.go","mode":420,"size":12398,"sha256":"0986f0cfa78ba42667f102b3c9cf141d21508ea770c753405aad68f626709365","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12398}
 // Package executionbundle validates the offline runtime directory distributed
 // beside the Installer. It is intentionally limited to bundle integrity and
 // compatibility; it contains no infrastructure or service semantics.
@@ -54203,6 +54203,7 @@ import (
 )
 
 const ProtocolVersion = "v1alpha1"
+const ImageArchivePath = "offline-images.tar.gz"
 
 type Manifest struct {
 	APIVersion        string      `yaml:"apiVersion" json:"apiVersion"`
@@ -54220,6 +54221,9 @@ type Manifest struct {
 	// the index.
 	ArtifactSources []ArtifactSource `yaml:"artifactSources,omitempty" json:"artifactSources,omitempty"`
 	ContainerImages []ContainerImage `yaml:"containerImages,omitempty" json:"containerImages,omitempty"`
+	// ImageArchive replaces the indexed Docker files only in the distribution.
+	// Components describes the final layout on the Execution Node.
+	ImageArchive *Component `yaml:"imageArchive,omitempty" json:"imageArchive,omitempty"`
 }
 
 type ImagePlatform struct {
@@ -54336,6 +54340,22 @@ func InspectManifest(root string) (ManifestInfo, error) {
 		}
 		seenImages[key] = true
 	}
+	if archive := manifest.ImageArchive; archive != nil {
+		if archive.Path != ImageArchivePath || paths[archive.Path] || archive.Size <= 0 ||
+			!digestValid(archive.SHA256) || len(manifest.ContainerImages) == 0 {
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_IMAGE_ARCHIVE_INVALID")
+		}
+		for _, image := range manifest.ContainerImages {
+			if !strings.HasPrefix(image.ArchiveRef, "runtime/artifacts/offline-images/") {
+				return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_IMAGE_ARCHIVE_INVALID")
+			}
+		}
+		for _, source := range manifest.ArtifactSources {
+			if strings.HasPrefix(source.Ref, "runtime/artifacts/offline-images/") {
+				return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_IMAGE_ARCHIVE_INVALID")
+			}
+		}
+	}
 	return ManifestInfo{Root: root, Manifest: manifest, Digest: bytesDigest(data), rootIdentity: rootIdentity}, nil
 }
 
@@ -54345,7 +54365,20 @@ func ValidateRoot(root string) (Verified, error) {
 	if err != nil {
 		return Verified{}, err
 	}
-	for _, component := range info.Manifest.Components {
+	components := info.Manifest.Components
+	if archive := info.Manifest.ImageArchive; archive != nil {
+		images := make(map[string]bool)
+		for _, image := range info.Manifest.ContainerImages {
+			images[image.ArchiveRef] = true
+		}
+		components = []Component{*archive}
+		for _, c := range info.Manifest.Components {
+			if !images[c.Path] {
+				components = append(components, c)
+			}
+		}
+	}
+	for _, component := range components {
 		path := filepath.Join(info.Root, filepath.FromSlash(component.Path))
 		info, err := os.Lstat(path)
 		if err != nil {
@@ -56897,7 +56930,7 @@ func newStartAttemptID() (string, error) {
 func NewRequestID() (string, error) { return newStartAttemptID() }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/image_transfer.go","mode":420,"size":3161,"sha256":"82e4040f67e11e5dbac32d1fcabe7571e6df8f0167826b29e3684cca4368ee3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3161}
+@@PORTABLE {"path":"internal/executionnode/image_transfer.go","mode":420,"size":3651,"sha256":"e5fea46213d18ae8be8e50f4a8f019192555d1e8e595a5d00814a5b638867190","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3651}
 package executionnode
 
 import (
@@ -56918,6 +56951,9 @@ const imageTransferDefaults = "ansible-core/collections/ansible_collections/plat
 // Ansible is not running yet. Only the literal in the locked bundle applies.
 func directBundleImages(bundle executionbundle.ManifestInfo) (map[string]bool, error) {
 	images := bundleImageArchives(bundle)
+	if bundle.Manifest.ImageArchive != nil {
+		return images, nil
+	}
 	if len(images) == 0 {
 		return nil, nil
 	}
@@ -56953,7 +56989,7 @@ func directBundleImages(bundle executionbundle.ManifestInfo) (map[string]bool, e
 // and check the size before starting each transfer.
 func directImageSource(root string, c executionbundle.Component) (string, error) {
 	invalid := errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
-	if !strings.HasPrefix(c.Path, "runtime/artifacts/") || !filepath.IsLocal(c.Path) ||
+	if (c.Path != executionbundle.ImageArchivePath && !strings.HasPrefix(c.Path, "runtime/artifacts/")) || !filepath.IsLocal(c.Path) ||
 		path.Clean(c.Path) != c.Path || strings.ContainsAny(c.Path, "\\\r\n") {
 		return "", invalid
 	}
@@ -56977,6 +57013,16 @@ func directImageSource(root string, c executionbundle.Component) (string, error)
 }
 
 func (t OpenSSHTransport) sendBundleImages(ctx context.Context, node Node, identity, stage string, bundle executionbundle.ManifestInfo, images map[string]bool) (string, error) {
+	if archive := bundle.Manifest.ImageArchive; archive != nil {
+		source, err := directImageSource(bundle.Root, *archive)
+		if err != nil {
+			return "", err
+		}
+		remote := path.Join(stage, executionbundle.ImageArchivePath)
+		args := append(t.scpBase(node, identity), "-O", "--", source, t.destination(node, remote))
+		_, err = t.run(ctx, "scp", args, nil)
+		return "", err
+	}
 	var restore strings.Builder
 	for i, c := range bundle.Manifest.Components {
 		if !images[c.Path] {
@@ -57271,7 +57317,7 @@ func validModePlanInput(order []string, mode ExecutionMode, sources map[string]s
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44193,"sha256":"14e6f7a1c9189237de245462414e10e2881bf0ac503ac1ca933b4d19f50d3b67","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44193}
+@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44360,"sha256":"07a9e59d862357f168c136a9cd3e0e8cb1163b854369d82e7e85c9a761aa9f61","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44360}
 package executionnode
 
 // This adapter is deliberately semantic: all remote paths and shell programs
@@ -57590,7 +57636,11 @@ else printf 'TAR=1\n'; fi
 		if err := t.transferBundle(ctx, node, identity, stage, bundle.Root); err != nil {
 			return "", false, err
 		}
-
+		if bundle.Manifest.ImageArchive != nil {
+			if _, err := t.sendBundleImages(ctx, node, identity, stage, bundle, nil); err != nil {
+				return "", false, err
+			}
+		}
 		complete = true
 		return stage, false, nil
 	}
@@ -59969,7 +60019,7 @@ func waitObserver(ctx context.Context, duration time.Duration) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":13216,"sha256":"4ac5362b987a1bdf23d58d031966b0d8d0637bd8ad09e630ac246a320947bb62","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13216}
+@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":14412,"sha256":"c4e6e15864b49e37b4a49486291b796059b98e882f35d05b43d70f17bea4f7e0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14412}
 package executionnode
 
 import (
@@ -60042,14 +60092,29 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 	for _, c := range bundle.Manifest.Components {
 		total += c.Size
 	}
-	fmt.Fprintf(&checks, "[ \"$actual_files\" = %d ]\n", len(bundle.Manifest.Components)+1)
+	var packedSize int64
+	fmt.Fprintf(&checks, "expected_files=%d\n", len(bundle.Manifest.Components)+1)
+	if archive := bundle.Manifest.ImageArchive; archive != nil {
+		packedSize = archive.Size
+		// The cold candidate has only the base until Python is bootstrapped.
+		fmt.Fprintf(&checks, "if [ \"$allow_cache\" = 0 ]; then expected_files=$((expected_files - %d)); fi\n", len(imageArchives))
+	}
+	checks.WriteString("[ \"$actual_files\" = \"$expected_files\" ] || exit 78\n")
 	fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s manifest.yaml | sha256sum -c - >/dev/null\n", shellLiteral(strings.TrimPrefix(bundle.Digest, "sha256:")))
 	for _, component := range bundle.Manifest.Components {
 		file := shellLiteral(component.Path)
+		deferred := packedSize > 0 && imageArchives[component.Path]
+		if deferred {
+			checks.WriteString("if [ \"$allow_cache\" = 1 ]; then\n")
+		}
 		fmt.Fprintf(&checks, "[ -f %s ] && [ ! -L %s ] && [ \"$(stat -c %%u -- %s)\" = 0 ] || exit 78\n", file, file, file)
 		fmt.Fprintf(&checks, "[ \"$(stat -c %%s -- %s)\" = %d ] || exit 78\n", file, component.Size)
 		if !imageArchives[component.Path] {
 			fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s %s | sha256sum -c - >/dev/null || exit 78\n", shellLiteral(strings.TrimPrefix(component.SHA256, "sha256:")), file)
+		}
+		if deferred {
+			checks.WriteString("fi\n")
+			continue
 		}
 		done += component.Size
 		if total > 0 {
@@ -60069,10 +60134,18 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 	// Component contains only strings and integers, which JSON always encodes.
 	expected, _ := json.Marshal(files)
 	archiveNames, _ := json.Marshal(imageArchives)
-	activation := strings.Replace(runtimeActivationPhase, "__VERIFIED_UNPACK__",
-		"python3 -I - \"$stage\" \"$candidate\" <<'PLATFORM_BUNDLE_UNPACK'\n"+
-			"verified_manifest = '"+base64.StdEncoding.EncodeToString(expected)+"'\nimage_archives = '"+base64.StdEncoding.EncodeToString(archiveNames)+"'\n"+runtimeUnpack+"\nPLATFORM_BUNDLE_UNPACK", 1)
-	return runtimePreparationCommon + runtimeBootstrapPhase, common + runtimeInstalledProbe + activation
+	unpack := fmt.Sprintf("packed_image_size=%d\nunpack_bundle() {\npython3 -I - \"$stage\" \"$candidate\" \"$1\" <<'PLATFORM_BUNDLE_UNPACK'\npacked_image_size = %d\n", packedSize, packedSize) +
+		"verified_manifest = '" + base64.StdEncoding.EncodeToString(expected) + "'\nimage_archives = '" + base64.StdEncoding.EncodeToString(archiveNames) + "'\n" + runtimeUnpack + "\nPLATFORM_BUNDLE_UNPACK\n}\n"
+	copyStage := `cp -R --no-dereference -- "$stage/." "$candidate/"`
+	if packedSize > 0 {
+		copyStage = `for item in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+    [ -e "$item" ] || [ -L "$item" ] || continue
+    [ "$item" != "$stage/offline-images.tar.gz" ] || continue
+    cp -R --no-dereference -- "$item" "$candidate/"
+done`
+	}
+	bootstrap := strings.Replace(runtimeBootstrapPhase, "__COPY_STAGE__", copyStage, 1)
+	return runtimePreparationCommon + bootstrap, common + runtimeInstalledProbe + unpack + runtimeActivationPhase
 }
 
 const runtimePreparationCommon = `set -eu
@@ -60138,7 +60211,7 @@ cleanup() { if [ "$success" = 0 ]; then printf '%s\n' "$diagnostic_code" >&2; rm
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 install -d -m 0700 "$candidate"
-cp -R --no-dereference -- "$stage/." "$candidate/"
+__COPY_STAGE__
 [ -z "$(find "$candidate" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)" ] || fail EXECUTION_RUNTIME_CANDIDATE_UNSAFE
 chown -R root:root -- "$candidate"
 find "$candidate" -type d -exec chmod 0750 {} +
@@ -60184,9 +60257,8 @@ else
     case " $platforms " in *" $ID:$VERSION_ID:$architecture "*) ;; *) fail EXECUTION_BOOTSTRAP_PLATFORM_MISMATCH ;; esac
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     install -d -m 0750 "$candidate"
-    __VERIFIED_UNPACK__
+    unpack_bundle base
 fi
-printf 'PI_VERIFY=100\n'
 if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
     if [ "$bootstrap" != 0 ]; then
         diagnostic_code=EXECUTION_BOOTSTRAP_COMMAND_FAILED
@@ -60196,6 +60268,11 @@ if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
         command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
     fi
 fi
+if [ "$packed_image_size" -gt 0 ] && [ "$verified_source" = "$candidate" ]; then
+    diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
+    unpack_bundle images
+fi
+printf 'PI_VERIFY=100\n'
 diagnostic_code=EXECUTION_RUNTIME_STATE_INITIALIZATION_FAILED
 printf 'PI_ACTIVATE\n'
 if [ -e "$root/current" ] || [ -L "$root/current" ]; then
@@ -61822,9 +61899,10 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":5230,"sha256":"9b09af21e243ad38fcde8d9af5ab964b03fc4a3ec27facd2f16954aa3a71bbf6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5230}
+@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":6497,"sha256":"d3ede4aad0fc1c3fc53185850fc71dcbfdea330182070ae9edc407b6a4e6112b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6497}
 # Sent by the Installer over authenticated SSH, before using any bundle code.
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -61832,6 +61910,7 @@ from pathlib import Path
 import stat
 import sys
 import tarfile
+import zlib
 
 
 class BoundedHeader(tarfile.TarInfo):
@@ -61861,7 +61940,7 @@ class BoundedHeader(tarfile.TarInfo):
     _proc_gnusparse_10 = _reject_sparse
 
 
-def verified_unpack(stage, candidate, entries, images=()):
+def verified_unpack(stage, candidate, entries, images=(), packed_size=0, images_only=False):
     expected = {}
     for entry in entries:
         name = entry["path"]
@@ -61873,6 +61952,14 @@ def verified_unpack(stage, candidate, entries, images=()):
         raise ValueError("invalid image archive reference")
     total = sum(size for size, _ in expected.values())
     done = last = 0
+    if packed_size:
+        # Run the same bounded extractor twice. The second pass reads only
+        # the compressed Docker payload, after Python is available.
+        expected = {name: item for name, item in expected.items() if (name in images) == images_only}
+        if images_only:
+            done = total - sum(size for size, _ in expected.values())
+    elif images_only:
+        raise ValueError("image archive not declared")
 
     def write_component(name, data, size, digest):
         nonlocal done, last
@@ -61898,20 +61985,36 @@ def verified_unpack(stage, candidate, entries, images=()):
         if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
             raise ValueError("component checksum mismatch")
 
+    def extract(stream):
+        with tarfile.open(fileobj=stream, mode="r|", tarinfo=BoundedHeader, bufsize=1024 * 1024) as archive:
+            for member in archive:
+                size, digest = expected.pop(member.name)
+                if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or member.size != size:
+                    raise ValueError("unexpected member type or size")
+                with archive.extractfile(member) as data:
+                    write_component(member.name, data, size, digest)
+
     directory = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        descriptor = os.open("bundle.tar", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        filename = "offline-images.tar.gz" if images_only else "bundle.tar"
+        descriptor = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(descriptor, "rb") as source:
             info = os.fstat(source.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.fstat(directory).st_uid:
                 raise ValueError("unsafe archive")
-            with tarfile.open(fileobj=source, mode="r|", tarinfo=BoundedHeader, bufsize=1024 * 1024) as archive:
-                for member in archive:
-                    size, digest = expected.pop(member.name)
-                    if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or member.size != size:
-                        raise ValueError("unexpected member type or size")
-                    with archive.extractfile(member) as data:
-                        write_component(member.name, data, size, digest)
+            if images_only:
+                if info.st_size != packed_size:
+                    raise ValueError("wrong image archive size")
+                with gzip.GzipFile(fileobj=source, mode="rb") as raw:
+                    extract(raw)
+                    # Consume the bounded tar padding and force gzip CRC validation.
+                    tail = raw.read(10241)
+                    if len(tail) > 10240 or any(tail):
+                        raise ValueError("unexpected image archive trailer")
+                if expected:
+                    raise ValueError("missing Docker archive")
+                return
+            extract(source)
             # Direct SCP uses the manifest component index, with manifest.yaml at zero.
             for index, entry in enumerate(entries):
                 name = entry["path"]
@@ -61937,8 +62040,8 @@ if __name__ == "__main__":
     os.umask(0o027)
     try:
         verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)),
-                        json.loads(base64.b64decode(image_archives)))
-    except (OSError, EOFError, ValueError, KeyError, tarfile.TarError):
+                        json.loads(base64.b64decode(image_archives)), packed_image_size, sys.argv[3] == "images")
+    except (OSError, EOFError, ValueError, KeyError, tarfile.TarError, zlib.error):
         sys.exit(78)
 
 @@END

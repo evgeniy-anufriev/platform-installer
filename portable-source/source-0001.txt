@@ -51366,7 +51366,7 @@ AAABAAcAEBAAAAAAIAB5AgAAdgAAABgYAAAAACAAKAQAAO8CAAAgIAAAAAAgAAwGAAAXBwAAMDAAAAAA
     </asmv3:application>
 </assembly>
 @@END
-@@PORTABLE {"path":"ci/build-offline-bundle.py","mode":420,"size":18002,"sha256":"e5e84ff1e4f0a259a4d7d16c603e78019d375cd8665d63a0e4bedafd33e7afa6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18002}
+@@PORTABLE {"path":"ci/build-offline-bundle.py","mode":420,"size":18083,"sha256":"eb69ae9149f6909129910e713470e08948698f820ede659ba9b25b0e0c271f20","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18083}
 #!/usr/bin/env python3
 """Extend the GitLab runtime artifact with registry images or local Docker-save archives."""
 
@@ -51389,6 +51389,7 @@ import yaml
 
 REGISTRY = "evoscada-docker.artifacts.tn.tngrp.ru"
 ARCHIVE = "execution-runtime-bundle.tar.gz"
+IMAGE_ARCHIVE = "offline-images.tar.gz"
 BUILDER = "ansible-core/tools/build_execution_runtime_bundle.py"
 
 
@@ -51437,13 +51438,26 @@ def verify_bundle(root):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", manifest[field]):
             raise ValueError(f"invalid {field}")
     components = manifest["components"]
-    if [item["path"] for item in components] != sorted(files):
+    by_path = {item["path"]: item for item in components}
+    if list(by_path) != sorted(by_path) or len(by_path) != len(components):
+        raise ValueError("invalid component order")
+    physical = dict(by_path)
+    if "imageArchive" in manifest:
+        packed = manifest["imageArchive"]
+        refs = {image["archiveRef"] for image in manifest["containerImages"]}
+        if (not refs or packed["path"] != IMAGE_ARCHIVE or IMAGE_ARCHIVE in physical
+                or any(not ref.startswith("runtime/artifacts/offline-images/") for ref in refs)
+                or any(source["ref"] in refs for source in manifest.get("artifactSources", []))):
+            raise ValueError("invalid image archive")
+        for ref in refs:
+            physical.pop(ref)
+        physical[IMAGE_ARCHIVE] = packed
+    if set(physical) != set(files):
         raise ValueError("bundle files do not match the sorted component list")
-    for item in components:
+    for item in physical.values():
         path = files[item["path"]]
         if path.stat().st_size != item["size"] or "sha256:" + sha256(path) != item["sha256"]:
             raise ValueError(f"component checksum mismatch: {item['path']}")
-    by_path = {item["path"]: item for item in components}
     for source in manifest.get("artifactSources", []):
         component = by_path[source["ref"]]
         if (not source["ref"].startswith("runtime/artifacts/") or source["size"] != component["size"]
@@ -51456,7 +51470,7 @@ def verify_bundle(root):
         if (not image["reference"] or key in seen or platform["os"] != "linux"
                 or platform["architecture"] not in ("amd64", "arm64")
                 or not re.fullmatch(r"sha256:[0-9a-f]{64}", image["imageId"])
-                or not image["archiveRef"].startswith("runtime/artifacts/") or image["archiveRef"] not in files):
+                or not image["archiveRef"].startswith("runtime/artifacts/") or image["archiveRef"] not in by_path):
             raise ValueError("invalid bundle image index")
         seen.add(key)
     return manifest
@@ -51621,7 +51635,7 @@ def pack_images(stream, archive, work, manifest, builder, args, images, username
         relative = f"runtime/artifacts/offline-images/{number:04d}{suffix}"
         entries.extend(dict(entry, archiveRef=relative) for entry in records)
         with source.open("rb") as incoming:
-            info = stream.gettarinfo(fileobj=incoming, arcname="execution-bundle/" + relative)
+            info = stream.gettarinfo(fileobj=incoming, arcname=relative)
             reader = ImageReader(incoming, info.size, archive, reserve)
             stream.addfile(info, reader)
         after = source.stat()
@@ -51635,18 +51649,11 @@ def pack_images(stream, archive, work, manifest, builder, args, images, username
 
 def verify_archive(archive, manifest):
     """Read back the compressed result once without unpacking it to disk."""
-    expected = {"execution-bundle/" + item["path"]: item for item in manifest["components"]}
-    found_manifest = False
+    refs = {image["archiveRef"] for image in manifest["containerImages"]}
+    expected = {item["path"]: item for item in manifest["components"] if item["path"] in refs}
     last = time.monotonic()
     with gzip.open(archive, "rb") as raw, tarfile.open(fileobj=raw, mode="r|", bufsize=1024 * 1024) as stream:
         for member in stream:
-            if member.isdir():
-                continue
-            if member.name == "execution-bundle/manifest.yaml":
-                if found_manifest or yaml.safe_load(stream.extractfile(member).read()) != manifest:
-                    raise ValueError("output manifest mismatch")
-                found_manifest = True
-                continue
             item = expected.pop(member.name, None)
             if not item or not member.isfile() or item["size"] != member.size:
                 raise ValueError(f"unexpected output component: {member.name}")
@@ -51662,7 +51669,7 @@ def verify_archive(archive, manifest):
         # Consume gzip trailer to check the CRC even after tar end markers.
         while raw.read(1024 * 1024):
             pass
-    if expected or not found_manifest:
+    if expected:
         raise ValueError("incomplete output archive")
 
 
@@ -51690,32 +51697,27 @@ def build(args):
         if manifest.get("containerImages") or version == manifest["bundleVersion"]:
             raise ValueError("expected an image-free base and a new bundle version")
         # Reserve the archive namespace before any Docker operations.
-        (base / "runtime/artifacts/offline-images").mkdir(parents=True)
+        archive = base / IMAGE_ARCHIVE
+        if archive.exists() or (base / "runtime/artifacts/offline-images").exists():
+            raise ValueError("base already contains offline images")
         sys.dont_write_bytecode = True
         builder = runpy.run_path(str(base / BUILDER))
         manifest["bundleVersion"] = version
         release = work / "release"
         release.mkdir()
-        archive = release / ARCHIVE
-        progress("Packing base components")
-        with tarfile.open(archive, "w:gz", compresslevel=1, copybufsize=1024 * 1024, dereference=True) as stream:
-            stream.add(base, arcname="execution-bundle", recursive=False)
-            for path in sorted(base.rglob("*")):
-                if path != base / "manifest.yaml":
-                    check_space(work, reserve, path.stat().st_size)
-                    stream.add(path, arcname=path.relative_to(work).as_posix(), recursive=False)
-            shutil.rmtree(base)
+        progress("Packing Docker archives only")
+        with tarfile.open(archive, "x:gz", compresslevel=1, copybufsize=1024 * 1024) as stream:
             pack_images(stream, archive, work, manifest, builder, args, images, username, password, reserve)
-            manifest["components"].sort(key=lambda component: component["path"])
-            builder["write_manifest"](work, manifest)
-            stream.add(work / "manifest.yaml", arcname="execution-bundle/manifest.yaml")
+        manifest["components"].sort(key=lambda component: component["path"])
         check_space(work, reserve)
-        progress(f"Verifying {archive.stat().st_size/GIB:.2f} GiB archive and component checksums")
+        progress(f"Verifying {archive.stat().st_size/GIB:.2f} GiB image archive")
         verify_archive(archive, manifest)
-        progress("Calculating final SHA256")
-        (release / (ARCHIVE + ".sha256")).write_text(f"{sha256(archive)}  {ARCHIVE}\n", encoding="ascii")
+        manifest["imageArchive"] = dict(path=IMAGE_ARCHIVE, size=archive.stat().st_size,
+                                        sha256="sha256:" + sha256(archive))
+        builder["write_manifest"](base, manifest)
+        base.rename(release / "execution-bundle")
         release.rename(output)
-    print(f"Created {output / ARCHIVE} ({version})")
+    print(f"Created {output / 'execution-bundle'} ({version})")
 
 
 def main():
