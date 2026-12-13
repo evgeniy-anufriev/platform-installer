@@ -210,7 +210,7 @@ func (a *App) DeliverPendingSecretOutput(input SecretOutputDeliveryInput) Secret
 		if transferErr != nil {
 			var retained *installer.SecretOutputStagingRetainedError
 			if errors.As(localStorageErr, &retained) {
-				return SecretOutputDeliveryOperation{Status: "STAGING_RETAINED", Package: selected, StagingPath: retained.Path, Error: &ProjectOpenError{Code: "EXPORT_STAGING_RETAINED", Message: "Не удалось сохранить пакет Vault. Этап: " + retained.Operation + ". Зашифрованный временный каталог сохранён."}}
+				return SecretOutputDeliveryOperation{Status: "STAGING_RETAINED", Package: selected, StagingPath: retained.Path, Error: &ProjectOpenError{Code: "EXPORT_STAGING_RETAINED", Message: "Не удалось сохранить пакет Vault. Этап: " + retained.Operation + ". Зашифрованные файлы могли остаться в указанном каталоге. Удалённый пакет сохранён."}}
 			}
 			return secretOutputDeliveryFailure("SECRET_OUTPUT_TRANSFER_FAILED", "Проверка или безопасное сохранение выходных файлов не завершились; удалённый пакет сохранён.")
 		}

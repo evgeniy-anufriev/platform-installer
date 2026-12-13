@@ -2291,6 +2291,8 @@ func projectErrorMessage(code string) string {
 		return "Проект или предварительный просмотр экспорта изменились. Создайте предварительный просмотр заново."
 	case "EXPORT_WRITE_FAILED", "EXPORT_PUBLISH_FAILED":
 		return "Экспорт не был опубликован. Исходный проект не изменён."
+	case "EXPORT_PARTIAL_RETAINED":
+		return "Экспорт не завершён. В выбранной папке осталась неполная копия. Для повторной попытки выберите новое имя."
 	case "EXPORT_STAGING_RETAINED":
 		return "Экспорт не завершён. Временная папка сохранена, потому что безопасное автоматическое удаление не удалось доказать."
 	case "APPLICATION_CONFIG_UPGRADE_REQUIRED":

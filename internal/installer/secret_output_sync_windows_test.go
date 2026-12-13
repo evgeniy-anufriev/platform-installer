@@ -3,7 +3,9 @@
 package installer
 
 import (
+	"errors"
 	"golang.org/x/sys/windows"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -53,5 +55,31 @@ func TestSecretOutputPublishesAfterTemporaryWindowsFileLock(t *testing.T) {
 	<-done
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSecretOutputWritesDirectlyDespiteWindowsSharingViolation(t *testing.T) {
+	root := t.TempDir()
+	packageID := repeatHex('a', 32)
+	packageDir := filepath.Join(root, "secrets", "vault-ha", packageID)
+	var lock windows.Handle
+	defer func() {
+		if lock != 0 {
+			_ = windows.CloseHandle(lock)
+		}
+	}()
+	receipt, err := publishSecretOutputFiles(root, "project-test", "vault-ha", packageID, "installer-1234", 1, "sha256:"+repeatHex('b', 64), []byte("encrypted-admin"), []byte("encrypted-shares"), func(stage string) error {
+		if stage != "publish" {
+			return nil
+		}
+		if _, err := os.Stat(filepath.Join(packageDir, "complete")); !os.IsNotExist(err) {
+			return errors.New("receipt appeared before publication")
+		}
+		var err error
+		lock, err = openWindowsFileWithoutDeleteSharing(filepath.Join(packageDir, "admin-token.age"))
+		return err
+	})
+	if err != nil || lock == 0 || receipt.Directory != packageDir || receipt.ReceiptID == "" {
+		t.Fatalf("expected a complete package with an open child: %v", err)
 	}
 }

@@ -54,9 +54,8 @@ type secretOutputLocalReceipt struct {
 
 // PublishSecretOutputFiles writes only the two encrypted, fixed-name output
 // entries and their completion receipt. It uses the existing platform-safe
-// directory-handle writer, never overwrites a package, and publishes by one
-// no-replace directory rename. On failure it does not guess that pathname
-// cleanup is identity-safe.
+// directory-handle writer and never overwrites a package. Windows writes directly
+// to the package directory and writes the completion receipt after both files.
 func PublishSecretOutputFiles(parent, projectID, deploymentID, packageID, sourceRunID string, generation int, runtimeDigest string, adminTokenAge, unsealSharesAge []byte) (SecretOutputFileReceipt, error) {
 	return publishSecretOutputFiles(parent, projectID, deploymentID, packageID, sourceRunID, generation, runtimeDigest, adminTokenAge, unsealSharesAge, nil)
 }
@@ -115,7 +114,7 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	}
 	root = deployment
 	parent = filepath.Join(parent, "secrets", deploymentID)
-	staging, stagingName, err := root.createStaging(name)
+	staging, stagingName, err := createExportOutputDirectory(root, name)
 	if err != nil {
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles
 	}
@@ -140,6 +139,14 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 			return SecretOutputFileReceipt{}, retained("проверка " + entry.name)
 		}
 	}
+	if directExportDirectory {
+		if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
+			return SecretOutputFileReceipt{}, retained("синхронизация каталога пакета")
+		}
+		if check("publish") != nil {
+			return SecretOutputFileReceipt{}, retained("завершение записи пакета")
+		}
+	}
 	if err := staging.writeFile("complete", encodedReceipt); err != nil {
 		return SecretOutputFileReceipt{}, retained("запись квитанции complete")
 	}
@@ -147,14 +154,16 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	if err != nil || string(readBack) != string(encodedReceipt) {
 		return SecretOutputFileReceipt{}, retained("проверка квитанции complete")
 	}
-	if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
-		return SecretOutputFileReceipt{}, retained("синхронизация временного каталога")
-	}
-	if check("publish") != nil {
-		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
-	}
-	if err := publishExportDirectory(root, staging, stagingName, name); err != nil {
-		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
+	if !directExportDirectory {
+		if check("staging-flush") != nil || syncSecretOutputDirectory(staging) != nil {
+			return SecretOutputFileReceipt{}, retained("синхронизация временного каталога")
+		}
+		if check("publish") != nil {
+			return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
+		}
+		if err := publishExportDirectory(root, staging, stagingName, name); err != nil {
+			return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
+		}
 	}
 	if check("published-flush") != nil {
 		return SecretOutputFileReceipt{}, ErrSecretOutputFiles

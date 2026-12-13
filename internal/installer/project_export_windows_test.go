@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -24,30 +23,7 @@ func TestProjectExportRejectsWindowsJunctionSource(t *testing.T) {
 	}
 }
 
-func TestProjectExportFailureCleansWindowsStaging(t *testing.T) {
-	source, destination := t.TempDir(), t.TempDir()
-	writeExportFixture(t, source, "project.yml", "apiVersion: platform.installer/project/v1alpha1\n")
-	export, plan, err := PlanProjectExport(source, destination, "portable-copy")
-	if err != nil {
-		t.Fatal(err)
-	}
-	export.writeObservation = func(*exportDirectory, exportObservation) error {
-		return errors.New("injected write failure")
-	}
-	result := export.Commit(plan.PlanDigest)
-	if result.Status != "FAILED" || result.ErrorCode != "EXPORT_WRITE_FAILED" {
-		t.Fatalf("result=%#v", result)
-	}
-	entries, err := os.ReadDir(destination)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 0 {
-		t.Fatalf("staging was not cleaned: %v", entries)
-	}
-}
-
-func TestProjectExportFailureCleansNestedWindowsStaging(t *testing.T) {
+func TestProjectExportFailureRetainsPartialWindowsExport(t *testing.T) {
 	source, destination := t.TempDir(), t.TempDir()
 	writeExportFixture(t, source, "project.yml", "apiVersion: platform.installer/v2alpha1\n")
 	export, plan, err := PlanProjectExport(source, destination, "portable-copy")
@@ -66,12 +42,11 @@ func TestProjectExportFailureCleansNestedWindowsStaging(t *testing.T) {
 		return errors.New("injected write failure after nested directory")
 	}
 	result := export.Commit(plan.PlanDigest)
-	if result.ErrorCode != "EXPORT_WRITE_FAILED" {
+	if result.ErrorCode != "EXPORT_PARTIAL_RETAINED" {
 		t.Fatalf("result=%#v", result)
 	}
-	entries, err := os.ReadDir(destination)
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("staging remains: %v err=%v", entries, err)
+	if _, err := os.Stat(filepath.Join(destination, "portable-copy", "inventory", "hosts.yml")); err != nil {
+		t.Fatalf("partial export missing: %v", err)
 	}
 }
 
@@ -95,19 +70,19 @@ func TestProjectExportFailureRetainsWindowsJunctionWithoutDeletingTarget(t *test
 		return errors.New("injected write failure with junction")
 	}
 	result := export.Commit(plan.PlanDigest)
-	if result.ErrorCode != "EXPORT_STAGING_RETAINED" {
+	if result.ErrorCode != "EXPORT_PARTIAL_RETAINED" {
 		t.Fatalf("result=%#v", result)
 	}
 	content, err := os.ReadFile(marker)
 	if err != nil || string(content) != "preserved" {
 		t.Fatalf("outside target changed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(destination, "portable-copy")); !os.IsNotExist(err) {
-		t.Fatalf("failed export published: %v", err)
+	if _, err := os.Stat(filepath.Join(destination, "portable-copy", "external")); err != nil {
+		t.Fatalf("failed export did not preserve the partial directory: %v", err)
 	}
 }
 
-func TestProjectExportRetriesWindowsSharingViolation(t *testing.T) {
+func TestProjectExportWritesDirectlyDespiteWindowsSharingViolation(t *testing.T) {
 	source, destination := t.TempDir(), t.TempDir()
 	writeExportFixture(t, source, "project.yml", "apiVersion: platform.installer/project/v1alpha1\n")
 	export, plan, err := PlanProjectExport(source, destination, "portable-copy")
@@ -115,47 +90,29 @@ func TestProjectExportRetriesWindowsSharingViolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer export.Close()
-	var released chan struct{}
-	export.writeObservation = func(staging *exportDirectory, output exportObservation) error {
-		if err := writeExportObservation(staging, output); err != nil {
-			return err
-		}
-		lock, err := lockExportFixture(export.destination, destination)
-		if err != nil {
-			t.Logf("lock failed: %v", err)
-			return err
-		}
-		released = make(chan struct{})
-		go func() {
-			defer close(released)
-			time.Sleep(500 * time.Millisecond)
+	var lock windows.Handle
+	defer func() {
+		if lock != 0 {
 			_ = windows.CloseHandle(lock)
-		}()
-		return nil
+		}
+	}()
+	export.writeObservation = func(directory *exportDirectory, output exportObservation) error {
+		if err := writeExportObservation(directory, output); err != nil {
+			return err
+		}
+		lock, err = openWindowsFileWithoutDeleteSharing(filepath.Join(destination, "portable-copy", "project.yml"))
+		return err
 	}
 	result := export.Commit(plan.PlanDigest)
-	if released != nil {
-		<-released
-	}
-	if result.Status != "EXPORTED" {
+	if lock == 0 || result.Status != "EXPORTED" {
 		t.Fatalf("result=%#v", result)
-	}
-	if _, err := os.Stat(filepath.Join(destination, "portable-copy", "project.yml")); err != nil {
-		t.Fatal(err)
 	}
 }
 
-func lockExportFixture(parent *exportDirectory, destination string) (windows.Handle, error) {
-	entries, err := parent.entries()
+func openWindowsFileWithoutDeleteSharing(path string) (windows.Handle, error) {
+	fileName, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return 0, err
 	}
-	if len(entries) != 1 {
-		return 0, errors.New("expected only the staging directory")
-	}
-	path, err := windows.UTF16PtrFromString(filepath.Join(destination, entries[0].name, "project.yml"))
-	if err != nil {
-		return 0, err
-	}
-	return windows.CreateFile(path, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+	return windows.CreateFile(fileName, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
 }

@@ -285,7 +285,13 @@ UI-01I is create-only:
 - every destination mutation must remain relative to the retained parent
   handle and opened-object identity.
 
-Publication uses this transaction:
+On Windows, export creates the requested directory directly through the retained
+parent handle. The directory can be visible while data is being written. Export
+reports success after verifying the copy and the source binding. If export fails
+after creation, the partial directory remains at the requested destination and a
+new attempt requires a different name or manual cleanup.
+
+Linux publication uses this transaction:
 
 ```text
 retained identity-bound destination-parent handle

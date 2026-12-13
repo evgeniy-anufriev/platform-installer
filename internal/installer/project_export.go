@@ -7,10 +7,13 @@ import (
 	"errors"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 )
+
+const directExportDirectory = runtime.GOOS == "windows"
 
 const (
 	projectExportAPIVersion   = "platform.installer/project-export/v1alpha1"
@@ -170,14 +173,16 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 		}
 		return result
 	}
-	staging, stagingName, err := export.destination.createStaging(export.directoryName)
+	staging, stagingName, err := createExportOutputDirectory(export.destination, export.directoryName)
 	if err != nil {
 		result.ErrorCode = "EXPORT_WRITE_FAILED"
 		return result
 	}
 	published := false
 	defer func() {
-		if !published {
+		if !published && directExportDirectory {
+			result.ErrorCode = "EXPORT_PARTIAL_RETAINED"
+		} else if !published {
 			if cleanupErr := export.destination.removeOwnedTree(staging, stagingName); cleanupErr != nil {
 				result.ErrorCode = exportErrorCode(cleanupErr, "EXPORT_STAGING_RETAINED")
 			}
@@ -201,21 +206,40 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 		result.ErrorCode = "PROJECT_CHANGED"
 		return result
 	}
-	if exists, existErr := export.destination.exists(export.directoryName); existErr != nil || exists {
-		if existErr != nil {
-			result.ErrorCode = "EXPORT_DESTINATION_UNSAFE"
-		} else {
-			result.ErrorCode = "EXPORT_DESTINATION_EXISTS"
+	if directExportDirectory {
+		destination, err := export.destination.openDirectory([]string{export.directoryName})
+		if err != nil {
+			return result
 		}
-		return result
-	}
-	if err := publishExportDirectory(export.destination, staging, stagingName, export.directoryName); err != nil {
-		result.ErrorCode = "EXPORT_PUBLISH_FAILED"
-		result.PublishStatus = exportPublishStatus(err)
-		return result
+		defer destination.close()
+		if destination.identity() != staging.identity() {
+			return result
+		}
+	} else {
+		if exists, existErr := export.destination.exists(export.directoryName); existErr != nil || exists {
+			if existErr != nil {
+				result.ErrorCode = "EXPORT_DESTINATION_UNSAFE"
+			} else {
+				result.ErrorCode = "EXPORT_DESTINATION_EXISTS"
+			}
+			return result
+		}
+		if err := publishExportDirectory(export.destination, staging, stagingName, export.directoryName); err != nil {
+			result.ErrorCode = "EXPORT_PUBLISH_FAILED"
+			result.PublishStatus = exportPublishStatus(err)
+			return result
+		}
 	}
 	published = true
 	return ProjectExportResult{APIVersion: projectExportAPIVersion, Kind: "ProjectExportResult", Status: "EXPORTED", DestinationRoot: filepath.Join(export.destDisplay, export.directoryName), SourceProjectRevision: observation.revision, DocumentCount: len(output.documents), AggregateSize: output.total}
+}
+
+func createExportOutputDirectory(parent *exportDirectory, name string) (*exportDirectory, string, error) {
+	if directExportDirectory {
+		directory, err := parent.createDirectory(name)
+		return directory, name, err
+	}
+	return parent.createStaging(name)
 }
 
 type exportRecord struct {
