@@ -3060,10 +3060,13 @@ class ActionModule(ActionBase):
             return dict(changed=changed, failed=True, msg='APPLICATION_PROVIDER_SCRIPT_QUEUE_FAILED')
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/transfer_image_archive.py","mode":420,"size":964,"sha256":"dad903f5d22833cb9014b286e579ff34514643717270f7a390f97180d3f61a3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":964}
-"""Transfer a Docker-save archive without the two SHA-1 passes of builtin.copy."""
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/transfer_image_archive.py","mode":420,"size":4782,"sha256":"5b23f5597a9dfe1735a297d270391828b0299b6abd7b39054a31d3f2e9ef2af9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4782}
+"""Deliver Docker-save TARs over the current Ansible connection without hashing."""
 import os
 import posixpath
+import re
+import shlex
+import time
 
 from ansible.errors import AnsibleActionFail
 from ansible.plugins.action import ActionBase
@@ -3075,15 +3078,92 @@ class ActionModule(ActionBase):
 
     def run(self, tmp=None, task_vars=None):
         result = super().run(tmp, task_vars)
-        source = self._task.args['src']
         directory = self._task.args['directory']
-        if (not os.path.isabs(source) or os.path.islink(source) or not os.path.isfile(source)
-                or not posixpath.isabs(directory) or posixpath.normpath(directory) != directory
+        if (not posixpath.isabs(directory) or posixpath.normpath(directory) != directory
                 or not posixpath.basename(directory).startswith('.application-image-')):
             raise AnsibleActionFail('APPLICATION_IMAGE_ARCHIVE_PATH_INVALID')
-        self._transfer_file(source, posixpath.join(directory, 'image.tar'))
+        if 'src' in self._task.args:
+            self._send(self._task.args['src'], posixpath.join(directory, 'image.tar'))
+        else:
+            self._deliver(directory, task_vars)
         result['changed'] = True
         return result
+
+    def _send(self, source, destination):
+        if not os.path.isabs(source) or os.path.islink(source) or not os.path.isfile(source):
+            raise AnsibleActionFail('APPLICATION_IMAGE_ARCHIVE_PATH_INVALID')
+        self._transfer_file(source, destination)
+
+    def _ssh(self, script):
+        if self._low_level_execute_command(script, sudoable=False)['rc'] != 0:
+            raise AnsibleActionFail('APPLICATION_IMAGE_ARCHIVE_INVALID')
+
+    def _deliver(self, directory, task_vars):
+        args = self._task.args
+        sources, sizes = args['archives'], args['sizes']
+        account = args['account']
+        timeout = int(args['timeout'])
+        jobs = self.get_shell_option('async_dir')
+        if (not isinstance(sources, list) or not isinstance(sizes, list)
+                or not sources or len(sources) != len(sizes) or timeout <= 0
+                or not re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_.-]*[$]?', account)
+                or posixpath.dirname(jobs) != directory or not re.fullmatch(r'jobs-[0-9]+', posixpath.basename(jobs))):
+            raise AnsibleActionFail('APPLICATION_IMAGE_ARCHIVE_INVALID')
+
+        # File transfer uses the SSH account. A different Docker account only
+        # needs traversal, read access to its TAR and its own async results.
+        user = shlex.quote(account)
+        self._ssh(f'''set -eu
+mkdir -m 700 -- {shlex.quote(jobs)}
+if [ "$(id -un)" != {user} ]; then
+  setfacl -m u:{user}:--x -- {shlex.quote(directory)}
+  setfacl -m u:{user}:rwx -- {shlex.quote(jobs)}
+fi''')
+        paths = [posixpath.join(directory, f'image-{i}.tar') for i in range(2)]
+        self._send(sources[0], paths[0])
+        for i, size in enumerate(sizes):
+            current, following = paths[i % 2], paths[1 - i % 2]
+            # The previous load is complete. Free its slot before prefetch.
+            self._ssh(f'''set -eu
+rm -f -- {shlex.quote(following)}
+file={shlex.quote(current)}
+[ -f "$file" ] && [ ! -L "$file" ] && [ "$(stat -c %s -- "$file")" = {int(size)} ] || exit 1
+chmod 600 -- "$file"
+if [ "$(id -un)" != {user} ]; then
+  setfacl -m u:{user}:r-- -- "$file"
+fi''')
+            more = i + 1 < len(sources)
+            # Only the target command runs asynchronously. Keep all Ansible
+            # connection I/O on this worker and drain the job on transfer error.
+            saved = self._task.async_val
+            try:
+                self._task.async_val = timeout if more else 0
+                load = self._execute_module(module_name='ansible.builtin.command',
+                    module_args=dict(argv=['docker', 'load', '--input', current]),
+                    task_vars=task_vars, wrap_async=more)
+            finally:
+                self._task.async_val = saved
+            if load.get('failed') or load.get('rc', 0) or (more and not load.get('ansible_job_id')):
+                raise AnsibleActionFail('APPLICATION_IMAGE_LOAD_FAILED')
+            if more:
+                try:
+                    self._send(sources[i + 1], following)
+                finally:
+                    self._wait(load['ansible_job_id'], jobs, timeout, task_vars)
+        self._ssh('rm -f -- ' + shlex.quote(current))
+
+    def _wait(self, jid, directory, timeout, task_vars):
+        deadline = time.monotonic() + timeout + 5
+        while True:
+            status = self._execute_module(module_name='ansible.legacy.async_status',
+                module_args=dict(jid=jid, mode='status', _async_dir=directory), task_vars=task_vars)
+            if status.get('failed') or status.get('rc', 0):
+                raise AnsibleActionFail('APPLICATION_IMAGE_LOAD_FAILED')
+            if status.get('finished'):
+                return
+            if time.monotonic() >= deadline:
+                raise AnsibleActionFail('APPLICATION_IMAGE_LOAD_TIMEOUT')
+            time.sleep(1)
 
 @@END
 @@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/validate_project.py","mode":420,"size":7752,"sha256":"4f1d2902e09aa73af82ed7f96986abfdd793dedd2850c1978cb37382704589c2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7752}
@@ -36028,7 +36108,7 @@ if __name__ == "__main__":
     main()
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml","mode":420,"size":659,"sha256":"3f835fddbf14521794633441dba846ebd9aa63ca95dbeea779af7c41e8e0fc1e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":659}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml","mode":420,"size":780,"sha256":"b5a2e1e50ebc52a870fe91af1a03dcf07b953899c00218b76b19fe7ccd567b2a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":780}
 ---
 # Effective paths/accounts come from ordinary variables and the selected runtime.
 
@@ -36036,6 +36116,8 @@ platform_application_approved_registries: []
 platform_application_registry_config_directory: ''
 # Existing directory on the Docker host, writable by the SSH user.
 platform_application_image_tmp_dir: /tmp
+# Maximum duration of a background docker load while the next TAR is sent.
+platform_application_image_load_timeout: 7200
 # Execution Node bootstrap reads this literal from the packaged role defaults.
 # Set true before building the bundle to include Docker TARs in bundle.tar.
 platform_application_archive_images: false
@@ -36410,7 +36492,7 @@ application_runtime_verify_vault: true
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/image_delivery_library.yml","mode":420,"size":1536,"sha256":"fe2e140ad77bb310480bf98d2ca923bcf9f926b1fcdc7202ea7ddaf183c3c14f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1536}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks/image_delivery_library.yml","mode":420,"size":2949,"sha256":"97786427af7a1f4ecb1aab3b967f61547d9443920e8593573a78c53e59b9a2b2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2949}
 ---
 - name: Загрузка образов библиотеки по группам аутентификации registry
   ansible.builtin.include_tasks: pull_registry.yml
@@ -36423,13 +36505,42 @@ application_runtime_verify_vault: true
     label: "{{ application_registry_pull_group.job.authority.repository.reference }}"
   no_log: true
 
-- name: Загрузка образов библиотеки из проверенных offline-архивов
-  ansible.builtin.include_tasks: load_offline_image.yml
-  loop: "{{ application_image_delivery.offline }}"
-  loop_control:
-    loop_var: application_runtime_job
-    label: "{{ application_runtime_job.settings.image }}"
-  no_log: true
+- name: Доставка выбранных TAR на Docker-узел
+  when: application_image_delivery.offline | length > 0
+  block:
+    - name: Создание закрытого каталога для образов библиотеки
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: .application-image-
+        path: "{{ platform_application_image_tmp_dir }}"
+      become: false
+      register: application_image_stage
+
+    - name: Передача TAR и загрузка образов в выбранный Docker без прав root
+      platform.core.transfer_image_archive:
+        directory: "{{ application_image_stage.path }}"
+        archives: "{{ image_group.1 | map(attribute='archivePath') | list }}"
+        sizes: "{{ image_group.1 | map(attribute='authority.offlineBundle.size') | list }}"
+        timeout: "{{ platform_application_image_load_timeout }}"
+        account: "{{ image_group.0 }}"
+      loop: "{{ application_image_delivery.offline | groupby('account', case_sensitive=true) }}"
+      loop_control:
+        loop_var: image_group
+        index_var: image_group_index
+        break_when: application_archive_result is failed
+      register: application_archive_result
+      become_user: "{{ image_group.0 }}"
+      environment: "{{ image_group.1[0].dockerEnvironment }}"
+      vars:
+        ansible_async_dir: "{{ application_image_stage.path }}/jobs-{{ image_group_index }}"
+      no_log: true
+  always:
+    - name: Удаление временного каталога доставки образов библиотеки
+      ansible.builtin.file:
+        path: "{{ application_image_stage.path }}"
+        state: absent
+      become: false
+      when: application_image_stage.path is defined
 
 - name: Сохранение ссылок на исходные образы приложений библиотеки
   ansible.builtin.command:
@@ -42138,7 +42249,7 @@ artifactLock:
   no_log: true
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":11474,"sha256":"e3ca08aedd4bf3d6ccd3921fbebbe90f2876e86990c78f7b3e3f918f0b2f0eca","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11474}
+@@PORTABLE {"path":"ansible-core/playbooks/applications/tasks/ordered-library.yml","mode":420,"size":11554,"sha256":"61f95dbb0572a40a0aaa55744c1d9c6cd81fe27ab465443ac2a30858bce23911","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":11554}
 ---
 - name: Фиксация начала установки библиотеки
   ansible.builtin.debug:
@@ -42182,14 +42293,15 @@ artifactLock:
   failed_when: application_library_image_inventory.rc not in [0, 1]
   no_log: true
 
+- name: Формирование очереди недостающих образов библиотеки на каждом узле
+  ansible.builtin.set_fact:
+    application_image_delivery: "{{ application_library_runtime_jobs | platform.core.application_image_delivery_batch(application_library_image_inventory.results | default([])) }}"
+  no_log: true
+
 - name: Доставка выбранных образов библиотеки перед выполнением сценариев pre_start
   ansible.builtin.include_role:
     name: platform.core.application_runtime
     tasks_from: image_delivery_library
-  loop: "{{ [application_library_runtime_jobs | platform.core.application_image_delivery_batch(application_library_image_inventory.results | default([]))] }}"
-  loop_control:
-    loop_var: application_image_delivery
-    label: "{{ application_library_id | default('library') }}"
   when: application_image_delivery.tags | length > 0
   no_log: true
 

@@ -57457,7 +57457,7 @@ func validModePlanInput(order []string, mode ExecutionMode, sources map[string]s
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44526,"sha256":"385664fb5b4fcbefe4bca9c3732a392ed0bdd86c10f9c1d04d925119972d3db8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44526}
+@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":45259,"sha256":"18ced560d7eac991bcaa679cf3ccedd15a2f48ace45208425de25b50817bb0c0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":45259}
 package executionnode
 
 // This adapter is deliberately semantic: all remote paths and shell programs
@@ -57802,9 +57802,14 @@ else printf 'TAR=1\n'; fi
 	if _, err := t.run(ctx, "scp", args, nil); err != nil {
 		return "", false, err
 	}
-	restoreImages, err := t.sendBundleImages(ctx, node, identity, stage, bundle, images)
-	if err != nil {
-		return "", false, err
+	// A prepared node can link the existing images under the activation lock.
+	// Defer the large SCP until the node explicitly requests it.
+	var restoreImages string
+	if bundle.Manifest.ImageArchive == nil || !fast {
+		restoreImages, err = t.sendBundleImages(ctx, node, identity, stage, bundle, images)
+		if err != nil {
+			return "", false, err
+		}
 	}
 	if fast {
 		complete = true
@@ -57956,7 +57961,22 @@ func (t OpenSSHTransport) ActivateStagedRuntime(ctx context.Context, node Node, 
 	if err := ctx.Err(); err != nil {
 		return Runtime{}, err
 	}
-	if output, err := t.sshBounded(ctx, node, "sudo", args, []byte(activationScript), 16384); err != nil {
+	activate := func() ([]byte, error) {
+		return t.sshBounded(ctx, node, "sudo", args, []byte(activationScript), 16384)
+	}
+	output, err := activate()
+	if skipBootstrap && bundle.Manifest.ImageArchive != nil && ctx.Err() == nil &&
+		err != nil && strings.TrimSpace(string(output)) == "PI_NEED_ARCHIVE" {
+		identity, identityErr := t.identityFile(node.CredentialRef)
+		if identityErr != nil {
+			return Runtime{}, identityErr
+		}
+		if _, transferErr := t.sendBundleImages(ctx, node, identity, stage, bundle, nil); transferErr != nil {
+			return Runtime{}, transferErr
+		}
+		output, err = activate()
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
@@ -60299,7 +60319,7 @@ func waitObserver(ctx context.Context, duration time.Duration) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":14690,"sha256":"04d8f31255166f828c3d97b78d55467c368110f392bc1e9611547f1d2dc782da","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14690}
+@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":15107,"sha256":"a2339608fdb0da3eb0abf8064ddbf1981f3f41db65b105117cc61e5765b6d229","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15107}
 package executionnode
 
 import (
@@ -60373,9 +60393,11 @@ func (t OpenSSHTransport) runtimePreparationScripts(bundle executionbundle.Manif
 		total += c.Size
 	}
 	var packedSize int64
+	var packedDigest string
 	fmt.Fprintf(&checks, "expected_files=%d\n", len(bundle.Manifest.Components)+1)
 	if archive := bundle.Manifest.ImageArchive; archive != nil {
 		packedSize = archive.Size
+		packedDigest = archive.SHA256
 		// The cold candidate has only the base until Python is bootstrapped.
 		fmt.Fprintf(&checks, "if [ \"$allow_cache\" = 0 ]; then expected_files=$((expected_files - %d)); fi\n", len(imageArchives))
 	}
@@ -60415,7 +60437,7 @@ func (t OpenSSHTransport) runtimePreparationScripts(bundle executionbundle.Manif
 	// Component contains only strings and integers, which JSON always encodes.
 	expected, _ := json.Marshal(files)
 	archiveNames, _ := json.Marshal(imageArchives)
-	unpack := fmt.Sprintf("packed_image_size=%d\nunpack_bundle() {\npython3 -I - \"$stage\" \"$candidate\" \"$1\" <<'PLATFORM_BUNDLE_UNPACK'\npacked_image_size = %d\n", packedSize, packedSize) +
+	unpack := fmt.Sprintf("packed_image_size=%d\nunpack_bundle() {\npython3 -I - \"$stage\" \"$candidate\" \"$1\" <<'PLATFORM_BUNDLE_UNPACK'\npacked_image_size = %d\npacked_digest = %q\n", packedSize, packedSize, packedDigest) +
 		"verified_manifest = '" + base64.StdEncoding.EncodeToString(expected) + "'\nimage_archives = '" + base64.StdEncoding.EncodeToString(archiveNames) + "'\n" + runtimeUnpack + "\nPLATFORM_BUNDLE_UNPACK\n}\n"
 	copyStage := `cp -R --no-dereference -- "$stage/." "$candidate/"`
 	if packedSize > 0 {
@@ -60522,13 +60544,15 @@ trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 # Verify only the tree that will be used. On a same-digest retry the
 # existing immutable release is selected instead of the unused stage.
-printf 'PI_VERIFY=0\n'
+reuse_images=0
 verified_source=$candidate
 if [ -e "$release" ] || [ -L "$release" ]; then
+    printf 'PI_VERIFY=0\n'
     diagnostic_code=EXECUTION_RUNTIME_EXISTING_RELEASE_INVALID
     verify_bundle "$release" 1
     verified_source=$release
 elif [ -e "$candidate" ] || [ -L "$candidate" ]; then
+    printf 'PI_VERIFY=0\n'
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     verify_bundle "$candidate"
 else
@@ -60541,6 +60565,14 @@ else
     case " $platforms " in *" $ID:$VERSION_ID:$architecture "*) ;; *) fail EXECUTION_BOOTSTRAP_PLATFORM_MISMATCH ;; esac
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     install -d -m 0750 "$candidate"
+    if [ "$packed_image_size" -gt 0 ] && [ ! -e "$stage/offline-images.tar.gz" ]; then
+        if ! unpack_bundle reuse; then
+            printf 'PI_NEED_ARCHIVE\n'
+            exit 78
+        fi
+        reuse_images=1
+    fi
+    printf 'PI_VERIFY=0\n'
     unpack_bundle base
 fi
 if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
@@ -60552,7 +60584,7 @@ if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
         command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
     fi
 fi
-if [ "$packed_image_size" -gt 0 ] && [ "$verified_source" = "$candidate" ]; then
+if [ "$packed_image_size" -gt 0 ] && [ "$reuse_images" = 0 ] && [ "$verified_source" = "$candidate" ]; then
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     unpack_bundle images
 fi
@@ -62183,7 +62215,7 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":6497,"sha256":"d3ede4aad0fc1c3fc53185850fc71dcbfdea330182070ae9edc407b6a4e6112b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6497}
+@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":8904,"sha256":"bb4e39777b1c782461c42a675f970716744a512f9ef4bc9b8546a152037bc53c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8904}
 # Sent by the Installer over authenticated SSH, before using any bundle code.
 import base64
 import gzip
@@ -62191,6 +62223,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import sys
 import tarfile
@@ -62222,6 +62255,53 @@ class BoundedHeader(tarfile.TarInfo):
     _proc_gnusparse_00 = _reject_sparse
     _proc_gnusparse_01 = _reject_sparse
     _proc_gnusparse_10 = _reject_sparse
+
+
+def reuse_images(candidate, entries, images, size, digest):
+    """Run under prepare.lock. Link only immutable TARs from the active release."""
+    import yaml
+
+    def checked(path, directory=False):
+        info = path.lstat()
+        kind = stat.S_ISDIR if directory else stat.S_ISREG
+        if not kind(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("unsafe runtime entry")
+        return info
+
+    releases = candidate.parent
+    root = releases.parent
+    active = Path(os.readlink(root / "current"))
+    if active.parent != releases or not re.fullmatch("[0-9a-f]{64}", active.name):
+        raise ValueError("unexpected active release")
+    checked(active, True)
+    manifest = active / "manifest.yaml"
+    if checked(manifest).st_size > 16 * 1024 * 1024:
+        raise ValueError("oversized manifest")
+    raw = manifest.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != active.name:
+        raise ValueError("active manifest changed")
+    old = yaml.safe_load(raw)
+    if old["imageArchive"] != {"path": "offline-images.tar.gz", "size": size, "sha256": digest}:
+        raise ValueError("different archive")
+    expected = {item["path"]: item for item in entries if item["path"] in images}
+    if not expected or set(expected) != {image["archiveRef"] for image in old["containerImages"]}:
+        raise ValueError("different image index")
+    existing = {item["path"]: item for item in old["components"] if item["path"] in expected}
+    if existing != expected:
+        raise ValueError("different image components")
+    for name, item in expected.items():
+        if not name.startswith("runtime/artifacts/offline-images/") or any(
+                part in ("", ".", "..") for part in name.split("/")):
+            raise ValueError("invalid archive path")
+        source = active
+        for part in Path(name).parts[:-1]:
+            source = source / part
+            checked(source, True)
+        if checked(active / name).st_size != item["size"]:
+            raise ValueError("incomplete image")
+        target = candidate / name
+        target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
+        os.link(active / name, target, follow_symlinks=False)
 
 
 def verified_unpack(stage, candidate, entries, images=(), packed_size=0, images_only=False):
@@ -62323,8 +62403,12 @@ def verified_unpack(stage, candidate, entries, images=(), packed_size=0, images_
 if __name__ == "__main__":
     os.umask(0o027)
     try:
-        verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)),
-                        json.loads(base64.b64decode(image_archives)), packed_image_size, sys.argv[3] == "images")
+        entries = json.loads(base64.b64decode(verified_manifest))
+        images = json.loads(base64.b64decode(image_archives))
+        if sys.argv[3] == "reuse":
+            reuse_images(Path(sys.argv[2]), entries, images, packed_image_size, packed_digest)
+        else:
+            verified_unpack(sys.argv[1], Path(sys.argv[2]), entries, images, packed_image_size, sys.argv[3] == "images")
     except (OSError, EOFError, ValueError, KeyError, tarfile.TarError, zlib.error):
         sys.exit(78)
 
