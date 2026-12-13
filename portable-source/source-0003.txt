@@ -57372,7 +57372,7 @@ func validModePlanInput(order []string, mode ExecutionMode, sources map[string]s
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44493,"sha256":"7dd30b45c9c17aeb30b6bd49fee1ce7c520485af48bd67026f820917259c82dd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44493}
+@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44526,"sha256":"385664fb5b4fcbefe4bca9c3732a392ed0bdd86c10f9c1d04d925119972d3db8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44526}
 package executionnode
 
 // This adapter is deliberately semantic: all remote paths and shell programs
@@ -57516,7 +57516,7 @@ type OpenSSHTransport struct {
 
 func (t OpenSSHTransport) InspectExecutionNode(ctx context.Context, node Node) (Inspection, error) {
 	root := t.runtimeRoot()
-	script := "set -eu\nroot=$1\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk $(if [ -d /var/tmp ]; then echo /var/tmp; else dirname /var/tmp; fi) | awk 'NR==2 {print $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
+	script := "set -eu\nroot=$1\nspace_dir=/var/tmp\nwhile [ ! -d \"$space_dir\" ]; do space_dir=$(dirname -- \"$space_dir\"); done\ncase \"$root\" in /var/lib/platform-installer/runtime) ;; *) exit 64;; esac\n. /etc/os-release\nruntime=''; bundle=''; digest=''; core=''; protocol=''; ansible='no'; capabilities='no'\nif sudo -n test -r \"$root/state/active\" && sudo -n test -L \"$root/current\"; then\n  runtime='yes'\n  bundle=$(sudo -n awk -F= '$1 == \"BUNDLE_VERSION\" {print $2}' \"$root/state/active\")\n  digest=$(sudo -n awk -F= '$1 == \"BUNDLE_DIGEST\" {print $2}' \"$root/state/active\")\n  core=$(sudo -n awk -F= '$1 == \"CORE_VERSION\" {print $2}' \"$root/state/active\")\n  protocol=$(sudo -n awk -F= '$1 == \"PROTOCOL\" {print $2}' \"$root/state/active\")\n  ansible=$(sudo -n awk -F= '$1 == \"ANSIBLE\" {print $2}' \"$root/state/active\")\n  capabilities=$(sudo -n awk -F= '$1 == \"CAPABILITIES\" {print $2}' \"$root/state/active\")\nfi\nprintf '%s\\n' \"OS=$ID\" \"VERSION=$VERSION_ID\" \"ARCH=$(uname -m)\" \"ELEVATION=$(sudo -n true >/dev/null 2>&1 && echo yes || echo no)\" \"FREE=$(df -Pk \"$space_dir\" | awk 'NR==2 {printf \"%.0f\", $4 * 1024}')\" \"RUNTIME=$runtime\" \"BUNDLE_VERSION=$bundle\" \"BUNDLE_DIGEST=$digest\" \"CORE_VERSION=$core\" \"PROTOCOL=$protocol\" \"ANSIBLE=$ansible\" \"CAPABILITIES=$capabilities\"\n"
 	output, err := t.ssh(ctx, node, "sh", []string{"-s", "--", root}, []byte(t.pathChecks()+t.fixedPaths(script)))
 	if err != nil {
 		return Inspection{State: Unreachable}, err
@@ -57554,9 +57554,7 @@ base=/var/tmp/platform-installer
 workspace=$base/execution-plan
 [ -d /var/tmp ] && [ ! -L /var/tmp ] || exit 64
 [ "$(stat -c %a /var/tmp)" = 1777 ] || exit 64
-uid=$(id -u)
 gid=$(id -g)
-changed=no
 if sudo -n test -L "$base"; then exit 64; fi
 if ! sudo -n test -e "$base"; then
   sudo -n install -d -o root -g root -m 0711 -- "$base"
@@ -58514,7 +58512,7 @@ func containedLocal(root, candidate string) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/paths.go","mode":420,"size":1819,"sha256":"27c72f3e422cc795b0f7c7967259c4c3da5e7b6f9aa02969b966c6ec229a30f9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1819}
+@@PORTABLE {"path":"internal/executionnode/paths.go","mode":420,"size":2523,"sha256":"3568aedb44a818fc830a63090be9cfd656afe589d80034b9de6473d236ccc81a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2523}
 package executionnode
 
 import (
@@ -58544,9 +58542,12 @@ func (t OpenSSHTransport) pathChecks() string {
 check_parent() {
   dir=$1
   while [ "$dir" != / ]; do
-    [ -d "$dir" ] && [ ! -L "$dir" ] || exit 64
-    mode=$(stat -c %a -- "$dir")
-    [ "$((0$mode & 022))" = 0 ] || exit 64
+    [ ! -L "$dir" ] || exit 64
+    if [ -e "$dir" ]; then
+      [ -d "$dir" ] || exit 64
+      mode=$(stat -c %a -- "$dir")
+      [ "$((0$mode & 022))" = 0 ] || exit 64
+    fi
     dir=$(dirname -- "$dir")
   done
 }
@@ -58565,14 +58566,39 @@ fi
 }
 
 func (t OpenSSHTransport) workspaceSetup() string {
-	script := t.pathChecks()
-	if t.Paths.Effective().TemporaryRoot != appconfig.DefaultTemporaryRoot {
-		script += t.fixedPaths(`if [ ! -e /var/tmp ]; then
-  sudo -n mkdir -m 1777 -- /var/tmp
-fi
+	p := t.Paths.Effective()
+	var script strings.Builder
+	script.WriteString(t.pathChecks())
+	script.WriteString(`set -eu
+uid=$(id -u)
+changed=no
+ensure_parents() {
+  remaining=${1#/}
+  parent=
+  while [ -n "$remaining" ]; do
+    parent=$parent/${remaining%%/*}
+    [ ! -L "$parent" ] || exit 64
+    if [ ! -e "$parent" ]; then
+      sudo -n mkdir -m 0755 -- "$parent"
+      sudo -n chown -h -- "$uid:0" "$parent"
+      changed=yes
+    fi
+    [ -d "$parent" ] || exit 64
+    [ "$remaining" != "${remaining#*/}" ] || break
+    remaining=${remaining#*/}
+  done
+}
 `)
+	for _, root := range []string{p.TemporaryRoot, p.DataRoot} {
+		script.WriteString("ensure_parents " + shellLiteral(path.Dir(root)) + "\n")
 	}
-	return script + t.fixedPaths(reconcileWorkspaceOwnershipScript)
+	script.WriteString(t.fixedPaths(`if [ ! -e /var/tmp ]; then
+  sudo -n mkdir -m 1777 -- /var/tmp
+  changed=yes
+fi
+`))
+	script.WriteString(t.fixedPaths(reconcileWorkspaceOwnershipScript))
+	return script.String()
 }
 
 @@END
@@ -60134,7 +60160,7 @@ func waitObserver(ctx context.Context, duration time.Duration) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":14692,"sha256":"a2179c1b95d0ed5607439404292e1afb868606a7077c814372220feab41e60ec","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14692}
+@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":14690,"sha256":"04d8f31255166f828c3d97b78d55467c368110f392bc1e9611547f1d2dc782da","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14690}
 package executionnode
 
 import (
@@ -60286,7 +60312,7 @@ for directory in /var/lib/platform-installer "$root" "$root/releases" "$root/sta
         mode=$(stat -c %a "$directory")
         [ "$((0$mode & 022))" = 0 ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
     else
-        install -d -m 0750 "$directory"
+        mkdir -m 0750 -- "$directory"
     fi
 done
 command -v flock >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LOCK_TOOL_MISSING
