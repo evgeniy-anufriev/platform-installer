@@ -1,0 +1,7 @@
+---
+- name: Удаление временных секретных входных файлов сценария пакета
+  ansible.builtin.file:
+    path: "{{ _platform_script.private }}"
+    state: absent
+  changed_when: false
+  no_log: true

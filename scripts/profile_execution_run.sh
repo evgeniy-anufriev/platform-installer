@@ -461,7 +461,19 @@ def report(events, status, cutoff, timing_events, top=None, library=None, applic
     return True
 
 
+VAR_FIELDS = {
+    'vars': 'прочее внутри get_vars', 'vars_magic': 'служебные переменные',
+    'vars_inventory': 'плагины inventory', 'vars_path': 'плагины по пути playbook',
+    'vars_groups': 'группы inventory', 'vars_host': 'узел inventory',
+    'vars_facts': 'обработка facts', 'vars_play': 'переменные play',
+    'vars_defaults': 'defaults ролей', 'vars_role': 'переменные ролей',
+    'vars_params': 'параметры роли и include', 'vars_task': 'переменные задачи',
+    'vars_search': 'пути поиска', 'vars_merge': 'объединение словарей',
+    'vars_reserved': 'проверка имён', 'vars_gc': 'сборка мусора Python',
+}
+HOSTVAR_FIELDS = {'via_' + key: name for key, name in VAR_FIELDS.items()}
 GAP_FIELDS = {
+    'hostvars': 'поиск узла hostvars',
     'vars': 'сбор переменных', 'taskvars': 'переменные задачи', 'jinja': 'Jinja',
     'role': 'раскрытие ролей', 'include': 'разбор include', 'tasks': 'загрузка задач',
     'queue': 'постановка в очередь', 'wait': 'ожидание результатов',
@@ -479,7 +491,7 @@ def gap_rows(path):
                 kind, uid, begin, end, cpu, parts = json.loads(line)
                 if (kind not in ('TASK_STARTED', 'TASK_COMPLETED', 'worker', 'end')
                         or not isinstance(uid, str) or not isinstance(parts, dict)
-                        or not parts.keys() <= GAP_FIELDS.keys()
+                        or not parts.keys() <= (GAP_FIELDS.keys() | VAR_FIELDS.keys() | HOSTVAR_FIELDS.keys())
                         or not all(type(x) is int and 0 <= x < 2**63
                                    for x in [begin, end, cpu, *parts.values()])
                         or sum(parts.values()) != end - begin):
@@ -547,8 +559,21 @@ def report_ansible_gaps(path, events, application, top):
         raise ValueError('В журнале нет задач applications:apply с указанными фильтрами.')
 
     def breakdown(parts):
-        return ', '.join(f'{GAP_FIELDS[k]} {ns / 1e9:.4f} с'
-                         for k, ns in sorted(parts.items(), key=lambda item: -item[1]) if ns)
+        def display(values, labels):
+            return ', '.join(f'{labels[k]} {ns / 1e9:.4f} с'
+                             for k, ns in sorted(values.items(), key=lambda item: -item[1]) if ns)
+
+        categories = {key: ns for key, ns in parts.items() if key not in VAR_FIELDS and key not in HOSTVAR_FIELDS}
+        detail = {key: ns for key, ns in parts.items() if key in VAR_FIELDS}
+        via_hostvars = {key: ns for key, ns in parts.items() if key in HOSTVAR_FIELDS}
+        if detail or via_hostvars:
+            categories['vars'] = sum(detail.values()) + sum(via_hostvars.values())
+        summary = display(categories, GAP_FIELDS)
+        if detail.keys() - {'vars'} or (detail and via_hostvars):
+            summary += '\n  Из них get_vars напрямую: ' + display(detail, VAR_FIELDS)
+        if via_hostvars:
+            summary += '\n  Из них get_vars через hostvars: ' + display(via_hostvars, HOSTVAR_FIELDS)
+        return summary
 
     gaps, totals = [], defaultdict(int)
     workers = defaultdict(lambda: [0, 0, 0, defaultdict(int)])

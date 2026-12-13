@@ -1,35 +1,8 @@
 ---
-- name: Запуск сценария пакета с защищёнными входными файлами и последующей очисткой
-  block:
-    - name: Подготовка файлов сценария для выбранного места запуска
-      ansible.builtin.include_tasks: "{{ 'controller.yml' if platform_script_on_controller | default(false) | bool else 'target.yml' }}"
-
-    - name: Выполнение точного сценария пакета без оболочки или неограниченной среды выполнения
-      ansible.builtin.command:
-        argv: "{{ ['timeout', '--kill-after=2s', ((300 * ([1, platform_script_job.invocations | default([]) | length] | max)) | string) ~ 's', platform_script_directory ~ '/' ~ platform_script_job.id] + platform_script_argv }}"
-        chdir: "{{ platform_script_job.workingDirectory }}"
-      become_user: "{{ platform_script_job.account }}"
-      environment: "{{ platform_script_environment }}"
-      register: platform_script_result
-      failed_when: false
-      changed_when: false
-      no_log: true
-
-    - name: "Вывод ошибки сценария пакета {{ platform_script_job.id }}"
-      ansible.builtin.fail:
-        msg: "{{ _platform_script_failure }}"
-      vars:
-        _platform_script_failure: "{{ platform_script_result | platform.core.application_script_failure(platform_script_job.secretInputs.values() | map('extract', platform_script_secret_files) | list) }}"
-      when: _platform_script_failure | length > 0
-
-    - name: "Вывод признака изменения состояния сценарием пакета"
-      ansible.builtin.debug:
-        msg: APPLICATION_SCRIPT_RECONCILED
-      changed_when: (platform_script_result.stdout | from_json).changed | bool
-  always:
-    - name: Удаление временных секретных входных файлов сценария пакета
-      ansible.builtin.file:
-        path: "{{ platform_script_secret_directory }}"
-        state: absent
-      changed_when: false
-      no_log: true
+- name: Однократная подготовка контекста сценария пакета
+  ansible.builtin.include_tasks: "{{ 'controller.yml' if platform_script_on_controller | default(false) | bool else 'target.yml' }}"
+  loop: "{{ [_platform_script_context] }}"
+  loop_control:
+    loop_var: _platform_script
+    label: "{{ _platform_script.id }}"
+  no_log: true

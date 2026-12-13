@@ -151,7 +151,7 @@ elif op!='up':sys.exit(1)
                 source = yaml.safe_load((TASKS / file).read_text())
                 for task in source:
                     role = task.get('ansible.builtin.include_role', {})
-                    if role.get('name') == 'platform.core.application_runtime':
+                    if role.get('name') in ('platform.core.application_runtime', 'platform.core.package_script'):
                         role['name'] = 'probe_runtime'
                 (root / file).write_text(yaml.safe_dump(source, sort_keys=False))
             jobs = [dict(libraryId=lib, instanceId=name, startupPriority=priority, scripts=[],
@@ -296,19 +296,103 @@ elif op!='up':sys.exit(1)
                          'loop_control': {'loop_var': 'application_instance_id'}},
                         deferred, {'ansible.builtin.assert': {'that': 'trace == expected'}}], variables)
 
+    @unittest.skipUnless(shutil.which('curl'), 'curl required')
+    def test_library_slot_after_ready_stages_and_cleans_workbook(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        assets = ROOT / 'examples/sdku/library-packages/cspa/1.0.0/assets'
+        workbook = assets / 'impexp/demo_cspa_meta.xlsx'
+        uploads = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_POST(self):
+                uploads.append((self.command, self.path, self.rfile.read(int(self.headers['Content-Length']))))
+                self.send_response(200)
+                self.end_headers()
+
+            do_PUT = do_POST
+
+        with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+            root = Path(folder)
+            script = dict(id='import-cspa-impexp', path=str(assets / 'scripts/import-cspa-impexp.sh'),
+                          phase='after_ready', scope='instance', secretInputs={}, assetFiles=[str(workbook)],
+                          argv=[f'http://127.0.0.1:{server.server_port}'])
+            job = dict(libraryId='cspa', instanceId='impexp', hostId='localhost', scripts=[script],
+                       account=pwd.getpwuid(os.getuid()).pw_name, instancePath=folder)
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                self.run_play(root, [
+                    {'ansible.builtin.set_fact': {'application_runtime_inputs': {'jobs': [job]}}, 'no_log': True},
+                    {'ansible.builtin.include_role': {'name': 'platform.core.application_runtime',
+                                                      'tasks_from': 'run_scripts'}}],
+                    dict(application_runtime_job=job, application_script_phase='after_ready',
+                         application_script_scope='instance'))
+            finally:
+                server.shutdown()
+                thread.join()
+            self.assertEqual([('POST', '/cspa-config'), ('PUT', '/tag-value/file')],
+                             [(method, path) for method, path, _ in uploads])
+            for _, _, body in uploads:
+                self.assertIn(workbook.read_bytes(), body)
+            self.assertFalse((root / '.scripts/.secrets/import-cspa-impexp').exists())
+
+    def test_each_target_has_one_shared_task_and_distinct_private_inputs(self):
+        with tempfile.TemporaryDirectory(prefix='application-parallel-scripts-') as folder:
+            root = Path(folder)
+            script = root / 'routes.sh'
+            script.write_text(
+                '#!/bin/sh\nset -eu\n'
+                'test "$(cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" = "private-$1"\n'
+                'printf "%s\\n" "$1" >> seen\n'
+                'printf \'{"status":"ok","changed":false}\\n\'\n')
+            jobs, paths = {}, {}
+            for host in ('app1', 'app2'):
+                work = root / host
+                work.mkdir()
+                token = root / ('token-' + host)
+                token.write_text('private-' + host)
+                paths[host] = str(token)
+                jobs[host] = dict(libraryId='szi', instanceId='nginx', hostId=host,
+                                  account=pwd.getpwuid(os.getuid()).pw_name, instancePath=str(work),
+                                  scripts=[dict(id='prepare-routes', phase='before_start', scope='instance',
+                                                path=str(script), argv=[host], secretInputs={'token': host})])
+            schedule = yaml.safe_load((TASKS.parent / 'apply.yml').read_text())[-1]['tasks'][1]['block'][0]
+            runtime = dict(jobs=[dict(job, startupPriority=10) for job in jobs.values()],
+                           integrations=dict(dependencies={}))
+            result = self.run_play(root, [
+                {'ansible.builtin.set_fact': {'application_runtime_inputs': runtime,
+                                              'application_selection': {'scope': {'libraryOrder': ['szi']}}},
+                 'delegate_to': 'localhost', 'delegate_facts': True, 'run_once': True, 'no_log': True},
+                schedule,
+                {'ansible.builtin.assert': {'that': [
+                    "application_start_schedule.scriptOrder == {'szi/nginx/before_start/instance': ['prepare-routes']}"]}},
+                # A second walk of the full controller jobs would fail here.
+                {'ansible.builtin.set_fact': {'application_runtime_inputs': {'jobs': [None]}},
+                 'delegate_to': 'localhost', 'delegate_facts': True, 'run_once': True, 'no_log': True},
+                {'ansible.builtin.include_role': {'name': 'platform.core.package_script',
+                                                  'tasks_from': 'run_scripts'}}],
+                dict(application_runtime_job='{{ jobs[inventory_hostname] }}', jobs=jobs,
+                     platform_application_secret_files=paths, application_script_phase='before_start',
+                     application_script_scope='instance'), hosts='all', inventory='app1,app2,')
+            self.assertEqual(1, result.stdout.count('Выполнение точного сценария пакета'))
+            self.assertEqual(1, result.stdout.count('Проверка результата сценария пакета prepare-routes'))
+            for host in jobs:
+                self.assertEqual([host], (root / host / 'seen').read_text().splitlines())
+                self.assertFalse((root / host / '.scripts/.secrets/prepare-routes').exists())
+                self.assertNotIn('private-' + host, result.stdout + result.stderr)
+
     def test_instance_activates_both_hosts_in_parallel_between_once_scripts(self):
         with tempfile.TemporaryDirectory(prefix='application-placement-parallel-') as folder:
             root = Path(folder)
             runtime = root / 'roles/probe_runtime/tasks'
             runtime.mkdir(parents=True)
-            original_runtime = ROOT / 'ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/tasks'
-            shutil.copyfile(original_runtime / 'run_scripts.yml', runtime / 'run_scripts.yml')
             shutil.copyfile(TASKS / 'ordered-instance.yml', root / 'ordered-instance.yml')
-            dispatch = yaml.safe_load((TASKS / 'instance-placement.yml').read_text())
-            for task in dispatch:
-                if 'ansible.builtin.include_role' in task:
-                    task['ansible.builtin.include_role']['name'] = 'probe_runtime'
-            (root / 'instance-placement.yml').write_text(yaml.safe_dump(dispatch))
+            shutil.copyfile(TASKS / 'instance-placement.yml', root / 'instance-placement.yml')
             activation = yaml.safe_load((TASKS / 'instance-activate.yml').read_text())
             activation[0]['ansible.builtin.include_role']['name'] = 'probe_runtime'
             (root / 'instance-activate.yml').write_text(yaml.safe_dump(activation))

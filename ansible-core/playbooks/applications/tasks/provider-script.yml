@@ -19,20 +19,23 @@
 
     - name: Однократная фиксация контекста текущего сценария провайдера
       ansible.builtin.set_fact:
-        _application_provider_script_job:
-          id: "{{ application_provider_script.id }}"
-          path: "{{ application_provider_script.path }}"
-          argv: "{{ application_provider_script.argv }}"
-          fileArgumentIndexes: "{{ application_provider_script.fileArgumentIndexes | default([]) }}"
-          secretInputs: "{{ application_provider_script.secretInputs }}"
-          invocations: "{{ application_provider_script.invocations | default([]) }}"
-          account: "{{ lookup('ansible.builtin.pipe', 'id -un') if application_provider_script.runOn | default('target') == 'execution_node' else application_script_target_job.account }}"
-          workingDirectory: >-
-            {{ (platform_project_root if platform_project_root is defined else (hostvars['localhost'].inventory_dir | dirname))
-               if application_provider_script.runOn | default('target') == 'execution_node' else
-               (application_script_target_job.placement.runtimeDirectory | regex_replace('^~(?=/|$)',
-                 application_script_identity.ansible_facts.getent_passwd[application_script_target_job.account][4])) ~
-               '/' ~ application_script_target_job.placement.runtimePath }}
+        _application_provider_script_job: >-
+          {%- set script = application_provider_script -%}
+          {%- if script.runOn | default('target') == 'execution_node' -%}
+            {%- set account = lookup('ansible.builtin.pipe', 'id -un') -%}
+            {%- set directory = platform_project_root if platform_project_root is defined
+                 else (hostvars['localhost'].inventory_dir | dirname) -%}
+          {%- else -%}
+            {%- set target = application_script_target_job -%}
+            {%- set account = target.account -%}
+            {%- set directory = (target.placement.runtimeDirectory | regex_replace('^~(?=/|$)',
+                 application_script_identity.ansible_facts.getent_passwd[account][4])) ~
+                 '/' ~ target.placement.runtimePath -%}
+          {%- endif -%}
+          {{ {'id': script.id, 'path': script.path, 'argv': script.argv,
+              'fileArgumentIndexes': script.fileArgumentIndexes | default([]),
+              'secretInputs': script.secretInputs, 'invocations': script.invocations | default([]),
+              'account': account, 'workingDirectory': directory} }}
         _application_provider_script_files: >-
           {{ hostvars['localhost'].platform_application_secret_files |
              combine(hostvars['localhost'].platform_application_credential_files | default({})) |

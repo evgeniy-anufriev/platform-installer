@@ -207,6 +207,15 @@ native module checks metadata, creates missing tables and verifies all members.
 Database ownership is persisted before table writes so partial creation can retry.
 See [file-only table contract](project-contract.md#file-only-clickhouse-base-tables).
 
+The package script role resolves each invocation's job, timeout, arguments,
+environment, file delivery plan and selected file references once. Placement scripts use the
+existing host-local phase dispatch with common ordered keys, so different
+arguments do not serialize hosts. Direct calls bind a private include-loop
+variable for that invocation. Neither path reads secret contents during binding. Controller and target
+preparation use the same execution and cleanup tasks. A script failure is
+reported with its original status, step and masked output before the always
+section removes the temporary inputs.
+
 The SZI stage introduces a generic package script runner. The package declares
 phase, placement, file, nonsecret argv and runtime secret references; Core
 resolves those references without product-specific branches. Ansible copies
@@ -547,7 +556,18 @@ It separates controller work during tasks from those gaps. Each elapsed interval
 is charged to the innermost observed method. Other time includes uninstrumented
 work and scheduler delays. Worker measurements span TaskExecutor.run and can
 overlap with each other and the controller. Never add worker CPU or elapsed
-time to a gap. The report cannot by itself distinguish remote I/O from all other
+time to a gap.
+
+The variable collection breakdown distinguishes direct VariableManager calls
+from calls through HostVars.raw_get. It times inventory and playbook plugins,
+group and host variables, facts, play and role defaults, role and include
+parameters, task variables, dictionary merges, reserved-name checks and Python
+garbage collection. The breakdown partitions the variable collection total.
+Nested Jinja and YAML time stay in their own categories. The profiler does not
+read method arguments or save variable names. Old traces retain the original
+undivided total. Use matching versions of the profiler and report script.
+
+The report cannot by itself distinguish remote I/O from all other
 waiting. A missing end marker indicates a partial profile.
 
 ## Runtime role-variable transfer
@@ -758,6 +778,12 @@ New plans use plan/v1alpha9 and execution-manifest/v1alpha7; existing plans
 without terminal scripts retain their previous versions. Execution capabilities
 v1alpha12 advertise `applicationPostInstall: ApplicationPostInstall/v1alpha1`.
 No new script editor or product-specific runner environment is introduced.
+
+Apply derives the ordered placement script keys once in the existing startup
+schedule, grouped by library, instance, phase and scope. The index contains
+only identifiers. Each host binds its own arguments and current credential
+paths at dispatch. Standalone role calls can derive the same order from the
+controller jobs when the schedule is absent.
 
 Provider hooks may opt into package-v1alpha4 batching. Core preserves ordered
 provider boundaries and exact secret-reference isolation; the product script

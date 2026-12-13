@@ -28,11 +28,13 @@ mkdir -p "$path/routes"
 chmod 0755 "$path/routes"
 stage=$(mktemp -d "$path/.scripts/routes-input-XXXXXX")
 step=10
+requested="$stage/requested.json"
 if [ "$#" -eq 5 ]; then
   if [ -f "$5" ]; then
-    cp "$5" "$stage/consumers.json"
+    consumers=$5
   else
-    printf '%s' "$5" > "$stage/consumers.json"
+    consumers="$stage/consumers.json"
+    printf '%s' "$5" > "$consumers"
   fi
   jq --arg owner "platform.application.routes/v1:$project:$library:$instance" '
     {owner: $owner, routes: (reduce .[] as $consumer ({};
@@ -43,17 +45,18 @@ if [ "$#" -eq 5 ]; then
           subpath: ("/" + $consumer.applicationId),
           parameters: ($placement.parameters.IDENTITY_ROUTE // {})}
       end))}
-  ' "$stage/consumers.json" > "$stage/requested.json"
+  ' "$consumers" > "$requested"
 else
-  cp "$path/config/routes.requested.json" "$stage/requested.json"
+  requested="$path/config/routes.requested.json"
 fi
 step=20
 if [ -f "$path/routes/routes.effective.json" ]; then
-  cp "$path/routes/routes.effective.json" "$stage/previous.json"
+  previous="$path/routes/routes.effective.json"
 else
-  printf 'null\n' > "$stage/previous.json"
+  previous="$stage/previous.json"
+  printf 'null\n' > "$previous"
 fi
-jq --slurpfile requested "$stage/requested.json" '
+jq --slurpfile requested "$requested" '
   . as $previous | $requested[0] as $requested |
   ($previous // {owner: $requested.owner, routes: {}}) as $existing |
   if ($requested.owner | type) != "string" or ($requested.routes | type) != "object" then
@@ -69,7 +72,7 @@ jq --slurpfile requested "$stage/requested.json" '
     ($existing + {routes: ($existing.routes + $requested.routes)}) as $effective |
     {effective: $effective, changed: ($previous != $effective)}
   end
-' "$stage/previous.json" > "$stage/merged.json"
+' "$previous" > "$stage/merged.json"
 step=30
 if jq -e .changed "$stage/merged.json" >/dev/null; then
   jq .effective "$stage/merged.json" > "$stage/routes.effective.json"

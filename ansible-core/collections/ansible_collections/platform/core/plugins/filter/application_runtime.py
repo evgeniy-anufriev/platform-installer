@@ -78,6 +78,18 @@ def script_dispatch_key(script):
     return script['id'] + '/' + target['hostId'] if target else script['id']
 
 
+def script_order(jobs):
+    """Keep only dispatch keys, in placement and declaration order."""
+    ordered = {}
+    for job in sorted(jobs, key=lambda row: row.get('hostId', '').lower()):
+        for script in job.get('scripts', []):
+            if script['phase'] not in ('before_start', 'after_ready'):
+                continue
+            key = '/'.join((job['libraryId'], job['instanceId'], script['phase'], script['scope']))
+            ordered.setdefault(key, {})[script_dispatch_key(script)] = None
+    return {key: list(keys) for key, keys in ordered.items()}
+
+
 def parent_paths(paths):
     result = set()
     for path in paths:
@@ -453,5 +465,6 @@ class FilterModule(object):
                 "application_image_delivery_jobs": image_delivery_jobs,
                 "application_image_delivery_batch": image_delivery_batch,
                 "application_script_dispatch_key": script_dispatch_key,
+                "application_script_order": script_order,
                 "application_pinned_registry_reference": pinned_registry_reference,
                 "application_owned_container": application_owned_container}

@@ -1,0 +1,15 @@
+---
+- name: Выполнение точного сценария пакета без оболочки или неограниченной среды выполнения
+  ansible.builtin.command:
+    argv: "{{ _platform_script.argv }}"
+    chdir: "{{ _platform_script.workingDirectory }}"
+  become_user: "{{ _platform_script.account }}"
+  environment: "{{ _platform_script.environment }}"
+  register: platform_script_result
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Проверка результата сценария пакета {{ _platform_script.id }}"
+  platform.core.package_script_result:
+    secret_paths: "{{ _platform_script.files.values() | list }}"

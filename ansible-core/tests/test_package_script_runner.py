@@ -95,7 +95,7 @@ class PackageScriptRunnerTests(unittest.TestCase):
             self.assertFalse((work / '.scripts/.secrets/probe').exists())
             script.write_text(
                 '#!/bin/sh\n'
-                'printf private-probe-value >&2\n'
+                "printf 'client conflict: private-probe-value' >&2\n"
                 'printf \'{"status":"error","step":12,"http_status":409,"curl_exit":0,"raw":"private-probe-value"}\\n\'\n'
                 'exit 1\n', encoding='utf-8')
             failed = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(playbook)],
@@ -103,13 +103,17 @@ class PackageScriptRunnerTests(unittest.TestCase):
             self.assertNotEqual(0, failed.returncode)
             self.assertIn('APPLICATION_SCRIPT_EXECUTION_FAILED', failed.stdout)
             self.assertIn('409', failed.stdout)
-            failure_line = next(line for line in failed.stdout.splitlines()
-                                if 'FAILED! =>' in line and 'APPLICATION_SCRIPT_EXECUTION_FAILED' in line)
-            diagnostic = json.loads(failure_line.split('FAILED! =>', 1)[1])['msg']
+            payload = failed.stdout.split('FAILED! =>', 1)[1].lstrip()
+            diagnostic = json.JSONDecoder().raw_decode(payload)[0]['msg']
+            self.assertEqual('APPLICATION_SCRIPT_EXECUTION_FAILED', diagnostic['code'])
             self.assertIsInstance(diagnostic, dict)
             self.assertEqual(409, diagnostic['http_status'])
-            self.assertEqual('private-probe-value', diagnostic['stderr'])
-            self.assertEqual('private-probe-value', json.loads(diagnostic['stdout'])['raw'])
+            self.assertEqual(1, diagnostic['rc'])
+            self.assertEqual(12, diagnostic['step'])
+            self.assertEqual(0, diagnostic['curl_exit'])
+            self.assertNotIn('private-probe-value', failed.stdout + failed.stderr)
+            self.assertEqual('client conflict: [REDACTED]', diagnostic['stderr'])
+            self.assertEqual('[REDACTED]', json.loads(diagnostic['stdout'])['raw'])
             self.assertFalse((work / '.scripts/.secrets/probe').exists())
 
 

@@ -31,6 +31,9 @@
           ansible.builtin.set_fact:
             application_library_order: >-
               {{ hostvars['localhost'].application_selection.scope.libraryOrder }}
+            application_start_schedule:
+              scriptOrder: "{{ hostvars['localhost'].application_runtime_inputs.jobs | platform.core.application_script_order }}"
+          run_once: true
           no_log: true
         - name: Проверка явно заданного порядка библиотек при запуске без плана
           ansible.builtin.assert:

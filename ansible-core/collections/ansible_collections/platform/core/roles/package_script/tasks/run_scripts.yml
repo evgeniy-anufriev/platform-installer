@@ -1,0 +1,43 @@
+---
+- name: Привязка сценариев текущего этапа к размещению
+  ansible.builtin.set_fact:
+    _application_script_dispatch: >-
+      {%- set job = application_runtime_job -%}
+      {%- set local = job.scripts | default([]) |
+         selectattr('phase', 'equalto', application_script_phase) |
+         selectattr('scope', 'equalto', application_script_scope) | list -%}
+      {%- set key_path = [job.libraryId | default(''), job.instanceId | default(''),
+                         application_script_phase, application_script_scope] | join('/') -%}
+      {%- if vars['application_start_schedule'].scriptOrder is defined -%}
+        {%- set order = vars['application_start_schedule'].scriptOrder.get(key_path, []) -%}
+      {%- else -%}
+        {# Standalone role invocation without the Apply schedule. #}
+        {%- set order = (hostvars['localhost'].application_runtime_inputs.jobs | default([]) |
+                         platform.core.application_script_order).get(key_path, []) -%}
+      {%- endif -%}
+      {%- set by_key = {} -%}
+      {%- set files = (platform_application_secret_files | default({}) |
+           combine(hostvars['localhost'].platform_application_credential_files | default({})))
+           if local | selectattr('secretInputs') | list else {} -%}
+      {%- for script in local -%}
+        {%- set key = script | platform.core.application_script_dispatch_key -%}
+        {%- set invocation = {
+          'id': script.id, 'path': script.path, 'argv': script.argv,
+          'fileArgumentIndexes': script.fileArgumentIndexes | default([]),
+          'assetFiles': script.assetFiles | default([]), 'secretInputs': script.secretInputs,
+          'workingDirectory': job.instancePath, 'account': job.account} -%}
+        {%- set _ = by_key.update({key: invocation | platform.core.application_script_context(files)}) -%}
+      {%- endfor -%}
+      {{ {'order': order or by_key | list, 'jobs': by_key} }}
+  no_log: true
+
+- name: Выполнение сценариев пакета для выбранного размещения и этапа приложения
+  ansible.builtin.include_tasks: target.yml
+  # Only the dispatch key participates in task inclusion. Per-host input
+  # dictionaries as loop items would split parallel placements into serial runs.
+  vars:
+    _platform_script: "{{ vars['_application_script_dispatch'].jobs[application_script_key] }}"
+  loop: "{{ vars['_application_script_dispatch'].order }}"
+  when: application_script_key in vars['_application_script_dispatch'].jobs
+  loop_control:
+    loop_var: application_script_key

@@ -1,13 +1,17 @@
 ---
-- name: Подготовка каталога, сценария и временных входов размещения
-  platform.core.prepare_placement_script:
-    account: "{{ platform_script_job.account }}"
-    directory: "{{ platform_script_directory }}"
-    private: "{{ platform_script_secret_directory }}"
-    inputs: >-
-      {{ (platform_script_secret_directory ~ ('/assets' if platform_script_job.assetFiles | default([]) else ''))
-         if _platform_script_delivery_files | length > 1 else '' }}
-    delivery: "{{ _platform_script_delivery_files }}"
-    files: "{{ platform_script_secret_files | default({}) }}"
-    refs: "{{ platform_script_job.secretInputs.values() | list }}"
-  no_log: true
+- name: Запуск сценария пакета с защищёнными входными файлами и последующей очисткой
+  block:
+    - name: Подготовка каталога, сценария и временных входов размещения
+      platform.core.prepare_placement_script:
+        account: "{{ _platform_script.account }}"
+        directory: "{{ _platform_script.directory }}"
+        private: "{{ _platform_script.private }}"
+        inputs: "{{ _platform_script.inputs }}"
+        delivery: "{{ _platform_script.delivery }}"
+        files: "{{ _platform_script.files }}"
+        refs: "{{ _platform_script.refs }}"
+      no_log: true
+
+    - ansible.builtin.import_tasks: execute.yml
+  always:
+    - ansible.builtin.import_tasks: cleanup.yml

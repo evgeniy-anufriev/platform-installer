@@ -82,6 +82,29 @@ class GapProfileTests(unittest.TestCase):
             self.assertIn('раскрытие ролей 7.0000 с, Jinja 4.0000 с', report.stdout)
             self.assertIn('Профиль неполный', report.stdout)
 
+    def test_gc_pause_is_exclusive_and_patches_are_restored(self):
+        import gc
+        from ansible.vars import manager
+        with tempfile.TemporaryDirectory() as tmp:
+            j = _active_journal(tmp)
+            (Path(tmp) / profile.FLAG).touch(mode=0o600)
+            original = manager.combine_vars
+            session = profile.start(j)
+            try:
+                meter = session.meter
+                meter.vars_source = 'direct'
+                meter.switch('vars')
+                manager.combine_vars({'a': 1}, {'b': 2})
+                gc.collect()
+                begin, end, _, parts = meter.take()
+                self.assertEqual(end - begin, sum(parts.values()))
+                self.assertGreater(parts['vars_gc'], 0)
+                self.assertGreater(parts['vars_merge'], 0)
+            finally:
+                session.close()
+            self.assertNotIn(session.collection, gc.callbacks)
+            self.assertIs(manager.combine_vars, original)
+
     def test_live_callback(self):
         for mode in ('off', 'other', 'occupied', 'on', 'failed'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
@@ -95,7 +118,7 @@ class GapProfileTests(unittest.TestCase):
                 def marker(state):
                     return {'ansible.builtin.debug': {'msg': {'id': 'applications:library:demo', 'state': state}},
                             'run_once': True, 'tags': ['platform_application_progress']}
-                tasks = [marker('started'), dict(name='first', debug=dict(msg='{{ range(50) | list }}')),
+                tasks = [marker('started'), dict(name='first', debug=dict(msg='{{ hostvars[inventory_hostname].inventory_hostname | length }}')),
                          dict(name='private', no_log=True, debug=dict(msg='private-probe-value')),
                          dict(name='skip', debug=dict(msg='ignore'), when=False),
                          dict(name='last', fail=dict(msg='private-probe-value'), no_log=True)
@@ -136,5 +159,8 @@ class GapProfileTests(unittest.TestCase):
                 self.assertEqual(report.returncode, 0, report.stderr[-500:])
                 self.assertNotIn('private-probe-value', report.stdout)
                 self.assertIn('Jinja', report.stdout)
+                self.assertIn('Из них get_vars напрямую', report.stdout)
+                self.assertIn('Из них get_vars через hostvars', report.stdout)
+                self.assertIn('объединение словарей', report.stdout)
                 self.assertIn('запусков 2', report.stdout)
                 self.assertIn('first → private', report.stdout)

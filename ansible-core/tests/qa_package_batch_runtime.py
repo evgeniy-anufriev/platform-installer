@@ -48,8 +48,9 @@ printf '{"status":"ok","changed":false}\n'
             self.assertEqual(0o700, copied.stat().st_mode & 0o777)
 
     def test_timeout_is_the_sum_of_original_invocation_limits(self):
-        source = yaml.safe_load(ROLE.read_text())
-        command = next(t for task in source for t in task.get('block', [])
+        source = yaml.safe_load(ROLE.with_name('execute.yml').read_text())
+        context = yaml.safe_load((ROLE.parents[1] / 'vars/main.yml').read_text())['_platform_script_context']
+        command = next(t for t in source
                        if t.get('name') == 'Выполнение точного сценария пакета без оболочки или неограниченной среды выполнения')
         with tempfile.TemporaryDirectory(prefix='qa-script-timeout-') as directory:
             root = Path(directory)
@@ -57,8 +58,9 @@ printf '{"status":"ok","changed":false}\n'
             for count, expected in [(0, '300s'), (1, '300s'), (3, '900s')]:
                 tasks.extend([
                     {'ansible.builtin.set_fact': {'rendered_argv': command['ansible.builtin.command']['argv']},
-                     'vars': dict(platform_script_directory='/unused', platform_script_argv=[], platform_script_job=dict(
-                         id='probe', argv=[], invocations=[['input']] * count))},
+                     'vars': dict(_platform_script=context, platform_script_job=dict(
+                         id='probe', argv=[], path='/unused', account='qa', workingDirectory='/unused',
+                         secretInputs={}, invocations=[['input']] * count))},
                     {'ansible.builtin.assert': {'that': "rendered_argv[2] == '" + expected + "'"}}])
             self.run_play(root, tasks)
 
@@ -81,6 +83,24 @@ printf '{"status":"ok","changed":false}\n'
     def call(self, job, **variables):
         return {'ansible.builtin.include_role': {'name': 'platform.core.package_script'},
                 'vars': dict(platform_script_job=job, platform_script_secret_files={}, **variables)}
+
+    def test_job_expression_is_evaluated_once_per_call(self):
+        with tempfile.TemporaryDirectory(prefix='qa-script-eval-') as directory:
+            root = Path(directory)
+            script = root / 'probe.sh'
+            script.write_text('#!/bin/sh\nset -eu\nprintf "%s\\n" "$1" >> "$PWD/seen"\n'
+                              'printf \'{"status":"ok","changed":false}\\n\'\n')
+            calls = []
+            for name in ('one', 'two'):
+                job = self.job(root, script)
+                # Count renders at the job boundary, independently of task count.
+                job['argv'] = ["{{ lookup('ansible.builtin.pipe', 'echo " + name +
+                               " >> " + str(root / 'renders') + "; echo " + name + "') }}"]
+                calls.append(self.call(job))
+            self.run_play(root, calls)
+            for path in ('renders', 'seen'):
+                self.assertEqual(['one', 'two'], (root / path).read_text().splitlines())
+            self.assertFalse((root / '.scripts/.secrets/probe').exists())
 
     def test_batch_without_secrets_preserves_literal_arguments_and_cleans_up(self):
         with tempfile.TemporaryDirectory(prefix='qa-script-batch-') as directory:
