@@ -285,6 +285,8 @@ func (directory *exportDirectory) writeFile(name string, content []byte) error {
 	return file.Close()
 }
 
+func exportPublishStatus(error) string { return "" }
+
 func (directory *exportDirectory) publish(_ *exportDirectory, stagingName, destination string) error {
 	return unix.Renameat2(directory.fd, stagingName, directory.fd, destination, unix.RENAME_NOREPLACE)
 }

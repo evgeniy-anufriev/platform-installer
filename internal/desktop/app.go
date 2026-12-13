@@ -1696,7 +1696,11 @@ func (a *App) CommitProjectExport(planDigest string) ProjectExportOperationResul
 	a.export = nil
 	result := capability.Commit(planDigest)
 	if result.Status != "EXPORTED" {
-		return a.projectExportFailure(errors.New(result.ErrorCode))
+		failure := a.projectExportFailure(errors.New(result.ErrorCode))
+		if result.PublishStatus != "" {
+			failure.Error.Message += " Ошибка переименования каталога Windows (" + result.PublishStatus + ")."
+		}
+		return failure
 	}
 	return ProjectExportOperationResult{Status: "EXPORTED", Result: &result}
 }

@@ -52,6 +52,7 @@ type ProjectExportResult struct {
 	DocumentCount         int    `json:"documentCount"`
 	AggregateSize         int64  `json:"aggregateSize"`
 	ErrorCode             string `json:"errorCode,omitempty"`
+	PublishStatus         string `json:"-"`
 }
 
 // ProjectExport retains the two opened filesystem authorities for one preview
@@ -210,6 +211,7 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 	}
 	if err := export.destination.publish(staging, stagingName, export.directoryName); err != nil {
 		result.ErrorCode = "EXPORT_PUBLISH_FAILED"
+		result.PublishStatus = exportPublishStatus(err)
 		return result
 	}
 	published = true

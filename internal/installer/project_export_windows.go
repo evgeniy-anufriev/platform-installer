@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -294,6 +295,14 @@ func (directory *exportDirectory) writeFile(name string, content []byte) error {
 		return err
 	}
 	return file.Close()
+}
+
+func exportPublishStatus(err error) string {
+	var status windows.NTStatus
+	if errors.As(err, &status) {
+		return fmt.Sprintf("NTSTATUS 0x%08X", uint32(status))
+	}
+	return ""
 }
 
 func (directory *exportDirectory) publish(staging *exportDirectory, _ string, destination string) error {
