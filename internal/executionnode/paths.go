@@ -27,9 +27,12 @@ func (t OpenSSHTransport) pathChecks() string {
 check_parent() {
   dir=$1
   while [ "$dir" != / ]; do
-    [ -d "$dir" ] && [ ! -L "$dir" ] || exit 64
-    mode=$(stat -c %a -- "$dir")
-    [ "$((0$mode & 022))" = 0 ] || exit 64
+    [ ! -L "$dir" ] || exit 64
+    if [ -e "$dir" ]; then
+      [ -d "$dir" ] || exit 64
+      mode=$(stat -c %a -- "$dir")
+      [ "$((0$mode & 022))" = 0 ] || exit 64
+    fi
     dir=$(dirname -- "$dir")
   done
 }
@@ -48,12 +51,37 @@ fi
 }
 
 func (t OpenSSHTransport) workspaceSetup() string {
-	script := t.pathChecks()
-	if t.Paths.Effective().TemporaryRoot != appconfig.DefaultTemporaryRoot {
-		script += t.fixedPaths(`if [ ! -e /var/tmp ]; then
-  sudo -n mkdir -m 1777 -- /var/tmp
-fi
+	p := t.Paths.Effective()
+	var script strings.Builder
+	script.WriteString(t.pathChecks())
+	script.WriteString(`set -eu
+uid=$(id -u)
+changed=no
+ensure_parents() {
+  remaining=${1#/}
+  parent=
+  while [ -n "$remaining" ]; do
+    parent=$parent/${remaining%%/*}
+    [ ! -L "$parent" ] || exit 64
+    if [ ! -e "$parent" ]; then
+      sudo -n mkdir -m 0755 -- "$parent"
+      sudo -n chown -h -- "$uid:0" "$parent"
+      changed=yes
+    fi
+    [ -d "$parent" ] || exit 64
+    [ "$remaining" != "${remaining#*/}" ] || break
+    remaining=${remaining#*/}
+  done
+}
 `)
+	for _, root := range []string{p.TemporaryRoot, p.DataRoot} {
+		script.WriteString("ensure_parents " + shellLiteral(path.Dir(root)) + "\n")
 	}
-	return script + t.fixedPaths(reconcileWorkspaceOwnershipScript)
+	script.WriteString(t.fixedPaths(`if [ ! -e /var/tmp ]; then
+  sudo -n mkdir -m 1777 -- /var/tmp
+  changed=yes
+fi
+`))
+	script.WriteString(t.fixedPaths(reconcileWorkspaceOwnershipScript))
+	return script.String()
 }

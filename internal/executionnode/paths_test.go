@@ -42,6 +42,38 @@ func TestCustomExecutionPaths(t *testing.T) {
 	}
 }
 
+func TestMissingExecutionPathsAreCreatedOnlyDuringPreparation(t *testing.T) {
+	runner := &recordingRunner{}
+	tr := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner, Paths: appconfig.ExecutionNodePaths{
+		TemporaryRoot: "/volume/storage/work/tmp", DataRoot: "/volume/data/platform-installer",
+	}}
+	if _, err := tr.InspectExecutionNode(context.Background(), testNode()); err != nil {
+		t.Fatal(err)
+	}
+	probe := runner.calls[0].input
+	for _, mutation := range []string{"mkdir", "chown", "chmod", "install -d"} {
+		if strings.Contains(probe, mutation) {
+			t.Fatalf("inspection attempted %s", mutation)
+		}
+	}
+	for _, check := range []string{`[ ! -L "$dir" ]`, `if [ -e "$dir" ]; then`, `while [ ! -d "$space_dir" ]`, `df -Pk "$space_dir"`} {
+		if !strings.Contains(probe, check) {
+			t.Fatalf("missing inspection guard %q", check)
+		}
+	}
+	setup := tr.workspaceSetup()
+	for _, parent := range []string{"/volume/storage/work", "/volume/data"} {
+		if !strings.Contains(setup, "ensure_parents "+shellLiteral(parent)) {
+			t.Fatalf("missing parent setup for %s", parent)
+		}
+	}
+	if !strings.Contains(setup, `if [ ! -e "$parent" ]; then
+      sudo -n mkdir -m 0755 -- "$parent"
+      sudo -n chown -h -- "$uid:0" "$parent"`) {
+		t.Fatal("only newly created parents should be assigned to the SSH user")
+	}
+}
+
 func TestConfiguredPathOwnersAreIndependentOfRuntimeOwnership(t *testing.T) {
 	tr := OpenSSHTransport{Paths: appconfig.ExecutionNodePaths{TemporaryRoot: "/tmp", DataRoot: "/data/platform-installer"}}
 	checks := tr.pathChecks()

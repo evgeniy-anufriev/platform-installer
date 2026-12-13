@@ -149,7 +149,7 @@ for directory in /var/lib/platform-installer "$root" "$root/releases" "$root/sta
         mode=$(stat -c %a "$directory")
         [ "$((0$mode & 022))" = 0 ] || fail EXECUTION_RUNTIME_DIRECTORY_UNSAFE
     else
-        install -d -m 0750 "$directory"
+        mkdir -m 0750 -- "$directory"
     fi
 done
 command -v flock >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LOCK_TOOL_MISSING
