@@ -1606,7 +1606,7 @@ sudo find /var/lib/platform-installer/execution/runs \
   
 
 @@END
-@@PORTABLE {"path":"scripts/diagnose_alarm_view_endpoint.py","mode":420,"size":2019,"sha256":"ee613be6d114a729efd6d5a336702be9bcefc93ff4bcbc3abb251eb6bc437815","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2019}
+@@PORTABLE {"path":"scripts/diagnose_alarm_view_endpoint.py","mode":420,"size":2219,"sha256":"850a7446363caaa556d40d33c38249a864a936b4fb550014ca3897e98688d1f7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2219}
 #!/usr/bin/env python3
 """Compare alarm-view-service endpoint keys with the active Installer schema."""
 
@@ -1635,9 +1635,11 @@ def main():
                         help="path to settings.schema.json (defaults to the active runtime)")
     args = parser.parse_args()
 
+    source = "schema"
     try:
         schema = json.loads(args.schema.read_text(encoding="utf-8"))
         allowed = schema["$defs"]["settings"]["properties"]["endpoint"]["properties"]
+        source = "archive member " + DEFAULTS_MEMBER
         with tarfile.open(args.archive) as archive:
             member = archive.getmember(DEFAULTS_MEMBER) if DEFAULTS_MEMBER in archive.getnames() else (
                 archive.getmember("./" + DEFAULTS_MEMBER)
@@ -1645,11 +1647,13 @@ def main():
             if not member.isfile():
                 parser.exit(2, "Archive entry for application defaults is not a regular file.\n")
             with archive.extractfile(member) as stream:
-                endpoint = yaml.safe_load(stream)["defaults"]["endpoint"]
+                endpoint = yaml.safe_load(stream)["platform_application_definition"]["defaults"]["endpoint"]
         if not isinstance(endpoint, dict):
             parser.exit(2, "defaults.endpoint must be a mapping.\n")
-    except (OSError, tarfile.TarError, ValueError, yaml.YAMLError, KeyError, TypeError) as error:
-        parser.exit(2, f"Could not read the archive or schema ({type(error).__name__}).\n")
+    except KeyError as error:
+        parser.exit(2, f"Missing required entry {error.args[0]!r} in {source}.\n")
+    except (OSError, tarfile.TarError, ValueError, yaml.YAMLError, TypeError) as error:
+        parser.exit(2, f"Could not read {source} ({type(error).__name__}).\n")
 
     extra = set(endpoint) - set(allowed)
     print("Archive keys:", sorted(map(ascii, endpoint)))
