@@ -36028,7 +36028,7 @@ if __name__ == "__main__":
     main()
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml","mode":420,"size":461,"sha256":"67e19e15b308067de9471d3bb68281f1d00f594aef04f96e99362f29c1d41c65","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":461}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml","mode":420,"size":659,"sha256":"3f835fddbf14521794633441dba846ebd9aa63ca95dbeea779af7c41e8e0fc1e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":659}
 ---
 # Effective paths/accounts come from ordinary variables and the selected runtime.
 
@@ -36036,6 +36036,9 @@ platform_application_approved_registries: []
 platform_application_registry_config_directory: ''
 # Existing directory on the Docker host, writable by the SSH user.
 platform_application_image_tmp_dir: /tmp
+# Execution Node bootstrap reads this literal from the packaged role defaults.
+# Set true before building the bundle to include Docker TARs in bundle.tar.
+platform_application_archive_images: false
 
 # Direct role Verify also verifies AppRole secret reads; container activation
 # and library Verify disable this additional probe.

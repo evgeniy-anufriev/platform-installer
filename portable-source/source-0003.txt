@@ -56897,6 +56897,112 @@ func newStartAttemptID() (string, error) {
 func NewRequestID() (string, error) { return newStartAttemptID() }
 
 @@END
+@@PORTABLE {"path":"internal/executionnode/image_transfer.go","mode":420,"size":3161,"sha256":"82e4040f67e11e5dbac32d1fcabe7571e6df8f0167826b29e3684cca4368ee3a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3161}
+package executionnode
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+	"platform-installer/internal/executionbundle"
+)
+
+const imageTransferDefaults = "ansible-core/collections/ansible_collections/platform/core/roles/application_runtime/defaults/main.yml"
+
+// Ansible is not running yet. Only the literal in the locked bundle applies.
+func directBundleImages(bundle executionbundle.ManifestInfo) (map[string]bool, error) {
+	images := bundleImageArchives(bundle)
+	if len(images) == 0 {
+		return nil, nil
+	}
+	for _, c := range bundle.Manifest.Components {
+		if c.Path != imageTransferDefaults {
+			continue
+		}
+		data, err := executionbundle.ReadVerifiedComponent(executionbundle.Verified(bundle), c.Path, 1<<20)
+		if err != nil {
+			return nil, err
+		}
+		var defaults struct {
+			Archive any `yaml:"platform_application_archive_images"`
+		}
+		if err := yaml.Unmarshal(data, &defaults); err != nil {
+			return nil, errors.New("EXECUTION_BUNDLE_IMAGE_TRANSFER_INVALID")
+		}
+		if defaults.Archive != nil {
+			archive, ok := defaults.Archive.(bool)
+			if !ok {
+				return nil, errors.New("EXECUTION_BUNDLE_IMAGE_TRANSFER_INVALID")
+			}
+			if archive {
+				return nil, nil
+			}
+		}
+		break
+	}
+	return images, nil
+}
+
+// SCP opens a pathname itself. Reject links (including directory junctions)
+// and check the size before starting each transfer.
+func directImageSource(root string, c executionbundle.Component) (string, error) {
+	invalid := errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
+	if !strings.HasPrefix(c.Path, "runtime/artifacts/") || !filepath.IsLocal(c.Path) ||
+		path.Clean(c.Path) != c.Path || strings.ContainsAny(c.Path, "\\\r\n") {
+		return "", invalid
+	}
+	source := root
+	parts := strings.Split(c.Path, "/")
+	for i, part := range parts {
+		source = filepath.Join(source, part)
+		info, err := os.Lstat(source)
+		if err != nil || isUnsafeFilesystemLink(info) {
+			return "", invalid
+		}
+		if i == len(parts)-1 {
+			if !info.Mode().IsRegular() || info.Size() != c.Size {
+				return "", invalid
+			}
+		} else if !info.IsDir() {
+			return "", invalid
+		}
+	}
+	return source, nil
+}
+
+func (t OpenSSHTransport) sendBundleImages(ctx context.Context, node Node, identity, stage string, bundle executionbundle.ManifestInfo, images map[string]bool) (string, error) {
+	var restore strings.Builder
+	for i, c := range bundle.Manifest.Components {
+		if !images[c.Path] {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		source, err := directImageSource(bundle.Root, c)
+		if err != nil {
+			return "", err
+		}
+		// Index zero is manifest.yaml in runtime_unpack.py. Never put an
+		// operator-controlled name in the legacy SCP remote shell command.
+		remote := path.Join(stage, fmt.Sprintf("image-%d", i+1))
+		args := append(t.scpBase(node, identity), "-O", "--", source, t.destination(node, remote))
+		if _, err := t.run(ctx, "scp", args, nil); err != nil {
+			return "", err
+		}
+		target := path.Join(stage, c.Path)
+		fmt.Fprintf(&restore, "mkdir -p -- %s\nmv -T -- %s %s\n", shellLiteral(path.Dir(target)), shellLiteral(remote), shellLiteral(target))
+	}
+	return restore.String(), nil
+}
+
+@@END
 @@PORTABLE {"path":"internal/executionnode/infrastructure_verification.go","mode":420,"size":12319,"sha256":"dc2f06b9edd7e8369959211b95285021204d48337edfdaa7c3eb1a97b28bace2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12319}
 package executionnode
 
@@ -57165,7 +57271,7 @@ func validModePlanInput(order []string, mode ExecutionMode, sources map[string]s
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":43872,"sha256":"0f5b491066de9dba5c4c0d49cc362d4ff4e38fa5462cdd7b353ab507ce5a4917","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":43872}
+@@PORTABLE {"path":"internal/executionnode/openssh.go","mode":420,"size":44193,"sha256":"14e6f7a1c9189237de245462414e10e2881bf0ac503ac1ca933b4d19f50d3b67","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":44193}
 package executionnode
 
 // This adapter is deliberately semantic: all remote paths and shell programs
@@ -57493,7 +57599,11 @@ else printf 'TAR=1\n'; fi
 	}
 	fast := archiveMode == "TAR=1 READY=1" && runtimeBootstrapMode(bundle) == "2"
 	reportPreparation(ctx, "PACKING", 0)
-	archivePath, err := createBundleArchive(ctx, bundle)
+	images, err := directBundleImages(bundle)
+	if err != nil {
+		return "", false, err
+	}
+	archivePath, err := createBundleArchive(ctx, bundle, images)
 	if err != nil {
 		return "", false, err
 	}
@@ -57504,11 +57614,15 @@ else printf 'TAR=1\n'; fi
 	if _, err := t.run(ctx, "scp", args, nil); err != nil {
 		return "", false, err
 	}
+	restoreImages, err := t.sendBundleImages(ctx, node, identity, stage, bundle, images)
+	if err != nil {
+		return "", false, err
+	}
 	if fast {
 		complete = true
 		return stage, true, nil
 	}
-	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n")); err != nil {
+	if _, err := t.ssh(ctx, node, "sh", []string{"-s", "--", stage, archiveRemote}, []byte("set -eu\nstage=$1; archive=$2\ncase \"$stage\" in /var/tmp/platform-installer-bootstrap-*) ;; *) exit 64;; esac\n[ \"$archive\" = \"$stage/bundle.tar\" ] || exit 64\ntar -xf \"$archive\" -C \"$stage\"\nrm -f -- \"$archive\"\nmkdir -p -- \"$stage/runtime/packages\" \"$stage/runtime/python\"\n"+restoreImages)); err != nil {
 		return "", false, err
 	}
 	complete = true
@@ -57529,7 +57643,7 @@ umask 077
 mkdir -m 0700 -- "$stage"
 `
 
-func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInfo) (string, error) {
+func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInfo, directImages map[string]bool) (string, error) {
 	root, err := os.OpenRoot(bundle.Root)
 	if err != nil {
 		return "", err
@@ -57550,6 +57664,9 @@ func createBundleArchive(ctx context.Context, bundle executionbundle.ManifestInf
 	for _, component := range files {
 		if err := ctx.Err(); err != nil {
 			return cleanup(err)
+		}
+		if directImages[component.Path] {
+			continue
 		}
 		if err := writeBundleComponent(writer, root, component); err != nil {
 			return cleanup(err)
@@ -59852,7 +59969,7 @@ func waitObserver(ctx context.Context, duration time.Duration) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":13065,"sha256":"0f1d84c56b83a87f93ac5da465e6141616af7a637134998489d0dd504051e455","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13065}
+@@PORTABLE {"path":"internal/executionnode/runtime_bootstrap.go","mode":420,"size":13216,"sha256":"4ac5362b987a1bdf23d58d031966b0d8d0637bd8ad09e630ac246a320947bb62","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":13216}
 package executionnode
 
 import (
@@ -59903,9 +60020,7 @@ runtime_prerequisites_installed() {
 
 func shellLiteral(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
 
-// Bootstrap has no activation side effects. With installed prerequisites the
-// activation phase verifies bytes as it writes a private root-owned candidate.
-func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+func bundleImageArchives(bundle executionbundle.ManifestInfo) map[string]bool {
 	// Only declared Docker payloads are size-only. A service artifact must
 	// never lose its checksum if a manifest happens to reference it twice.
 	imageArchives := make(map[string]bool, len(bundle.Manifest.ContainerImages))
@@ -59915,6 +60030,13 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 	for _, source := range bundle.Manifest.ArtifactSources {
 		delete(imageArchives, source.Ref)
 	}
+	return imageArchives
+}
+
+// Bootstrap has no activation side effects. With installed prerequisites the
+// activation phase verifies bytes as it writes a private root-owned candidate.
+func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, string) {
+	imageArchives := bundleImageArchives(bundle)
 	var checks strings.Builder
 	var total, done, last int64
 	for _, c := range bundle.Manifest.Components {
@@ -61700,7 +61822,7 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":4165,"sha256":"9efd8d40125b372260b2d4ea43a1d9c7cd7a9f3240887c87c46f9e74f3be1927","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4165}
+@@PORTABLE {"path":"internal/executionnode/runtime_unpack.py","mode":420,"size":5230,"sha256":"9b09af21e243ad38fcde8d9af5ab964b03fc4a3ec27facd2f16954aa3a71bbf6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5230}
 # Sent by the Installer over authenticated SSH, before using any bundle code.
 import base64
 import hashlib
@@ -61751,6 +61873,31 @@ def verified_unpack(stage, candidate, entries, images=()):
         raise ValueError("invalid image archive reference")
     total = sum(size for size, _ in expected.values())
     done = last = 0
+
+    def write_component(name, data, size, digest):
+        nonlocal done, last
+        target = candidate / name
+        target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
+        checksum = None if name in images else hashlib.sha256()
+        with target.open("xb") as output:
+            while size:
+                block = data.read(min(size, 1024 * 1024))
+                if not block:
+                    raise ValueError("truncated component")
+                if checksum is not None:
+                    checksum.update(block)
+                output.write(block)
+                size -= len(block)
+                done += len(block)
+                percent = min(99, done * 100 // total)
+                if percent > last:
+                    print(f"PI_VERIFY={percent}", flush=True)
+                    last = percent
+            if data.read(1):
+                raise ValueError("oversized component")
+        if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
+            raise ValueError("component checksum mismatch")
+
     directory = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         descriptor = os.open("bundle.tar", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -61763,21 +61910,21 @@ def verified_unpack(stage, candidate, entries, images=()):
                     size, digest = expected.pop(member.name)
                     if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or member.size != size:
                         raise ValueError("unexpected member type or size")
-                    target = candidate / member.name
-                    target.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-                    checksum = None if member.name in images else hashlib.sha256()
-                    with archive.extractfile(member) as data, target.open("xb") as output:
-                        while block := data.read(1024 * 1024):
-                            if checksum is not None:
-                                checksum.update(block)
-                            output.write(block)
-                            done += len(block)
-                            percent = min(99, done * 100 // total)
-                            if percent > last:
-                                print(f"PI_VERIFY={percent}", flush=True)
-                                last = percent
-                    if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
-                        raise ValueError("component checksum mismatch")
+                    with archive.extractfile(member) as data:
+                        write_component(member.name, data, size, digest)
+            # Direct SCP uses the manifest component index, with manifest.yaml at zero.
+            for index, entry in enumerate(entries):
+                name = entry["path"]
+                if name not in expected or name not in images:
+                    continue
+                size, digest = expected.pop(name)
+                fd = os.open(f"image-{index}", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+                with os.fdopen(fd, "rb") as data:
+                    info = os.fstat(data.fileno())
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                            or info.st_uid != os.fstat(directory).st_uid or info.st_size != size):
+                        raise ValueError("unsafe or incomplete image")
+                    write_component(name, data, size, digest)
             if expected:
                 raise ValueError("bundle components missing")
             for directory_name in ("runtime/packages", "runtime/python"):
