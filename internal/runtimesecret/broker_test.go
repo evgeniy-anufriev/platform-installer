@@ -352,22 +352,22 @@ func TestOutputEncryptionPasswordIsProjectBoundTransientAndClearedAfterUse(t *te
 	if err := broker.WithOutputEncryptionPassword(Binding{Root: binding.Root, ID: "other"}, func([]byte) error { t.Fatal("cross-project password access"); return nil }); err == nil {
 		t.Fatal("cross-project password access accepted")
 	}
-	now = now.Add(239 * time.Minute)
+	now = now.Add(6*time.Hour - time.Second)
 	if err := broker.WithOutputEncryptionPassword(binding, func([]byte) error { return nil }); err != nil {
-		t.Fatalf("output password expired before four-hour TTL: %v", err)
+		t.Fatalf("output password expired before six-hour TTL: %v", err)
 	}
-	now = now.Add(time.Minute)
+	now = now.Add(time.Second)
 	if err := broker.WithOutputEncryptionPassword(binding, func([]byte) error { t.Fatal("expired password access"); return nil }); err == nil {
 		t.Fatal("expired password accepted")
 	}
 	broker.Clear()
 }
 
-func TestBrokerDefaultCredentialAndSecretTTLIsFourHours(t *testing.T) {
+func TestBrokerDefaultCredentialAndSecretTTLIsSixHours(t *testing.T) {
 	now := time.Now()
 	broker := NewBroker(WithClock(func() time.Time { return now }))
-	if broker.ttl != 4*time.Hour {
-		t.Fatalf("broker TTL=%s, want 4h", broker.ttl)
+	if broker.ttl != 6*time.Hour {
+		t.Fatalf("broker TTL=%s, want 6h", broker.ttl)
 	}
 	binding := Binding{Root: t.TempDir(), ID: "project-ttl"}
 	if _, err := broker.Set(binding, Input{Username: "installer", SSHMode: SSHPassword, SSHPassword: "test-only", ElevationMode: ElevationNone}); err != nil {
@@ -379,18 +379,18 @@ func TestBrokerDefaultCredentialAndSecretTTLIsFourHours(t *testing.T) {
 	if err := broker.SetRuntimeSecretValues(binding, map[string]string{"redis-password": "test-only"}); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(239 * time.Minute)
+	now = now.Add(6*time.Hour - time.Second)
 	if err := broker.WithTargetCredential(binding, func(value TargetCredential) error {
 		if len(value.PKIStorePassword) == 0 || len(value.RuntimeSecretValues["redis-password"]) == 0 {
-			t.Fatal("session secrets expired before four hours")
+			t.Fatal("session secrets expired before six hours")
 		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(time.Minute)
+	now = now.Add(time.Second)
 	if err := broker.WithTargetCredential(binding, func(TargetCredential) error { t.Fatal("expired credential access"); return nil }); err == nil {
-		t.Fatal("credential remained accessible at four hours")
+		t.Fatal("credential remained accessible at six hours")
 	}
 }
 
@@ -547,13 +547,13 @@ func TestBrokerReadsRegularUnencryptedPEMKeyOnly(t *testing.T) {
 	if _, err := broker.Set(binding, Input{Username: "installer", SSHMode: SSHPrivateKey, PrivateKeyPath: t.TempDir(), ElevationMode: ElevationNone}); err == nil || err.Error() != "SESSION_PRIVATE_KEY_NOT_REGULAR" {
 		t.Fatalf("directory error=%v", err)
 	}
-	now = now.Add(4*time.Hour - time.Second)
+	now = now.Add(6*time.Hour - time.Second)
 	if _, err := broker.CurrentExecutionIdentity(binding); err != nil {
-		t.Fatalf("private key expired before four hours: %v", err)
+		t.Fatalf("private key expired before six hours: %v", err)
 	}
 	now = now.Add(time.Second)
 	if _, err := broker.CurrentExecutionIdentity(binding); err == nil {
-		t.Fatal("private key remained accessible at four hours")
+		t.Fatal("private key remained accessible at six hours")
 	}
 	if _, err := broker.Set(binding, Input{Username: "installer", SSHMode: SSHPassword, SSHPassword: "runtime-only"}); err != nil {
 		t.Fatal(err)
@@ -563,7 +563,7 @@ func TestBrokerReadsRegularUnencryptedPEMKeyOnly(t *testing.T) {
 	}
 }
 
-func TestPendingRuntimeSecretsDefaultExpiryIsFourHours(t *testing.T) {
+func TestPendingRuntimeSecretsDefaultExpiryIsSixHours(t *testing.T) {
 	now := time.Now()
 	broker := NewBroker(WithClock(func() time.Time { return now }))
 	defer broker.Clear()
@@ -576,13 +576,13 @@ func TestPendingRuntimeSecretsDefaultExpiryIsFourHours(t *testing.T) {
 	if err := broker.SetPendingServiceSecretInput(binding, token.ServiceDeployment, token.Purpose, []byte("synthetic-token"), nil); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(4*time.Hour - time.Second)
+	now = now.Add(6*time.Hour - time.Second)
 	if !broker.ServiceSecretsPresent(binding, []RuntimeSecretInput{password, token}) {
-		t.Fatal("pending secrets expired before four hours")
+		t.Fatal("pending secrets expired before six hours")
 	}
 	now = now.Add(time.Second)
 	if broker.ServiceSecretsPresent(binding, []RuntimeSecretInput{password}) || broker.ServiceSecretsPresent(binding, []RuntimeSecretInput{token}) {
-		t.Fatal("pending secrets remained present at four hours")
+		t.Fatal("pending secrets remained present at six hours")
 	}
 }
 
