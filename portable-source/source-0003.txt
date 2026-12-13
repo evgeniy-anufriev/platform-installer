@@ -67726,7 +67726,7 @@ func tryProcessFileLock(file *os.File) (func() error, bool, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export.go","mode":420,"size":22038,"sha256":"db4e9e2c64def58dfdf19544f402e1ab6a02f25be1b5acacd60de55214186dc2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22038}
+@@PORTABLE {"path":"internal/installer/project_export.go","mode":420,"size":22054,"sha256":"02b3dd253f83ca4f7dbc9c49394307f92f9106de9ed506ed62b6b12f56a1b950","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22054}
 package installer
 
 import (
@@ -67938,7 +67938,7 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 		}
 		return result
 	}
-	if err := export.destination.publish(staging, stagingName, export.directoryName); err != nil {
+	if err := publishExportDirectory(export.destination, staging, stagingName, export.directoryName); err != nil {
 		result.ErrorCode = "EXPORT_PUBLISH_FAILED"
 		result.PublishStatus = exportPublishStatus(err)
 		return result
@@ -68372,7 +68372,7 @@ func (directory *exportDirectory) removeOwnedTree(*exportDirectory, string) erro
 func isExportNotExist(error) bool { return false }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export_unix.go","mode":420,"size":10266,"sha256":"597c032e722657d2b52ad44bdf7c80e85730059546388175af3e9ff10760c89e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10266}
+@@PORTABLE {"path":"internal/installer/project_export_unix.go","mode":420,"size":10416,"sha256":"35f2a789571e5b753b0f56382fbf310fe788d356ce43894e59a96a09295b5910","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10416}
 //go:build linux
 
 package installer
@@ -68662,6 +68662,10 @@ func (directory *exportDirectory) writeFile(name string, content []byte) error {
 
 func exportPublishStatus(error) string { return "" }
 
+func publishExportDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	return parent.publish(staging, stagingName, name)
+}
+
 func (directory *exportDirectory) publish(_ *exportDirectory, stagingName, destination string) error {
 	return unix.Renameat2(directory.fd, stagingName, directory.fd, destination, unix.RENAME_NOREPLACE)
 }
@@ -68700,7 +68704,7 @@ func exportUnixNotExist(err error) error {
 func isExportNotExist(err error) bool { return errors.Is(err, os.ErrNotExist) }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export_windows.go","mode":420,"size":16046,"sha256":"89a780cbbabfad0de87d6ab77110f7aeea77282430baf5a801b13f8399ca497e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16046}
+@@PORTABLE {"path":"internal/installer/project_export_windows.go","mode":420,"size":16535,"sha256":"f57a096919233eaea0dae512fd4bd1f71095a55d98b61580d5a1c92d47f2fa8f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16535}
 //go:build windows
 
 package installer
@@ -68715,6 +68719,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -69006,6 +69011,18 @@ func exportPublishStatus(err error) string {
 		return fmt.Sprintf("NTSTATUS 0x%08X", uint32(status))
 	}
 	return ""
+}
+
+// Windows can temporarily reject a directory rename while a child file is open.
+func publishExportDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := parent.publish(staging, stagingName, name)
+		if (!errors.Is(err, windows.STATUS_SHARING_VIOLATION) && !errors.Is(err, windows.STATUS_ACCESS_DENIED)) || !time.Now().Before(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (directory *exportDirectory) publish(staging *exportDirectory, _ string, destination string) error {
@@ -69529,7 +69546,7 @@ func atomicReplace(source, destination string) error {
 func syncDirectory(path string) error { return nil }
 
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_files.go","mode":420,"size":14084,"sha256":"dbd8d20f8cd63560091363715522f226fd8896a766554ba0beef6465bfbb503a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14084}
+@@PORTABLE {"path":"internal/installer/secret_output_files.go","mode":420,"size":14078,"sha256":"352392dd976168bb49c6011ac5482c25a83163312cc01a4a5946f7ba615e67a7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":14078}
 package installer
 
 import (
@@ -69685,7 +69702,7 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	if check("publish") != nil {
 		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
-	if err := publishSecretOutputDirectory(root, staging, stagingName, name); err != nil {
+	if err := publishExportDirectory(root, staging, stagingName, name); err != nil {
 		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
 	if check("published-flush") != nil {
@@ -69832,7 +69849,7 @@ func ReadSecretOutputReceipt(rootPath, projectID, deploymentID, runtimeDigest st
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_sync_unix.go","mode":420,"size":531,"sha256":"563e9f0622ecac71c3d6c8d76997dc46c2e92c0ea7d89093d5a50d12c56b4983","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":531}
+@@PORTABLE {"path":"internal/installer/secret_output_sync_unix.go","mode":420,"size":375,"sha256":"23198a6df2dfb9779608e2cd49ee6c87c30e3f4af63df5b98e34dd2982f89f34","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":375}
 //go:build linux
 
 package installer
@@ -69848,19 +69865,13 @@ func openSecretOutputDirectory(parent *exportDirectory, parts []string) (*export
 	return parent.openDirectory(parts)
 }
 
-func publishSecretOutputDirectory(parent, staging *exportDirectory, stagingName, name string) error {
-	return parent.publish(staging, stagingName, name)
-}
-
 @@END
-@@PORTABLE {"path":"internal/installer/secret_output_sync_windows.go","mode":420,"size":1255,"sha256":"6417c30e89e13363afb48dd3ef46b539e37a1f82fda1f4be38cce6e9f7c099fb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1255}
+@@PORTABLE {"path":"internal/installer/secret_output_sync_windows.go","mode":420,"size":831,"sha256":"287a45e241f13cd80f24306233381d358d1087938a1c8118273698b7a715c570","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":831}
 //go:build windows
 
 package installer
 
 import (
-	"errors"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -69883,17 +69894,6 @@ func syncSecretOutputDirectory(directory *exportDirectory) error {
 
 func openSecretOutputDirectory(parent *exportDirectory, parts []string) (*exportDirectory, error) {
 	return parent.openDirectoryWithAccess(parts, windows.FILE_GENERIC_READ|windows.FILE_GENERIC_WRITE|windows.DELETE)
-}
-
-func publishSecretOutputDirectory(parent, staging *exportDirectory, stagingName, name string) error {
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		err := parent.publish(staging, stagingName, name)
-		if (!errors.Is(err, windows.STATUS_SHARING_VIOLATION) && !errors.Is(err, windows.STATUS_ACCESS_DENIED)) || !time.Now().Before(deadline) {
-			return err
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
 }
 
 @@END
