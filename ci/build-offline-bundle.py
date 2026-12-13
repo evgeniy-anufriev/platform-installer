@@ -2,6 +2,7 @@
 """Extend the GitLab runtime artifact with registry images or local Docker-save archives."""
 
 import argparse
+import getpass
 import gzip
 import hashlib
 import os
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import warnings
 
 import yaml
 
@@ -304,6 +306,33 @@ def verify_archive(archive, manifest):
         raise ValueError("incomplete output archive")
 
 
+def registry_credentials(registry, username, password):
+    username = username.strip()
+    if username and password:
+        return username, password
+    if not sys.stdin.isatty():
+        missing = [key for key, value in (("EVOSCADA_DOCKER_USER", username),
+                                          ("EVOSCADA_DOCKER_PASSWORD", password)) if not value]
+        raise ValueError("non-interactive registry login requires " + " and ".join(missing))
+    try:
+        if not username:
+            username = input(f"Логин для {registry}: ").strip()
+            if not username:
+                raise ValueError("Логин не может быть пустым")
+        if not password:
+            with warnings.catch_warnings():
+                # Never fall back to echoing the password on an unsupported terminal.
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                password = getpass.getpass(f"Пароль для {registry}: ")
+            if not password:
+                raise ValueError("Пароль не может быть пустым")
+    except getpass.GetPassWarning:
+        raise ValueError("Скрытый ввод недоступен. Задайте EVOSCADA_DOCKER_PASSWORD") from None
+    except (EOFError, KeyboardInterrupt):
+        raise ValueError("Ввод учётных данных отменён") from None
+    return username, password
+
+
 def build(args):
     username = os.environ.pop("EVOSCADA_DOCKER_USER", "")
     password = os.environ.pop("EVOSCADA_DOCKER_PASSWORD", "")
@@ -313,8 +342,7 @@ def build(args):
     images = []
     if args.images_dir is None:
         images = image_list(args.images_file or Path("images.txt"), args.registry)
-        if not username or not password:
-            raise ValueError("set EVOSCADA_DOCKER_USER and EVOSCADA_DOCKER_PASSWORD")
+        username, password = registry_credentials(args.registry, username, password)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".offline-") as temp:
         work = Path(temp)

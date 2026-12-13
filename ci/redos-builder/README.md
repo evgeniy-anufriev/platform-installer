@@ -390,17 +390,16 @@ alarm-service:0.4.2-3a1d508c-redos
 evoscada-docker.artifacts.tn.tngrp.ru/team/worker:2
 ```
 
-Нужен доступ к Docker daemon. Если переменные авторизации ещё не заданы,
-в Bash введите их интерактивно
+Нужен доступ к Docker daemon. Запустите скрипт из каталога с файлами сборки.
 
 ```bash
-read -rp 'Nexus user: ' EVOSCADA_DOCKER_USER
-read -rsp 'Nexus password: ' EVOSCADA_DOCKER_PASSWORD
-echo
-export EVOSCADA_DOCKER_USER EVOSCADA_DOCKER_PASSWORD
 python3 build-offline-bundle.py
-unset EVOSCADA_DOCKER_USER EVOSCADA_DOCKER_PASSWORD
 ```
+
+Скрипт берёт логин из `EVOSCADA_DOCKER_USER`, а пароль из
+`EVOSCADA_DOCKER_PASSWORD`. В терминале он запрашивает только недостающие
+значения и скрывает пароль при вводе. Для запуска без терминала, в том числе
+в CI, задайте обе переменные заранее. В режиме `--images-dir` авторизация не нужна.
 
 По умолчанию скрипт выполняет `docker pull --platform linux/amd64` и
 `docker save` для `evoscada-docker.artifacts.tn.tngrp.ru`. Для другого сервера
