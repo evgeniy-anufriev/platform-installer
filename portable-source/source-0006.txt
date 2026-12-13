@@ -1,3 +1,822 @@
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/main.yml","mode":420,"size":5454,"sha256":"30935701c20783470c255f5414bc2daf6641434f0a20e3b9444a00c6bcc769d0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5454}
+---
+- name: Проверка настроек ресурсов переносимой службы
+  ansible.builtin.include_role:
+    name: platform.core.project_settings
+
+- name: Включение источников приложений перед прямым полным согласованием DNS
+  ansible.builtin.include_role:
+    name: platform.core.resolve_endpoint_sources
+  when:
+    - platform_bind_full_reconcile | default(false) | bool
+    - platform_desired_state.applicationLibraryDeployments | default({}) | length > 0
+    - hostvars['localhost'].platform_endpoint_sources is not defined
+
+- name: Проверка разрешенных источников артефактов BIND перед изменением
+  ansible.builtin.include_role:
+    name: platform.core.artifact_source_gate
+  vars:
+    platform_artifact_requirements:
+      - {id: bind, name: bind}
+      - {id: bind-utils, name: bind-utils}
+  when:
+    - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+    - platform_bind_phase == 'prepare'
+
+- name: Доставка выбранных автономных артефактов BIND
+  ansible.builtin.include_role:
+    name: platform.core.artifact_delivery
+  vars:
+    platform_artifact_delivery_requirements:
+      - {id: bind, name: bind}
+      - {id: bind-utils, name: bind-utils}
+  when:
+    - platform_resolved_artifact_sources is defined
+    - platform_bind_phase == 'prepare'
+
+- name: Проверка наличия заданной конфигурации управляемого BIND
+  ansible.builtin.assert:
+    that:
+      - platform_desired_state is mapping
+      - platform_desired_state.serviceDeployments | default({}) is mapping
+      - platform_deployments | default({}) is mapping
+      - platform_bind_phase in ['prepare', 'activate', 'start', 'verify']
+    fail_msg: BIND_DESIRED_STATE_INVALID
+
+- name: "Использование рассчитанного контроллером состояния серийных номеров зон BIND"
+  ansible.builtin.set_fact:
+    platform_bind_runtime_projection: "{{ hostvars['localhost'].platform_bind_runtime_projection | default({}) }}"
+
+- name: Проверка служебного состояния серийных номеров зон BIND
+  ansible.builtin.assert:
+    that:
+      - platform_bind_runtime_projection.zones | default({}) is mapping
+      - platform_bind_runtime_projection.generatedState.serviceDeployments | default({}) is mapping
+    fail_msg: BIND_RUNTIME_PROJECTION_INVALID
+
+- name: Загрузка опубликованного каталога сервисов для проекции BIND
+  ansible.builtin.include_vars:
+    file: "{{ platform_service_catalog_path }}"
+    name: _platform_bind_catalog_file
+  run_once: true
+
+- name: Сбор безопасной проекции адреса хоста проекта для BIND
+  ansible.builtin.set_fact:
+    _platform_bind_inventory_hosts: >-
+      {{ _platform_bind_inventory_hosts | default({}) |
+         combine({item: {'ansible_host': (hostvars[item].ansible_host | default(item))}}) }}
+    _platform_bind_inventory_deployments: >-
+      {{ _platform_bind_inventory_deployments | default({}) |
+         combine({item: (hostvars[item].platform_deployments | default({}))}) }}
+  loop: "{{ groups['platform_targets'] | default([]) | sort }}"
+  run_once: true
+  no_log: true
+
+- name: Определение авторитетных DNS-зон перед изменением целевых узлов
+  platform.core.resolve_dns_zones:
+    desired_state: "{{ platform_desired_state }}"
+    service_catalog: "{{ _platform_bind_catalog_file.platform_service_catalog | default(_platform_bind_catalog_file, true) }}"
+    inventory_hosts: "{{ _platform_bind_inventory_hosts }}"
+    inventory_deployments: "{{ _platform_bind_inventory_deployments }}"
+    include_service_endpoints: "{{ platform_bind_full_reconcile | default(false) | bool }}"
+    include_group_wildcards: true
+    endpoint_sources: "{{ hostvars['localhost'].platform_endpoint_sources | default({}) }}"
+  register: _platform_bind_resolution
+  run_once: true
+
+- name: "Сохранение рассчитанных авторитетных DNS-зон"
+  ansible.builtin.set_fact:
+    platform_bind_resolved_zones: "{{ hostvars[ansible_play_hosts_all | first]._platform_bind_resolution.resolved_dns_zones.zones }}"
+
+- name: Проверка того, что локальный участник BIND принадлежит одной разрешенной зоне
+  ansible.builtin.assert:
+    that:
+      - item.key in platform_bind_resolved_zones
+      - platform_deployments[item.key].roles | default([]) | length == 1
+      - platform_deployments[item.key].roles | first in ['primary', 'secondary']
+    fail_msg: BIND_PARTICIPANT_PROJECTION_INVALID
+  loop: "{{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Запуск жизненного цикла BIND только на участвующих хостах
+  ansible.builtin.include_tasks: lifecycle.yml
+  when: (platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list | length) > 0
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/prepare.yml","mode":420,"size":12566,"sha256":"06b65667892bbb5aabed2d8c85c3a8b1f11470d21a93fbe62df3caed6858e23b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":12566}
+---
+- name: Установка одобренных пакетов BIND из настроенных системных репозиториев
+  ansible.builtin.package:
+    name: "{{ _platform_bind_repository_packages }}"
+    state: present
+  vars:
+    _platform_bind_repository_packages: >-
+      {{ ([platform_bind_package] if platform_resolved_artifact_sources is not defined
+          or platform_resolved_artifact_sources.bind.source == 'REPOSITORY' else [])
+         + ([platform_bind_utils_package] if platform_resolved_artifact_sources is not defined
+          or platform_resolved_artifact_sources['bind-utils'].source == 'REPOSITORY' else []) }}
+  when: _platform_bind_repository_packages | length > 0
+
+- name: Создание каталогов платформы BIND для файлов-кандидатов и файлов среды выполнения
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: named
+    group: named
+    mode: '0750'
+  loop:
+    - "{{ platform_bind_primary_zone_directory }}"
+    - "{{ platform_bind_secondary_zone_directory }}"
+
+- name: Выбор локального развёртывания BIND для формирования параметров
+  ansible.builtin.set_fact:
+    platform_bind_options_deployment: >-
+      {{ platform_desired_state.serviceDeployments | dict2items |
+         selectattr('value.serviceType', 'equalto', 'bind') |
+         selectattr('key', 'in', platform_deployments) | first }}
+
+- name: Инициализация существующей карты владения основной зоной
+  ansible.builtin.set_fact:
+    _platform_bind_existing_primary_zone_by_deployment: {}
+
+- name: Восстановление прерванной полной замены зоны перед любыми новыми изменениями BIND
+  ansible.builtin.include_tasks: recover_primary_zone.yml
+  loop: "{{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    platform_bind_inspected_deployment: "{{ item }}"
+  when: platform_deployments[item.key].roles | first == 'primary'
+
+- name: Проверка состояния основной зоны перед формированием файла-кандидата
+  ansible.builtin.include_tasks: inspect_primary_zone.yml
+  loop: "{{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    platform_bind_inspected_deployment: "{{ item }}"
+  when: platform_deployments[item.key].roles | first == 'primary'
+
+- name: "Формирование файла-кандидата параметров BIND"
+  ansible.builtin.template:
+    src: platform-installer-options.conf.j2
+    dest: "{{ platform_bind_options_include_file }}.candidate"
+    owner: root
+    group: named
+    mode: '0640'
+  register: _platform_bind_options_candidate
+
+- name: Формирование файлов-кандидатов зон BIND для локальных развёртываний
+  ansible.builtin.template:
+    src: platform-installer.conf.j2
+    dest: "{{ platform_bind_include_file }}.candidate"
+    owner: root
+    group: named
+    mode: '0640'
+  vars:
+    platform_bind_deployment: "{{ item }}"
+    platform_bind_zone_projection: "{{ platform_bind_resolved_zones[item.key] }}"
+    platform_bind_zone_file: >-
+      {{ platform_bind_primary_zone_directory ~ '/' ~ platform_bind_resolved_zones[item.key].zone ~ '.zone'
+         if platform_deployments[item.key].roles | first == 'primary'
+         else platform_bind_secondary_zone_directory ~ '/' ~ platform_bind_resolved_zones[item.key].zone ~ '.zone' }}
+  loop: "{{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list }}"
+  register: _platform_bind_zones_candidate
+
+- name: "Формирование файла-кандидата основной зоны BIND"
+  ansible.builtin.template:
+    src: zone.j2
+    dest: "{{ platform_bind_primary_zone_directory }}/{{ platform_bind_resolved_zones[item.key].zone }}.zone.candidate"
+    owner: named
+    group: named
+    mode: '0640'
+  vars:
+    platform_bind_deployment: "{{ item }}"
+    platform_bind_zone_projection: "{{ platform_bind_resolved_zones[item.key] }}"
+    platform_bind_zone_serial: "{{ platform_bind_runtime_projection.generatedState.serviceDeployments[item.key].dns.currentSerial }}"
+  loop: "{{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list }}"
+  when:
+    - platform_deployments[item.key].roles | first == 'primary'
+    - >-
+      not (_platform_bind_existing_primary_zone_by_deployment[item.key] | default(false) | bool) or
+      (platform_bind_full_reconcile | default(false) | bool)
+  register: _platform_bind_primary_zone_candidate
+
+- name: Проверка основных конфигураций активного и предыдущего кандидата BIND
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    checksum_algorithm: sha256
+    get_mime: false
+    get_attributes: false
+  loop:
+    - "{{ platform_bind_distribution_config }}"
+    - "{{ platform_bind_candidate_main_config }}"
+  register: _platform_bind_main_config_stats
+
+- name: Определение необходимости сборки-кандидата BIND
+  ansible.builtin.set_fact:
+    platform_bind_candidate_rebuild_required: >-
+      {{ _platform_bind_options_candidate.changed or
+         _platform_bind_zones_candidate.changed or
+         (_platform_bind_primary_zone_candidate.results | default([]) | selectattr('changed') | list | length > 0) or
+         not _platform_bind_main_config_stats.results[1].stat.exists or
+         _platform_bind_main_config_stats.results[0].stat.checksum != _platform_bind_main_config_stats.results[1].stat.checksum }}
+
+- name: "Копирование штатной конфигурации BIND в проверяемый набор файлов"
+  ansible.builtin.copy:
+    src: "{{ platform_bind_distribution_config }}"
+    dest: "{{ platform_bind_candidate_main_config }}"
+    remote_src: true
+    owner: root
+    group: named
+    mode: '0640'
+  when: platform_bind_candidate_rebuild_required
+
+- name: Удаление устаревших недопустимых параметров верхнего уровня платформы из кандидата
+  ansible.builtin.replace:
+    path: "{{ platform_bind_candidate_main_config }}"
+    regexp: '(?ms)^// BEGIN Platform Installer NET-03 authoritative-only options.*?^// END Platform Installer NET-03 authoritative-only options\n?'
+    replace: ''
+  when: platform_bind_candidate_rebuild_required
+
+- name: Удаление из кандидата директив, заменённых подготовленным файлом параметров
+  ansible.builtin.replace:
+    path: "{{ platform_bind_candidate_main_config }}"
+    regexp: '(?m)^[ \t]*(listen-on port 53|allow-query|recursion)[^\n]*\n'
+    replace: ''
+  when: platform_bind_candidate_rebuild_required
+
+- name: Удаление из кандидата прежних подключений параметров платформы
+  ansible.builtin.replace:
+    path: "{{ platform_bind_candidate_main_config }}"
+    regexp: '(?m)^[ \t]*include "{{ platform_bind_options_include_file | regex_escape }}(?:[.]candidate)?";[ \t]*\r?\n?'
+    replace: ''
+  when: platform_bind_candidate_rebuild_required
+
+- name: Удаление предыдущих зон платформы из кандидата
+  ansible.builtin.replace:
+    path: "{{ platform_bind_candidate_main_config }}"
+    regexp: '(?m)^[ \t]*include "{{ platform_bind_include_file | regex_escape }}(?:[.]candidate)?";[ \t]*\r?\n?'
+    replace: ''
+  when: platform_bind_candidate_rebuild_required
+
+- name: Проверка привязки параметров BIND в конфигурации-кандидате
+  ansible.builtin.slurp:
+    src: "{{ platform_bind_candidate_main_config }}"
+  register: _platform_bind_candidate_main
+  when: platform_bind_candidate_rebuild_required
+
+- name: Проверка единственности блока options перед подключением подготовленных параметров
+  ansible.builtin.assert:
+    that:
+      - (_platform_bind_candidate_main.content | b64decode | regex_findall('(?m)^\\s*options\\s*\\{\\s*$') | length) == 1
+    fail_msg: BIND_OPTIONS_ANCHOR_INVALID
+  when: platform_bind_candidate_rebuild_required
+
+- name: "Подключение подготовленного файла параметров в блок options BIND"
+  ansible.builtin.replace:
+    path: "{{ platform_bind_candidate_main_config }}"
+    regexp: '(?m)^([ \t]*options[ \t]*\{[ \t]*)$'
+    replace: '\g<1>\n    include "{{ platform_bind_options_include_file }}.candidate";'
+  when: platform_bind_candidate_rebuild_required
+
+- name: Проверка конфигурации кандидата после включения опций
+  ansible.builtin.slurp:
+    src: "{{ platform_bind_candidate_main_config }}"
+  register: _platform_bind_candidate_with_options
+
+- name: "Проверка подключения файла параметров непосредственно в блоке options"
+  ansible.builtin.assert:
+    that:
+      - (_platform_bind_candidate_with_options.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
+      - >-
+        (_platform_bind_candidate_with_options.content | b64decode |
+        regex_findall('(?ms)^[ \t]*options[ \t]*\{[ \t]*\n[ \t]*include "' ~
+         (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";')) | length == 1
+    fail_msg: BIND_OPTIONS_INCLUDE_CONTEXT_INVALID
+
+- name: "Подключение подготовленных зон на верхнем уровне конфигурации BIND"
+  ansible.builtin.replace:
+    path: "{{ platform_bind_candidate_main_config }}"
+    regexp: '(?s)\Z'
+    replace: '\ninclude "{{ platform_bind_include_file }}.candidate";\n'
+  when: platform_bind_candidate_rebuild_required
+
+- name: Проверка полной структуры конфигурации-кандидата
+  ansible.builtin.slurp:
+    src: "{{ platform_bind_candidate_main_config }}"
+  register: _platform_bind_candidate_complete
+
+- name: Подтверждение полной структуры включения кандидата
+  ansible.builtin.assert:
+    that:
+      - (_platform_bind_candidate_complete.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
+      - (_platform_bind_candidate_complete.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
+      - _platform_bind_candidate_complete.content | b64decode is not regex('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$\\n?\\Z')
+    fail_msg: BIND_CANDIDATE_INCLUDE_STRUCTURE_INVALID
+
+- name: Проверка полного графа конфигурации-кандидата BIND
+  ansible.builtin.command:
+    argv: ["{{ platform_bind_checkconf_binary }}", "{{ platform_bind_candidate_main_config }}"]
+  changed_when: false
+
+- name: Проверка основной зоны-кандидата BIND с помощью встроенных инструментов
+  ansible.builtin.command:
+    argv: ["{{ platform_bind_checkzone_binary }}", "{{ platform_bind_resolved_zones[item.key].zone }}", "{{ platform_bind_primary_zone_directory }}/{{ platform_bind_resolved_zones[item.key].zone }}.zone.candidate"]
+  changed_when: false
+  loop: "{{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind') | selectattr('key', 'in', platform_deployments) | list }}"
+  when:
+    - platform_deployments[item.key].roles | first == 'primary'
+    - >-
+      not (_platform_bind_existing_primary_zone_by_deployment[item.key] | default(false) | bool) or
+      (platform_bind_full_reconcile | default(false) | bool)
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/publish_source.yml","mode":420,"size":842,"sha256":"69405c503c711efe4721e8009d8a463330a6c42784fbdcb9c103a04f200decf0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":842}
+---
+- name: Проверка разрешенного исходного списка записей DNS
+  ansible.builtin.assert:
+    that:
+      - platform_bind_source_dns_records is sequence
+      - platform_bind_source_dns_records is not string
+    fail_msg: BIND_DNS_A_RECORD_UPDATE_INPUT_INVALID
+
+- name: Применение каждой точной области первичной и зоны один раз
+  ansible.builtin.include_tasks: update_a_records.yml
+  vars:
+    platform_bind_a_records: "{{ item.1 }}"
+  loop: "{{ platform_bind_source_dns_records | groupby('bindDeploymentId') | map('last') | map('groupby', 'zone') | list | flatten(levels=1) }}"
+  when:
+    - item.1[0].bindDeploymentId in (platform_deployments | default({}))
+    - platform_deployments[item.1[0].bindDeploymentId].roles | default([]) == ['primary']
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/readiness.yml","mode":420,"size":723,"sha256":"de3a487c926e86b7b68a62be0e2f24d344dfaed174eaefd99b5652f5db568adb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":723}
+---
+- name: Ожидание авторитетного SOA из локального BIND
+  ansible.builtin.command:
+    argv: [dig, "@127.0.0.1", "{{ item.value.zone }}", SOA, +norecurse, +noall, +answer, +comments, +time=2, +tries=1]
+  changed_when: false
+  register: _platform_bind_zone_ready
+  until: >-
+    _platform_bind_zone_ready.rc == 0 and
+    'status: NOERROR' in _platform_bind_zone_ready.stdout and
+    'flags: qr aa' in _platform_bind_zone_ready.stdout
+  retries: "{{ platform_bind_readiness_retries }}"
+  delay: "{{ platform_bind_readiness_delay }}"
+  loop: "{{ platform_bind_resolved_zones | dict2items | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/reconcile_primary_zone.yml","mode":420,"size":5805,"sha256":"c5fe768a68b92f4028ab37fee44373733a44920ed1ea7e4dd480e92deb461e8e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5805}
+---
+- name: Определение служебного runtime-маркера основной зоны BIND
+  ansible.builtin.set_fact:
+    _platform_bind_zone_recovery_marker: >-
+      {{ platform_bind_recovery_directory }}/{{ platform_bind_runtime_projection.generatedState.metadata.projectId | hash('sha256') }}/{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone | hash('sha256') }}.yml
+
+- name: "Заморозка и замена основной зоны с возможностью восстановления после сбоя"
+  block:
+    - name: "Создание защищённого каталога восстановления зоны BIND"
+      ansible.builtin.file:
+        path: "{{ _platform_bind_zone_recovery_marker | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Сохранение маркера восстановления основной зоны перед фиксацией
+      ansible.builtin.copy:
+        content: >-
+          {{ {'projectId': platform_bind_runtime_projection.generatedState.metadata.projectId,
+              'deploymentId': platform_bind_inspected_deployment.key,
+              'zone': platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone,
+              'phase': 'freeze-requested'} | to_nice_yaml(indent=2) }}
+        dest: "{{ _platform_bind_zone_recovery_marker }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Заморозка основной зоны после проверки кандидата
+      ansible.builtin.command:
+        argv: ["{{ platform_bind_rndc_binary }}", freeze, "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}"]
+      changed_when: true
+
+    - name: "Повторное чтение серийного номера SOA после блокировки динамических обновлений зоны"
+      ansible.builtin.command:
+        argv: [dig, "@127.0.0.1", "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}", SOA, +short]
+      changed_when: false
+      register: _platform_bind_frozen_live_soa
+
+    - name: Проверка увеличения серийного номера новой зоны относительно замороженной активной зоны
+      ansible.builtin.assert:
+        that:
+          - _platform_bind_frozen_live_soa.rc == 0
+          - _platform_bind_frozen_live_soa.stdout.split() | length >= 3
+          - >-
+            platform_bind_runtime_projection.generatedState.serviceDeployments[platform_bind_inspected_deployment.key].dns.currentSerial | int >
+            (_platform_bind_frozen_live_soa.stdout.split()[2] | int)
+        fail_msg: BIND_FULL_RECONCILE_SERIAL_RACE
+
+    - name: Установка полного канонического кандидата зоны полного согласования
+      ansible.builtin.copy:
+        src: "{{ platform_bind_primary_zone_directory }}/{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}.zone.candidate"
+        dest: "{{ platform_bind_primary_zone_directory }}/{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}.zone"
+        remote_src: true
+        owner: named
+        group: named
+        mode: '0640'
+
+  always:
+    - name: Проверка того, остался ли маркер восстановления основной зоны
+      ansible.builtin.stat:
+        path: "{{ _platform_bind_zone_recovery_marker }}"
+        get_mime: false
+        get_attributes: false
+        get_checksum: false
+      register: _platform_bind_zone_recovery_after_attempt
+
+    - name: Попытка разморозки отмеченной основной зоны при любом исходе
+      ansible.builtin.command:
+        argv: ["{{ platform_bind_rndc_binary }}", thaw, "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}"]
+      changed_when: false
+      failed_when: false
+      register: _platform_bind_zone_always_thaw
+      when: _platform_bind_zone_recovery_after_attempt.stat.exists
+
+- name: Проверка авторитетного SOA-ответа основной зоны после замены
+  ansible.builtin.command:
+    argv: [dig, "@127.0.0.1", "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}", SOA, +norecurse, +noall, +answer, +comments]
+  changed_when: false
+  register: _platform_bind_zone_reconcile_authority
+  failed_when: >-
+    _platform_bind_zone_reconcile_authority.rc != 0 or
+    'status: NOERROR' not in _platform_bind_zone_reconcile_authority.stdout or
+    'flags: qr aa' not in _platform_bind_zone_reconcile_authority.stdout
+
+- name: Проверка того, что замененная основная зона принимает локальные динамические обновления
+  ansible.builtin.include_tasks: update_a_record.yml
+  vars:
+    platform_bind_force_dynamic_update_probe: true
+    platform_bind_a_record:
+      zone: "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}"
+      owner: "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].primary.fqdn }}."
+      addresses: ["{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].primary.address }}"]
+      ttl: "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].defaultTtl | int }}"
+
+- name: Удаление маркера восстановления после проверки зоны и динамических обновлений
+  ansible.builtin.file:
+    path: "{{ _platform_bind_zone_recovery_marker }}"
+    state: absent
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/recover_primary_zone.yml","mode":420,"size":3846,"sha256":"17172f4a5b8648eb4182ed1734602e04fcd8fcab372b68958a4a623ddfaaafbd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3846}
+---
+- name: Определение служебного runtime-маркера основной зоны BIND
+  ansible.builtin.set_fact:
+    _platform_bind_zone_recovery_marker: >-
+      {{ platform_bind_recovery_directory }}/{{ platform_bind_runtime_projection.generatedState.metadata.projectId | hash('sha256') }}/{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone | hash('sha256') }}.yml
+
+- name: Проверка прерванного маркера полной сверки
+  ansible.builtin.stat:
+    path: "{{ _platform_bind_zone_recovery_marker }}"
+    get_mime: false
+    get_attributes: false
+    get_checksum: false
+  register: _platform_bind_zone_recovery_stat
+
+- name: Загрузка прерванного маркера полной сверки
+  ansible.builtin.slurp:
+    src: "{{ _platform_bind_zone_recovery_marker }}"
+  register: _platform_bind_zone_recovery_file
+  when: _platform_bind_zone_recovery_stat.stat.exists
+
+- name: Проверка прерванной идентификации маркера полного согласования
+  ansible.builtin.assert:
+    that:
+      - (_platform_bind_zone_recovery_file.content | b64decode | from_yaml).projectId == platform_bind_runtime_projection.generatedState.metadata.projectId
+      - (_platform_bind_zone_recovery_file.content | b64decode | from_yaml).deploymentId == platform_bind_inspected_deployment.key
+      - (_platform_bind_zone_recovery_file.content | b64decode | from_yaml).zone == platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone
+    fail_msg: BIND_ZONE_RECOVERY_MARKER_INVALID
+  when: _platform_bind_zone_recovery_stat.stat.exists
+
+- name: Попытка восстановления прерванной основной зоны
+  ansible.builtin.command:
+    argv: ["{{ platform_bind_rndc_binary }}", thaw, "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}"]
+  changed_when: false
+  failed_when: false
+  register: _platform_bind_zone_recovery_thaw
+  when: _platform_bind_zone_recovery_stat.stat.exists
+
+- name: Проверка достоверности восстановленной основной зоны
+  ansible.builtin.command:
+    argv: [dig, "@127.0.0.1", "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}", SOA, +norecurse, +noall, +answer, +comments]
+  changed_when: false
+  register: _platform_bind_zone_recovery_authority
+  failed_when: >-
+    _platform_bind_zone_recovery_authority.rc != 0 or
+    'status: NOERROR' not in _platform_bind_zone_recovery_authority.stdout or
+    'flags: qr aa' not in _platform_bind_zone_recovery_authority.stdout
+  when: _platform_bind_zone_recovery_stat.stat.exists
+
+- name: Проверка того, что восстановленная основная зона принимает локальное динамическое обновление
+  ansible.builtin.include_tasks: update_a_record.yml
+  vars:
+    platform_bind_force_dynamic_update_probe: true
+    platform_bind_a_record:
+      zone: "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].zone }}"
+      owner: "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].primary.fqdn }}."
+      addresses: ["{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].primary.address }}"]
+      ttl: "{{ platform_bind_resolved_zones[platform_bind_inspected_deployment.key].defaultTtl | int }}"
+  when: _platform_bind_zone_recovery_stat.stat.exists
+
+- name: Очистка прерванного маркера полной сверки только после подтвержденного восстановления
+  ansible.builtin.file:
+    path: "{{ _platform_bind_zone_recovery_marker }}"
+    state: absent
+  when: _platform_bind_zone_recovery_stat.stat.exists
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/start.yml","mode":420,"size":1610,"sha256":"4a2b27a3a89cf2244bf448faf3c1a9d25db27d7cc09d4c7be30457a7dcdd31a6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1610}
+---
+- name: Определение текущего состояния службы BIND
+  ansible.builtin.command:
+    argv: ["systemctl", "is-active", "--quiet", "{{ platform_bind_service_name }}"]
+  changed_when: false
+  failed_when: false
+  register: _platform_bind_service_active
+
+- name: Перечитывание конфигурации BIND после изменения активных файлов
+  ansible.builtin.systemd:
+    name: "{{ platform_bind_service_name }}"
+    state: reloaded
+  when:
+    - _platform_bind_service_active.rc == 0
+    - platform_bind_active_artifacts_changed | default(false) | bool
+
+- name: Включение и запуск неактивного BIND после активной проверки на уровне всего кластера
+  ansible.builtin.systemd:
+    name: "{{ platform_bind_service_name }}"
+    enabled: true
+    state: started
+  when: _platform_bind_service_active.rc != 0
+
+- name: Добавление или обновление только авторитетных записей A, принадлежащих базе
+  ansible.builtin.include_tasks: update_base_zone_records.yml
+  loop: "{{ platform_bind_resolved_zones | dict2items | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    loop_var: platform_bind_base_zone
+    label: "{{ platform_bind_base_zone.key }}"
+  when: platform_deployments[platform_bind_base_zone.key].roles | first == 'primary'
+
+- name: Ожидание готовности авторитетных зон после запуска BIND
+  ansible.builtin.include_tasks: readiness.yml
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/update_a_record.yml","mode":420,"size":487,"sha256":"9dd5b1b594cb15009534c7c3b83748702496c6a0ba263ba46911f289d82233c6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":487}
+---
+- name: Сохранение одиночной записи до входа в пакетный цикл
+  ansible.builtin.set_fact:
+    _platform_bind_single_a_records: "{{ [platform_bind_a_record] }}"
+
+- name: "Обновление одной записи через общий механизм защищённого обновления зоны"
+  ansible.builtin.include_tasks: update_a_records.yml
+  vars:
+    platform_bind_a_records: "{{ _platform_bind_single_a_records }}"
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/update_a_records.yml","mode":420,"size":3474,"sha256":"837152baec1a55648a7cc687ec10d3dc5f8a402c2e5d52210653e0a0af505ba3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3474}
+---
+- name: Проверка непустой зоны и уникальности владельцев обновляемых записей BIND
+  ansible.builtin.assert:
+    that:
+      - platform_bind_a_records is sequence
+      - platform_bind_a_records is not string
+      - platform_bind_a_records | length > 0
+      - platform_bind_a_records | map(attribute='zone') | unique | list | length == 1
+      - platform_bind_a_records | map(attribute='owner') | unique | list | length == platform_bind_a_records | length
+    fail_msg: BIND_DNS_A_RECORD_UPDATE_INPUT_INVALID
+
+- name: Пакетная сверка авторитетных записей зоны перед изменением DNS
+  platform.bind.a_record_observations:
+    records: "{{ platform_bind_a_records }}"
+    force: "{{ platform_bind_force_dynamic_update_probe | default(false) }}"
+  register: _platform_bind_zone_read
+
+- name: Сохранение результатов сверки зоны BIND
+  ansible.builtin.set_fact:
+    _platform_bind_zone_observations: "{{ _platform_bind_zone_read.observations }}"
+
+- name: Создание одного обновления зоны с проверками наличия записей и исходных RDATA
+  ansible.builtin.set_fact:
+    _platform_bind_zone_update: |-
+      zone {{ platform_bind_a_records[0].zone }}.
+      {% for observation in _platform_bind_zone_observations %}
+      {% if observation.absentOwner %}
+      prereq nxdomain {{ observation.record.owner }}
+      {% else %}
+      prereq nxrrset {{ observation.record.owner }} CNAME
+      {% if observation.currentAddresses | length > 0 %}
+      {% for address in observation.currentAddresses %}
+      prereq yxrrset {{ observation.record.owner }} A {{ address }}
+      {% endfor %}
+      {% else %}
+      prereq nxrrset {{ observation.record.owner }} A
+      {% endif %}
+      {% endif %}
+      {% endfor %}
+      {% for observation in _platform_bind_zone_observations | selectattr('changed') %}
+      update delete {{ observation.record.owner }} A
+      {% for address in observation.record.addresses | sort %}
+      update add {{ observation.record.owner }} {{ observation.record.ttl }} A {{ address }}
+      {% endfor %}
+      {% endfor %}
+      send
+
+- name: Привязка всего запроса DNS перед его первой модификацией
+  ansible.builtin.assert:
+    # All input is validated ASCII; the presentation-size bound conservatively
+    # covers uncompressed DNS names, headers and RR metadata on a TCP message.
+    that: (_platform_bind_zone_update | length * 2 + 512) <= 60000
+    fail_msg: BIND_DNS_ZONE_UPDATE_TOO_LARGE
+
+- name: Применение точных изменений выбранной зоны с помощью локального аутентифицированного обновления DNS
+  ansible.builtin.command:
+    argv: [nsupdate, -l, -v]
+    stdin: "{{ _platform_bind_zone_update }}"
+  register: _platform_bind_a_record_update
+  changed_when: true
+  when: _platform_bind_zone_observations | selectattr('changed') | list | length > 0
+
+- name: Пакетная проверка измененных авторитетных записей после обновления зоны
+  platform.bind.a_record_observations:
+    records: "{{ _platform_bind_zone_observations | selectattr('changed') | map(attribute='record') | list }}"
+    verify: true
+  when: _platform_bind_a_record_update is not skipped
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/update_base_zone_records.yml","mode":420,"size":568,"sha256":"392c48c0a84111fe7ea88994e1a6751155a8facf64d7319b99900fca2af0e977","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":568}
+---
+- name: Применение каждой нужной базовой записи A, не удаляя других владельцев
+  ansible.builtin.include_tasks: update_a_record.yml
+  vars:
+    platform_bind_a_record:
+      zone: "{{ platform_bind_base_zone.value.zone }}"
+      owner: "{{ item.owner }}"
+      addresses: "{{ item['values'] }}"
+      ttl: "{{ platform_bind_base_zone.value.defaultTtl | int }}"
+  loop: "{{ platform_bind_base_zone.value.records | selectattr('type', 'equalto', 'A') | list }}"
+  loop_control:
+    label: "{{ item.owner }}"
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/tasks/verify.yml","mode":420,"size":1926,"sha256":"2519ce3120ec1ba708e1f35eb4f7d5741428580526b9a08e56c740f1261e6444","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1926}
+---
+- name: Проверка активной конфигурации BIND с помощью встроенных инструментов
+  ansible.builtin.command:
+    argv: ["{{ platform_bind_checkconf_binary }}", "{{ platform_bind_distribution_config }}"]
+  changed_when: false
+
+- name: Проверка того, что служба BIND активна
+  ansible.builtin.systemd:
+    name: "{{ platform_bind_service_name }}"
+    state: started
+  check_mode: true
+  register: _platform_bind_service_verify
+  failed_when: _platform_bind_service_verify.status.ActiveState | default('') != 'active'
+
+- name: Запрос авторитетного SOA из локального BIND
+  ansible.builtin.command:
+    argv: [dig, "@127.0.0.1", "{{ item.value.zone }}", SOA, +norecurse, +noall, +answer, +comments]
+  changed_when: false
+  register: _platform_bind_soa_query
+  failed_when: >-
+    _platform_bind_soa_query.rc != 0 or
+    'status: NOERROR' not in _platform_bind_soa_query.stdout or
+    'flags: qr aa' not in _platform_bind_soa_query.stdout
+  loop: "{{ platform_bind_resolved_zones | dict2items | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Запрос ожидаемой записи хоста проекта из локального BIND
+  ansible.builtin.command:
+    argv: [dig, "@127.0.0.1", "{{ item.value.primary.fqdn }}", A, +norecurse, +noall, +answer, +comments]
+  changed_when: false
+  register: _platform_bind_host_query
+  failed_when: >-
+    _platform_bind_host_query.rc != 0 or
+    'status: NOERROR' not in _platform_bind_host_query.stdout or
+    'flags: qr aa' not in _platform_bind_host_query.stdout or
+    item.value.primary.address not in _platform_bind_host_query.stdout
+  loop: "{{ platform_bind_resolved_zones | dict2items | selectattr('key', 'in', platform_deployments) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/templates/platform-installer-options.conf.j2","mode":420,"size":499,"sha256":"331131073b3373154416cf59f3246cd24c59a81a75cc015ce44a51a2bb5d2179","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":499}
+// Managed by Platform Installer V2 NET-03. Included only from options {}.
+listen-on port 53 { any; };
+recursion no;
+allow-query { any; };
+allow-recursion { none; };
+allow-query-cache { none; };
+{% set advanced_options = (platform_bind_options_deployment.value.configuration | default({})).get('advancedConfig', {}).get('options', {}) %}
+{% if advanced_options.get('minimal-responses') is not none %}
+minimal-responses {{ 'yes' if advanced_options.get('minimal-responses') else 'no' }};
+{% endif %}
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/templates/platform-installer.conf.j2","mode":420,"size":765,"sha256":"af7ac5059cf5d5d21f4ba026b4dcc61920f968ce9e403438b281eaec329f1ed4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":765}
+// Managed by Platform Installer V2 NET-03. Do not edit.
+zone "{{ platform_bind_zone_projection.zone }}" IN {
+{% if platform_deployments[platform_bind_deployment.key].roles | first == 'primary' %}
+  type primary;
+  file "{{ platform_bind_zone_file }}";
+{% if platform_bind_zone_projection.secondaries | length > 0 %}
+  allow-transfer { {% for secondary in platform_bind_zone_projection.secondaries %}{{ secondary.address }}; {% endfor %} };
+  also-notify { {% for secondary in platform_bind_zone_projection.secondaries %}{{ secondary.address }}; {% endfor %} };
+  notify yes;
+{% endif %}
+  update-policy local;
+{% else %}
+  type secondary;
+  primaries { {{ platform_bind_zone_projection.primary.address }}; };
+  file "{{ platform_bind_zone_file }}";
+{% endif %}
+};
+
+@@END
+@@PORTABLE {"path":"services/bind/ansible_collections/platform/bind/roles/bind/templates/zone.j2","mode":420,"size":712,"sha256":"72940fa1504503b7f693bd3dd82b474cf53a151991a3a74883eac3bc204eba1b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":712}
+$TTL {{ platform_bind_zone_projection.defaultTtl }}
+@ IN SOA {{ platform_bind_zone_projection.mname }}. {{ platform_bind_zone_projection.rname }}. (
+  {{ platform_bind_zone_serial }}  ; serial
+  300                         ; refresh
+  60                          ; retry
+  1209600                     ; expire
+  {{ platform_bind_zone_projection.defaultTtl }} ; negative cache TTL
+)
+{% for nameserver in platform_bind_zone_projection.nameservers %}
+@ IN NS {{ nameserver }}.
+{% endfor %}
+{% for record in platform_bind_zone_projection.records %}
+{% for value in record['values'] %}
+{{ record['owner'] }} {{ platform_bind_zone_projection.defaultTtl }} IN {{ record['type'] }} {{ value }}
+{% endfor %}
+{% endfor %}
+
+@@END
+@@PORTABLE {"path":"services/bind/compatibility.yml","mode":420,"size":267,"sha256":"da7d7acb13d9c2c299fba8b718a7c8b5d9315bd47d73f01565054861397f7a43","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":267}
+apiVersion: platform.installer/service-compatibility/v1alpha1
+kind: ServiceCompatibility
+metadata: {id: bind, version: "1.0.0-alpha.2"}
+platforms:
+  redos:
+    packages: [bind, bind-utils]
+    service: named
+    testedVersion: 9.18.41
+    testedOSVersions: ["7.3.7"]
+
+@@END
+@@PORTABLE {"path":"services/bind/configuration.schema.json","mode":420,"size":918,"sha256":"864e094b9041848fcd52785a48aff0dea7602efba7229aabbcd93bed4cf220a8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":918}
+{
+  "$id": "https://platform.installer/schemas/services/bind/configuration-v1alpha1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "advancedConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "additionalProperties": false,
+          "properties": {
+            "minimal-responses": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "defaultTtl": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "zone": {
+      "maxLength": 253,
+      "minLength": 4,
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z]{2,63}$",
+      "type": "string"
+    }
+  },
+  "title": "BIND desired configuration",
+  "type": "object"
+}
+
+@@END
 @@PORTABLE {"path":"services/bind/playbooks/apply.yml","mode":420,"size":17939,"sha256":"b411b492efaba86c18c0adffcbd17a4e221a83cbf7c41d182f9a120991c16ec4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17939}
 ---
 - import_playbook: ../../../ansible-core/playbooks/validate-infrastructure.yml

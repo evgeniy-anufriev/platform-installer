@@ -51204,7 +51204,7 @@ AAABAAcAEBAAAAAAIAB5AgAAdgAAABgYAAAAACAAKAQAAO8CAAAgIAAAAAAgAAwGAAAXBwAAMDAAAAAA
     </asmv3:application>
 </assembly>
 @@END
-@@PORTABLE {"path":"ci/build-offline-bundle.py","mode":420,"size":7485,"sha256":"db13a1111f9e07099750746b994a44967f9fd31bcd229f60613d9509197f4fda","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7485}
+@@PORTABLE {"path":"ci/build-offline-bundle.py","mode":420,"size":9900,"sha256":"d26b0fb24889711fe78213d118d3ea51a6a7d455a2c8cdd64eee111555e42ead","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9900}
 #!/usr/bin/env python3
 """Extend the GitLab runtime artifact with registry images or local Docker-save archives."""
 
@@ -51213,6 +51213,7 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -51224,6 +51225,7 @@ import yaml
 
 REGISTRY = "evoscada-docker.artifacts.tn.tngrp.ru"
 ARCHIVE = "execution-runtime-bundle.tar.gz"
+BUILDER = "ansible-core/tools/build_execution_runtime_bundle.py"
 
 
 def sha256(path):
@@ -51232,6 +51234,49 @@ def sha256(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def verify_bundle(root):
+    """Verify only regular files in this tree, never follow paths from the manifest."""
+    files = {}
+    for path in root.rglob("*"):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError(f"unsafe bundle entry: {path}")
+        if path.is_file():
+            files[path.relative_to(root).as_posix()] = path
+    manifest = yaml.safe_load(files.pop("manifest.yaml").read_bytes())
+    if (manifest["apiVersion"] != "platform.installer/execution-bundle/v1alpha1"
+            or manifest["kind"] != "ExecutionRuntimeBundle" or not manifest["bundleVersion"]
+            or manifest["bootstrapProtocol"] != "v1alpha1" or not manifest["coreVersion"]
+            or not manifest["platforms"] or BUILDER not in files):
+        raise ValueError("invalid runtime bundle manifest")
+    for field in ("catalogDigest", "schemaDigest"):
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", manifest[field]):
+            raise ValueError(f"invalid {field}")
+    components = manifest["components"]
+    if [item["path"] for item in components] != sorted(files):
+        raise ValueError("bundle files do not match the sorted component list")
+    for item in components:
+        path = files[item["path"]]
+        if path.stat().st_size != item["size"] or "sha256:" + sha256(path) != item["sha256"]:
+            raise ValueError(f"component checksum mismatch: {item['path']}")
+    by_path = {item["path"]: item for item in components}
+    for source in manifest.get("artifactSources", []):
+        component = by_path[source["ref"]]
+        if (not source["ref"].startswith("runtime/artifacts/") or source["size"] != component["size"]
+                or source["sha256"] != component["sha256"] or source["digest"] != component["sha256"]):
+            raise ValueError(f"artifact checksum mismatch: {source['ref']}")
+    seen = set()
+    for image in manifest.get("containerImages", []):
+        platform = image["platform"]
+        key = (image["reference"], platform["architecture"], platform.get("variant", ""))
+        if (not image["reference"] or key in seen or platform["os"] != "linux"
+                or platform["architecture"] not in ("amd64", "arm64")
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", image["imageId"])
+                or not image["archiveRef"].startswith("runtime/artifacts/") or image["archiveRef"] not in files):
+            raise ValueError("invalid bundle image index")
+        seen.add(key)
+    return manifest
 
 
 def unpack_base(artifacts, work):
@@ -51305,27 +51350,21 @@ def build(args):
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".offline-") as temp:
         work = Path(temp)
         base = unpack_base(args.artifacts, work)
-        validator = work / "platform-installer"
-        shutil.copyfile(args.artifacts / "platform-installer", validator)
-        validator.chmod(0o700)
-        subprocess.run([validator, "-command", "validate-bundle", "-bundle", base],
-                       check=True, stdout=subprocess.DEVNULL)
-        manifest = yaml.safe_load((base / "manifest.yaml").read_bytes())
-        builder_path = "ansible-core/tools/build_execution_runtime_bundle.py"
-        components = {item["path"] for item in manifest["components"]}
-        files = {path.relative_to(base).as_posix() for path in base.rglob("*") if path.is_file()}
-        if builder_path not in components or files != components | {"manifest.yaml"}:
-            raise ValueError("base archive contents do not match the manifest")
+        manifest = verify_bundle(base)
         version = args.bundle_version or manifest["bundleVersion"] + "-offline"
         if manifest.get("containerImages") or version == manifest["bundleVersion"]:
             raise ValueError("expected an image-free base and a new bundle version")
-        builder = base / builder_path
+        # Already shipped builders call an executable twice via --validator.
+        validator = work / "verify-bundle"
+        command = shlex.join([sys.executable, "-B", str(Path(__file__).resolve())])
+        validator.write_text(f'#!/bin/sh\nexec {command} "$@"\n', encoding="utf-8")
+        validator.chmod(0o700)
         images_dir = args.images_dir
         if images:
             images_dir = work / "images"
             download(images, args.registry, images_dir, username, password)
         result = work / "extended"
-        subprocess.run([sys.executable, "-B", builder, "--base-bundle", base, "--images-dir", images_dir,
+        subprocess.run([sys.executable, "-B", base / BUILDER, "--base-bundle", base, "--images-dir", images_dir,
                         "--validator", validator, "--bundle-version", version, "--output", result], check=True)
         if images:
             indexed = yaml.safe_load((result / "manifest.yaml").read_bytes())["containerImages"]
@@ -51352,7 +51391,12 @@ def main():
     parser.add_argument("--bundle-version", help="default: base version with -offline suffix")
     parser.add_argument("--output", type=Path, default=Path("offline"), help="new directory (default: offline)")
     try:
-        build(parser.parse_args())
+        if len(sys.argv) == 5 and sys.argv[1:4] == ["-command", "validate-bundle", "-bundle"]:
+            verify_bundle(Path(sys.argv[4]))
+        else:
+            build(parser.parse_args())
+    except (KeyError, TypeError, AttributeError):
+        parser.exit(1, "Offline build failed: malformed bundle manifest\n")
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"{error.cmd[0]} failed with exit code {error.returncode}\n")
     except (OSError, ValueError, tarfile.TarError, EOFError, yaml.YAMLError) as error:
@@ -51536,7 +51580,7 @@ if __name__ == "__main__":
     main()
 
 @@END
-@@PORTABLE {"path":"ci/gitlab-ci.offline.yml","mode":420,"size":7176,"sha256":"8e166b2a87d313e1385d66f205a3373e4734807212fefdb6b461d51cdbad2de9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7176}
+@@PORTABLE {"path":"ci/gitlab-ci.offline.yml","mode":420,"size":7130,"sha256":"b18b3578d26ad58e0455c4293e0ecb51c6fb5e410dd5a0b4a94b9224fef5f3f2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":7130}
 stages: [build, release]
 variables:
   BUILDER_IMAGE: "evoscada-docker.artifacts.tn.tngrp.ru/golang:1.26.2-wails-npm-1"
@@ -51576,7 +51620,6 @@ variables:
     paths:
       - .runtime/ci-output/execution-runtime-bundle.tar.gz
       - .runtime/ci-output/execution-runtime-bundle.tar.gz.sha256
-      - .runtime/ci-output/platform-installer
       - .runtime/ci-output/build-offline-bundle.py
 
 build-runtime-bundle:
@@ -51817,7 +51860,7 @@ case "$target" in
 esac
 
 @@END
-@@PORTABLE {"path":"ci/redos-builder/gitlab-ci.example.yml","mode":420,"size":4433,"sha256":"4ca9596a9bb91eccd6429ea6c24ad8810ea21575be871665c79cd185d022606a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4433}
+@@PORTABLE {"path":"ci/redos-builder/gitlab-ci.example.yml","mode":420,"size":4387,"sha256":"6e8865eab71e7becdeea976f5ab6af7b8b947400da5594a33c8f732f03ec6bfb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":4387}
 # Requires a Docker executor and a prebuilt image published to your GitLab registry.
 # This file is an example; include/copy it into your GitLab pipeline explicitly.
 # npm-deps.tar.gz is a project input/artifact, never part of the toolchain image.
@@ -51859,7 +51902,6 @@ build-runtime-bundle:
     paths:
       - .runtime/ci-output/execution-runtime-bundle.tar.gz
       - .runtime/ci-output/execution-runtime-bundle.tar.gz.sha256
-      - .runtime/ci-output/platform-installer
       - .runtime/ci-output/build-offline-bundle.py
 
 frontend-dependencies:
@@ -94159,358 +94201,4 @@ ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmoverloadg1	потребление т
 ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmphase	перекос фаз	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmPhase	Output	Boolean
 ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmresistwload	низкое сопротивление изоляции в нагрузке щсу	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmResistWLoad	Output	Boolean
 ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpit	пе
-@@END
-@@PORTABLE {"path":"examples/sdku/configuration/opc-view/view.csv","mode":420,"size":5051170,"sha256":"25727cbb9dc244c5904b5f6ffbd9b7aa5204ef53984bc983677116c674d6c40c","index":7,"count":86,"newline":"lf","encoding":"utf-8","payloadBytes":58215}
-реход на питание кп от ибп	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPit	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpitg5	переход на резервное питание от батареи g5	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPitG5	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpitg6	переход на резервное питание от батареи g6	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPitG6	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpitgu1	ибп gu1 работа от батареи	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPitGU1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpitgu2	ибп gu2 работа от батареи	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPitGU2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpitgu3	ибп gu3 работа от батареи	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPitGU3	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmrezpitgu4	ибп gu4 работа от батареи	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmRezPitGU4	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmsupplytmbox	общая неисправность системы питания шкафа телемеханики	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmSupplyTMbox	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmsurgeprotect1	срабатывание узип 1	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmSurgeProtect1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmsurgeprotect2	срабатывание узип 2	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmSurgeProtect2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf	отсутствие напряжения после автомата qf	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf1	отсутствие напряжения после автомата qf1	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf10	отсутствие напряжения после автомата qf10	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF10	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf11	отсутствие напряжения после автомата qf11	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF11	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf12	отсутствие напряжения после автомата qf12	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF12	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf13	отсутствие напряжения после автомата qf13	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF13	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf14	отсутствие напряжения после автомата qf14	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF14	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf2	отсутствие напряжения после автомата qf2	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf3	отсутствие напряжения после автомата qf3	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF3	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf4	отсутствие напряжения после автомата qf4	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF4	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf5	отсутствие напряжения после автомата qf5	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF5	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf6	отсутствие напряжения после автомата qf6	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF6	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf7	отсутствие напряжения после автомата qf7	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF7	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf8	отсутствие напряжения после автомата qf8	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF8	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220qf9	отсутствие напряжения после автомата qf9	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220QF9	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220vvod1	отсутствие напряжения на 1 вводе в штм	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220Vvod1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu220vvod2	отсутствие напряжения на 2 вводе в штм	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU220Vvod2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu24d1	отсутствие напряжения =24в до диода d1	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU24D1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu24d2	отсутствие напряжения =24в до диода d2	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU24D2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu24qf	отсутствие напряжения =24в после автомата qf	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU24QF	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu24qf15	отсутствие напряжения =24в после автомата qf15	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU24QF15	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu24qf16	отсутствие напряжения =24в после автомата qf16	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU24QF16	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmu24qf17	отсутствие напряжения =24в после автомата qf17	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmU24QF17	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmug2	питание на выходе g2 не в норме	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUG2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmug3	отсутствие напряжения на выходе g3	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUG3	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmug4	отсутствие напряжения на выходе g4	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUG4	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmug5	отсутствие напряжения на выходе gu5	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUG5	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmug6	отстуствие напряжения на выходе gu6	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUG6	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmumain	неисправность основного канала питания пку 220в	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUmain	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmupsgu1	неисправность ибп gu1	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUPSGU1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmupsgu12	отсутствие напряжения после источника бесперебойного питания gu1 и gu2	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUPSGU12	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmupsgu2	неисправность ибп gu2	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUPSGU2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmupsgu3	неисправность/отсутствие напряжения после ибп g3 и g4	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUPSGU3	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmupsgu4	неисправность/отсутствие напряжения после ибп g4	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUPSGU4	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmupssupplyoff	отключение ибп от сети электропитания	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUPSsupplyOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmurez	неисправность резервного канала питания пку 220в	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUrez	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmussh	alarmussh	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUSSh	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmussh1	отсутствие напряжения на 1cш(секция шин) щсу(щита силового управления)	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUSSh1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmussh2	отсутствие напряжения на 2cш(секция шин) щсу(щита силового управления)	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUSSh2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmussu	повышенное напряжение щита управления	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUSSU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmuups	отсутствие напряжения на выходе ибп	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUUPS	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmuvent	неисправность питания вентиляции шкафа телемеханики	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUVent	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmuvvod1	отсутствие напряжения на 1 вводе пку	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUVvod1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmuvvod2	отсутствие напряжения на 2 вводе пку	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUVvod2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmuzpowerctrl	неисправность устройства защиты на вводе питания от щсу	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUZPowerCtrl	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	alarmuzups	неисправность устройства защиты на вводе питания от ибп	Node	T	LU1_KP_30__.Alm.AlmSupply.AlarmUZUPS	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	almsupply	авария электропитания*	Node	T	LU1_KP_30__.Alm.AlmSupply.AlmSupply	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almsupply	bypass	bypass	Node	T	LU1_KP_30__.Alm.AlmSupply.Bypass	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm	almt	группа аварий по температуре	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmclimat	alarmclimat	Node	T	LU1_KP_30__.Alm.AlmT.AlarmClimat	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtboxtm	температура в  шкафу тм не в норме	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTBoxTM	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtmax	максимальная температура воздуха в блок-боксе	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMax	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtmaxbox	температура в щите управления выше нормы	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMaxBox	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtmaxboxtm	максимальная предельная температура в шкафу телемеханики	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMaxBoxTM	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtmaxio	alarmtmaxio	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMaxIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtmaxto	alarmtmaxto	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMaxTO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtmin	минимальная температура воздуха в блок-боксе	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMin	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminbox	температура в щите управления ниже нормы	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinBox	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminboxkip	температура в шкафу кип ниже нормы	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinBoxKIP	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminboxtm	минимальная предельная температура в шкафу телемеханики	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinBoxTM	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminio	alarmtminio	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminoutboxkpps	температура в шкафу наружной установки кппсод ниже нормы	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinOutBoxKPPS	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminoutboxuza	температура в шкафу наружной установки уза ниже нормы	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinOutBoxUZA	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminshpr	alarmtminshpr	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinSHPR	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	alarmtminto	alarmtminto	Node	T	LU1_KP_30__.Alm.AlmT.AlarmTMinTO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	almt	авария по температуре*	Node	T	LU1_KP_30__.Alm.AlmT.AlmT	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	tmaxappbox	максимальная температура в аппаратном отсеке	Node	T	LU1_KP_30__.Alm.AlmT.TmaxAppBox	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm.almt	tmaxtrnbox	высокая температура в трансформаторном отсеке	Node	T	LU1_KP_30__.Alm.AlmT.TmaxTrnBox	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm	offline	нет связи с кп	Node	T	LU1_KP_30__.Alm.Offline	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.alm	sumalm	суммарный сигнал аварии для объектов, подключенных к данному кп	Node	T	LU1_KP_30__.Alm.SumAlm	Output	String
-ak.demo.mn_nps1rp1.kp_30	ctrl	группа сигналов управления объектом	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.ctrl	apstuprep	apstuprep	Node	T	LU1_KP_30__.Ctrl.APSTUPrep	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.ctrl	distcontrl	режим управления – дистанционный	Node	T	LU1_KP_30__.Ctrl.DistContrl	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.ctrl	distcontrllight	режим управления охранным освещением - дистанционный/автоматический	Node	T	LU1_KP_30__.Ctrl.DistContrlLight	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.ctrl	ppiconnect	подключен ппи	Node	T	LU1_KP_30__.Ctrl.PPIConnect	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.ctrl	statuscontrl	состояние управления задвижками:  (авария управл. -1, дистанцион. 1, готов к ту 2, местное 3, подключен ппи 4, нетелемеханизировано 5, отключено 6)	Node	T	LU1_KP_30__.Ctrl.StatusContrl	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.ctrl	tuprep	кп готово к телеуправлению	Node	T	LU1_KP_30__.Ctrl.TUPrep	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_KP_30__.description	Output	String
-ak.demo.mn_nps1rp1.kp_30	dps_osn	лу1 кп 30,0 км дпс 1	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.dps_osn	alm	группа аварийных сигналов	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.dps_osn.alm	fail	неисправность дпс	Node	T	LU1_LU_30_DPS_OSN.Alm.Fail	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_LU_30_DPS_OSN.description	Output	String
-ak.demo.mn_nps1rp1.kp_30.dps_osn	name	имя объекта	Node	T	LU1_LU_30_DPS_OSN.Name	Output	String
-ak.demo.mn_nps1rp1.kp_30.dps_osn	state	группа сигналов состояний объекта	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.dps_osn.state	scr	сигнал прохождения скребка (суммарный)	Node	T	LU1_LU_30_DPS_OSN.State.Scr	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.state	scrou	сигнал прохождения скребка	Node	T	LU1_LU_30_DPS_OSN.State.ScrOU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.state	scrtrans	сигнал прохождения скребка(трансмиттер)	Node	T	LU1_LU_30_DPS_OSN.State.ScrTrans	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.state	timescr	время прохождения скребка	Node	T	LU1_LU_30_DPS_OSN.State.TimeScr	Output	Time
-ak.demo.mn_nps1rp1.kp_30.dps_osn	ti	группа сигналов телеизмерений	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.dps_osn.ti	signalvalue	уровень отраженного сигнала датчика прохождения сод	Node	T	LU1_LU_30_DPS_OSN.TI.SignalValue	Output	Double
-ak.demo.mn_nps1rp1.kp_30.dps_osn	tu	группа сигналов телеуправления	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	contrloff	ту: контроль дпс отключить	Node	T	LU1_LU_30_DPS_OSN.TU.ContrlOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	contrloff_cot	cot: контроль дпс отключить	Node	T	LU1_LU_30_DPS_OSN.TU.ContrlOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	contrlon	ту: контроль дпс (включить)	Node	T	LU1_LU_30_DPS_OSN.TU.ContrlOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	contrlon_cot	cot: контроль дпс (включить)	Node	T	LU1_LU_30_DPS_OSN.TU.ContrlOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	deblockoff	ту: деблокировка дпс отключить	Node	T	LU1_LU_30_DPS_OSN.TU.DeblockOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	deblockoff_cot	cot: деблокировка дпс отключить	Node	T	LU1_LU_30_DPS_OSN.TU.DeblockOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	deblockon	ту: деблокировка дпс (включить)	Node	T	LU1_LU_30_DPS_OSN.TU.DeblockOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	deblockon_cot	cot: деблокировка дпс включить	Node	T	LU1_LU_30_DPS_OSN.TU.DeblockOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	setstateoff	ту: контроль/деблокировка дпс отключить	Node	T	LU1_LU_30_DPS_OSN.TU.SetStateOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	setstateoff_cot	cot: контроль/деблокировка дпс отключить	Node	T	LU1_LU_30_DPS_OSN.TU.SetStateOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	setstateon	ту: контроль/деблокировка дпс (включить)	Node	T	LU1_LU_30_DPS_OSN.TU.SetStateOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.dps_osn.tu	setstateon_cot	cot: контроль/деблокировка дпс (включить)	Node	T	LU1_LU_30_DPS_OSN.TU.SetStateOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30	name	имя объекта	Node	T	LU1_KP_30__.Name	Output	String
-ak.demo.mn_nps1rp1.kp_30	remont	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.remont	info	информация о ремонте	Node	T	LU1_KP_30__.Remont.Info	Output	String
-ak.demo.mn_nps1rp1.kp_30.remont	status	объект в ремонте	Node	T	LU1_KP_30__.Remont.Status	Output	Int32
-ak.demo.mn_nps1rp1.kp_30	state	группа сигналов состояний объекта	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.state	aconio	aconio	Node	T	LU1_KP_30__.State.ACOnIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	aircondon	кондиционер включен	Node	T	LU1_KP_30__.State.AirCondOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	apsoff	apsoff	Node	T	LU1_KP_30__.State.APSOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	apson	apson	Node	T	LU1_KP_30__.State.APSOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	chargeups1	заряд батареи ибп	Node	T	LU1_KP_30__.State.ChargeUPS1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	chargeups2	заряд батареи ибп 2	Node	T	LU1_KP_30__.State.ChargeUPS2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	chargeupsg5	заряд батареи ибп g5	Node	T	LU1_KP_30__.State.ChargeUPSG5	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	chargeupsg6	заряд батареи ибп g6	Node	T	LU1_KP_30__.State.ChargeUPSG6	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	climatcontroloff	climatcontroloff	Node	T	LU1_KP_30__.State.ClimatControlOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	fanonio	fanonio	Node	T	LU1_KP_30__.State.FanOnIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	fanonto	fanonto	Node	T	LU1_KP_30__.State.FanOnTO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	flapoffio	flapoffio	Node	T	LU1_KP_30__.State.FlapOffIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	flapoffto	flapoffto	Node	T	LU1_KP_30__.State.FlapOffTO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	flaponio	flaponio	Node	T	LU1_KP_30__.State.FlapOnIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	flaponto	flaponto	Node	T	LU1_KP_30__.State.FlapOnTO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	heateronio	heateronio	Node	T	LU1_KP_30__.State.HeaterOnIO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	heateronto	heateronto	Node	T	LU1_KP_30__.State.HeaterOnTO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	lighton	освещение включено	Node	T	LU1_KP_30__.State.LightOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	lighton1	освещение 1 включено	Node	T	LU1_KP_30__.State.LightOn1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	lighton2	освещение 2 включено	Node	T	LU1_KP_30__.State.LightOn2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	lightsecurityauto	lightsecurityauto	Node	T	LU1_KP_30__.State.LightSecurityAuto	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	normalfuse	предохранители исправны	Node	T	LU1_KP_30__.State.NormalFuse	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	number_kp	номер кп в плк лтм для вывода на символ	Node	T	LU1_KP_30__.State.Number_KP	Output	String
-ak.demo.mn_nps1rp1.kp_30.state	rem	кп в ремонте	Node	T	LU1_KP_30__.State.Rem	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	udge	ввод  от дэс в работе	Node	T	LU1_KP_30__.State.Udge	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	uinupsnorm	входное напряжение ибп в норме	Node	T	LU1_KP_30__.State.UinUPSNorm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	uoutupsnorm	выходное напряжение ибп в норме	Node	T	LU1_KP_30__.State.UoutUPSNorm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	uvvod1	ввод 1 в работе	Node	T	LU1_KP_30__.State.Uvvod1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	uvvod2	ввод 2 в работе	Node	T	LU1_KP_30__.State.Uvvod2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	warmon	обогрев включён	Node	T	LU1_KP_30__.State.WarmOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	warmoutbox1	обогрев щита шкафного приборного №1	Node	T	LU1_KP_30__.State.WarmOutBox1	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	warmoutbox2	обогрев щита шкафного приборного №2	Node	T	LU1_KP_30__.State.WarmOutBox2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.state	warmoutbox3	обогрев щита шкафного приборного №3	Node	T	LU1_KP_30__.State.WarmOutBox3	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30	sw_3	лу нпс1 - нпс2 кп 30,0 км.задвижка 3	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3	alm	группа аварийных сигналов	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm	alm	общая авария задвижки	Node	T	LU1_LU_30_ZDV_3.Alm.Alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm	almctrl	группа аварий, не допускающих управление задвижкой	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmcalibr	дефект калибровки положения (при котором управление не возможно)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmCalibr	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmconnd	отсутствие подключения к электродвигателю	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmConnD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmd	авария привода	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmecu	отсутствие напряжения в схеме управления	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmEcu	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailclose	невыполнение команды на закрытие	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailkvclose	нет схода с концевого выключателя при закрытии	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailKVClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailkvopen	нет схода с концевого выключателя при открытии	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailKVOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailmpclose	не сработал магнитный пускатель при закрытии	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailMPClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailmpopen	не сработал магнитный пускатель при открытии	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailMPOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailopen	невыполнение команды на открытие	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmfailstop	невыполнение команды стоп	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmFailStop	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmkz	сработала защита от тока короткого замыкания в цепи фаз электродвигателя	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmKZ	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmmaxtd	перегрев электродвигателя	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmMaxTD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmmaxtinv	перегрев модуля силового преобразователя	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmMaxTInv	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmonmuf	сработала муфта (моментный выключатель)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmOnMuf	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmonmufclose	сработала муфта (моментный выключатель) при закрытии	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmOnMufClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmonmufmove	сработала муфта (моментный выключатель) при движении	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmOnMufMove	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmonmufopen	сработала муфта (моментный выключатель) при открытии	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmOnMufOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmphased	обрыв фазы подключения к электродвигателю	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmPhaseD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmphasedmove	обрыв фазы подключения к электродвигателю во время движения	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmPhaseDMove	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmplk	авария блока управления задвижкой	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmPLK	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmseqphase	неверное чередование фаз питающей сети	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmSeqPhase	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmseqphased	неверное чередование фаз привода	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmSeqPhaseD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmtvzd	сработала токовременная защита электродвигателя	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmTVZD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmunauthstop	самопроизвольный останов	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmUnauthStop	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	alarmupower	отсутствие напряжения в силовых цепях	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlarmUpower	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almctrl	almctrl	авария управляющего механизма, суммарный сигнал из приводящих к невозможности управления	Node	T	LU1_LU_30_ZDV_3.Alm.AlmCtrl.AlmCtrl	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm	almheap	группа прочих аварий	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmbat	разряд элемента питания	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmBat	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmcalibr	дефект настройки положения (при возможности управления)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmCalibr	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmconnbu	нет интерфейсной связи с блоком электронного управления приводом	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmConnBU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmdiffsignals	несовпадение дискретных и интерфейсных сигналов	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmDiffSignals	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmfail	дефект устройства (общий сигнал)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmFail	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmfaildirect	неправильное направление движения (управление возможно)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmFailDirect	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmgroupbd	дефект параметров группы b,d	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmGroupBD	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmgroupg	дефект параметров группы g	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmGroupG	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmleak	задвижка не герметична	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmLeak	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmlowu	пониженное напряжение входной сети	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmLowU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmmaxu	напряжение на шине постоянного тока инвертора выше допустимого	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmMaxU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmminresist	сопротивление изоляции электродвигателя ниже 0,5 мом	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmMinResist	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmopengate	вскрытие ограждения задвижки	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmOpenGate	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmsensorpos	дефект датчика положения (дп-100)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmSensorPos	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmsrvphase	дефект служебной фазы	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmSrvPhase	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmtmaxbu	перегрев блока управления более 110гр	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmTmaxBU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmtmaxbu90	перегрев блока управления более 90гр	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmTmaxBU90	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmtmin	переохлаждение (общий сигнал)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmTMin	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmtminbu	низкая температура(переохлаждение) блока управления	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmTminBU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmtminpowerconv	низкая температура(переохлаждение) модуля силового преобразователя	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmTminPowerConv	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmumax	повышение напряжения питающей сети на 31%	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmUmax	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmumaxdi	повышенное напряжение(перенапряжение) на дискретном входе	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmUmaxDI	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmumaxlong	повышение напряжения питающей сети на 31% более чем на 20 сек	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmUmaxLong	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmumin	понижение напряжения питающей сети на 50%	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmUmin	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	alarmuminlong	понижение напряжения питающей сети на 50% более чем на 20 сек	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlarmUminLong	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almheap	almheap	суммарный сигнал: неисправности, допускающие управление задвижкой	Node	T	LU1_LU_30_ZDV_3.Alm.AlmHeap.AlmHeap	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm	almstate	авария определения положения	Node	T	LU1_LU_30_ZDV_3.Alm.AlmState	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm	almstatussw	группа аварий по самопроизвольному движению задвижки	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almstatussw	alarmunauthclose	самопроизвольное закрытие	Node	T	LU1_LU_30_ZDV_3.Alm.AlmStatusSW.AlarmUnauthClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almstatussw	alarmunauthopen	самопроизвольное открытие	Node	T	LU1_LU_30_ZDV_3.Alm.AlmStatusSW.AlarmUnauthOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm.almstatussw	almstatussw	самопроизвольное движение. суммарный сигнал из сигналов самопроизвольного движения	Node	T	LU1_LU_30_ZDV_3.Alm.AlmStatusSW.AlmStatusSW	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.alm	almu	нет напряжения в схеме управления задвижкой (суммарный)	Node	T	LU1_LU_30_ZDV_3.Alm.AlmU	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3	ctrl	группа сигналов управления объектом	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	contrloff	управление отключено	Node	T	LU1_LU_30_ZDV_3.Ctrl.ContrlOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	distcontrl	режим управления – дистанционный по системе тм	Node	T	LU1_LU_30_ZDV_3.Ctrl.DistContrl	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	distcontrl2	distcontrl2	Node	T	LU1_LU_30_ZDV_3.Ctrl.DistContrl2	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	loclcontrl	ру – местный с бу	Node	T	LU1_LU_30_ZDV_3.Ctrl.LoclContrl	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	modeholdstop	режим удержания стоп	Node	T	LU1_LU_30_ZDV_3.Ctrl.ModeHoldStop	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	statuscontrl	состояние управления (авария с невозможностью управления: -1, дистанционный: 0, готова к ту: 1, отключена: 2, местный: 3)	Node	T	LU1_LU_30_ZDV_3.Ctrl.StatusContrl	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.ctrl	tuprep	готовность к ту / технологическим операциям	Node	T	LU1_LU_30_ZDV_3.Ctrl.TUPrep	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3	description	описание технологического объекта для вывода на всплывающее окно и подсказку в сдку32	Node	T	LU1_LU_30_ZDV_3.description	Output	String
-ak.demo.mn_nps1rp1.kp_30.sw_3	name	имя устройства	Node	T	LU1_LU_30_ZDV_3.Name	Output	String
-ak.demo.mn_nps1rp1.kp_30.sw_3	pin	давление перед задвижкой	Node	T	LU1_LU_30_ZDV_3.TI.Pin	Both	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3	pout	давление после задвижки	Node	T	LU1_LU_30_ZDV_3.TI.Pout	Both	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3	remont	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont	info	информация о ремонте	Node	T	LU1_LU_30_ZDV_3.Remont.Info	Output	String
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont	request	структура для сигналов, требующихся для модуля в ремонте	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont.request	info	информация о ремонте (запрос)	Node	T	LU1_LU_30_ZDV_3.Remont.Request.Info	Output	String
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont.request	status	объект в ремонте (запрос)	Node	T	LU1_LU_30_ZDV_3.Remont.Request.Status	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont.request	statuspin	датчик давления на входе в ремонте (запрос)	Node	T	LU1_LU_30_ZDV_3.Remont.Request.StatusPin	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont.request	statuspout	датчик давления на выходе в ремонте (запрос)	Node	T	LU1_LU_30_ZDV_3.Remont.Request.StatusPout	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont	status	объект в ремонте	Node	T	LU1_LU_30_ZDV_3.Remont.Status	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont	statuspin	датчик давления на входе в ремонте	Node	T	LU1_LU_30_ZDV_3.Remont.StatusPin	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.remont	statuspout	датчик давления на выходе в ремонте	Node	T	LU1_LU_30_ZDV_3.Remont.StatusPout	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3	state	группа сигналов состояний объекта	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	azon	алгоритм защиты включен	Node	T	LU1_LU_30_ZDV_3.State.AZOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	close	задвижка закрыта	Node	T	LU1_LU_30_ZDV_3.State.Close	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	heatpowerconvon	включён подогрев модуля силового преобразователя	Node	T	LU1_LU_30_ZDV_3.State.HeatPowerConvOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	kvo	кво замкнут (для рса)	Node	T	LU1_LU_30_ZDV_3.State.KVO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	kvz	квз замкнут (для рса)	Node	T	LU1_LU_30_ZDV_3.State.KVZ	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	maskpin	maskpin	Node	T	LU1_LU_30_ZDV_3.State.MaskPin	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	maskpout	maskpout	Node	T	LU1_LU_30_ZDV_3.State.MaskPout	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	middle	в промежуточном положении	Node	T	LU1_LU_30_ZDV_3.State.Middle	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	move	в движении	Node	T	LU1_LU_30_ZDV_3.State.Move	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	mpo	мпо включен (для рса)	Node	T	LU1_LU_30_ZDV_3.State.MPO	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	mpz	мпз включен (для рса)	Node	T	LU1_LU_30_ZDV_3.State.MPZ	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	open	задвижка открыта	Node	T	LU1_LU_30_ZDV_3.State.Open	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	pinrem	датчик давления на входе задвижки в ремонте	Node	T	LU1_LU_30_ZDV_3.State.PinRem	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	pinsim	датчик давления на входе задвижки в режиме имитации	Node	T	LU1_LU_30_ZDV_3.State.PinSim	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	poutrem	датчик давления на выходе задвижки в ремонте	Node	T	LU1_LU_30_ZDV_3.State.PoutRem	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	poutsim	датчик давления на выходе задвижки в режиме имитации	Node	T	LU1_LU_30_ZDV_3.State.PoutSim	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	rem	задвижка в ремонте	Node	T	LU1_LU_30_ZDV_3.State.Rem	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	sim	задвижка в режиме имитации	Node	T	LU1_LU_30_ZDV_3.State.Sim	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	statustm	состояние объекта (при его получение из системы тм, в случае отклонения кодирования от стандартного)	Node	T	LU1_LU_30_ZDV_3.State.StatusTM	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	toclose	задвижка закрывается	Node	T	LU1_LU_30_ZDV_3.State.ToClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	toopen	задвижка открывается	Node	T	LU1_LU_30_ZDV_3.State.ToOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	tostop	подана команда 'стоп'	Node	T	LU1_LU_30_ZDV_3.State.ToStop	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	ucontrol	наличие напряжения в схеме управления	Node	T	LU1_LU_30_ZDV_3.State.Ucontrol	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.state	upower	наличие напряжения.наличие напряжения в силовых цепях	Node	T	LU1_LU_30_ZDV_3.State.Upower	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3	status	состояние задвижки: (авар.опред.положения -1, открыта 1, закрывается 2, закрыта 3, открывается 4, промежуточное состояние 5, в движении 6)	Node	T	LU1_LU_30_ZDV_3.State.Status	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3	ti	группа сигналов телеизмерений	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	openprc	процент открытия задвижки	Node	T	LU1_LU_30_ZDV_3.TI.OpenPrc	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	pinprop	pinprop	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.pinprop	description	description	Node	T	LU1_LU_30_ZDV_3.TI.PinProp.description	Output	String
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.pinprop	hi_alm	hi_alm	Node	T	LU1_LU_30_ZDV_3.TI.PinProp.hi_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.pinprop	hihi_alm	hihi_alm	Node	T	LU1_LU_30_ZDV_3.TI.PinProp.hihi_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.pinprop	lo_alm	lo_alm	Node	T	LU1_LU_30_ZDV_3.TI.PinProp.lo_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.pinprop	lolo_alm	lolo_alm	Node	T	LU1_LU_30_ZDV_3.TI.PinProp.lolo_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	poutprop	poutprop	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.poutprop	description	description	Node	T	LU1_LU_30_ZDV_3.TI.PoutProp.description	Output	String
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.poutprop	hi_alm	hi_alm	Node	T	LU1_LU_30_ZDV_3.TI.PoutProp.hi_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.poutprop	hihi_alm	hihi_alm	Node	T	LU1_LU_30_ZDV_3.TI.PoutProp.hihi_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.poutprop	lo_alm	lo_alm	Node	T	LU1_LU_30_ZDV_3.TI.PoutProp.lo_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti.poutprop	lolo_alm	lolo_alm	Node	T	LU1_LU_30_ZDV_3.TI.PoutProp.lolo_alm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	timeclose	timeclose	Node	T	LU1_LU_30_ZDV_3.TI.TimeClose	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	timeopen	timeopen	Node	T	LU1_LU_30_ZDV_3.TI.TimeOpen	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimediffsignals	значение уставки выдержки времени на сравнение интерфейсных и дискретных сигналов с учетом их не одновременного поступления	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeDiffSignals	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimefailkv	значение выдержки времени на обработку неконсистентности концевиков	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeFailKV	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimefailmp	значение выдержки времени на обработку неконсистентности моментников	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeFailMP	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimemove	значение уставки выдержки времени от момента получения сигнала открывается (закрывается) до момента получения сигнала открыта (закрыта)	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeMove	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimeonmp	значение выдержки времени на включение мп	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeOnMP	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimetumove	значение уставки выдержки времени от подачи команды на открытие (закрытие) до момента получения сигнала открывается (закрывается)	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeTUMove	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimetureset	usttimetureset	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeTUReset	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimetusim	значение уставки выдержки времени на отработку команды управления в имитационном режиме	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeTUSim	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.ti	usttimetustop	значение уставки выдержки времени на отработку команды стоп	Node	T	LU1_LU_30_ZDV_3.TI.UstTimeTUStop	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3	tr	группа сигналов телерегулирования	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	openprc	тр: процент открытия задвижки (%)	Node	T	LU1_LU_30_ZDV_3.TR.OpenPrc	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	openprc_cot	cot: процент открытия задвижки (%)	Node	T	LU1_LU_30_ZDV_3.TR.OpenPrc_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimediffsignals	тр: задание уставки выдержки времени на сравнение интерфейсных и дискретных сигналов с учетом их не одновременного поступления	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeDiffSignals	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimediffsignals_cot	cot: задание уставки выдержки времени на сравнение интерфейсных и дискретных сигналов с учетом их не одновременного поступления	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeDiffSignals_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimefailkv	usttimefailkv	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeFailKV	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimefailkv_cot	usttimefailkv_cot	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeFailKV_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimefailmv	usttimefailmv	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeFailMV	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimefailmv_cot	usttimefailmv_cot	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeFailMV_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimemove	тр: задание уставки выдержки времени от момента получения сигнала открывается (закрывается) до момента получения сигнала открыта (закрыта)	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeMove	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimemove_cot	cot: задание уставки выдержки времени от момента получения сигнала открывается (закрывается) до момента получения сигнала открыта (закрыта)	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeMove_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimeonmp	тр: значение выдержки времени на включение мп	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeOnMP	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimeonmp_cot	usttimeonmp_cot	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeOnMP_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetumove	тр: задание уставки выдержки времени от подачи команды на открытие (закрытие) до момента получения сигнала открывается (закрывается)	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUMove	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetumove_cot	cot: задание уставки выдержки времени от подачи команды на открытие (закрытие) до момента получения сигнала открывается (закрывается)	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUMove_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetureset	usttimetureset	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUReset	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetureset_cot	usttimetureset_cot	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUReset_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetusim	тр: задание уставки выдержки времени на отработку команды управления в имитационном режиме	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUSim	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetusim_cot	cot: задание уставки выдержки времени на отработку команды управления в имитационном режиме	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUSim_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetustop	тр: задание уставки выдержки времени на отработку команды «остановить»	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUStop	Output	Double
-ak.demo.mn_nps1rp1.kp_30.sw_3.tr	usttimetustop_cot	cot: задание уставки выдержки времени на отработку команды «остановить»	Node	T	LU1_LU_30_ZDV_3.TR.UstTimeTUStop_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3	tu	группа сигналов телеуправления	Node	F		None	
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	azoff	ту: алгоритм защиты отключить	Node	T	LU1_LU_30_ZDV_3.TU.AZOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	azoff_cot	cot: алгоритм защиты отключить	Node	T	LU1_LU_30_ZDV_3.TU.AZOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	azon	ту: алгоритм защиты включить	Node	T	LU1_LU_30_ZDV_3.TU.AZOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	azon_cot	cot: алгоритм защиты включить	Node	T	LU1_LU_30_ZDV_3.TU.AZOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	close	ту: закрыть задвижку	Node	T	LU1_LU_30_ZDV_3.TU.Close	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	close_cot	cot: закрыть задвижку	Node	T	LU1_LU_30_ZDV_3.TU.Close_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	closecspa	ту: закрыть задвижку (цспа)	Node	T	LU1_LU_30_ZDV_3.TU.CloseCSPA	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	closecspa_cot	cot: закрыть задвижку (цспа)	Node	T	LU1_LU_30_ZDV_3.TU.CloseCSPA_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	command	ту: значение команды, передаваемое целым числом (устаревшая реализация)	Node	T	LU1_LU_30_ZDV_3.TU.Command	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	deblockalarm	ту: деблокировка аварии	Node	T	LU1_LU_30_ZDV_3.TU.DeblockAlarm	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	deblockalarm_cot	cot: деблокировка аварии	Node	T	LU1_LU_30_ZDV_3.TU.DeblockAlarm_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	deblockchange	ту: деблокировка самопроизвольного движения	Node	T	LU1_LU_30_ZDV_3.TU.DeblockChange	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	deblockchange_cot	cot: деблокировка самопроизвольного движения	Node	T	LU1_LU_30_ZDV_3.TU.DeblockChange_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	open	ту: открыть задвижку	Node	T	LU1_LU_30_ZDV_3.TU.Open	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	open_cot	cot: открыть задвижку	Node	T	LU1_LU_30_ZDV_3.TU.Open_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	opencspa	ту: открыть задвижку (цспа)	Node	T	LU1_LU_30_ZDV_3.TU.OpenCSPA	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	opencspa_cot	cot: открыть задвижку (цспа)	Node	T	LU1_LU_30_ZDV_3.TU.OpenCSPA_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	prepoff	ту: снять готовность к ту	Node	T	LU1_LU_30_ZDV_3.TU.PrepOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	prepoff_cot	cot: снять готовность к ту	Node	T	LU1_LU_30_ZDV_3.TU.PrepOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	prepon	ту: подготовить к ту	Node	T	LU1_LU_30_ZDV_3.TU.PrepOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	prepon_cot	cot: подготовить к ту	Node	T	LU1_LU_30_ZDV_3.TU.PrepOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	preponoff	ту: подготовить/снять готовность к ту	Node	T	LU1_LU_30_ZDV_3.TU.PrepOnOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	preponoff_cot	cot: подготовить/снять готовность к ту	Node	T	LU1_LU_30_ZDV_3.TU.PrepOnOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	pspcontrolszdvoff	pspcontrolszdvoff	Node	T	LU1_LU_30_ZDV_3.TU.PSPControlSZdvOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	pspcontrolszdvoff_cot	pspcontrolszdvoff_cot	Node	T	LU1_LU_30_ZDV_3.TU.PSPControlSZdvOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	pspcontrolszdvon	pspcontrolszdvon	Node	T	LU1_LU_30_ZDV_3.TU.PSPControlSZdvOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	pspcontrolszdvon_cot	pspcontrolszdvon_cot	Node	T	LU1_LU_30_ZDV_3.TU.PSPControlSZdvOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	setmaskpin	setmaskpin	Node	T	LU1_LU_30_ZDV_3.TU.SetMaskPin	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	setmaskpout	setmaskpout	Node	T	LU1_LU_30_ZDV_3.TU.SetMaskPout	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	simoff	ту: снять режим имитации задвижки	Node	T	LU1_LU_30_ZDV_3.TU.SimOff	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	simoff_cot	cot: отключить режим имитации задвижки	Node	T	LU1_LU_30_ZDV_3.TU.SimOff_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	simon	ту: установить режим имитации задвижки	Node	T	LU1_LU_30_ZDV_3.TU.SimOn	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	simon_cot	cot: включить режим имитации задвижки	Node	T	LU1_LU_30_ZDV_3.TU.SimOn_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	stop	ту: задвижку остановить	Node	T	LU1_LU_30_ZDV_3.TU.Stop	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	stop_cot	cot: стоп задвижки	Node	T	LU1_LU_30_ZDV_3.TU.Stop_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	stopcspa	ту: задвижку остановить(цспа)	Node	T	LU1_LU_30_ZDV_3.TU.StopCSPA	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	stopcspa_cot	cot: стоп задвижки (цспа)	Node	T	LU1_LU_30_ZDV_3.TU.StopCSPA_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvclose	szdvclose	Node	T	LU1_LU_30_ZDV_3.TU.SZdvClose	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvclose_cot	szdvclose_cot	Node	T	LU1_LU_30_ZDV_3.TU.SZdvClose_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvopen	szdvopen	Node	T	LU1_LU_30_ZDV_3.TU.SZdvOpen	Output	Boolean
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvopen_cot	szdvopen_cot	Node	T	LU1_LU_30_ZDV_3.TU.SZdvOpen_COT	Output	Int32
-ak.demo.mn_nps1rp1.kp_30.sw_3.tu	szdvstop	szdvstop	Node	T	LU1_LU_30_ZDV_3.TU.SZ
 @@END
