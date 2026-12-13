@@ -316,7 +316,11 @@ else printf 'TAR=1\n'; fi
 		if err := t.transferBundle(ctx, node, identity, stage, bundle.Root); err != nil {
 			return "", false, err
 		}
-
+		if bundle.Manifest.ImageArchive != nil {
+			if _, err := t.sendBundleImages(ctx, node, identity, stage, bundle, nil); err != nil {
+				return "", false, err
+			}
+		}
 		complete = true
 		return stage, false, nil
 	}

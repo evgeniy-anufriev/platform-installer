@@ -19,6 +19,7 @@ import (
 )
 
 const ProtocolVersion = "v1alpha1"
+const ImageArchivePath = "offline-images.tar.gz"
 
 type Manifest struct {
 	APIVersion        string      `yaml:"apiVersion" json:"apiVersion"`
@@ -36,6 +37,9 @@ type Manifest struct {
 	// the index.
 	ArtifactSources []ArtifactSource `yaml:"artifactSources,omitempty" json:"artifactSources,omitempty"`
 	ContainerImages []ContainerImage `yaml:"containerImages,omitempty" json:"containerImages,omitempty"`
+	// ImageArchive replaces the indexed Docker files only in the distribution.
+	// Components describes the final layout on the Execution Node.
+	ImageArchive *Component `yaml:"imageArchive,omitempty" json:"imageArchive,omitempty"`
 }
 
 type ImagePlatform struct {
@@ -152,6 +156,22 @@ func InspectManifest(root string) (ManifestInfo, error) {
 		}
 		seenImages[key] = true
 	}
+	if archive := manifest.ImageArchive; archive != nil {
+		if archive.Path != ImageArchivePath || paths[archive.Path] || archive.Size <= 0 ||
+			!digestValid(archive.SHA256) || len(manifest.ContainerImages) == 0 {
+			return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_IMAGE_ARCHIVE_INVALID")
+		}
+		for _, image := range manifest.ContainerImages {
+			if !strings.HasPrefix(image.ArchiveRef, "runtime/artifacts/offline-images/") {
+				return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_IMAGE_ARCHIVE_INVALID")
+			}
+		}
+		for _, source := range manifest.ArtifactSources {
+			if strings.HasPrefix(source.Ref, "runtime/artifacts/offline-images/") {
+				return ManifestInfo{}, errors.New("EXECUTION_BUNDLE_IMAGE_ARCHIVE_INVALID")
+			}
+		}
+	}
 	return ManifestInfo{Root: root, Manifest: manifest, Digest: bytesDigest(data), rootIdentity: rootIdentity}, nil
 }
 
@@ -161,7 +181,20 @@ func ValidateRoot(root string) (Verified, error) {
 	if err != nil {
 		return Verified{}, err
 	}
-	for _, component := range info.Manifest.Components {
+	components := info.Manifest.Components
+	if archive := info.Manifest.ImageArchive; archive != nil {
+		images := make(map[string]bool)
+		for _, image := range info.Manifest.ContainerImages {
+			images[image.ArchiveRef] = true
+		}
+		components = []Component{*archive}
+		for _, c := range info.Manifest.Components {
+			if !images[c.Path] {
+				components = append(components, c)
+			}
+		}
+	}
+	for _, component := range components {
 		path := filepath.Join(info.Root, filepath.FromSlash(component.Path))
 		info, err := os.Lstat(path)
 		if err != nil {

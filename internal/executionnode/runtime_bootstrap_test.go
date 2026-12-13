@@ -80,6 +80,37 @@ for case in ("valid", "corrupt", "extra", "unsafe", "extension", "short-image", 
             assert (candidate / "runtime/packages").is_dir()
             assert (candidate / "runtime/python").is_dir()
         assert not (stage / "escape").exists()
+
+for case in ("valid", "corrupt", "missing", "extra", "unsafe", "link", "duplicate", "wrong-size"):
+    with tempfile.TemporaryDirectory() as directory:
+        stage = Path(directory)
+        candidate = stage / "candidate"
+        candidate.mkdir()
+        with tarfile.open(stage / "bundle.tar", "w") as archive:
+            entry(archive, "runtime/file", value)
+        packed = stage / "offline-images.tar.gz"
+        with tarfile.open(packed, "w:gz") as archive:
+            if case != "missing":
+                entry(archive, image, b"short" if case == "wrong-size" else value,
+                      tarfile.SYMTYPE if case == "link" else tarfile.REGTYPE)
+            if case in ("extra", "unsafe", "duplicate"):
+                entry(archive, {"extra":"runtime/file", "unsafe":"../escape", "duplicate":image}[case], value)
+        if case == "corrupt":
+            raw = bytearray(packed.read_bytes())
+            raw[-8] ^= 1
+            packed.write_bytes(raw)
+        args = stage, candidate, files, [image], packed.stat().st_size
+        namespace["verified_unpack"](*args)
+        assert not (candidate / image).exists()
+        try:
+            namespace["verified_unpack"](*args, images_only=True)
+        except (KeyError, ValueError, OSError):
+            assert case != "valid", case
+        else:
+            assert case == "valid", case
+            assert (candidate / image).read_bytes() == value
+        assert (candidate / "runtime/file").read_bytes() == value
+        assert not (stage / "escape").exists()
 `
 
 type bootstrapCancelRunner struct {
@@ -229,6 +260,11 @@ func TestNativeRuntimeActivationPreservesReleaseAndSerializesAttempts(t *testing
 	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
 		t.Skip("requires Linux root in isolated QA workspace")
 	}
+	t.Run("individual", func(t *testing.T) { testRuntimeActivation(t, false) })
+	t.Run("packed", func(t *testing.T) { testRuntimeActivation(t, true) })
+}
+
+func testRuntimeActivation(t *testing.T, packed bool) {
 	root := t.TempDir()
 	base := filepath.Join(root, "varlib", "platform-installer")
 	managed := filepath.Join(base, "runtime")
@@ -274,7 +310,22 @@ func TestNativeRuntimeActivationPreservesReleaseAndSerializesAttempts(t *testing
 	if err := os.WriteFile(filepath.Join(stage, "manifest.yaml"), manifest, 0640); err != nil {
 		t.Fatal(err)
 	}
-	for name, script := range map[string]string{"python3": "#!/bin/sh\nexit 0\n", "ansible-playbook": "#!/bin/sh\n[ \"${CAP_FAIL:-0}\" = 0 ]\n"} {
+	if packed {
+		cmd := exec.Command("tar", "-czf", executionbundle.ImageArchivePath, archive)
+		cmd.Dir = stage
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(stage, archive)); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(filepath.Join(stage, executionbundle.ImageArchivePath))
+		if err != nil {
+			t.Fatal(err)
+		}
+		bundle.Manifest.ImageArchive = &executionbundle.Component{Path: executionbundle.ImageArchivePath, Size: info.Size()}
+	}
+	for name, script := range map[string]string{"python3": "#!/bin/sh\nif [ \"$1\" = -I ]; then exec /usr/bin/python3 \"$@\"; fi\nexit 0\n", "ansible-playbook": "#!/bin/sh\n[ \"${CAP_FAIL:-0}\" = 0 ]\n"} {
 		if err := os.WriteFile(filepath.Join(root, "bin", name), []byte(script), 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -319,6 +370,12 @@ func TestNativeRuntimeActivationPreservesReleaseAndSerializesAttempts(t *testing
 		t.Fatal(err)
 	}
 	current, _ = os.Readlink(filepath.Join(managed, "current"))
+	if data, err := os.ReadFile(filepath.Join(current, archive)); err != nil || string(data) != "test image" {
+		t.Fatal("Docker archive missing from active release", err)
+	}
+	if _, err := os.Stat(filepath.Join(current, executionbundle.ImageArchivePath)); !os.IsNotExist(err) {
+		t.Fatal("distribution archive duplicated in active release")
+	}
 	committed, _ := os.ReadFile(filepath.Join(managed, "state", "active"))
 	contents, _ := os.ReadFile(filepath.Join(current, runtimeBootstrapComponent))
 	if err := run(bootstrap, false); err != nil {

@@ -1,5 +1,6 @@
 # Sent by the Installer over authenticated SSH, before using any bundle code.
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import stat
 import sys
 import tarfile
+import zlib
 
 
 class BoundedHeader(tarfile.TarInfo):
@@ -36,7 +38,7 @@ class BoundedHeader(tarfile.TarInfo):
     _proc_gnusparse_10 = _reject_sparse
 
 
-def verified_unpack(stage, candidate, entries, images=()):
+def verified_unpack(stage, candidate, entries, images=(), packed_size=0, images_only=False):
     expected = {}
     for entry in entries:
         name = entry["path"]
@@ -48,6 +50,14 @@ def verified_unpack(stage, candidate, entries, images=()):
         raise ValueError("invalid image archive reference")
     total = sum(size for size, _ in expected.values())
     done = last = 0
+    if packed_size:
+        # Run the same bounded extractor twice. The second pass reads only
+        # the compressed Docker payload, after Python is available.
+        expected = {name: item for name, item in expected.items() if (name in images) == images_only}
+        if images_only:
+            done = total - sum(size for size, _ in expected.values())
+    elif images_only:
+        raise ValueError("image archive not declared")
 
     def write_component(name, data, size, digest):
         nonlocal done, last
@@ -73,20 +83,36 @@ def verified_unpack(stage, candidate, entries, images=()):
         if checksum is not None and "sha256:" + checksum.hexdigest() != digest:
             raise ValueError("component checksum mismatch")
 
+    def extract(stream):
+        with tarfile.open(fileobj=stream, mode="r|", tarinfo=BoundedHeader, bufsize=1024 * 1024) as archive:
+            for member in archive:
+                size, digest = expected.pop(member.name)
+                if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or member.size != size:
+                    raise ValueError("unexpected member type or size")
+                with archive.extractfile(member) as data:
+                    write_component(member.name, data, size, digest)
+
     directory = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        descriptor = os.open("bundle.tar", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        filename = "offline-images.tar.gz" if images_only else "bundle.tar"
+        descriptor = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(descriptor, "rb") as source:
             info = os.fstat(source.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.fstat(directory).st_uid:
                 raise ValueError("unsafe archive")
-            with tarfile.open(fileobj=source, mode="r|", tarinfo=BoundedHeader, bufsize=1024 * 1024) as archive:
-                for member in archive:
-                    size, digest = expected.pop(member.name)
-                    if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.sparse is not None or member.size != size:
-                        raise ValueError("unexpected member type or size")
-                    with archive.extractfile(member) as data:
-                        write_component(member.name, data, size, digest)
+            if images_only:
+                if info.st_size != packed_size:
+                    raise ValueError("wrong image archive size")
+                with gzip.GzipFile(fileobj=source, mode="rb") as raw:
+                    extract(raw)
+                    # Consume the bounded tar padding and force gzip CRC validation.
+                    tail = raw.read(10241)
+                    if len(tail) > 10240 or any(tail):
+                        raise ValueError("unexpected image archive trailer")
+                if expected:
+                    raise ValueError("missing Docker archive")
+                return
+            extract(source)
             # Direct SCP uses the manifest component index, with manifest.yaml at zero.
             for index, entry in enumerate(entries):
                 name = entry["path"]
@@ -112,6 +138,6 @@ if __name__ == "__main__":
     os.umask(0o027)
     try:
         verified_unpack(sys.argv[1], Path(sys.argv[2]), json.loads(base64.b64decode(verified_manifest)),
-                        json.loads(base64.b64decode(image_archives)))
-    except (OSError, EOFError, ValueError, KeyError, tarfile.TarError):
+                        json.loads(base64.b64decode(image_archives)), packed_image_size, sys.argv[3] == "images")
+    except (OSError, EOFError, ValueError, KeyError, tarfile.TarError, zlib.error):
         sys.exit(78)

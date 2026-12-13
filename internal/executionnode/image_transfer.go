@@ -18,6 +18,9 @@ const imageTransferDefaults = "ansible-core/collections/ansible_collections/plat
 // Ansible is not running yet. Only the literal in the locked bundle applies.
 func directBundleImages(bundle executionbundle.ManifestInfo) (map[string]bool, error) {
 	images := bundleImageArchives(bundle)
+	if bundle.Manifest.ImageArchive != nil {
+		return images, nil
+	}
 	if len(images) == 0 {
 		return nil, nil
 	}
@@ -53,7 +56,7 @@ func directBundleImages(bundle executionbundle.ManifestInfo) (map[string]bool, e
 // and check the size before starting each transfer.
 func directImageSource(root string, c executionbundle.Component) (string, error) {
 	invalid := errors.New("EXECUTION_BUNDLE_COMPONENT_INVALID")
-	if !strings.HasPrefix(c.Path, "runtime/artifacts/") || !filepath.IsLocal(c.Path) ||
+	if (c.Path != executionbundle.ImageArchivePath && !strings.HasPrefix(c.Path, "runtime/artifacts/")) || !filepath.IsLocal(c.Path) ||
 		path.Clean(c.Path) != c.Path || strings.ContainsAny(c.Path, "\\\r\n") {
 		return "", invalid
 	}
@@ -77,6 +80,16 @@ func directImageSource(root string, c executionbundle.Component) (string, error)
 }
 
 func (t OpenSSHTransport) sendBundleImages(ctx context.Context, node Node, identity, stage string, bundle executionbundle.ManifestInfo, images map[string]bool) (string, error) {
+	if archive := bundle.Manifest.ImageArchive; archive != nil {
+		source, err := directImageSource(bundle.Root, *archive)
+		if err != nil {
+			return "", err
+		}
+		remote := path.Join(stage, executionbundle.ImageArchivePath)
+		args := append(t.scpBase(node, identity), "-O", "--", source, t.destination(node, remote))
+		_, err = t.run(ctx, "scp", args, nil)
+		return "", err
+	}
 	var restore strings.Builder
 	for i, c := range bundle.Manifest.Components {
 		if !images[c.Path] {

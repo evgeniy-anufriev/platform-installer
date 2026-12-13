@@ -740,7 +740,15 @@ Same-size corruption may escape detection. Docker load and image identity
 checks still apply. Explicit full bundle validation and publication retain
 component checksums.
 
-During Execution Node preparation the Installer sends indexed Docker TARs
+The offline builder writes a distribution directory with one optional
+`imageArchive` record (path `offline-images.tar.gz`, compressed size and SHA256).
+`components` and `containerImages[].archiveRef` describe the unpacked runtime.
+The Installer sends the compressed file unchanged by SCP, outside `bundle.tar`.
+The Execution Node extracts only the indexed regular files into the candidate,
+checks sizes and gzip integrity, and discards the staging area after preparation.
+Allow space on the node for both compressed and expanded images during preparation.
+
+For bundles without `imageArchive`, the Installer sends indexed Docker TARs
 directly via SCP, once per archive. Other components travel in `bundle.tar`.
 To include the images in that archive too, set
 `platform_application_archive_images: true` in the `application_runtime` role's

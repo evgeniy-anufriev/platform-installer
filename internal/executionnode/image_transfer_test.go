@@ -141,3 +141,43 @@ func TestDirectImageFailureDiscardsStage(t *testing.T) {
 		t.Fatal("interrupted transfer must discard the stage")
 	}
 }
+
+func TestPackedImagesTransferredAsOneOpaqueFile(t *testing.T) {
+	bundle := imageTransferFixture(t, "true")
+	manifest := bundle.Manifest
+	payload := []byte("opaque to the workstation")
+	manifest.ImageArchive = &executionbundle.Component{Path: executionbundle.ImageArchivePath,
+		Size: int64(len(payload)), SHA256: fmt.Sprintf("sha256:%x", sha256.Sum256(payload))}
+	if err := os.Remove(filepath.Join(bundle.Root, testImagePath)); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(bundle.Root, executionbundle.ImageArchivePath)
+	if err := os.WriteFile(source, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bundle.Root, "manifest.yaml"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	validated, err := executionbundle.ValidateRoot(bundle.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner := &imageRunner{}
+	transport := OpenSSHTransport{Identity: fixedIdentity{}, Runner: runner}
+	stage, _, err := transport.StageBundle(context.Background(), testNode(), executionbundle.ManifestInfo(validated))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runner.calls) != 4 || runner.calls[2].name != "scp" || slices.Contains(runner.members, testImagePath) ||
+		slices.Contains(runner.members, executionbundle.ImageArchivePath) || !slices.Contains(runner.members, "runtime/artifacts/other.tar") {
+		t.Fatal(runner.members)
+	}
+	args := runner.calls[2].args
+	if args[len(args)-2] != source || !strings.HasSuffix(args[len(args)-1], stage+"/offline-images.tar.gz") {
+		t.Fatal("expected a direct transfer of the original compressed file")
+	}
+}

@@ -62,6 +62,40 @@ class ApplicationImagesTests(unittest.TestCase):
             self.assertEqual(tags, [image['reference'] for image in images])
             self.assertEqual(images[0]['imageId'], images[1]['imageId'])
 
+    @unittest.skipUnless((ROOT / 'ci/build-offline-bundle.py').is_file(), 'requires offline distribution script')
+    def test_distribution_compresses_only_images(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runtime = root / 'input'
+            runtime.mkdir()
+            base = root / 'execution-bundle'
+            BUILDER.build(base, runtime, 'ci', '0.1.0', ['redos:8.0:x86_64'])
+            artifact = root / 'execution-runtime-bundle.tar.gz'
+            with tarfile.open(artifact, 'w:gz') as stream:
+                stream.add(base, arcname=base.name)
+            digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            (root / (artifact.name + '.sha256')).write_text(f'{digest}  {artifact.name}\n')
+            images = root / 'images'
+            images.mkdir()
+            self.archive(images / 'app.tar')
+            self.archive(images / 'db.tar', reference='example.test/db:2')
+            script = ROOT / 'ci/build-offline-bundle.py'
+            subprocess.run([sys.executable, script, '--images-dir', images, '--min-free-gb', '0'],
+                           cwd=root, check=True, stdout=subprocess.DEVNULL)
+            result = root / 'offline/execution-bundle'
+            manifest = yaml.safe_load((result / 'manifest.yaml').read_bytes())
+            self.assertTrue((result / 'ansible-core').is_dir())
+            self.assertFalse((result / 'runtime/artifacts/offline-images').exists())
+            self.assertEqual('offline-images.tar.gz', manifest['imageArchive']['path'])
+            with tarfile.open(result / 'offline-images.tar.gz') as packed:
+                self.assertEqual(sorted(row['archiveRef'] for row in manifest['containerImages']), packed.getnames())
+                for member, source in zip(packed.getmembers(), sorted(images.iterdir()), strict=True):
+                    self.assertEqual(source.read_bytes(), packed.extractfile(member).read())
+            for validator in ([[sys.executable, script]] +
+                              ([[os.environ['BUNDLE_VALIDATOR']]] if os.environ.get('BUNDLE_VALIDATOR') else [])):
+                subprocess.run([*validator, '-command', 'validate-bundle', '-bundle', result],
+                               check=True, stdout=subprocess.DEVNULL)
+
     @unittest.skipUnless(os.environ.get('BUNDLE_VALIDATOR'), 'requires platform-installer CLI')
     def test_extend_standalone_bundle_offline(self):
         with tempfile.TemporaryDirectory() as tmp:

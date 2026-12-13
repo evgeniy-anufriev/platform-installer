@@ -70,14 +70,29 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 	for _, c := range bundle.Manifest.Components {
 		total += c.Size
 	}
-	fmt.Fprintf(&checks, "[ \"$actual_files\" = %d ]\n", len(bundle.Manifest.Components)+1)
+	var packedSize int64
+	fmt.Fprintf(&checks, "expected_files=%d\n", len(bundle.Manifest.Components)+1)
+	if archive := bundle.Manifest.ImageArchive; archive != nil {
+		packedSize = archive.Size
+		// The cold candidate has only the base until Python is bootstrapped.
+		fmt.Fprintf(&checks, "if [ \"$allow_cache\" = 0 ]; then expected_files=$((expected_files - %d)); fi\n", len(imageArchives))
+	}
+	checks.WriteString("[ \"$actual_files\" = \"$expected_files\" ] || exit 78\n")
 	fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s manifest.yaml | sha256sum -c - >/dev/null\n", shellLiteral(strings.TrimPrefix(bundle.Digest, "sha256:")))
 	for _, component := range bundle.Manifest.Components {
 		file := shellLiteral(component.Path)
+		deferred := packedSize > 0 && imageArchives[component.Path]
+		if deferred {
+			checks.WriteString("if [ \"$allow_cache\" = 1 ]; then\n")
+		}
 		fmt.Fprintf(&checks, "[ -f %s ] && [ ! -L %s ] && [ \"$(stat -c %%u -- %s)\" = 0 ] || exit 78\n", file, file, file)
 		fmt.Fprintf(&checks, "[ \"$(stat -c %%s -- %s)\" = %d ] || exit 78\n", file, component.Size)
 		if !imageArchives[component.Path] {
 			fmt.Fprintf(&checks, "printf '%%s  %%s\\n' %s %s | sha256sum -c - >/dev/null || exit 78\n", shellLiteral(strings.TrimPrefix(component.SHA256, "sha256:")), file)
+		}
+		if deferred {
+			checks.WriteString("fi\n")
+			continue
 		}
 		done += component.Size
 		if total > 0 {
@@ -97,10 +112,18 @@ func runtimePreparationScripts(bundle executionbundle.ManifestInfo) (string, str
 	// Component contains only strings and integers, which JSON always encodes.
 	expected, _ := json.Marshal(files)
 	archiveNames, _ := json.Marshal(imageArchives)
-	activation := strings.Replace(runtimeActivationPhase, "__VERIFIED_UNPACK__",
-		"python3 -I - \"$stage\" \"$candidate\" <<'PLATFORM_BUNDLE_UNPACK'\n"+
-			"verified_manifest = '"+base64.StdEncoding.EncodeToString(expected)+"'\nimage_archives = '"+base64.StdEncoding.EncodeToString(archiveNames)+"'\n"+runtimeUnpack+"\nPLATFORM_BUNDLE_UNPACK", 1)
-	return runtimePreparationCommon + runtimeBootstrapPhase, common + runtimeInstalledProbe + activation
+	unpack := fmt.Sprintf("packed_image_size=%d\nunpack_bundle() {\npython3 -I - \"$stage\" \"$candidate\" \"$1\" <<'PLATFORM_BUNDLE_UNPACK'\npacked_image_size = %d\n", packedSize, packedSize) +
+		"verified_manifest = '" + base64.StdEncoding.EncodeToString(expected) + "'\nimage_archives = '" + base64.StdEncoding.EncodeToString(archiveNames) + "'\n" + runtimeUnpack + "\nPLATFORM_BUNDLE_UNPACK\n}\n"
+	copyStage := `cp -R --no-dereference -- "$stage/." "$candidate/"`
+	if packedSize > 0 {
+		copyStage = `for item in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+    [ -e "$item" ] || [ -L "$item" ] || continue
+    [ "$item" != "$stage/offline-images.tar.gz" ] || continue
+    cp -R --no-dereference -- "$item" "$candidate/"
+done`
+	}
+	bootstrap := strings.Replace(runtimeBootstrapPhase, "__COPY_STAGE__", copyStage, 1)
+	return runtimePreparationCommon + bootstrap, common + runtimeInstalledProbe + unpack + runtimeActivationPhase
 }
 
 const runtimePreparationCommon = `set -eu
@@ -166,7 +189,7 @@ cleanup() { if [ "$success" = 0 ]; then printf '%s\n' "$diagnostic_code" >&2; rm
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
 install -d -m 0700 "$candidate"
-cp -R --no-dereference -- "$stage/." "$candidate/"
+__COPY_STAGE__
 [ -z "$(find "$candidate" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)" ] || fail EXECUTION_RUNTIME_CANDIDATE_UNSAFE
 chown -R root:root -- "$candidate"
 find "$candidate" -type d -exec chmod 0750 {} +
@@ -212,9 +235,8 @@ else
     case " $platforms " in *" $ID:$VERSION_ID:$architecture "*) ;; *) fail EXECUTION_BOOTSTRAP_PLATFORM_MISMATCH ;; esac
     diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
     install -d -m 0750 "$candidate"
-    __VERIFIED_UNPACK__
+    unpack_bundle base
 fi
-printf 'PI_VERIFY=100\n'
 if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
     if [ "$bootstrap" != 0 ]; then
         diagnostic_code=EXECUTION_BOOTSTRAP_COMMAND_FAILED
@@ -224,6 +246,11 @@ if [ "$bootstrap" != 2 ] || ! runtime_prerequisites_installed; then
         command -v python3 >/dev/null 2>&1 && command -v ansible-playbook >/dev/null 2>&1 || fail EXECUTION_BOOTSTRAP_LEGACY_PREREQUISITES_MISSING
     fi
 fi
+if [ "$packed_image_size" -gt 0 ] && [ "$verified_source" = "$candidate" ]; then
+    diagnostic_code=EXECUTION_RUNTIME_CANDIDATE_INVALID
+    unpack_bundle images
+fi
+printf 'PI_VERIFY=100\n'
 diagnostic_code=EXECUTION_RUNTIME_STATE_INITIALIZATION_FAILED
 printf 'PI_ACTIVATE\n'
 if [ -e "$root/current" ] || [ -L "$root/current" ]; then
