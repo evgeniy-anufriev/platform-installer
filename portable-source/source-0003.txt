@@ -76671,7 +76671,7 @@ func ReadLocks(ctx context.Context, projectRoot string, _ executionbundle.Verifi
 }
 
 @@END
-@@PORTABLE {"path":"internal/runtimesecret/broker.go","mode":420,"size":46647,"sha256":"8e781c21ee646bc9fe38e7d8bddc0930c87b7bc2dc703422b752cd28ee71e867","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":46647}
+@@PORTABLE {"path":"internal/runtimesecret/broker.go","mode":420,"size":46647,"sha256":"7f5d41ddaf07f47978c403ab31215be5645ed2d7774989f766a12bbdd1cabcf1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":46647}
 // Package runtimesecret holds short-lived, application-local target session
 // credentials. It deliberately has no persistence or transport capability.
 package runtimesecret
@@ -77310,7 +77310,7 @@ func WithTTL(ttl time.Duration) Option      { return func(b *Broker) { b.ttl = t
 func WithClock(now func() time.Time) Option { return func(b *Broker) { b.now = now } }
 
 func NewBroker(options ...Option) *Broker {
-	b := &Broker{ttl: 4 * time.Hour, now: time.Now}
+	b := &Broker{ttl: 6 * time.Hour, now: time.Now}
 	for _, option := range options {
 		option(b)
 	}
