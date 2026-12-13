@@ -51337,16 +51337,18 @@ AAABAAcAEBAAAAAAIAB5AgAAdgAAABgYAAAAACAAKAQAAO8CAAAgIAAAAAAgAAwGAAAXBwAAMDAAAAAA
     </asmv3:application>
 </assembly>
 @@END
-@@PORTABLE {"path":"ci/build-offline-bundle.py","mode":420,"size":9900,"sha256":"d26b0fb24889711fe78213d118d3ea51a6a7d455a2c8cdd64eee111555e42ead","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9900}
+@@PORTABLE {"path":"ci/build-offline-bundle.py","mode":420,"size":18002,"sha256":"e5e84ff1e4f0a259a4d7d16c603e78019d375cd8665d63a0e4bedafd33e7afa6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":18002}
 #!/usr/bin/env python3
 """Extend the GitLab runtime artifact with registry images or local Docker-save archives."""
 
 import argparse
+import gzip
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import re
-import shlex
+import runpy
+import time
 import shutil
 import subprocess
 import sys
@@ -51361,11 +51363,30 @@ ARCHIVE = "execution-runtime-bundle.tar.gz"
 BUILDER = "ansible-core/tools/build_execution_runtime_bundle.py"
 
 
+GIB = 1024 ** 3
+
+
+def progress(message):
+    print(message, flush=True)
+
+
+def check_space(path, reserve, required=0):
+    free = shutil.disk_usage(path).free
+    if free < reserve + required:
+        raise ValueError(f"low disk space on {path}: {free/GIB:.2f} GiB free, "
+                         f"need {required/GIB:.2f} GiB plus {reserve/GIB:.2f} GiB reserve")
+    return free
+
+
 def sha256(path):
     digest = hashlib.sha256()
+    last = time.monotonic()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
+            if time.monotonic() - last >= 5:
+                progress(f"SHA256 {path.name}: {stream.tell()/path.stat().st_size:.1%}")
+                last = time.monotonic()
     return digest.hexdigest()
 
 
@@ -51412,7 +51433,7 @@ def verify_bundle(root):
     return manifest
 
 
-def unpack_base(artifacts, work):
+def unpack_base(artifacts, work, reserve):
     archive = artifacts / ARCHIVE
     fields = (artifacts / (ARCHIVE + ".sha256")).read_text(encoding="utf-8").split()
     if fields != [sha256(archive), ARCHIVE]:
@@ -51427,6 +51448,7 @@ def unpack_base(artifacts, work):
             if member.isdir():
                 target.mkdir(parents=True, exist_ok=True)
             else:
+                check_space(work, reserve, member.size)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with source.extractfile(member) as incoming, target.open("xb") as outgoing:
                     shutil.copyfileobj(incoming, outgoing)
@@ -51454,18 +51476,165 @@ def image_list(path, registry):
     return list(images)
 
 
-def download(images, registry, destination, username, password):
-    destination.mkdir()
-    secrets = destination.parent / ".runtime/secrets"
-    secrets.mkdir(mode=0o700, parents=True)
-    with tempfile.TemporaryDirectory(dir=secrets, prefix="docker-") as config:
-        docker = ["docker", "--config", config]
-        subprocess.run(docker + ["login", registry, "--username", username, "--password-stdin"],
+def monitored(command, work, reserve, docker_root, stdout=None):
+    """Stop the client if either local filesystem runs into its reserve."""
+    def sample():
+        free = check_space(work, reserve)
+        status = f"work free {free/GIB:.2f} GiB"
+        if docker_root:
+            status += f", Docker free {check_space(docker_root, reserve)/GIB:.2f} GiB"
+        return status
+
+    progress(f"{command[3]}: {sample()}")
+    with subprocess.Popen(command, stdout=stdout) as process:
+        try:
+            last = time.monotonic()
+            while process.poll() is None:
+                try:
+                    process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    status = sample()
+                    if time.monotonic() - last >= 10:
+                        progress(status)
+                        last = time.monotonic()
+            if process.returncode:
+                raise subprocess.CalledProcessError(process.returncode, command)
+            if command[3] != "pull":
+                sample()
+        except BaseException:
+            if process.poll() is None:
+                process.kill()
+            raise
+
+
+def download(docker, image, target, reserve, docker_root, keep):
+    def image_id():
+        return subprocess.check_output(docker + ["image", "ls", "--no-trunc", "--quiet", image],
+                                       text=True).strip()
+
+    existed = bool(image_id())
+    monitored(docker + ["pull", "--platform", "linux/amd64", image], target.parent, reserve, docker_root)
+    pulled = image_id()
+    if not pulled:
+        raise ValueError(f"image not found after pull: {image}")
+    try:
+        if docker_root:
+            check_space(docker_root, reserve)
+        size = int(subprocess.check_output(docker + ["image", "inspect", "--format", "{{.Size}}", image]))
+        check_space(target.parent, reserve, size)
+        with target.open("xb") as output:
+            monitored(docker + ["save", image], target.parent, reserve, docker_root, stdout=output)
+    finally:
+        if not keep and not existed and image_id() == pulled:
+            subprocess.run(docker + ["image", "rm", image], check=True)
+
+
+class ImageReader:
+    """Hash the exact bytes passed to tarfile and report compression progress."""
+
+    def __init__(self, source, size, archive, reserve):
+        self.source = source
+        self.size = size
+        self.archive = archive
+        self.reserve = reserve
+        self.digest = hashlib.sha256()
+        self.last = 0
+
+    def read(self, count):
+        free = check_space(self.archive.parent, self.reserve, count)
+        chunk = self.source.read(count)
+        self.digest.update(chunk)
+        now = time.monotonic()
+        if now - self.last >= 5 or self.source.tell() == self.size:
+            progress(f"Packing {self.source.tell()/self.size:.1%} of {self.size/GIB:.2f} GiB, "
+                     f"bundle {self.archive.stat().st_size/GIB:.2f} GiB, free {free/GIB:.2f} GiB")
+            self.last = now
+        return chunk
+
+
+def pack_images(stream, archive, work, manifest, builder, args, images, username, password, reserve):
+    docker_root = None
+    if images:
+        config = work / ".runtime/secrets/docker"
+        config.mkdir(mode=0o700, parents=True)
+        docker = ["docker", "--config", str(config)]
+        root = subprocess.check_output(docker + ["info", "--format", "{{.DockerRootDir}}"], text=True).strip()
+        if root and os.environ.get("DOCKER_HOST", "unix:///var/run/docker.sock").startswith("unix:"):
+            try:
+                shutil.disk_usage(root)
+                docker_root = root
+            except OSError:
+                pass
+        if not docker_root:
+            progress("Docker storage is not accessible locally; monitoring the output filesystem only")
+        subprocess.run(docker + ["login", args.registry, "--username", username, "--password-stdin"],
                        input=password.encode(), check=True)
-        for number, image in enumerate(images, 1):
-            print(f"[{number}/{len(images)}] {image}", flush=True)
-            subprocess.run(docker + ["pull", "--platform", "linux/amd64", image], check=True)
-            subprocess.run(docker + ["save", "--output", destination / f"{number:04d}.tar", image], check=True)
+        sources = images
+    else:
+        sources = sorted(p for p in args.images_dir.iterdir() if p.name.endswith((".tar", ".tar.gz", ".tgz")))
+        if not sources or any(p.is_symlink() or not p.is_file() for p in sources):
+            raise ValueError("expected regular Docker-save archives in --images-dir")
+
+    entries = []
+    for number, item in enumerate(sources, 1):
+        progress(f"[{number}/{len(sources)}] {item}, free {check_space(work, reserve)/GIB:.2f} GiB")
+        if images:
+            source = work / "current.tar"
+            download(docker, item, source, reserve, docker_root, args.keep_images)
+        else:
+            source = item
+        progress("Checking image tags and layer checksums")
+        before = source.stat()
+        records = builder["docker_save_images"](source)
+        if images and {entry["reference"] for entry in records} != {item}:
+            raise ValueError(f"Docker archive tags do not match {item}")
+        suffix = ".tar.gz" if source.name.endswith((".tar.gz", ".tgz")) else ".tar"
+        relative = f"runtime/artifacts/offline-images/{number:04d}{suffix}"
+        entries.extend(dict(entry, archiveRef=relative) for entry in records)
+        with source.open("rb") as incoming:
+            info = stream.gettarinfo(fileobj=incoming, arcname="execution-bundle/" + relative)
+            reader = ImageReader(incoming, info.size, archive, reserve)
+            stream.addfile(info, reader)
+        after = source.stat()
+        if (before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns):
+            raise ValueError(f"image archive changed: {source}")
+        manifest["components"].append(dict(path=relative, size=info.size, sha256="sha256:" + reader.digest.hexdigest()))
+        if images:
+            source.unlink()
+    manifest["containerImages"] = builder["image_index"](entries)
+
+
+def verify_archive(archive, manifest):
+    """Read back the compressed result once without unpacking it to disk."""
+    expected = {"execution-bundle/" + item["path"]: item for item in manifest["components"]}
+    found_manifest = False
+    last = time.monotonic()
+    with gzip.open(archive, "rb") as raw, tarfile.open(fileobj=raw, mode="r|", bufsize=1024 * 1024) as stream:
+        for member in stream:
+            if member.isdir():
+                continue
+            if member.name == "execution-bundle/manifest.yaml":
+                if found_manifest or yaml.safe_load(stream.extractfile(member).read()) != manifest:
+                    raise ValueError("output manifest mismatch")
+                found_manifest = True
+                continue
+            item = expected.pop(member.name, None)
+            if not item or not member.isfile() or item["size"] != member.size:
+                raise ValueError(f"unexpected output component: {member.name}")
+            digest = hashlib.sha256()
+            with stream.extractfile(member) as incoming:
+                for chunk in iter(lambda: incoming.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    if time.monotonic() - last >= 5:
+                        progress(f"Verifying {member.name}: {incoming.tell()/member.size:.1%}")
+                        last = time.monotonic()
+            if "sha256:" + digest.hexdigest() != item["sha256"]:
+                raise ValueError(f"output checksum mismatch: {member.name}")
+        # Consume gzip trailer to check the CRC even after tar end markers.
+        while raw.read(1024 * 1024):
+            pass
+    if expected or not found_manifest:
+        raise ValueError("incomplete output archive")
 
 
 def build(args):
@@ -51482,33 +51651,39 @@ def build(args):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".offline-") as temp:
         work = Path(temp)
-        base = unpack_base(args.artifacts, work)
+        reserve = int(args.min_free_gb * GIB)
+        if reserve < 0:
+            raise ValueError("reserve must be non-negative")
+        progress(f"Checking base bundle, free {check_space(work, reserve)/GIB:.2f} GiB")
+        base = unpack_base(args.artifacts, work, reserve)
         manifest = verify_bundle(base)
         version = args.bundle_version or manifest["bundleVersion"] + "-offline"
         if manifest.get("containerImages") or version == manifest["bundleVersion"]:
             raise ValueError("expected an image-free base and a new bundle version")
-        # Already shipped builders call an executable twice via --validator.
-        validator = work / "verify-bundle"
-        command = shlex.join([sys.executable, "-B", str(Path(__file__).resolve())])
-        validator.write_text(f'#!/bin/sh\nexec {command} "$@"\n', encoding="utf-8")
-        validator.chmod(0o700)
-        images_dir = args.images_dir
-        if images:
-            images_dir = work / "images"
-            download(images, args.registry, images_dir, username, password)
-        result = work / "extended"
-        subprocess.run([sys.executable, "-B", base / BUILDER, "--base-bundle", base, "--images-dir", images_dir,
-                        "--validator", validator, "--bundle-version", version, "--output", result], check=True)
-        if images:
-            indexed = yaml.safe_load((result / "manifest.yaml").read_bytes())["containerImages"]
-            if {entry["reference"] for entry in indexed} != set(images):
-                raise ValueError("Docker archive tags do not match the requested image list")
-            shutil.rmtree(images_dir)
+        # Reserve the archive namespace before any Docker operations.
+        (base / "runtime/artifacts/offline-images").mkdir(parents=True)
+        sys.dont_write_bytecode = True
+        builder = runpy.run_path(str(base / BUILDER))
+        manifest["bundleVersion"] = version
         release = work / "release"
         release.mkdir()
         archive = release / ARCHIVE
-        with tarfile.open(archive, "w:gz", compresslevel=1) as stream:
-            stream.add(result, arcname="execution-bundle")
+        progress("Packing base components")
+        with tarfile.open(archive, "w:gz", compresslevel=1, copybufsize=1024 * 1024, dereference=True) as stream:
+            stream.add(base, arcname="execution-bundle", recursive=False)
+            for path in sorted(base.rglob("*")):
+                if path != base / "manifest.yaml":
+                    check_space(work, reserve, path.stat().st_size)
+                    stream.add(path, arcname=path.relative_to(work).as_posix(), recursive=False)
+            shutil.rmtree(base)
+            pack_images(stream, archive, work, manifest, builder, args, images, username, password, reserve)
+            manifest["components"].sort(key=lambda component: component["path"])
+            builder["write_manifest"](work, manifest)
+            stream.add(work / "manifest.yaml", arcname="execution-bundle/manifest.yaml")
+        check_space(work, reserve)
+        progress(f"Verifying {archive.stat().st_size/GIB:.2f} GiB archive and component checksums")
+        verify_archive(archive, manifest)
+        progress("Calculating final SHA256")
         (release / (ARCHIVE + ".sha256")).write_text(f"{sha256(archive)}  {ARCHIVE}\n", encoding="ascii")
         release.rename(output)
     print(f"Created {output / ARCHIVE} ({version})")
@@ -51520,6 +51695,8 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--images-file", type=Path, help="registry image list (default: images.txt)")
     source.add_argument("--images-dir", type=Path, help="use local Docker-save archives without registry access")
+    parser.add_argument("--min-free-gb", type=float, default=1, help="free space reserve in GiB (default: 1)")
+    parser.add_argument("--keep-images", action="store_true", help="keep newly pulled Docker tags")
     parser.add_argument("--registry", default=REGISTRY)
     parser.add_argument("--bundle-version", help="default: base version with -offline suffix")
     parser.add_argument("--output", type=Path, default=Path("offline"), help="new directory (default: offline)")
@@ -51532,7 +51709,7 @@ def main():
         parser.exit(1, "Offline build failed: malformed bundle manifest\n")
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"{error.cmd[0]} failed with exit code {error.returncode}\n")
-    except (OSError, ValueError, tarfile.TarError, EOFError, yaml.YAMLError) as error:
+    except (OSError, ValueError, OverflowError, tarfile.TarError, EOFError, yaml.YAMLError) as error:
         parser.exit(1, f"Offline build failed: {error}\n")
 
 
