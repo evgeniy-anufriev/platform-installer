@@ -37,7 +37,6 @@ variables:
     paths:
       - .runtime/ci-output/execution-runtime-bundle.tar.gz
       - .runtime/ci-output/execution-runtime-bundle.tar.gz.sha256
-      - .runtime/ci-output/platform-installer
       - .runtime/ci-output/build-offline-bundle.py
 
 build-runtime-bundle:

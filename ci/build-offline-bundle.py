@@ -6,6 +6,7 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ import yaml
 
 REGISTRY = "evoscada-docker.artifacts.tn.tngrp.ru"
 ARCHIVE = "execution-runtime-bundle.tar.gz"
+BUILDER = "ansible-core/tools/build_execution_runtime_bundle.py"
 
 
 def sha256(path):
@@ -25,6 +27,49 @@ def sha256(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def verify_bundle(root):
+    """Verify only regular files in this tree, never follow paths from the manifest."""
+    files = {}
+    for path in root.rglob("*"):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError(f"unsafe bundle entry: {path}")
+        if path.is_file():
+            files[path.relative_to(root).as_posix()] = path
+    manifest = yaml.safe_load(files.pop("manifest.yaml").read_bytes())
+    if (manifest["apiVersion"] != "platform.installer/execution-bundle/v1alpha1"
+            or manifest["kind"] != "ExecutionRuntimeBundle" or not manifest["bundleVersion"]
+            or manifest["bootstrapProtocol"] != "v1alpha1" or not manifest["coreVersion"]
+            or not manifest["platforms"] or BUILDER not in files):
+        raise ValueError("invalid runtime bundle manifest")
+    for field in ("catalogDigest", "schemaDigest"):
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", manifest[field]):
+            raise ValueError(f"invalid {field}")
+    components = manifest["components"]
+    if [item["path"] for item in components] != sorted(files):
+        raise ValueError("bundle files do not match the sorted component list")
+    for item in components:
+        path = files[item["path"]]
+        if path.stat().st_size != item["size"] or "sha256:" + sha256(path) != item["sha256"]:
+            raise ValueError(f"component checksum mismatch: {item['path']}")
+    by_path = {item["path"]: item for item in components}
+    for source in manifest.get("artifactSources", []):
+        component = by_path[source["ref"]]
+        if (not source["ref"].startswith("runtime/artifacts/") or source["size"] != component["size"]
+                or source["sha256"] != component["sha256"] or source["digest"] != component["sha256"]):
+            raise ValueError(f"artifact checksum mismatch: {source['ref']}")
+    seen = set()
+    for image in manifest.get("containerImages", []):
+        platform = image["platform"]
+        key = (image["reference"], platform["architecture"], platform.get("variant", ""))
+        if (not image["reference"] or key in seen or platform["os"] != "linux"
+                or platform["architecture"] not in ("amd64", "arm64")
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", image["imageId"])
+                or not image["archiveRef"].startswith("runtime/artifacts/") or image["archiveRef"] not in files):
+            raise ValueError("invalid bundle image index")
+        seen.add(key)
+    return manifest
 
 
 def unpack_base(artifacts, work):
@@ -98,27 +143,21 @@ def build(args):
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".offline-") as temp:
         work = Path(temp)
         base = unpack_base(args.artifacts, work)
-        validator = work / "platform-installer"
-        shutil.copyfile(args.artifacts / "platform-installer", validator)
-        validator.chmod(0o700)
-        subprocess.run([validator, "-command", "validate-bundle", "-bundle", base],
-                       check=True, stdout=subprocess.DEVNULL)
-        manifest = yaml.safe_load((base / "manifest.yaml").read_bytes())
-        builder_path = "ansible-core/tools/build_execution_runtime_bundle.py"
-        components = {item["path"] for item in manifest["components"]}
-        files = {path.relative_to(base).as_posix() for path in base.rglob("*") if path.is_file()}
-        if builder_path not in components or files != components | {"manifest.yaml"}:
-            raise ValueError("base archive contents do not match the manifest")
+        manifest = verify_bundle(base)
         version = args.bundle_version or manifest["bundleVersion"] + "-offline"
         if manifest.get("containerImages") or version == manifest["bundleVersion"]:
             raise ValueError("expected an image-free base and a new bundle version")
-        builder = base / builder_path
+        # Already shipped builders call an executable twice via --validator.
+        validator = work / "verify-bundle"
+        command = shlex.join([sys.executable, "-B", str(Path(__file__).resolve())])
+        validator.write_text(f'#!/bin/sh\nexec {command} "$@"\n', encoding="utf-8")
+        validator.chmod(0o700)
         images_dir = args.images_dir
         if images:
             images_dir = work / "images"
             download(images, args.registry, images_dir, username, password)
         result = work / "extended"
-        subprocess.run([sys.executable, "-B", builder, "--base-bundle", base, "--images-dir", images_dir,
+        subprocess.run([sys.executable, "-B", base / BUILDER, "--base-bundle", base, "--images-dir", images_dir,
                         "--validator", validator, "--bundle-version", version, "--output", result], check=True)
         if images:
             indexed = yaml.safe_load((result / "manifest.yaml").read_bytes())["containerImages"]
@@ -145,7 +184,12 @@ def main():
     parser.add_argument("--bundle-version", help="default: base version with -offline suffix")
     parser.add_argument("--output", type=Path, default=Path("offline"), help="new directory (default: offline)")
     try:
-        build(parser.parse_args())
+        if len(sys.argv) == 5 and sys.argv[1:4] == ["-command", "validate-bundle", "-bundle"]:
+            verify_bundle(Path(sys.argv[4]))
+        else:
+            build(parser.parse_args())
+    except (KeyError, TypeError, AttributeError):
+        parser.exit(1, "Offline build failed: malformed bundle manifest\n")
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"{error.cmd[0]} failed with exit code {error.returncode}\n")
     except (OSError, ValueError, tarfile.TarError, EOFError, yaml.YAMLError) as error:
