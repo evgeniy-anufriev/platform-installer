@@ -43704,7 +43704,7 @@ func (a *CommandAdapter) BuildSnapshot(ctx context.Context, projectRoot string, 
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":117824,"sha256":"99e01636682d030931c960ea3e1682a1847b96783b9a4712c688dea4303efdb2","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118013,"sha256":"ce48e5c72cb4ea74c09e45fd429ececfee6e6192dfb452435e578478b3e6f2b4","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
 package desktop
 
 import (
@@ -44821,7 +44821,7 @@ func (a *App) importPendingDeploymentRuntimeSecretFileBound(input PendingRuntime
 
 func (a *App) pendingRuntimeSecret
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":117824,"sha256":"99e01636682d030931c960ea3e1682a1847b96783b9a4712c688dea4303efdb2","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48091}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118013,"sha256":"ce48e5c72cb4ea74c09e45fd429ececfee6e6192dfb452435e578478b3e6f2b4","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
 DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, error) {
 	if a.current.Status != "OPEN" || a.current.Project == nil || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || serviceDeployment == "" {
 		return nil, errors.New("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE")
@@ -45406,7 +45406,11 @@ func (a *App) CommitProjectExport(planDigest string) ProjectExportOperationResul
 	a.export = nil
 	result := capability.Commit(planDigest)
 	if result.Status != "EXPORTED" {
-		return a.projectExportFailure(errors.New(result.ErrorCode))
+		failure := a.projectExportFailure(errors.New(result.ErrorCode))
+		if result.PublishStatus != "" {
+			failure.Error.Message += " Ошибка переименования каталога Windows (" + result.PublishStatus + ")."
+		}
+		return failure
 	}
 	return ProjectExportOperationResult{Status: "EXPORTED", Result: &result}
 }
@@ -45797,10 +45801,10 @@ func (a *App) GetServiceConfigurationPreview() (result executionnode.ServiceConf
 	a.editMu.Lock()
 	defer a.editMu.Unlock()
 	after, err := installer.PreviewProjectRevision(root)
-	if err != nil || a.current.Status != "OPEN" || a.current.Root != root || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || a.current.Managed.ProjectRevision != revision || after != revision || preview.ProjectRevision != revision || !runtimeEvidenceMatchesExpected(preview.Runtime, binding.reader.runtimeRelease) || a.revalidateSavedPreviewBindingLocked(binding)
+	if err != nil || a.current.Status != "OPEN" || a.current.Root != root || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || a.current.Managed.ProjectRevision != revision || after != revision || preview
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":117824,"sha256":"99e01636682d030931c960ea3e1682a1847b96783b9a4712c688dea4303efdb2","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21346}
- != nil {
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118013,"sha256":"ce48e5c72cb4ea74c09e45fd429ececfee6e6192dfb452435e578478b3e6f2b4","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21507}
+.ProjectRevision != revision || !runtimeEvidenceMatchesExpected(preview.Runtime, binding.reader.runtimeRelease) || a.revalidateSavedPreviewBindingLocked(binding) != nil {
 		return executionnode.ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_STALE")
 	}
 	for deploymentID, scoped := range preview.Services {
@@ -67722,7 +67726,7 @@ func tryProcessFileLock(file *os.File) (func() error, bool, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export.go","mode":420,"size":21947,"sha256":"4fabdc579a01be244802a9aaf37b40f816b63ecc1a3f111b1dd8b6786787362a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":21947}
+@@PORTABLE {"path":"internal/installer/project_export.go","mode":420,"size":22038,"sha256":"db4e9e2c64def58dfdf19544f402e1ab6a02f25be1b5acacd60de55214186dc2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":22038}
 package installer
 
 import (
@@ -67777,6 +67781,7 @@ type ProjectExportResult struct {
 	DocumentCount         int    `json:"documentCount"`
 	AggregateSize         int64  `json:"aggregateSize"`
 	ErrorCode             string `json:"errorCode,omitempty"`
+	PublishStatus         string `json:"-"`
 }
 
 // ProjectExport retains the two opened filesystem authorities for one preview
@@ -67935,6 +67940,7 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 	}
 	if err := export.destination.publish(staging, stagingName, export.directoryName); err != nil {
 		result.ErrorCode = "EXPORT_PUBLISH_FAILED"
+		result.PublishStatus = exportPublishStatus(err)
 		return result
 	}
 	published = true
@@ -68366,7 +68372,7 @@ func (directory *exportDirectory) removeOwnedTree(*exportDirectory, string) erro
 func isExportNotExist(error) bool { return false }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export_unix.go","mode":420,"size":10212,"sha256":"def8be476131e2b0ffaf77e9328ea82de5c412d2a887b4a718936c3dab1f3dcd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10212}
+@@PORTABLE {"path":"internal/installer/project_export_unix.go","mode":420,"size":10266,"sha256":"597c032e722657d2b52ad44bdf7c80e85730059546388175af3e9ff10760c89e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":10266}
 //go:build linux
 
 package installer
@@ -68654,6 +68660,8 @@ func (directory *exportDirectory) writeFile(name string, content []byte) error {
 	return file.Close()
 }
 
+func exportPublishStatus(error) string { return "" }
+
 func (directory *exportDirectory) publish(_ *exportDirectory, stagingName, destination string) error {
 	return unix.Renameat2(directory.fd, stagingName, directory.fd, destination, unix.RENAME_NOREPLACE)
 }
@@ -68692,7 +68700,7 @@ func exportUnixNotExist(err error) error {
 func isExportNotExist(err error) bool { return errors.Is(err, os.ErrNotExist) }
 
 @@END
-@@PORTABLE {"path":"internal/installer/project_export_windows.go","mode":420,"size":15862,"sha256":"add09327bb29196cb7c60a2f6a8414c7aa6f200a4efcc0a89babeb1e112e7007","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":15862}
+@@PORTABLE {"path":"internal/installer/project_export_windows.go","mode":420,"size":16046,"sha256":"89a780cbbabfad0de87d6ab77110f7aeea77282430baf5a801b13f8399ca497e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16046}
 //go:build windows
 
 package installer
@@ -68701,6 +68709,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -68989,6 +68998,14 @@ func (directory *exportDirectory) writeFile(name string, content []byte) error {
 		return err
 	}
 	return file.Close()
+}
+
+func exportPublishStatus(err error) string {
+	var status windows.NTStatus
+	if errors.As(err, &status) {
+		return fmt.Sprintf("NTSTATUS 0x%08X", uint32(status))
+	}
+	return ""
 }
 
 func (directory *exportDirectory) publish(staging *exportDirectory, _ string, destination string) error {
