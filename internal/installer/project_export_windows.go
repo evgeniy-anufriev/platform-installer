@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -303,6 +304,18 @@ func exportPublishStatus(err error) string {
 		return fmt.Sprintf("NTSTATUS 0x%08X", uint32(status))
 	}
 	return ""
+}
+
+// Windows can temporarily reject a directory rename while a child file is open.
+func publishExportDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := parent.publish(staging, stagingName, name)
+		if (!errors.Is(err, windows.STATUS_SHARING_VIOLATION) && !errors.Is(err, windows.STATUS_ACCESS_DENIED)) || !time.Now().Before(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (directory *exportDirectory) publish(staging *exportDirectory, _ string, destination string) error {

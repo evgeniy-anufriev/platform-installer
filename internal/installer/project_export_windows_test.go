@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestProjectExportRejectsWindowsJunctionSource(t *testing.T) {
@@ -102,4 +105,57 @@ func TestProjectExportFailureRetainsWindowsJunctionWithoutDeletingTarget(t *test
 	if _, err := os.Stat(filepath.Join(destination, "portable-copy")); !os.IsNotExist(err) {
 		t.Fatalf("failed export published: %v", err)
 	}
+}
+
+func TestProjectExportRetriesWindowsSharingViolation(t *testing.T) {
+	source, destination := t.TempDir(), t.TempDir()
+	writeExportFixture(t, source, "project.yml", "apiVersion: platform.installer/project/v1alpha1\n")
+	export, plan, err := PlanProjectExport(source, destination, "portable-copy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer export.Close()
+	var released chan struct{}
+	export.writeObservation = func(staging *exportDirectory, output exportObservation) error {
+		if err := writeExportObservation(staging, output); err != nil {
+			return err
+		}
+		lock, err := lockExportFixture(export.destination, destination)
+		if err != nil {
+			t.Logf("lock failed: %v", err)
+			return err
+		}
+		released = make(chan struct{})
+		go func() {
+			defer close(released)
+			time.Sleep(500 * time.Millisecond)
+			_ = windows.CloseHandle(lock)
+		}()
+		return nil
+	}
+	result := export.Commit(plan.PlanDigest)
+	if released != nil {
+		<-released
+	}
+	if result.Status != "EXPORTED" {
+		t.Fatalf("result=%#v", result)
+	}
+	if _, err := os.Stat(filepath.Join(destination, "portable-copy", "project.yml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func lockExportFixture(parent *exportDirectory, destination string) (windows.Handle, error) {
+	entries, err := parent.entries()
+	if err != nil {
+		return 0, err
+	}
+	if len(entries) != 1 {
+		return 0, errors.New("expected only the staging directory")
+	}
+	path, err := windows.UTF16PtrFromString(filepath.Join(destination, entries[0].name, "project.yml"))
+	if err != nil {
+		return 0, err
+	}
+	return windows.CreateFile(path, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
 }

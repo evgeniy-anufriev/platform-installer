@@ -153,7 +153,7 @@ func publishSecretOutputFiles(parent, projectID, deploymentID, packageID, source
 	if check("publish") != nil {
 		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
-	if err := publishSecretOutputDirectory(root, staging, stagingName, name); err != nil {
+	if err := publishExportDirectory(root, staging, stagingName, name); err != nil {
 		return SecretOutputFileReceipt{}, retained("переименование каталога пакета")
 	}
 	if check("published-flush") != nil {

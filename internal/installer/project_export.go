@@ -209,7 +209,7 @@ func (export *ProjectExport) Commit(planDigest string) (result ProjectExportResu
 		}
 		return result
 	}
-	if err := export.destination.publish(staging, stagingName, export.directoryName); err != nil {
+	if err := publishExportDirectory(export.destination, staging, stagingName, export.directoryName); err != nil {
 		result.ErrorCode = "EXPORT_PUBLISH_FAILED"
 		result.PublishStatus = exportPublishStatus(err)
 		return result

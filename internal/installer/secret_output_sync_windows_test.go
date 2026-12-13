@@ -49,7 +49,7 @@ func TestSecretOutputPublishesAfterTemporaryWindowsFileLock(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { time.Sleep(180 * time.Millisecond); windows.CloseHandle(lock); close(done) }()
-	err = publishSecretOutputDirectory(root, stage, name, "package")
+	err = publishExportDirectory(root, stage, name, "package")
 	<-done
 	if err != nil {
 		t.Fatal(err)

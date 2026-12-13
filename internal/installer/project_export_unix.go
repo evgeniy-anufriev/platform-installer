@@ -287,6 +287,10 @@ func (directory *exportDirectory) writeFile(name string, content []byte) error {
 
 func exportPublishStatus(error) string { return "" }
 
+func publishExportDirectory(parent, staging *exportDirectory, stagingName, name string) error {
+	return parent.publish(staging, stagingName, name)
+}
+
 func (directory *exportDirectory) publish(_ *exportDirectory, stagingName, destination string) error {
 	return unix.Renameat2(directory.fd, stagingName, directory.fd, destination, unix.RENAME_NOREPLACE)
 }
