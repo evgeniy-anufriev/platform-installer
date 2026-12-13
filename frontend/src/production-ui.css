@@ -388,8 +388,7 @@ button.primary {
   gap: 6px;
   margin-top: 6px;
 }
-.execution-node-panel > .actions button,
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"] {
+.execution-node-panel > .actions button {
   padding: 6px 8px;
   font-size: 12px;
 }
@@ -567,14 +566,35 @@ button.primary {
 .execution-node-panel > .execution-node-heading {
   grid-column: 1 / -1;
 }
-.execution-node-panel > .node-preparation-progress[role="status"] {
-  grid-column: 1 / -1;
+.node-preparation-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
-  gap: 4px;
+  align-content: start;
+  gap: 7px;
   font-size: 12px;
+}
+.node-preparation-target, .node-transfer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 14px;
+}
+.node-preparation-target .muted, .node-transfer-stats {
+  font-size: 11px;
+  color: #435b76;
+}
+.node-transfer-stats {
+  font-variant-numeric: tabular-nums;
+}
+.node-preparation-progress {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
 }
 .node-preparation-progress progress {
   width: 100%;
+  min-width: 0;
   height: 8px;
   accent-color: #087443;
 }
@@ -670,17 +690,22 @@ button.primary {
   align-items: center;
   justify-items: stretch;
 }
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"],
+.execution-node-panel.is-preparing > .actions {
+  grid-row: 2;
+  align-self: start;
+}
+.execution-node-panel > .actions button[aria-label="Выбрать узел выполнения"]:nth-child(5) {
+  grid-column: 2;
+}
+.execution-node-panel > p {
+  overflow-wrap: anywhere;
+}
 .execution-node-panel > .execution-node-change {
   grid-column: 2;
   grid-row: 4;
   align-self: start;
 }
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"] {
-  justify-self: end;
-}
 .execution-node-panel > .actions button,
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"],
 .execution-node-panel > .execution-node-change .actions button {
   min-height: 29px;
   padding: 4px 8px;
@@ -1214,10 +1239,20 @@ button:disabled {
   .execution-node-panel > [role="status"],
   .execution-node-panel > [role="alert"],
   .execution-node-panel > .actions,
-  .execution-node-panel > button[aria-label="Выбрать узел выполнения"],
+  .execution-node-panel.is-preparing > .actions,
   .execution-node-panel > .execution-node-change {
     grid-column: 1;
     grid-row: auto;
+  }
+}
+.workspace-content:has(> .servers-layout) > .servers-layout:has(.is-preparing) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow-y: auto;
+}
+@media (max-width: 620px) {
+  .execution-node-panel > .actions button {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 960px) {

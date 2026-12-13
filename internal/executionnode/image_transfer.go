@@ -86,8 +86,13 @@ func (t OpenSSHTransport) sendBundleImages(ctx context.Context, node Node, ident
 			return "", err
 		}
 		remote := path.Join(stage, executionbundle.ImageArchivePath)
+		stop := t.observeArchive(ctx, node, remote, archive.Size)
 		args := append(t.scpBase(node, identity), "-O", "--", source, t.destination(node, remote))
 		_, err = t.run(ctx, "scp", args, nil)
+		stop()
+		if err == nil {
+			reportPreparation(ctx, "STAGING", 0)
+		}
 		return "", err
 	}
 	var restore strings.Builder

@@ -357,6 +357,12 @@ func (a *App) PrepareExecutionNode(planID string) ExecutionNodePreparation {
 	ctx, cancel := a.operationContext(2 * time.Hour)
 	defer cancel()
 	if a.events != nil {
+		ctx = executionnode.WithArchiveProgress(ctx, func(received, total int64, elapsed time.Duration) {
+			a.events.Publish(a.ctx, "execution-node-preparation", map[string]any{
+				"planId": planID, "phase": "TRANSFER", "percent": int(float64(received) / float64(total) * 100),
+				"receivedBytes": received, "totalBytes": total, "elapsedMs": elapsed.Milliseconds(),
+			})
+		})
 		ctx = executionnode.WithPreparationProgress(ctx, func(phase string, percent int) {
 			a.events.Publish(a.ctx, "execution-node-preparation", map[string]any{
 				"planId": planID, "phase": phase, "percent": percent,

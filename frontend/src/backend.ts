@@ -563,6 +563,9 @@ export type PreparationProgress = {
   planId: string;
   phase: "PACKING" | "TRANSFER" | "STAGING" | "VERIFY" | "ACTIVATE";
   percent: number;
+  totalBytes?: number;
+  receivedBytes?: number;
+  elapsedMs?: number;
 };
 
 export interface ProjectBackend {

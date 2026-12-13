@@ -6,6 +6,7 @@ import type {
   HostKeyProbeResult,
   ServerInformationResult,
   OpenResult,
+  PreparationProgress,
   SessionCredentialInput,
   SessionCredentialStatus,
 } from "./backend";
@@ -630,6 +631,41 @@ function TargetHostKeyDialog({
   );
 }
 
+function formatTransferSize(bytes: number) {
+  const unit = bytes >= 1024 ** 3 ? 3 : bytes >= 1024 ** 2 ? 2 : 1;
+  const size = (bytes / 1024 ** unit).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+  return `${size} ${["", "КиБ", "МиБ", "ГиБ"][unit]}`;
+}
+
+function NodePreparationProgress({ progress }: { progress?: PreparationProgress }) {
+  const { phase, percent, totalBytes, receivedBytes, elapsedMs } = progress ?? {};
+  const archive = phase === "TRANSFER" && !!totalBytes;
+  const caption = phase ? {
+    PACKING: "Упаковка набора установки",
+    TRANSFER: archive ? "Передача offline-images.tar.gz" : "Передача на узел выполнения",
+    STAGING: "Размещение файлов на узле",
+    VERIFY: "Распаковка и проверка на узле",
+    ACTIVATE: "Активация окружения",
+  }[phase] : "Подключение к узлу";
+  const measured = archive && receivedBytes !== undefined && !!elapsedMs;
+  const value = phase === "VERIFY" || measured ? percent : undefined;
+  const speed = measured ? receivedBytes * 1000 / elapsedMs : 0;
+  const seconds = measured && speed ? Math.ceil((totalBytes - receivedBytes) / speed) : 0;
+  return (
+    <div className="node-preparation-progress" role="status">
+      <strong>{caption}{value !== undefined && ` · ${value}%`}</strong>
+      <progress aria-label={caption} max={100} value={value} />
+      {archive && (
+        <div className="node-transfer-stats">
+          <span>{measured ? `${formatTransferSize(receivedBytes)} из ` : "Размер архива "}{formatTransferSize(totalBytes)}</span>
+          {speed > 0 && <span>В среднем {formatTransferSize(speed)}/с</span>}
+          {seconds > 0 && <span>Осталось ≈ {seconds >= 60 && `${Math.floor(seconds / 60)} мин `}{seconds % 60} с</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ExecutionNodePanel({
   context,
   coreProjectionNotice,
@@ -703,14 +739,7 @@ function ExecutionNodePanel({
     readiness || cachedReadiness || { status: effective.status }, preparation,
   );
   const headingStatus = { ...combinedStatus, label: combinedStatus.label.replace(/^Проверен: /, "") };
-  const progress = combinedStatus.progress;
-  const progressLabel = progress && {
-    PACKING: "Упаковка набора установки",
-    TRANSFER: "Передача на узел выполнения",
-    STAGING: "Размещение файлов на узле",
-    VERIFY: "Распаковка и проверка на узле",
-    ACTIVATE: "Активация окружения",
-  }[progress.phase];
+  const preparing = combinedStatus.preparing;
   const checkedNode = readiness || cachedReadiness;
   const useServerInformation =
     !!onInformationCheck && context?.selectionKind === "PROJECT_SERVER";
@@ -756,7 +785,7 @@ function ExecutionNodePanel({
   return (
     <>
     <section
-      className="card execution-node-panel"
+      className={`card execution-node-panel${preparing ? " is-preparing" : ""}`}
       aria-labelledby="execution-node-heading"
     >
       <div className="execution-node-heading">
@@ -768,13 +797,16 @@ function ExecutionNodePanel({
           {headingStatus.label}
         </StatusChip>
       </div>
-      {progress && (
-        <div className="node-preparation-progress" role="status">
-          <span>{progressLabel}{progress.phase === "VERIFY" && ` · ${progress.percent}%`}</span>
-          <progress aria-label={progressLabel} max={100}
-            value={progress.phase === "VERIFY" ? progress.percent : undefined} />
+      {preparing ? (
+        <div className="node-preparation-summary">
+          <div className="node-preparation-target">
+            <b>{effective.safeLabel || "Не выбран"}</b>
+            <span className="muted">{executionNodeSelectionLabel(effective.selectionSource)}</span>
+          </div>
+          <NodePreparationProgress progress={combinedStatus.progress} />
         </div>
-      )}
+      ) : (
+      <>
       <div className="execution-node-detail">
         <span>Выбранный узел</span>
         <b>{effective.safeLabel || "Не выбран"}</b>
@@ -885,6 +917,8 @@ function ExecutionNodePanel({
           ? ` · Проверка проекта: ${verificationLabel(preparation.verification.status)}`
           : ""}
       </p>
+      </>
+      )}
       {[
         ...(preparation?.status === "PREPARED" ? [] : readiness?.findings || []),
         ...(preparation?.findings || []),
@@ -979,20 +1013,21 @@ function ExecutionNodePanel({
               Подтвердить подготовку
             </button>
           )}
+        {!changing && (
+          <button
+            className="outline"
+            aria-label="Выбрать узел выполнения"
+            onClick={() => {
+              setSelected(context?.selectedHostId || rows[0]?.hostId || "");
+              setChanging(true);
+            }}
+            disabled={disabled || rows.length === 0}
+          >
+            Выбрать узел выполнения
+          </button>
+        )}
       </div>
-      {!changing ? (
-        <button
-          className="outline"
-          aria-label="Выбрать узел выполнения"
-          onClick={() => {
-            setSelected(context?.selectedHostId || rows[0]?.hostId || "");
-            setChanging(true);
-          }}
-          disabled={disabled || rows.length === 0}
-        >
-          Выбрать узел выполнения
-        </button>
-      ) : (
+      {changing && (
         <div className="execution-node-change">
           <label>
             Сервер проекта
@@ -1028,7 +1063,7 @@ function ExecutionNodePanel({
           </div>
         </div>
       )}
-      {information && <div className="execution-node-information"><ServerInformationText value={information} /></div>}
+      {!preparing && information && <div className="execution-node-information"><ServerInformationText value={information} /></div>}
     </section>
     {hostKeyDialogOpen && onProbe && (
       <ExecutionNodeHostKeyDialog

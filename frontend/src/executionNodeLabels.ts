@@ -42,6 +42,7 @@ type ExecutionNodeStatusInput = {
 };
 
 export type ExecutionNodeCombinedStatus = {
+  preparing?: boolean;
   progress?: import("./backend").PreparationProgress;
   label: string;
   tone: "success" | "warning" | "danger" | "neutral";
@@ -53,7 +54,7 @@ export function executionNodeCombinedStatus(
   preparation?: ExecutionNodeStatusInput | null,
 ): ExecutionNodeCombinedStatus {
   if (preparation?.status === "PREPARING") {
-    return { label: "Выполняется подготовка", tone: "warning" };
+    return { label: "Выполняется подготовка", tone: "warning", preparing: true };
   }
   if (preparation?.status === "PREPARED") {
     return { label: "Проверен: Подготовлен", tone: "success" };

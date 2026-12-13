@@ -1795,13 +1795,21 @@ describe("UI-01E2 server editor", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await userEvent.click(await screen.findByRole("button", { name: "Подтвердить подготовку" }));
     expect(screen.getByRole("button", { name: "Открыть узел выполнения" }).textContent).toContain("Выполняется подготовка");
+    act(() => progress({ planId: "prepare-1", phase: "TRANSFER", percent: 0, totalBytes: 30 * 1024 ** 3 }));
+    expect(screen.getByRole("progressbar").hasAttribute("value")).toBe(false);
+    act(() => progress({ planId: "prepare-1", phase: "TRANSFER", percent: 60,
+      receivedBytes: 18 * 1024 ** 3, totalBytes: 30 * 1024 ** 3, elapsedMs: 180000 }));
+    expect(screen.getByText("Передача offline-images.tar.gz · 60%")).toBeTruthy();
+    expect(screen.getByText("18 ГиБ из 30 ГиБ")).toBeTruthy();
+    expect(screen.getByText(/Осталось ≈ 2 мин 0 с/)).toBeTruthy();
     act(() => progress({ planId: "prepare-1", phase: "VERIFY", percent: 42 }));
     act(() => progress({ planId: "other", phase: "VERIFY", percent: 99 }));
     expect(screen.getByText(/Распаковка и проверка на узле · 42%/)).toBeTruthy();
-    expect(screen.getAllByText("Выполняется подготовка")).toHaveLength(2);
+    expect(screen.queryByText(/offline-images.tar.gz/)).toBeNull();
+    expect(screen.getByText("Выполняется подготовка")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Проект" }));
     await userEvent.click(screen.getByRole("button", { name: "Серверы" }));
-    expect(screen.getAllByText("Выполняется подготовка")).toHaveLength(2);
+    expect(screen.getByText("Выполняется подготовка")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Спланировать подготовку" })).toHaveProperty("disabled", true);
     vi.mocked(value.getExecutionNodeContext!).mockResolvedValue({ ...context, status: "READY", runtimeDigest: "sha256:runtime-a" });
     await act(async () => finish({ status: "PREPARED" }));
