@@ -23306,7 +23306,7 @@ export function ServerInformationDialog({ hostId, onProbe, onCheck, onResult, on
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":57366,"sha256":"290a0e63cba50373dd29e50e62a20f98ff08805bb9e3b0bce69a8d676fdd35fd","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":51217}
+@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":59127,"sha256":"8fc931fe02f718b0034e9f2e4ad67463206c17562ee51c5740c2d86670c5a914","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":51198}
 import { useEffect, useState, type ReactNode } from "react";
 import type {
   ExecutionNodeContext,
@@ -23315,6 +23315,7 @@ import type {
   HostKeyProbeResult,
   ServerInformationResult,
   OpenResult,
+  PreparationProgress,
   SessionCredentialInput,
   SessionCredentialStatus,
 } from "./backend";
@@ -23939,6 +23940,41 @@ function TargetHostKeyDialog({
   );
 }
 
+function formatTransferSize(bytes: number) {
+  const unit = bytes >= 1024 ** 3 ? 3 : bytes >= 1024 ** 2 ? 2 : 1;
+  const size = (bytes / 1024 ** unit).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+  return `${size} ${["", "КиБ", "МиБ", "ГиБ"][unit]}`;
+}
+
+function NodePreparationProgress({ progress }: { progress?: PreparationProgress }) {
+  const { phase, percent, totalBytes, receivedBytes, elapsedMs } = progress ?? {};
+  const archive = phase === "TRANSFER" && !!totalBytes;
+  const caption = phase ? {
+    PACKING: "Упаковка набора установки",
+    TRANSFER: archive ? "Передача offline-images.tar.gz" : "Передача на узел выполнения",
+    STAGING: "Размещение файлов на узле",
+    VERIFY: "Распаковка и проверка на узле",
+    ACTIVATE: "Активация окружения",
+  }[phase] : "Подключение к узлу";
+  const measured = archive && receivedBytes !== undefined && !!elapsedMs;
+  const value = phase === "VERIFY" || measured ? percent : undefined;
+  const speed = measured ? receivedBytes * 1000 / elapsedMs : 0;
+  const seconds = measured && speed ? Math.ceil((totalBytes - receivedBytes) / speed) : 0;
+  return (
+    <div className="node-preparation-progress" role="status">
+      <strong>{caption}{value !== undefined && ` · ${value}%`}</strong>
+      <progress aria-label={caption} max={100} value={value} />
+      {archive && (
+        <div className="node-transfer-stats">
+          <span>{measured ? `${formatTransferSize(receivedBytes)} из ` : "Размер архива "}{formatTransferSize(totalBytes)}</span>
+          {speed > 0 && <span>В среднем {formatTransferSize(speed)}/с</span>}
+          {seconds > 0 && <span>Осталось ≈ {seconds >= 60 && `${Math.floor(seconds / 60)} мин `}{seconds % 60} с</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ExecutionNodePanel({
   context,
   coreProjectionNotice,
@@ -24012,14 +24048,7 @@ function ExecutionNodePanel({
     readiness || cachedReadiness || { status: effective.status }, preparation,
   );
   const headingStatus = { ...combinedStatus, label: combinedStatus.label.replace(/^Проверен: /, "") };
-  const progress = combinedStatus.progress;
-  const progressLabel = progress && {
-    PACKING: "Упаковка набора установки",
-    TRANSFER: "Передача на узел выполнения",
-    STAGING: "Размещение файлов на узле",
-    VERIFY: "Распаковка и проверка на узле",
-    ACTIVATE: "Активация окружения",
-  }[progress.phase];
+  const preparing = combinedStatus.preparing;
   const checkedNode = readiness || cachedReadiness;
   const useServerInformation =
     !!onInformationCheck && context?.selectionKind === "PROJECT_SERVER";
@@ -24065,7 +24094,7 @@ function ExecutionNodePanel({
   return (
     <>
     <section
-      className="card execution-node-panel"
+      className={`card execution-node-panel${preparing ? " is-preparing" : ""}`}
       aria-labelledby="execution-node-heading"
     >
       <div className="execution-node-heading">
@@ -24077,13 +24106,16 @@ function ExecutionNodePanel({
           {headingStatus.label}
         </StatusChip>
       </div>
-      {progress && (
-        <div className="node-preparation-progress" role="status">
-          <span>{progressLabel}{progress.phase === "VERIFY" && ` · ${progress.percent}%`}</span>
-          <progress aria-label={progressLabel} max={100}
-            value={progress.phase === "VERIFY" ? progress.percent : undefined} />
+      {preparing ? (
+        <div className="node-preparation-summary">
+          <div className="node-preparation-target">
+            <b>{effective.safeLabel || "Не выбран"}</b>
+            <span className="muted">{executionNodeSelectionLabel(effective.selectionSource)}</span>
+          </div>
+          <NodePreparationProgress progress={combinedStatus.progress} />
         </div>
-      )}
+      ) : (
+      <>
       <div className="execution-node-detail">
         <span>Выбранный узел</span>
         <b>{effective.safeLabel || "Не выбран"}</b>
@@ -24194,6 +24226,8 @@ function ExecutionNodePanel({
           ? ` · Проверка проекта: ${verificationLabel(preparation.verification.status)}`
           : ""}
       </p>
+      </>
+      )}
       {[
         ...(preparation?.status === "PREPARED" ? [] : readiness?.findings || []),
         ...(preparation?.findings || []),
@@ -24288,20 +24322,21 @@ function ExecutionNodePanel({
               Подтвердить подготовку
             </button>
           )}
+        {!changing && (
+          <button
+            className="outline"
+            aria-label="Выбрать узел выполнения"
+            onClick={() => {
+              setSelected(context?.selectedHostId || rows[0]?.hostId || "");
+              setChanging(true);
+            }}
+            disabled={disabled || rows.length === 0}
+          >
+            Выбрать узел выполнения
+          </button>
+        )}
       </div>
-      {!changing ? (
-        <button
-          className="outline"
-          aria-label="Выбрать узел выполнения"
-          onClick={() => {
-            setSelected(context?.selectedHostId || rows[0]?.hostId || "");
-            setChanging(true);
-          }}
-          disabled={disabled || rows.length === 0}
-        >
-          Выбрать узел выполнения
-        </button>
-      ) : (
+      {changing && (
         <div className="execution-node-change">
           <label>
             Сервер проекта
@@ -24337,7 +24372,7 @@ function ExecutionNodePanel({
           </div>
         </div>
       )}
-      {information && <div className="execution-node-information"><ServerInformationText value={information} /></div>}
+      {!preparing && information && <div className="execution-node-information"><ServerInformationText value={information} /></div>}
     </section>
     {hostKeyDialogOpen && onProbe && (
       <ExecutionNodeHostKeyDialog
@@ -24706,7 +24741,10 @@ function ServerDialog({
 }) {
   const [hostId, setHostId] = useState(row?.hostId || "");
   const [type, setType] = useState(row?.type || "");
-  const [desiredHostname, setDesiredHostname] = useState(
+  
+@@END
+@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":59127,"sha256":"8fc931fe02f718b0034e9f2e4ad67463206c17562ee51c5740c2d86670c5a914","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7929}
+const [desiredHostname, setDesiredHostname] = useState(
     row?.desiredHostname || "",
   );
   const [address, setAddress] = useState(row?.address || "");
@@ -24754,10 +24792,7 @@ function ServerDialog({
         desiredHostname,
         address,
       };
-      if (portMode === "explicit
-@@END
-@@PORTABLE {"path":"frontend/src/ServersPage.tsx","mode":420,"size":57366,"sha256":"290a0e63cba50373dd29e50e62a20f98ff08805bb9e3b0bce69a8d676fdd35fd","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":6149}
-") intent.sshPort = numericPort;
+      if (portMode === "explicit") intent.sshPort = numericPort;
       await onAppend(intent);
       return;
     }
@@ -31519,7 +31554,7 @@ export function applicationDraft(
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/backend.ts","mode":420,"size":30216,"sha256":"3a99476a88647cac2ea1904a8f2f1b3ca1b2a4fa4dbb319c3b835e035ca03dcd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30216}
+@@PORTABLE {"path":"frontend/src/backend.ts","mode":420,"size":30287,"sha256":"ed40d40ff2967a402c88fd5fa1201a8071c7425ea7ac228a63ae1cf6693719a3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30287}
 import {
   ProbeServerInformation,
   CheckServerInformation,
@@ -32085,6 +32120,9 @@ export type PreparationProgress = {
   planId: string;
   phase: "PACKING" | "TRANSFER" | "STAGING" | "VERIFY" | "ACTIVATE";
   percent: number;
+  totalBytes?: number;
+  receivedBytes?: number;
+  elapsedMs?: number;
 };
 
 export interface ProjectBackend {
@@ -33497,7 +33535,7 @@ export function taskNameWithoutRole(
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/executionNodeLabels.ts","mode":420,"size":5838,"sha256":"e3695ff40cdd51762fee2ab342e6ac8889b4a8a9da45707509c97774fe2c0f2e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5838}
+@@PORTABLE {"path":"frontend/src/executionNodeLabels.ts","mode":420,"size":5878,"sha256":"3e4a82e01d322d8a10ab1f19000706ae533655744170639723e2b91a4ba122e9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5878}
 // Presentation only: runtime identity and capability decisions remain in Go.
 export function executionNodeStatusLabel(status?: string): string {
   switch (status) {
@@ -33542,6 +33580,7 @@ type ExecutionNodeStatusInput = {
 };
 
 export type ExecutionNodeCombinedStatus = {
+  preparing?: boolean;
   progress?: import("./backend").PreparationProgress;
   label: string;
   tone: "success" | "warning" | "danger" | "neutral";
@@ -33553,7 +33592,7 @@ export function executionNodeCombinedStatus(
   preparation?: ExecutionNodeStatusInput | null,
 ): ExecutionNodeCombinedStatus {
   if (preparation?.status === "PREPARING") {
-    return { label: "Выполняется подготовка", tone: "warning" };
+    return { label: "Выполняется подготовка", tone: "warning", preparing: true };
   }
   if (preparation?.status === "PREPARED") {
     return { label: "Проверен: Подготовлен", tone: "success" };
@@ -33920,7 +33959,7 @@ const qaE4 =
 renderApplication(qaE4 ? qaE4Backend : backend);
 
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76562,"sha256":"8ff4647dddc4083ec6f77bf35e0d614816830075f5ce101a8f6e98f0e58e5865","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48107}
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77068,"sha256":"fae20129527bdc49e09b95f44283df9301143b693bc83543fdaa2852b1a19e76","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48023}
 /* Desktop target from UI-DESIGN-01. Work regions, not the window, own overflow. */
 :root {
   --evo-navy: #00447c;
@@ -34311,8 +34350,7 @@ button.primary {
   gap: 6px;
   margin-top: 6px;
 }
-.execution-node-panel > .actions button,
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"] {
+.execution-node-panel > .actions button {
   padding: 6px 8px;
   font-size: 12px;
 }
@@ -34490,14 +34528,35 @@ button.primary {
 .execution-node-panel > .execution-node-heading {
   grid-column: 1 / -1;
 }
-.execution-node-panel > .node-preparation-progress[role="status"] {
-  grid-column: 1 / -1;
+.node-preparation-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
-  gap: 4px;
+  align-content: start;
+  gap: 7px;
   font-size: 12px;
+}
+.node-preparation-target, .node-transfer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 14px;
+}
+.node-preparation-target .muted, .node-transfer-stats {
+  font-size: 11px;
+  color: #435b76;
+}
+.node-transfer-stats {
+  font-variant-numeric: tabular-nums;
+}
+.node-preparation-progress {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
 }
 .node-preparation-progress progress {
   width: 100%;
+  min-width: 0;
   height: 8px;
   accent-color: #087443;
 }
@@ -34593,17 +34652,22 @@ button.primary {
   align-items: center;
   justify-items: stretch;
 }
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"],
+.execution-node-panel.is-preparing > .actions {
+  grid-row: 2;
+  align-self: start;
+}
+.execution-node-panel > .actions button[aria-label="Выбрать узел выполнения"]:nth-child(5) {
+  grid-column: 2;
+}
+.execution-node-panel > p {
+  overflow-wrap: anywhere;
+}
 .execution-node-panel > .execution-node-change {
   grid-column: 2;
   grid-row: 4;
   align-self: start;
 }
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"] {
-  justify-self: end;
-}
 .execution-node-panel > .actions button,
-.execution-node-panel > button[aria-label="Выбрать узел выполнения"],
 .execution-node-panel > .execution-node-change .actions button {
   min-height: 29px;
   padding: 4px 8px;
@@ -35137,10 +35201,20 @@ button:disabled {
   .execution-node-panel > [role="status"],
   .execution-node-panel > [role="alert"],
   .execution-node-panel > .actions,
-  .execution-node-panel > button[aria-label="Выбрать узел выполнения"],
+  .execution-node-panel.is-preparing > .actions,
   .execution-node-panel > .execution-node-change {
     grid-column: 1;
     grid-row: auto;
+  }
+}
+.workspace-content:has(> .servers-layout) > .servers-layout:has(.is-preparing) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow-y: auto;
+}
+@media (max-width: 620px) {
+  .execution-node-panel > .actions button {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 960px) {
@@ -36031,6 +36105,9 @@ button:disabled {
   .topology-row {
   grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
+@@END
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77068,"sha256":"fae20129527bdc49e09b95f44283df9301143b693bc83543fdaa2852b1a19e76","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":29045}
+
   column-gap: 9px;
   min-height: 52px;
   padding: 6px 9px;
@@ -36054,10 +36131,7 @@ button:disabled {
   background: #edf5ff;
   box-shadow: inset 3px 0 #3278bd;
 }
-.workspace-content:has(> .topology-ti
-@@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":76562,"sha256":"8ff4647dddc4083ec6f77bf35e0d614816830075f5ce101a8f6e98f0e58e5865","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":28455}
-tle)
+.workspace-content:has(> .topology-title)
   .topology-grid:not(.topology-servers-grid)
   > .topology-list
   .topology-row:hover:not(.selected) {
@@ -49094,7 +49168,7 @@ func (s *executionNodeContextStore) selectProjectServer(hostID string) error {
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/execution_node_readiness.go","mode":420,"size":16946,"sha256":"ff8174494b31273be786fd5fe1f3f0b926cbf065f9a063d8ccab3e0ec7b50937","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":16946}
+@@PORTABLE {"path":"internal/desktop/execution_node_readiness.go","mode":420,"size":17320,"sha256":"ab1340a4fdd0ee3756822a698815169d60c7fd0d78531c30ab12c76cb57b4396","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17320}
 package desktop
 
 import (
@@ -49454,6 +49528,12 @@ func (a *App) PrepareExecutionNode(planID string) ExecutionNodePreparation {
 	ctx, cancel := a.operationContext(2 * time.Hour)
 	defer cancel()
 	if a.events != nil {
+		ctx = executionnode.WithArchiveProgress(ctx, func(received, total int64, elapsed time.Duration) {
+			a.events.Publish(a.ctx, "execution-node-preparation", map[string]any{
+				"planId": planID, "phase": "TRANSFER", "percent": int(float64(received) / float64(total) * 100),
+				"receivedBytes": received, "totalBytes": total, "elapsedMs": elapsed.Milliseconds(),
+			})
+		})
 		ctx = executionnode.WithPreparationProgress(ctx, func(phase string, percent int) {
 			a.events.Publish(a.ctx, "execution-node-preparation", map[string]any{
 				"planId": planID, "phase": phase, "percent": percent,
@@ -56985,7 +57065,7 @@ func newStartAttemptID() (string, error) {
 func NewRequestID() (string, error) { return newStartAttemptID() }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/image_transfer.go","mode":420,"size":3651,"sha256":"e5fea46213d18ae8be8e50f4a8f019192555d1e8e595a5d00814a5b638867190","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3651}
+@@PORTABLE {"path":"internal/executionnode/image_transfer.go","mode":420,"size":3782,"sha256":"f7778a855bc5bf5ef3f36d3b6e03ae7d3b27596605115934967e35a8d27269d4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3782}
 package executionnode
 
 import (
@@ -57074,8 +57154,13 @@ func (t OpenSSHTransport) sendBundleImages(ctx context.Context, node Node, ident
 			return "", err
 		}
 		remote := path.Join(stage, executionbundle.ImageArchivePath)
+		stop := t.observeArchive(ctx, node, remote, archive.Size)
 		args := append(t.scpBase(node, identity), "-O", "--", source, t.destination(node, remote))
 		_, err = t.run(ctx, "scp", args, nil)
+		stop()
+		if err == nil {
+			reportPreparation(ctx, "STAGING", 0)
+		}
 		return "", err
 	}
 	var restore strings.Builder
@@ -58697,16 +58782,64 @@ func serviceConfigurationPreviewSupported(capabilities map[string]any) bool {
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/preparation_progress.go","mode":420,"size":1360,"sha256":"f7170bbc74f1dc6cbdaf36ca6f995bff0ce40925b05b8588a4fb2cdb7497a109","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1360}
+@@PORTABLE {"path":"internal/executionnode/preparation_progress.go","mode":420,"size":3209,"sha256":"03d74267f65d1e15bc5f35a0e7be8d0c3f3dfad9ba05af05ad4c477cce13e4c1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3209}
 package executionnode
 
 import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type preparationProgressKey struct{}
+
+type archiveProgressKey struct{}
+type archiveSampleKey struct{}
+
+// WithArchiveProgress reports bytes observed on the node during a packed upload.
+func WithArchiveProgress(ctx context.Context, emit func(received, total int64, elapsed time.Duration)) context.Context {
+	return context.WithValue(ctx, archiveProgressKey{}, emit)
+}
+
+// Use one read-only SSH connection for long transfers. SCP alone determines
+// success. Failure to observe the file must never interrupt the upload.
+func (t OpenSSHTransport) observeArchive(ctx context.Context, node Node, remote string, size int64) func() {
+	emit, _ := ctx.Value(archiveProgressKey{}).(func(int64, int64, time.Duration))
+	if emit == nil || size <= 0 {
+		return func() {}
+	}
+	start := time.Now()
+	emit(0, size, 0)
+	watch, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-watch.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+		var last int64
+		samples := context.WithValue(watch, archiveSampleKey{}, func(n int64) {
+			if n >= last && n <= size && watch.Err() == nil {
+				last = n
+				emit(n, size, time.Since(start))
+			}
+		})
+		const script = `set -eu
+while [ -d "${1%/*}" ]; do
+  bytes=0
+  if [ -f "$1" ] && [ ! -L "$1" ]; then bytes=$(stat -c %s -- "$1"); fi
+  printf 'PI_BYTES=%s\n' "$bytes"
+  [ "$bytes" -lt "$2" ] || break
+  sleep 1
+done
+`
+		_, _ = t.sshBounded(samples, node, "sh", []string{"-s", "--", shellLiteral(remote), strconv.FormatInt(size, 10)}, []byte(script), 256<<10)
+	}()
+	return func() { cancel(); <-done }
+}
 
 // WithPreparationProgress scopes delivery events to one confirmed operation.
 func WithPreparationProgress(ctx context.Context, emit func(string, int)) context.Context {
@@ -58737,7 +58870,13 @@ func (p *preparationOutput) Write(data []byte) (int, error) {
 		}
 		line := string(p.line)
 		p.line = p.line[:0]
-		if value, ok := strings.CutPrefix(line, "PI_VERIFY="); ok {
+		if sample, ok := p.ctx.Value(archiveSampleKey{}).(func(int64)); ok {
+			if value, found := strings.CutPrefix(line, "PI_BYTES="); found {
+				if n, err := strconv.ParseInt(value, 10, 64); err == nil && n >= 0 && strconv.FormatInt(n, 10) == value {
+					sample(n)
+				}
+			}
+		} else if value, ok := strings.CutPrefix(line, "PI_VERIFY="); ok {
 			n, err := strconv.Atoi(value)
 			if err == nil && n > p.last && n <= 100 && strconv.Itoa(n) == value {
 				p.last = n
