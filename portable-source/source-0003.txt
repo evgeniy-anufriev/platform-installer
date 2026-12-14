@@ -3572,7 +3572,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":932,"sha256":"1395d545be03dadd086e2b55b009ce89020058c9b99ce287a0ccf8159e631fc2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":932}
+@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":932,"sha256":"56b4bdb5c4882ce63ed4abae50424901e08283376c717016995dd3e856667e9a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":932}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -3584,7 +3584,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -3621,7 +3621,7 @@ all:
         bind1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"8269fd327b1063699671304b4d97331ebf5aa318c17295406340f477f59eaf11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
+@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"f6b8d5ae244760bfad09921db70f0bf87c24d183e58e713231ea623ac97a33db","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -3633,7 +3633,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -3660,7 +3660,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"ca8c1e1fc763b737d1805d40edac5fc684ca6a6f93cc1f5b925538e28ae34b80","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
+@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"d82c6b2f8bf0b0d22e2857eeb763d36b6d9ebadd2bfc9ff0d8de7c0e11acfbf9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -3672,7 +3672,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services: {}
 
 @@END
@@ -3766,7 +3766,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":924,"sha256":"71d3cd64a6c91241d2b4915b2e5a82d0c35fcf4caf369f3f61947ef4d50e9f6d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":924}
+@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":924,"sha256":"5c30b5065a8e7e3eef518088a549aba77884e7fcec0dd227e405551c4d821978","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":924}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -3778,7 +3778,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     haproxy:
       definitionVersion: 1.0.0-alpha.1
@@ -3854,7 +3854,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"7bbcfb66bcad22c41c11837a75961484c5a12fa2d5bfcaca769fe539a3840983","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"d9a3ef361b0c9aa71b86bb10ce7fd62c0b4c3788e238f2289c8360cd434211b7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -3866,11 +3866,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/valid/kafka-real-multihost/inventory/group_vars/all/platform-state.yml","mode":420,"size":548,"sha256":"4fd3237ef0960f3d58369bfbcfdae6c4a2418ae595cc829dc2cd960248415d41","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":548}
@@ -3955,7 +3955,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"dda2e81b09442dd0937acd7528f9ca034249431e96f0cff6dda6113c52364cf6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
+@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"c7cb9466367ef82d6b8229ce4302f32e40d0f31333cd53ba847fa2ccaec20726","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -3967,11 +3967,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/valid/kafka-single/inventory/group_vars/all/platform-state.yml","mode":420,"size":324,"sha256":"0dde96064d8c99c068e71e6fd06fdf90e9129afb300fd33c29aaac08556f407c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":324}
@@ -4035,7 +4035,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"c3dd0085e30228e8ebf859bb62ea2216c316eb82352e6a95d95e9fb5a2f2accb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
+@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"97e89791ddb9025c8930fc378354ea0d7a92bda6db0c80feaae9ed8262646362","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4047,11 +4047,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/valid/kafka-split-multihost/inventory/group_vars/all/platform-state.yml","mode":420,"size":564,"sha256":"20213d45c458e49971532206f0e8dbd319021c91a7b4c673eda4cb15f66b4b64","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":564}
@@ -4119,7 +4119,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"b22c232d4a7458cf11f7586f2bc320c5494398474742113b132d20f474f4f6ba","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
+@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"cb3069bd1a31e64b574fb7da559820af078e6ed1c8467ea9c9d008f6e418ff11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4131,11 +4131,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/valid/kafka-ssl-single/inventory/group_vars/all/platform-state.yml","mode":420,"size":29,"sha256":"11303937afacdde65ceec76daa99d305d4d4e30eda1935934af5d7eda4258be3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":29}
@@ -4256,7 +4256,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"0630a75c13551c314969b3c54f26c9424dda8a6ff88265ab330bd5936067537e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"35dc5594e2ebc07221b1464b387b330de310ecf1d4fc1a0cb92e755400539564","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4268,7 +4268,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
@@ -4354,7 +4354,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1222,"sha256":"41bebe5ed8d0a69d430f28be87547220b53ba91511eaecd15ca9355b6ac0fa7f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1222}
+@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1222,"sha256":"26ef89e1be6e5747e472210653091cfe2777508b319ed128ae4ce5cabaddcc99","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1222}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4366,7 +4366,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -4382,7 +4382,7 @@ catalogLock:
       digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
+      digest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6
 
 @@END
 @@PORTABLE {"path":"examples/valid/pki-host-scope/inventory/group_vars/all/platform.yml","mode":420,"size":677,"sha256":"1bbfa69b2d1204f5f50ec429e8dd1b2bd56a11646ba833ad7f6a3c6a5d37a93a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":677}
@@ -4429,7 +4429,7 @@ all:
         node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"7e5fb228fba9979fcb84b73acb995d4836952c426cb62f1d2deb2df06eebbc8d","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
+@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"b08b53859008a4df4145bcf10c1beac5b353572e6ec64da68e12b7a7665ebe83","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4441,11 +4441,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/valid/postgresql-standalone/inventory/group_vars/all/platform.yml","mode":420,"size":436,"sha256":"5400c1edb1c964acee9fef1a432b8a2017841aa951daee9e87c9d5af1fa13981","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":436}
@@ -4483,7 +4483,7 @@ all:
       hosts: {db-node1: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"736beb99e2d2b41e729fcac7d00e46562c8bb05c300f11086b38b9f7b037b772","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"b215298aa172c67aadb1abda9b5e0cab1590202268795ac09ff5cf955e91dbb0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4495,11 +4495,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
+      digest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6
 
 @@END
 @@PORTABLE {"path":"examples/valid/ui-project-snapshot/inventory/group_vars/all/platform-installer.yml","mode":420,"size":2009,"sha256":"af032e79ad61158c0cb9ba04a8e57e965b29cb5b8cee49f2f119f15b8da89ec1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2009}
@@ -4616,7 +4616,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1489,"sha256":"5a4638eb4174271470b99f7dcbc8e47ccb1072d555d4e82880295b151c66f691","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1489}
+@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1489,"sha256":"6b1a07fb0082c8255c7bdaf80cb2822fd2b8a555c08bf59b3afb01b50e78ed2c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1489}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -4628,7 +4628,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -4641,7 +4641,7 @@ catalogLock:
       digest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
     keepalived:
       definitionVersion: 1.0.0-alpha.1
       digest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
@@ -4650,7 +4650,7 @@ catalogLock:
       digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
+      digest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6
 
 @@END
 @@PORTABLE {"path":"frontend/browser.html","mode":420,"size":396,"sha256":"0826f2c5617d783caafeee3f0e2a634f61a0228e30099f3ada0621fac822dc0f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":396}
@@ -25040,7 +25040,7 @@ function DeleteDialog({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":69875,"sha256":"7c40ec6ac33f6bff81ed2dd54686a4d31f45afa9828e4d480021218221f8037c","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":50226}
+@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":71900,"sha256":"fc20c1ecf4303cdf6bf5ad2178bdbfba855b66f82b5ea3459eaf4a32c6d46849","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":50211}
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   OpenResult,
@@ -25636,6 +25636,25 @@ export function ServicesPage({
         );
         return;
       }
+      const usernames: Record<string, string> = {};
+      for (const descriptor of descriptors) {
+        const setting = settings.find((item) => item.id === descriptor.setting);
+        if (!setting?.runtimeSecretUsernameOptional) continue;
+        const saved = savedOverrides.find((item) => item.setting === descriptor.setting)?.value;
+        const pending = [...configurationIntents].reverse().find(
+          (item) => item.operation === "SetServiceConfigurationValue" &&
+            item.deploymentId === selected.deploymentId &&
+            item.scope === "DEPLOYMENT" && item.setting === descriptor.setting,
+        );
+        const value = pending?.operation === "SetServiceConfigurationValue"
+          ? pending.value
+          : saved;
+        if (value && typeof value === "object" && !Array.isArray(value) &&
+          typeof value.username === "string") {
+          usernames[descriptor.requirementRef] = value.username;
+        }
+      }
+      setSecretUsernames(usernames);
       setSecretOperation({ ...operation, descriptors });
     } catch {
       setSecretError("Не удалось безопасно получить требования к секретам.");
@@ -25652,7 +25671,8 @@ export function ServicesPage({
     )
       return;
     const descriptors = (secretOperation.descriptors || []).filter(
-      (item) => item.purpose === "SERVICE_PASSWORD",
+      (item) => item.purpose === "SERVICE_PASSWORD" &&
+        (!item.optional || item.referenceConfigured || !!secretValues[item.requirementRef]),
     );
     if (descriptors.length === 0) {
       closeSecrets();
@@ -25670,13 +25690,19 @@ export function ServicesPage({
     setSecretError("");
     try {
       const referencesAdded = descriptors.filter(
-        (descriptor) => !descriptor.referenceConfigured && descriptor.setting &&
+        (descriptor) => (!descriptor.referenceConfigured ||
+          (settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameOptional &&
+            !!secretUsernames[descriptor.requirementRef] &&
+            !savedOverrides.some((item) => item.setting === descriptor.setting &&
+              item.value && typeof item.value === "object" && !Array.isArray(item.value) &&
+              item.value.username === secretUsernames[descriptor.requirementRef]))) && descriptor.setting &&
           !configurationIntents.some((intent) => intent.operation === "SetServiceConfigurationValue" &&
             intent.deploymentId === selected.deploymentId && intent.scope === "DEPLOYMENT" &&
             intent.setting === descriptor.setting && typeof intent.value === "object" &&
             intent.value !== null && !Array.isArray(intent.value) &&
             intent.value.passwordSecretRef === `runtime:${descriptor.requirementRef}` &&
-            (!settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameRequired ||
+            (!(settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameRequired ||
+              settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameOptional) ||
               intent.value.username === secretUsernames[descriptor.requirementRef])),
       );
       if (
@@ -25685,7 +25711,8 @@ export function ServicesPage({
             (item) => item.id === descriptor.setting,
           );
           return (
-            setting?.runtimeSecretUsernameRequired &&
+            (setting?.runtimeSecretUsernameRequired ||
+              (setting?.runtimeSecretUsernameOptional && !!secretUsernames[descriptor.requirementRef])) &&
             !/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(
               secretUsernames[descriptor.requirementRef] || "",
             )
@@ -25705,7 +25732,7 @@ export function ServicesPage({
           deploymentId: selected.deploymentId,
           scope: "DEPLOYMENT",
           setting: descriptor.setting!,
-          value: setting?.runtimeSecretUsernameRequired
+          value: setting?.runtimeSecretUsernameRequired || (setting?.runtimeSecretUsernameOptional && username)
             ? {
                 username,
                 passwordSecretRef: `runtime:${descriptor.requirementRef}`,
@@ -26305,13 +26332,17 @@ export function ServicesPage({
               </p>
               {(secretOperation.descriptors || [])
                 .filter(
-                  (descriptor) => descriptor.purpose === "SERVICE_PASSWORD",
+                  (descriptor) => descriptor.purpose === "SE
+@@END
+@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":71900,"sha256":"fc20c1ecf4303cdf6bf5ad2178bdbfba855b66f82b5ea3459eaf4a32c6d46849","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":21689}
+RVICE_PASSWORD",
                 )
                 .map((descriptor) => (
                   <div key={descriptor.requirementRef}>
-                    {settings.find((item) => item.id === descriptor.setting)
-                      ?.runtimeSecretUsernameRequired &&
-                      !descriptor.referenceConfigured && (
+                    {((settings.find((item) => item.id === descriptor.setting)
+                      ?.runtimeSecretUsernameRequired && !descriptor.referenceConfigured) ||
+                      settings.find((item) => item.id === descriptor.setting)
+                        ?.runtimeSecretUsernameOptional) && (
                         <label className="runtime-secret-username">
                           Имя пользователя
                           <input
@@ -26332,6 +26363,7 @@ export function ServicesPage({
                       )}
                     <label>
                       {descriptor.displayLabel}
+                      {descriptor.optional && !descriptor.referenceConfigured && " (необязательно)"}
                       <input
                         type="password"
                         autoComplete="new-password"
@@ -26344,10 +26376,7 @@ export function ServicesPage({
                           }))
                         }
                       />
-                    </labe
-@@END
-@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":69875,"sha256":"7c40ec6ac33f6bff81ed2dd54686a4d31f45afa9828e4d480021218221f8037c","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":19649}
-l>
+                    </label>
                   </div>
                 ))}
               {(secretOperation.descriptors || [])
@@ -38558,7 +38587,7 @@ export function VerifyProject() {
 }
 
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119862,"sha256":"eb758c52e62a1ef9ab294123c6b5b41aff1f8a09be93934d0f8e03b614833929","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120065,"sha256":"9b4c70894ea552e2c45dec3a71db694be098d154355af809c0fea3b0e09e94c6","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 export namespace appconfig {
   export class LibraryExecutionPriority {
     libraryName: string;
@@ -40130,7 +40159,7 @@ export namespace desktop {
         return (a as any[]).map((elem) => this.convertValues(elem, classs));
    
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119862,"sha256":"eb758c52e62a1ef9ab294123c6b5b41aff1f8a09be93934d0f8e03b614833929","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120065,"sha256":"9b4c70894ea552e2c45dec3a71db694be098d154355af809c0fea3b0e09e94c6","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
    } else if ("object" === typeof a) {
         if (asMap) {
           for (const key of Object.keys(a)) {
@@ -40416,6 +40445,7 @@ export namespace desktop {
     requiredWhen?: string;
     operations?: string[];
     referenceConfigured: boolean;
+    optional?: boolean;
     hosts: string[];
 
     static createFrom(source: any = {}) {
@@ -40433,6 +40463,7 @@ export namespace desktop {
       this.requiredWhen = source["requiredWhen"];
       this.operations = source["operations"];
       this.referenceConfigured = source["referenceConfigured"];
+      this.optional = source["optional"];
       this.hosts = source["hosts"];
     }
   }
@@ -41727,14 +41758,14 @@ export namespace installer {
   }
   export class SemanticChange {
     operation: string;
-    entityId?: string;
+    entityId?: s
+@@END
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120065,"sha256":"9b4c70894ea552e2c45dec3a71db694be098d154355af809c0fea3b0e09e94c6","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":24065}
+tring;
     property?: string;
     safeSummary: string;
 
-    static
-@@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":119862,"sha256":"eb758c52e62a1ef9ab294123c6b5b41aff1f8a09be93934d0f8e03b614833929","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":23862}
- createFrom(source: any = {}) {
+    static createFrom(source: any = {}) {
       return new SemanticChange(source);
     }
 
@@ -42316,6 +42347,7 @@ export namespace projectlifecycle {
     referenceKind?: string;
     runtimeSecretRequirementRef?: string;
     runtimeSecretUsernameRequired?: boolean;
+    runtimeSecretUsernameOptional?: boolean;
     runtimeSecretDeploymentBound?: boolean;
     minimum?: number;
     maximum?: number;
@@ -42343,6 +42375,8 @@ export namespace projectlifecycle {
       this.runtimeSecretRequirementRef = source["runtimeSecretRequirementRef"];
       this.runtimeSecretUsernameRequired =
         source["runtimeSecretUsernameRequired"];
+      this.runtimeSecretUsernameOptional =
+        source["runtimeSecretUsernameOptional"];
       this.runtimeSecretDeploymentBound =
         source["runtimeSecretDeploymentBound"];
       this.minimum = source["minimum"];
@@ -44087,7 +44121,7 @@ func (a *CommandAdapter) BuildSnapshot(ctx context.Context, projectRoot string, 
 }
 
 @@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118495,"sha256":"c360fac902d92de35fa772aa99f9f87cc5f80f1bf6f7a0bf4b5b53db158a7064","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":119457,"sha256":"737b3b155abbca146ea6cc66be2b1eda50585000746207778f6ef0b07d487d99","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48387}
 package desktop
 
 import (
@@ -44259,6 +44293,7 @@ type RuntimeSecretDescriptorView struct {
 	RequiredWhen        string   `json:"requiredWhen,omitempty"`
 	Operations          []string `json:"operations,omitempty"`
 	ReferenceConfigured bool     `json:"referenceConfigured"`
+	Optional            bool     `json:"optional,omitempty"`
 	Hosts               []string `json:"hosts"`
 }
 
@@ -45059,6 +45094,9 @@ func (a *App) GetPendingRuntimeSecretDescriptors(serviceDeployment string) Runti
 func (a *App) serviceSecretsPresent(binding runtimesecret.Binding, descriptors []RuntimeSecretDescriptorView) bool {
 	requirements := make([]runtimesecret.RuntimeSecretInput, 0, len(descriptors))
 	for _, descriptor := range descriptors {
+		if descriptor.Optional && !descriptor.ReferenceConfigured {
+			continue
+		}
 		requirements = append(requirements, runtimesecret.RuntimeSecretInput{RequirementRef: descriptor.RequirementRef, Purpose: descriptor.Purpose, ServiceDeployment: descriptor.ServiceDeployment})
 	}
 	return a.secrets.ServiceSecretsPresent(binding, requirements)
@@ -45081,6 +45119,9 @@ func (a *App) SetPendingDeploymentRuntimeSecretValues(input PendingRuntimeSecret
 	}
 	requirements := make([]string, 0, len(descriptors))
 	for _, descriptor := range descriptors {
+		if descriptor.Optional && !descriptor.ReferenceConfigured && input.Values[descriptor.RequirementRef] == "" {
+			continue
+		}
 		if descriptor.DeploymentBound {
 			if len(descriptors) != 1 || descriptor.Purpose != "SERVICE_PASSWORD" || len(input.Values) != 1 || input.Values[descriptor.RequirementRef] == "" {
 				return errors.New("RUNTIME_SECRET_INPUT_INVALID")
@@ -45193,7 +45234,10 @@ func (a *App) importPendingDeploymentRuntimeSecretFileBound(input PendingRuntime
 	}
 	for _, descriptor := range currentDescriptors {
 		if descriptor.Purpose == input.Purpose && descriptor.ServiceDeployment == input.ServiceDeployment {
-			if err := a.secrets.SetPendingServiceSecretInput(binding, input.ServiceDeployment, input.Purpose, parsed.Token, parsed.Shares); err != nil {
+			if err := a.secrets.SetPendi
+@@END
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":119457,"sha256":"737b3b155abbca146ea6cc66be2b1eda50585000746207778f6ef0b07d487d99","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
+ngServiceSecretInput(binding, input.ServiceDeployment, input.Purpose, parsed.Token, parsed.Shares); err != nil {
 				return "", err
 			}
 			return "STORED", nil
@@ -45202,10 +45246,7 @@ func (a *App) importPendingDeploymentRuntimeSecretFileBound(input PendingRuntime
 	return "", errors.New("RUNTIME_SECRET_DESCRIPTOR_STALE")
 }
 
-func (a *App) pendingRuntimeSecret
-@@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118495,"sha256":"c360fac902d92de35fa772aa99f9f87cc5f80f1bf6f7a0bf4b5b53db158a7064","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48119}
-DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, error) {
+func (a *App) pendingRuntimeSecretDescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, error) {
 	if a.current.Status != "OPEN" || a.current.Project == nil || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || serviceDeployment == "" {
 		return nil, errors.New("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE")
 	}
@@ -45239,7 +45280,20 @@ DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, erro
 	}
 	result := make([]RuntimeSecretDescriptorView, 0, len(mode.RequiredRuntimeSecretSettings)+len(service.SecretInputs))
 	seen := make(map[string]struct{}, len(mode.RequiredRuntimeSecretSettings))
-	for _, settingID := range mode.RequiredRuntimeSecretSettings {
+	requiredByAnyMode := make(map[string]bool)
+	for _, candidateMode := range service.Modes {
+		for _, settingID := range candidateMode.RequiredRuntimeSecretSettings {
+			requiredByAnyMode[settingID] = true
+		}
+	}
+	settingIDs := append([]string(nil), mode.RequiredRuntimeSecretSettings...)
+	for _, setting := range service.ConfigurationSettings {
+		if setting.EditorShape == "RUNTIME_SECRET_REFERENCE_OBJECT" && setting.RuntimeSecretRequirementRef != "" &&
+			!requiredByAnyMode[setting.ID] && !setting.RuntimeSecretDeploymentBound {
+			settingIDs = append(settingIDs, setting.ID)
+		}
+	}
+	for _, settingID := range settingIDs {
 		setting, exists := settings[settingID]
 		if !exists || setting.EditorShape != "RUNTIME_SECRET_REFERENCE_OBJECT" || !runtimeSecretDescriptorRequirement.MatchString(setting.RuntimeSecretRequirementRef) || setting.RuntimeSecretRequirementRef == "" || setting.Label == "" {
 			return nil, errors.New("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE")
@@ -45255,7 +45309,8 @@ DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, erro
 			}
 			value, valid := override.Value.(map[string]any)
 			referenceConfigured = valid && value["passwordSecretRef"] == "runtime:"+setting.RuntimeSecretRequirementRef
-			if setting.RuntimeSecretUsernameRequired {
+			_, hasUsername := value["username"]
+			if setting.RuntimeSecretUsernameRequired || (setting.RuntimeSecretUsernameOptional && hasUsername) {
 				username, ok := value["username"].(string)
 				referenceConfigured = referenceConfigured && len(value) == 2 && ok && runtimeSecretUsername.MatchString(username)
 			} else {
@@ -45263,7 +45318,7 @@ DescriptorsLocked(serviceDeployment string) ([]RuntimeSecretDescriptorView, erro
 			}
 			break
 		}
-		result = append(result, RuntimeSecretDescriptorView{RequirementRef: setting.RuntimeSecretRequirementRef, Purpose: "SERVICE_PASSWORD", ServiceDeployment: serviceDeployment, Setting: settingID, DisplayLabel: setting.Label, ReferenceConfigured: referenceConfigured, DeploymentBound: setting.RuntimeSecretDeploymentBound})
+		result = append(result, RuntimeSecretDescriptorView{RequirementRef: setting.RuntimeSecretRequirementRef, Purpose: "SERVICE_PASSWORD", ServiceDeployment: serviceDeployment, Setting: settingID, DisplayLabel: setting.Label, ReferenceConfigured: referenceConfigured, Optional: !requiredByAnyMode[settingID], DeploymentBound: setting.RuntimeSecretDeploymentBound})
 	}
 	for _, input := range service.SecretInputs {
 		if !runtimeSecretDescriptorRequirement.MatchString(input.RequirementRef) || input.DisplayLabel == "" || (input.Purpose != secretfiles.PurposeAdminToken && input.Purpose != secretfiles.PurposeUnsealShares) || input.RequiredWhen == "" || len(input.Operations) == 0 {
@@ -46166,7 +46221,10 @@ func (a *App) GetServiceConfigurationPreview() (result executionnode.ServiceConf
 	})
 	if !ok {
 		a.editMu.Unlock()
-		return executionnode.ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_UNSUPPORTED")
+		return executionnode.ServiceConfigur
+@@END
+@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":119457,"sha256":"737b3b155abbca146ea6cc66be2b1eda50585000746207778f6ef0b07d487d99","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":22951}
+ationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_UNSUPPORTED")
 	}
 	root := a.current.Root
 	revision, err := installer.PreviewProjectRevision(root)
@@ -46184,10 +46242,7 @@ func (a *App) GetServiceConfigurationPreview() (result executionnode.ServiceConf
 	a.editMu.Lock()
 	defer a.editMu.Unlock()
 	after, err := installer.PreviewProjectRevision(root)
-	if err != nil || a.current.Status != "OPEN" || a.current.Root != root || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || a.current.Managed.ProjectRevision != revision || after != revision || preview
-@@END
-@@PORTABLE {"path":"internal/desktop/app.go","mode":420,"size":118495,"sha256":"c360fac902d92de35fa772aa99f9f87cc5f80f1bf6f7a0bf4b5b53db158a7064","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":21989}
-.ProjectRevision != revision || !runtimeEvidenceMatchesExpected(preview.Runtime, binding.reader.runtimeRelease) || a.revalidateSavedPreviewBindingLocked(binding) != nil {
+	if err != nil || a.current.Status != "OPEN" || a.current.Root != root || a.current.Managed == nil || a.current.Catalog == nil || a.current.Catalog.Status != "READY" || a.current.Managed.ProjectRevision != revision || after != revision || preview.ProjectRevision != revision || !runtimeEvidenceMatchesExpected(preview.Runtime, binding.reader.runtimeRelease) || a.revalidateSavedPreviewBindingLocked(binding) != nil {
 		return executionnode.ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_STALE")
 	}
 	for deploymentID, scoped := range preview.Services {
@@ -71020,7 +71075,7 @@ func serverReferenceInUse(snapshot *coreadapter.Snapshot, expectations []expecta
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/service_configuration_save.go","mode":420,"size":8509,"sha256":"f77877ad8ab0f14cad262f76012dbd2f8e9c229394b512c8202fc016b7c22e10","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8509}
+@@PORTABLE {"path":"internal/installer/service_configuration_save.go","mode":420,"size":8620,"sha256":"7a9a11f6dc9f074f33dfe5b9c0e63b08c8891d22265023d685240264c21d7e72","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8620}
 package installer
 
 import (
@@ -71119,7 +71174,8 @@ func validateConfigurationValue(setting *projectlifecycle.ProjectCatalogSetting,
 			return invalidConfigurationValue()
 		}
 		_, usernamePresent := object["username"]
-		if setting.RuntimeSecretUsernameRequired != usernamePresent {
+		if (setting.RuntimeSecretUsernameRequired && !usernamePresent) ||
+			(usernamePresent && !setting.RuntimeSecretUsernameRequired && !setting.RuntimeSecretUsernameOptional) {
 			return invalidConfigurationValue()
 		}
 	default:
@@ -75171,7 +75227,7 @@ func deterministicYAML(document map[string]any) ([]byte, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55196,"sha256":"81eb5c378fd5c60196b5c09c0ba24241a524322ba39bc32f8028d6d151dfa254","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55466,"sha256":"f4155cba053c93f85dfbf0b0a9d70470254434bd7d80bc4b52a4a41a26f1dd7b","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 // Package projectlifecycle owns the local, metadata-only project lifecycle.
 // It deliberately does not load Ansible, contact an Execution Node or create
 // any first-save inventory documents.
@@ -75314,6 +75370,7 @@ type ProjectCatalogSetting struct {
 	ReferenceKind                 string   `json:"referenceKind,omitempty"`
 	RuntimeSecretRequirementRef   string   `json:"runtimeSecretRequirementRef,omitempty"`
 	RuntimeSecretUsernameRequired bool     `json:"runtimeSecretUsernameRequired,omitempty"`
+	RuntimeSecretUsernameOptional bool     `json:"runtimeSecretUsernameOptional,omitempty"`
 	RuntimeSecretDeploymentBound  bool     `json:"runtimeSecretDeploymentBound,omitempty"`
 	Minimum                       *float64 `json:"minimum,omitempty"`
 	Maximum                       *float64 `json:"maximum,omitempty"`
@@ -76119,6 +76176,9 @@ func projectCatalogSetting(id string, source catalogSetting) ProjectCatalogSetti
 			result.EditorShape = "RUNTIME_SECRET_REFERENCE_OBJECT"
 			result.RuntimeSecretRequirementRef = requirement
 			result.RuntimeSecretUsernameRequired = usernameRequired
+			properties := source.Schema["properties"].(map[string]any)
+			_, hasUsername := properties["username"]
+			result.RuntimeSecretUsernameOptional = hasUsername && !usernameRequired
 			result.RuntimeSecretDeploymentBound = source.XRuntimeSecretDeploymentBound
 		}
 		return result
@@ -76433,7 +76493,10 @@ type RuntimeCatalogServiceLock struct {
 // pair for a managed project. Unlike ValidateArtifactLockCandidate it is for
 // the explicit catalog-changing upgrade operation, so it deliberately proves
 // the new complete catalog lock rather than requiring the old catalog digest.
-func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, digest string) (RuntimeLockUpgradeCandidate, error) {
+func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, digest string) (RuntimeLockUpgradeCa
+@@END
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55466,"sha256":"f4155cba053c93f85dfbf0b0a9d70470254434bd7d80bc4b52a4a41a26f1dd7b","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7466}
+ndidate, error) {
 	if err := ctx.Err(); err != nil {
 		return RuntimeLockUpgradeCandidate{}, err
 	}
@@ -76442,10 +76505,7 @@ func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, d
 	}
 	root, err := existingRoot(root)
 	if err != nil {
-		retur
-@@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55196,"sha256":"81eb5c378fd5c60196b5c09c0ba24241a524322ba39bc32f8028d6d151dfa254","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7196}
-n RuntimeLockUpgradeCandidate{}, err
+		return RuntimeLockUpgradeCandidate{}, err
 	}
 	project, err := readManifest(root)
 	if err != nil || project.Metadata.Labels[managedProjectLabel] != managedProjectMarker || !validEmptyManifest(project) {

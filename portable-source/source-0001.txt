@@ -1782,7 +1782,7 @@ class ActionModule(ActionBase):
         return dict(changed=False, row=row, inherited=inherited)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_providers.py","mode":420,"size":5055,"sha256":"3cb64b9892438f4489c0e9398376a63e8bc8d45c3fdbe479395ff19aff26ac51","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5055}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/prepare_application_providers.py","mode":420,"size":5251,"sha256":"d08ad2f3253b1dc626195502a871a57eeda067cb58f87e473c2050be7370c317","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":5251}
 """Resolve provider-only hooks without image authority or target contacts."""
 import hashlib
 import os
@@ -1829,6 +1829,7 @@ class ActionModule(ActionBase):
                         if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                             raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
                         job['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                        job['adminUsername'] = credential['value'].get('username', 'default')
                     if job['serviceType'] in {'redis', 'clickhouse'}:
                         for account in job['accounts']:
                             setting = ('sentinelCredential' if account['listener'] == 'sentinel' else 'redisCredential') if job['serviceType'] == 'redis' else 'defaultCredential'
@@ -1836,6 +1837,7 @@ class ActionModule(ActionBase):
                             if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                                 raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
                             account['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                            account['adminUsername'] = credential['value'].get('username', 'default')
                     for candidate in job['candidates'] + job.get('adminCandidates', []):
                         plans = [p for p in prepared['pki_materialization'].get('materializationPlans', [])
                                  if p['hostId'] == candidate['hostId'] and p['tlsProfileId'] == candidate.get('tlsProfileRef')]
@@ -26221,7 +26223,7 @@ def describe_progress(result, scope, skip_infrastructure_verify=False):
     return result
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_providers.py","mode":420,"size":34042,"sha256":"f4fbf98314a15044842370792714d4b8b9150747b6ad172e4841888f79d1c6b7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":34042}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/module_utils/application_providers.py","mode":420,"size":34947,"sha256":"1cf16a844d53a67e54c450c9fb9c520d5a8ee8a63c3c75691b0f104466e826bc","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":34947}
 """Target-free provider hook projection. Ansible remains the variable resolver."""
 import hashlib
 import re
@@ -26410,6 +26412,9 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
             if setting.get('x-runtimeSecretDeploymentBound') is not True or not isinstance(metadata.get('requirementRef'), str):
                 raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
             job['adminPasswordRef'] = 'runtime:' + secret_input_requirement_ref(ref, metadata['requirementRef'], 'SERVICE_PASSWORD')
+            job['adminUsername'] = admin.get('username', 'admin')
+            if not isinstance(job['adminUsername'], str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,62}', job['adminUsername']):
+                raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
             job['adminCandidates'] = targets
         return jobs[ref]
 
@@ -26529,7 +26534,15 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                         raise ValueError('APPLICATION_PROVIDER_USERNAME_TEMPLATE_UNRESOLVED')
                     if not isinstance(username, str) or not USER.fullmatch(username):
                         raise ValueError('APPLICATION_PROVIDER_USERNAME_FORMAT_INVALID')
-                    admin = configuration['services'][ref]['configuration'].get('adminSuperuser', {}).get('value', {}).get('username')
+                    settings = configuration['services'][ref]['configuration']
+                    admin = settings.get('adminSuperuser', {}).get('value', {}).get('username')
+                    if service_type == 'kafka':
+                        admin = settings.get('adminCredential', {}).get('value', {}).get('username', 'admin')
+                    elif service_type == 'clickhouse':
+                        admin = settings.get('defaultCredential', {}).get('value', {}).get('username')
+                    elif service_type == 'redis':
+                        setting = 'sentinelCredential' if connection.get('connectionRef') == 'sentinel' else 'redisCredential'
+                        admin = settings.get(setting, {}).get('value', {}).get('username')
                     if username == admin:
                         raise ValueError('APPLICATION_PROVIDER_USERNAME_ADMIN_CONFLICT')
                     if (username.startswith('pg_') or username in RESERVED_IDENTIFIERS
@@ -40835,7 +40848,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"a538e4eee0ec037fed32326065e47d13e7710f6e465ed23cb9cde26201665979","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
+@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"21cca4838e6210f3617ca533f5c065f3cb3281de593e6d935ae9136141359d38","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40843,7 +40856,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services: {}
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
@@ -40885,7 +40898,7 @@ all:
           ansible_host: 192.0.2.10
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"f77f2596279ed0f60246107d2106d67c7aeb19d00375195a7a90491bd8e52d37","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
+@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"08e9c4b00fd0747756c06490e8c3b4af453b129cbaa090a970dbb01741ac16a7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40893,11 +40906,11 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
   digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
@@ -40940,7 +40953,7 @@ all:
                   roles: [broker, controller]
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"782e0de2933b91203bd2cb6e4a8f4756e354a2df310bb1437552d7156f05b1d3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
+@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"92aafcecda29eda5cc0c50cad01e1e35fc8c104ee22d2d617fa101decf15f9e5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -40949,11 +40962,11 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
   digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
@@ -74257,7 +74270,7 @@ artifacts: []
 x-conformanceOnly: true
 
 @@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62651,"sha256":"cdee3b09e4455a5e425c5f3b6771148dfd54b2de080a79eeef73fd000a72a3e5","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49617}
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63851,"sha256":"d0fe1a7adef32824ebe74922660be0844b240e64768ec9e2e3b31b872d1cd986","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49627}
 apiVersion: platform.installer/catalog/v1alpha1
 kind: ServiceCatalog
 definitions:
@@ -74558,6 +74571,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -74606,7 +74622,7 @@ definitions:
       digest: sha256:796874f358d73b96ff8bf04c5aabbf474ea020303eb7d113f1009961739e41c7
       requiredOffline: true
     compatibilityRef: ../../services/clickhouse/compatibility.yml
-    x-definitionDigest: sha256:34239b407c2dada5dd19024e080913ef032de3116bf1ed74fcb695feac7963f6
+    x-definitionDigest: sha256:17d7454c623351fa3ae6b56f24e93aef5316fdac27c90c5f70c428f25a2768fb
     x-sourceManifest: services/clickhouse/service.yml
   docker:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -74898,6 +74914,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -75181,7 +75200,7 @@ definitions:
       sasl: SCRAM-SHA-512
       mtls: deferred
       customListeners: implemented-service-02a
-    x-definitionDigest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+    x-definitionDigest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
     x-sourceManifest: services/kafka/service.yml
   postgresql:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -75351,6 +75370,31 @@ definitions:
             x-runtimeSecretRequirement:
               requirementRef: postgresql-admin-password
               purpose: SERVICE_PASSWORD
+        postgresCredential:
+          kind: MANAGED
+          roleVariable: platform_postgresql_postgres_credential
+          type: object
+          scopes:
+          - deployment
+          validation:
+            required:
+            - passwordSecretRef
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - passwordSecretRef
+            properties:
+              passwordSecretRef:
+                type: string
+                minLength: 1
+          ui:
+            label: Пароль роли postgres
+            section: Administrator
+            order: 41
+            x-runtimeSecretRequirement:
+              requirementRef: postgresql-postgres-password
+              purpose: SERVICE_PASSWORD
         monitorCredential:
           kind: MANAGED
           roleVariable: platform_postgresql_monitor_credential
@@ -75440,7 +75484,7 @@ definitions:
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
+    x-definitionDigest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -75595,6 +75639,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -75620,6 +75667,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -75678,7 +75728,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:6e3e551abeed5774e8bae4288c61c0abc0eacdd8af354ee72cab94ab9c2f2c6d
+    x-definitionDigest: sha256:4b96f0d909c66d3f5ec60d0387fdc6094b885e8a18903c6bc51fa542d6e814b0
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -75858,7 +75908,10 @@ definitions:
       verify:
         fqcn: platform.vault.vault_tls
         variablesPrefix: platform_vault_
-        x-memberListVariable: platform_vault_instances
+        x-me
+@@END
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63851,"sha256":"d0fe1a7adef32824ebe74922660be0844b240e64768ec9e2e3b31b872d1cd986","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":14224}
+mberListVariable: platform_vault_instances
     artifacts: []
     runtimeRequirements:
     - id: vault-runtime
@@ -75894,10 +75947,7 @@ definitions:
     x-sourceManifest: services/vault/service.yml
   keepalived:
     apiVersion: platform.installer/service-manifest/v1alpha1
-    kind: ServiceMa
-@@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":62651,"sha256":"cdee3b09e4455a5e425c5f3b6771148dfd54b2de080a79eeef73fd000a72a3e5","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":13034}
-nifest
+    kind: ServiceManifest
     metadata:
       id: keepalived
       version: 1.0.0-alpha.1
@@ -76335,7 +76385,7 @@ nifest
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
 
 @@END
 @@PORTABLE {"path":"examples/invalid/invalid-placement/expected.yml","mode":420,"size":119,"sha256":"b9ebce3a64d448933d1e167792b4c808b03174d6037ccee12db52f53850d82bd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":119}
@@ -76376,7 +76426,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"9a3647e18b4bb2d3615ca91d236fef55d6444fb0db78aa3e11a38d811eb0098f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
+@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"10de82306edf68f24849f172700b530c1a9a3d2ff3a3d03289cee1115db18c34","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -76388,11 +76438,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/invalid/missing-host-reference/expected.yml","mode":420,"size":120,"sha256":"a5109b4720cfa766aa9f567ce751f85e1f2d1af79db5257feed38e5a7a83a59c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":120}
@@ -76431,7 +76481,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"f57f7f6a75e3d9e4fe6dda534886e36c947d7f9dedcc8b08c37b6639dc0f9d95","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
+@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"88d8dc8306988bb24111b25e4f2a92f0a3794cae93222723e88b26663d720713","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -76443,11 +76493,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/invalid/unknown-mode/expected.yml","mode":420,"size":107,"sha256":"6effb8d7c8113f6e855f55cde819e28546be8f67579642ea595e4b04182a05b8","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":107}
@@ -76486,7 +76536,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"e88d81cdea68c008797e3883f4905b78027564ab82c5bc902bebd0ad5c20426e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"b6d65c4c5518686fdd35e90192ca60324439be4f0f8d311b42bea906054974d1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -76498,11 +76548,11 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
-      digest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+      digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
 
 @@END
 @@PORTABLE {"path":"examples/sdku/application-packages/alarm-service/1.0.0/application.yml","mode":420,"size":571,"sha256":"350a9ef68a9a4b0705a69bc04a0f21d37ef377e8ae794984849f62f60144ed46","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":571}
