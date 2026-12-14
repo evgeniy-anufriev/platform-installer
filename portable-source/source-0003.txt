@@ -4653,13 +4653,13 @@ catalogLock:
       digest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
 
 @@END
-@@PORTABLE {"path":"frontend/browser.html","mode":420,"size":386,"sha256":"02b176fcc0660fa005e539f8a881bcf660d87929dc572f67e4c1d536c35cb393","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":386}
+@@PORTABLE {"path":"frontend/browser.html","mode":420,"size":396,"sha256":"0826f2c5617d783caafeee3f0e2a634f61a0228e30099f3ada0621fac822dc0f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":396}
 <!doctype html>
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Установщик Платформы ЭВО</title>
+    <title>Установщик платформы ЭВОСКАДА</title>
   </head>
   <body>
     <div id="root"></div>
@@ -4669,14 +4669,14 @@ catalogLock:
 </html>
 
 @@END
-@@PORTABLE {"path":"frontend/index.html","mode":420,"size":471,"sha256":"9f5530ec903af8557a4037b82fd624d6d50a53d97ab893c2a6aab4b9a2e2b030","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":471}
+@@PORTABLE {"path":"frontend/index.html","mode":420,"size":481,"sha256":"ba2a7396b4b416fd65c894874843861f253d090a38839e5edc7dd84db2fdb3df","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
 <!doctype html>
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
-    <title>Установщик Платформы ЭВО</title>
+    <title>Установщик платформы ЭВОСКАДА</title>
   </head>
   <body>
     <div id="root"></div>
@@ -8155,7 +8155,7 @@ catalogLock:
 </svg>
 
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142297,"sha256":"9b1716db29c240cf6b4622495664f80affbc98013be1e512ec13b619a067d88d","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142317,"sha256":"c4022704a8d16a76f0f7020216760a7c00454e3d2507727281094575812d4c92","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
@@ -9485,7 +9485,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     } finally {
       setInstallationSt
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142297,"sha256":"9b1716db29c240cf6b4622495664f80affbc98013be1e512ec13b619a067d88d","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49635}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142317,"sha256":"c4022704a8d16a76f0f7020216760a7c00454e3d2507727281094575812d4c92","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49645}
 arting(false);
       setInstallationBusy(false);
     }
@@ -10548,12 +10548,12 @@ arting(false);
 
   return (
     <div className="shell">
-      <div className="sidebar-brand" title="Транснефть · Установщик Платформы ЭВО">
+      <div className="sidebar-brand" title="Транснефть · Установщик платформы ЭВОСКАДА">
           <picture>
             <source media="(max-width: 1050px)" srcSet="./transneft-symbol.svg" />
             <img src="./transneft.svg" alt="Транснефть" />
           </picture>
-          <span className="product-name">Установщик Платформы ЭВО</span>
+          <span className="product-name">Установщик платформы ЭВОСКАДА</span>
           <span className="product-short" aria-hidden="true">ЭВО</span>
         </div>
       <aside className="app-sidebar">
@@ -10859,10 +10859,10 @@ arting(false);
               exportAvailable={
                 !sessionId &&
                 !refreshRequired &&
-                !!api.planProjectExport
+                !!api.planPro
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142297,"sha256":"9b1716db29c240cf6b4622495664f80affbc98013be1e512ec13b619a067d88d","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":42938}
- &&
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":142317,"sha256":"c4022704a8d16a76f0f7020216760a7c00454e3d2507727281094575812d4c92","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":42948}
+jectExport &&
                 !!api.commitProjectExport
               }
               onExport={openExport}
@@ -20728,7 +20728,7 @@ function ProviderDialog({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":91526,"sha256":"59c4af9b9e206edb90ddc402ad7dca82a381e663b7b8f31b05affb5d7728fe61","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":52222}
+@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":93578,"sha256":"abfff744ca6e1c52423d81fdd438c482d498408c43cdadcd7fa3aa9b5a07c077","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":52222}
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   InstallationEventView,
@@ -22133,7 +22133,7 @@ function PlanStage({
               <p>
                 Файлы сохраняются в каталоге secrets/&lt;ID развёртывания&
 @@END
-@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":91526,"sha256":"59c4af9b9e206edb90ddc402ad7dca82a381e663b7b8f31b05affb5d7728fe61","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":39304}
+@@PORTABLE {"path":"frontend/src/InstallationPage.tsx","mode":420,"size":93578,"sha256":"abfff744ca6e1c52423d81fdd438c482d498408c43cdadcd7fa3aa9b5a07c077","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":41356}
 gt;/
                 текущего проекта.
               </p>
@@ -22417,6 +22417,14 @@ function ExecutionStage({
   onOpenPendingOutputs: () => void;
 }) {
   const eventScrollRef = useRef<HTMLDivElement>(null);
+  const cancelDialog = useRef<HTMLDialogElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const closeCancelDialog = () => {
+    const dialog = cancelDialog.current;
+    if (!dialog) return;
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  };
   const visibleEvents = events.slice(-executionEventWindowSize);
   const outputBusy =
     run?.error?.code === "OUTPUT_BUSY" ||
@@ -22513,13 +22521,56 @@ function ExecutionStage({
           </div>
           {(["STARTING", "RUNNING", "CANCELLING"].includes(run.run.state) ||
             run.cancelUnconfirmed) && (
-            <button
-              className="outline"
-              disabled={busy}
-              onClick={() => onCancel(run.run!.runId)}
-            >
-              Отменить выполнение
-            </button>
+            <>
+              <button
+                type="button"
+                className="outline danger"
+                disabled={busy}
+                onClick={() => {
+                  const dialog = cancelDialog.current;
+                  if (!dialog) return;
+                  if (typeof dialog.showModal === "function") dialog.showModal();
+                  else dialog.setAttribute("open", "");
+                  backButton.current?.focus();
+                }}
+              >
+                Отменить выполнение
+              </button>
+              <dialog
+                key={run.run.runId}
+                ref={cancelDialog}
+                className="installation-cancel-dialog"
+                aria-labelledby="installation-cancel-title"
+                aria-describedby="installation-cancel-description"
+              >
+                <h2 id="installation-cancel-title">Отменить выполнение?</h2>
+                <p id="installation-cancel-description">
+                  Выполнение плана остановится. Уже применённые изменения
+                  сохранятся.
+                </p>
+                <div className="actions">
+                  <button
+                    ref={backButton}
+                    type="button"
+                    className="outline"
+                    onClick={closeCancelDialog}
+                  >
+                    Назад
+                  </button>
+                  <button
+                    type="button"
+                    className="outline danger"
+                    disabled={busy}
+                    onClick={() => {
+                      closeCancelDialog();
+                      onCancel(run.run!.runId);
+                    }}
+                  >
+                    Подтвердить отмену
+                  </button>
+                </div>
+              </dialog>
+            </>
           )}
         </div>
         {display.percent !== undefined && progress && (
@@ -28381,7 +28432,7 @@ function DeleteDeploymentDialog({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/UtilityPages.tsx","mode":420,"size":78354,"sha256":"65a9282ed5998bade653f5fc00c25eaa5ceff393646dfe1f0f88841b18373672","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":65870}
+@@PORTABLE {"path":"frontend/src/UtilityPages.tsx","mode":420,"size":78374,"sha256":"40c374a56042a680ee080ef75769ac68f08167fe4c8181d2f6455c4e7593a332","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":65870}
 import { useEffect, useMemo, useState } from "react";
 import type {
   EditResult,
@@ -29650,7 +29701,7 @@ function HelpPage({ onNavigate }: { onNavigate?: (page: HelpPageId) => void }) {
                       <li key={step}>{step}</li>
 
 @@END
-@@PORTABLE {"path":"frontend/src/UtilityPages.tsx","mode":420,"size":78354,"sha256":"65a9282ed5998bade653f5fc00c25eaa5ceff393646dfe1f0f88841b18373672","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":12484}
+@@PORTABLE {"path":"frontend/src/UtilityPages.tsx","mode":420,"size":78374,"sha256":"40c374a56042a680ee080ef75769ac68f08167fe4c8181d2f6455c4e7593a332","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":12504}
                     ))}
                   </ol>
                 )}
@@ -29843,14 +29894,14 @@ export function UtilityPages({
           <header className="utility-page-title">
             <div>
               <h1 id="about-title">О программе</h1>
-              <p>Установщик Платформы ЭВО</p>
+              <p>Установщик платформы ЭВОСКАДА</p>
             </div>
           </header>
           <section className="utility-card">
             <h2>Сведения о программе</h2>
             <dl className="about-details">
               <dt>Продукт</dt>
-              <dd>Установщик Платформы ЭВО</dd>
+              <dd>Установщик платформы ЭВОСКАДА</dd>
               <dt>Интерфейс</dt>
               <dd>Wails · React</dd>
               <dt>Схема конфигурации приложения</dt>
@@ -33959,7 +34010,7 @@ const qaE4 =
 renderApplication(qaE4 ? qaE4Backend : backend);
 
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77068,"sha256":"fae20129527bdc49e09b95f44283df9301143b693bc83543fdaa2852b1a19e76","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48023}
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77371,"sha256":"6a1315368de56440e568ca23f216b6182d4a92aa46becc45ef66ab3c7cdf532b","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48023}
 /* Desktop target from UI-DESIGN-01. Work regions, not the window, own overflow. */
 :root {
   --evo-navy: #00447c;
@@ -36106,7 +36157,7 @@ button:disabled {
   grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77068,"sha256":"fae20129527bdc49e09b95f44283df9301143b693bc83543fdaa2852b1a19e76","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":29045}
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77371,"sha256":"6a1315368de56440e568ca23f216b6182d4a92aa46becc45ef66ab3c7cdf532b","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":29348}
 
   column-gap: 9px;
   min-height: 52px;
@@ -37080,6 +37131,19 @@ label.plan-action-row > span > small {
 }
 .execution-output-busy button {
   margin-top: 4px;
+}
+.installation-cancel-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 18px 54px #0f172a44;
+}
+.installation-cancel-dialog::backdrop {
+  background: #0f172a66;
+}
+.installation-cancel-dialog p {
+  margin-bottom: 18px;
 }
 .execution-overview .installation-stage-heading {
   grid-column: 1 / -1;
@@ -79279,7 +79343,7 @@ func helperResponse(endpoint, token string) ([]byte, error) {
 }
 
 @@END
-@@PORTABLE {"path":"main.go","mode":420,"size":2026,"sha256":"9531b555bc76ce974510dcd19f845258e0558afa4376cc27212316391683f08f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2026}
+@@PORTABLE {"path":"main.go","mode":420,"size":2036,"sha256":"3eff28011babaf458db663ec28ddf12154c863959864d8ef50939f5ff4016bb5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2036}
 //go:build !browser
 
 package main
@@ -79331,7 +79395,7 @@ func main() {
 	}
 	onStartup, onShutdown := desktop.WailsLifecycle(app)
 	if err := wails.Run(&options.App{
-		Title: "Установщик Платформы ЭВО", Width: 1280, Height: 800,
+		Title: "Установщик платформы ЭВОСКАДА", Width: 1280, Height: 800,
 		MinWidth: 1024, MinHeight: 720,
 		AssetServer: &assetserver.Options{Assets: assets},
 		Linux:       &linux.Options{Icon: windowIcon},
