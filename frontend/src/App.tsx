@@ -2387,12 +2387,12 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
 
   return (
     <div className="shell">
-      <div className="sidebar-brand" title="Транснефть · Установщик Платформы ЭВО">
+      <div className="sidebar-brand" title="Транснефть · Установщик платформы ЭВОСКАДА">
           <picture>
             <source media="(max-width: 1050px)" srcSet="./transneft-symbol.svg" />
             <img src="./transneft.svg" alt="Транснефть" />
           </picture>
-          <span className="product-name">Установщик Платформы ЭВО</span>
+          <span className="product-name">Установщик платформы ЭВОСКАДА</span>
           <span className="product-short" aria-hidden="true">ЭВО</span>
         </div>
       <aside className="app-sidebar">

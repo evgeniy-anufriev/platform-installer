@@ -49,7 +49,7 @@ func main() {
 	}
 	onStartup, onShutdown := desktop.WailsLifecycle(app)
 	if err := wails.Run(&options.App{
-		Title: "Установщик Платформы ЭВО", Width: 1280, Height: 800,
+		Title: "Установщик платформы ЭВОСКАДА", Width: 1280, Height: 800,
 		MinWidth: 1024, MinHeight: 720,
 		AssetServer: &assetserver.Options{Assets: assets},
 		Linux:       &linux.Options{Icon: windowIcon},

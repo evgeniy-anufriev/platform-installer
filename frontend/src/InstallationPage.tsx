@@ -1683,6 +1683,14 @@ function ExecutionStage({
   onOpenPendingOutputs: () => void;
 }) {
   const eventScrollRef = useRef<HTMLDivElement>(null);
+  const cancelDialog = useRef<HTMLDialogElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const closeCancelDialog = () => {
+    const dialog = cancelDialog.current;
+    if (!dialog) return;
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  };
   const visibleEvents = events.slice(-executionEventWindowSize);
   const outputBusy =
     run?.error?.code === "OUTPUT_BUSY" ||
@@ -1779,13 +1787,56 @@ function ExecutionStage({
           </div>
           {(["STARTING", "RUNNING", "CANCELLING"].includes(run.run.state) ||
             run.cancelUnconfirmed) && (
-            <button
-              className="outline"
-              disabled={busy}
-              onClick={() => onCancel(run.run!.runId)}
-            >
-              Отменить выполнение
-            </button>
+            <>
+              <button
+                type="button"
+                className="outline danger"
+                disabled={busy}
+                onClick={() => {
+                  const dialog = cancelDialog.current;
+                  if (!dialog) return;
+                  if (typeof dialog.showModal === "function") dialog.showModal();
+                  else dialog.setAttribute("open", "");
+                  backButton.current?.focus();
+                }}
+              >
+                Отменить выполнение
+              </button>
+              <dialog
+                key={run.run.runId}
+                ref={cancelDialog}
+                className="installation-cancel-dialog"
+                aria-labelledby="installation-cancel-title"
+                aria-describedby="installation-cancel-description"
+              >
+                <h2 id="installation-cancel-title">Отменить выполнение?</h2>
+                <p id="installation-cancel-description">
+                  Выполнение плана остановится. Уже применённые изменения
+                  сохранятся.
+                </p>
+                <div className="actions">
+                  <button
+                    ref={backButton}
+                    type="button"
+                    className="outline"
+                    onClick={closeCancelDialog}
+                  >
+                    Назад
+                  </button>
+                  <button
+                    type="button"
+                    className="outline danger"
+                    disabled={busy}
+                    onClick={() => {
+                      closeCancelDialog();
+                      onCancel(run.run!.runId);
+                    }}
+                  >
+                    Подтвердить отмену
+                  </button>
+                </div>
+              </dialog>
+            </>
           )}
         </div>
         {display.percent !== undefined && progress && (

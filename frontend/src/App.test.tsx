@@ -705,9 +705,20 @@ it("attaches the previous run and reuses execution, events and cancellation with
   });
   expect(screen.getAllByText(/50%/).length).toBeGreaterThan(0);
   expect(screen.getByText("1 из 2 завершено")).toBeTruthy();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Отменить выполнение" }),
-  );
+  const cancel = screen.getByRole("button", { name: "Отменить выполнение" });
+  expect(cancel.classList.contains("danger")).toBe(true);
+  await userEvent.click(cancel);
+  const dialog = screen.getByRole("dialog", { name: "Отменить выполнение?" });
+  expect(cancelInstallationRun).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Назад" }));
+  expect(screen.queryByRole("dialog", { name: "Отменить выполнение?" })).toBeNull();
+  expect(cancelInstallationRun).not.toHaveBeenCalled();
+  await userEvent.click(cancel);
+  const confirm = within(dialog).getByRole("button", {
+    name: "Подтвердить отмену",
+  });
+  expect(confirm.classList.contains("danger")).toBe(true);
+  await userEvent.click(confirm);
   await waitFor(() =>
     expect(cancelInstallationRun).toHaveBeenCalledWith(runId),
   );
@@ -774,7 +785,7 @@ it("restores Logs, Help, About and Settings navigation without requiring an open
 
   await userEvent.click(screen.getByRole("button", { name: "О программе" }));
   expect(screen.getByRole("heading", { name: "О программе" })).toBeTruthy();
-  expect(screen.getAllByText("Установщик Платформы ЭВО").length).toBeGreaterThan(
+  expect(screen.getAllByText("Установщик платформы ЭВОСКАДА").length).toBeGreaterThan(
     0,
   );
   expect(screen.getByText("v1")).toBeTruthy();

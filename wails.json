@@ -1,6 +1,6 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "Platform Installer",
+  "name": "Установщик платформы ЭВОСКАДА",
   "outputfilename": "platform-installer-ui",
   "frontend:install": "npm.cmd ci",
   "frontend:build": "npm.cmd run build",

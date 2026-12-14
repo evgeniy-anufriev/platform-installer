@@ -1456,14 +1456,14 @@ export function UtilityPages({
           <header className="utility-page-title">
             <div>
               <h1 id="about-title">О программе</h1>
-              <p>Установщик Платформы ЭВО</p>
+              <p>Установщик платформы ЭВОСКАДА</p>
             </div>
           </header>
           <section className="utility-card">
             <h2>Сведения о программе</h2>
             <dl className="about-details">
               <dt>Продукт</dt>
-              <dd>Установщик Платформы ЭВО</dd>
+              <dd>Установщик платформы ЭВОСКАДА</dd>
               <dt>Интерфейс</dt>
               <dd>Wails · React</dd>
               <dt>Схема конфигурации приложения</dt>
