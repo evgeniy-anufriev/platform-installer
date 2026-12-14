@@ -42,6 +42,9 @@
 {% if platform_clickhouse_mode == 'raft-ha' %}
   <remote_servers>
     <default>
+{% if platform_clickhouse_default_credential.username is defined %}
+      <secret>{{ ('platform-clickhouse-cluster:' ~ platform_clickhouse_deployment_id ~ ':' ~ _platform_clickhouse_default_password) | hash('sha256') }}</secret>
+{% endif %}
       <shard>
 {% for replica in _platform_clickhouse_instances %}
         <replica>

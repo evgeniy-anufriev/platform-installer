@@ -198,3 +198,28 @@
     fail_msg: CLICKHOUSE_LISTENER_IN_USE
   loop: "{{ _platform_clickhouse_new_member_ports }}"
   when: _platform_clickhouse_new_member_ports | length > 0
+- name: Проверка выбранного администратора в существующей конфигурации ClickHouse
+  when: platform_clickhouse_default_credential.username is defined
+  no_log: true
+  block:
+    - name: Поиск существующих файлов пользователей
+      ansible.builtin.stat:
+        path: "{{ item.config_directory }}/users.xml"
+        follow: false
+        get_checksum: false
+      loop: "{{ _platform_clickhouse_local_instances }}"
+      register: _platform_clickhouse_existing_users
+
+    - name: Чтение существующих файлов пользователей
+      ansible.builtin.slurp:
+        src: "{{ item.stat.path }}"
+      loop: "{{ _platform_clickhouse_existing_users.results | selectattr('stat.isreg', 'defined') | selectattr('stat.isreg') | list }}"
+      register: _platform_clickhouse_existing_users_xml
+
+    - name: Отклонение прямой смены администратора без миграции
+      ansible.builtin.assert:
+        that:
+          - (item.content | b64decode) is search('(?m)^    <' ~ (platform_clickhouse_default_credential.username | regex_escape) ~ '>$')
+          - (item.content | b64decode) is not search('(?m)^    <default>$')
+        fail_msg: CLICKHOUSE_ADMIN_MIGRATION_REQUIRED
+      loop: "{{ _platform_clickhouse_existing_users_xml.results }}"

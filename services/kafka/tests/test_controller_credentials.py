@@ -29,13 +29,18 @@ class ControllerCredentialsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'KAFKA_ADMIN_RUNTIME_SECRET_INVALID'):
             module.storage_scram('')
 
+    def test_initial_scram_uses_the_configured_admin(self):
+        self.assertIn('[name=cluster_manager,', module.storage_scram('test-value', username='cluster_manager'))
+        with self.assertRaisesRegex(ValueError, 'KAFKA_ADMIN_USERNAME_INVALID'):
+            module.storage_scram('test-value', username='other,iterations=1')
+
     def test_controller_baseline_uses_plain_over_tls_and_only_admin_superuser(self):
         defaults = yaml.safe_load((ROLE/'defaults/main.yml').read_text())
         self.assertEqual('static', defaults['platform_kafka_quorum_mode'])
         self.assertEqual('SASL_SSL',defaults['platform_kafka_listeners']['CONTROLLER']['securityProtocol'])
         member = (ROLE/'tasks/member.yml').read_text()
         self.assertIn("'sasl.mechanism.controller.protocol': 'PLAIN'",member)
-        self.assertIn("'super.users': 'User:admin'",member)
+        self.assertIn("'super.users': 'User:' ~ (platform_kafka_admin_credential.username | default('admin'))",member)
         self.assertNotIn('_platform_kafka_authorization_bootstrap', member)
         unit = (ROLE/'templates/kafka.service.j2').read_text()
         self.assertIn('LoadCredentialEncrypted=kafka-jaas:',unit)

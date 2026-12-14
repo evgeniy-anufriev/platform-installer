@@ -22,6 +22,7 @@
     platform_kafka_application_phase: "{{ 'verify' if platform_kafka_verify_only else 'apply' }}"
     platform_kafka_application_job:
       adminPasswordRef: "{{ platform_kafka_admin_credential.passwordSecretRef }}"
+      adminUsername: "{{ platform_kafka_admin_credential.username | default('admin') }}"
     application_topic_candidate:
       address: "{{ kafka_admin_listener_candidates[0].bootstrap_host }}"
       port: "{{ kafka_admin_listener_candidates[0].bootstrap_port }}"
@@ -29,7 +30,7 @@
       securityProtocol: SASL_SSL
       pkiPlans: "{{ _platform_kafka_tls_runtime_plans }}"
     application_kafka_account:
-      name: admin
+      name: "{{ platform_kafka_admin_credential.username | default('admin') }}"
       mode: existing
       passwordRef: "{{ platform_kafka_admin_credential.passwordSecretRef }}"
       grants: []

@@ -17,6 +17,7 @@ platform_postgresql_tls_profile: ""
 platform_postgresql_admin_superuser:
   username: "{{ (platform_name_prefix | default('') ~ '_') if (platform_name_prefix | default('')) else '' }}admin"
   passwordSecretRef: ''
+platform_postgresql_postgres_credential: {}
 platform_postgresql_monitor_credential:
   username: autoctl_node
   passwordSecretRef: ''

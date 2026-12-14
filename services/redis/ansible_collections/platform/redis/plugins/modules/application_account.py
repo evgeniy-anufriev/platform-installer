@@ -20,6 +20,7 @@ options:
   private_key: {type: path}
   directory: {type: path, required: true}
   admin_password: {type: str, required: true}
+  admin_username: {type: str, default: default}
   username: {type: str}
   password: {type: str}
   marker: {type: str}
@@ -64,6 +65,7 @@ def main():
         'address': {'type': 'str', 'required': True}, 'port': {'type': 'int', 'required': True},
         'ca': {'type': 'path', 'required': True}, 'certificate': {'type': 'path'}, 'private_key': {'type': 'path', 'no_log': True},
         'directory': {'type': 'path', 'required': True}, 'admin_password': {'type': 'str', 'required': True, 'no_log': True},
+        'admin_username': {'type': 'str', 'default': 'default'},
         'listener': {'choices': ['client', 'sentinel'], 'required': True},
         'verify': {'type': 'bool', 'default': False}, 'preflight': {'type': 'bool', 'default': False},
         'timeout': {'type': 'int', 'default': 15},
@@ -87,7 +89,7 @@ def main():
         metadata = None if batch is None else []
         changed = False
         with closing(Client(*connection)) as admin:
-            if admin.command('AUTH', 'default', args['admin_password']) != 'OK':
+            if admin.command('AUTH', args['admin_username'], args['admin_password']) != 'OK':
                 raise ACLFailure('REDIS_APPLICATION_ADMIN_LOGIN_FAILED')
             for account in accounts:
                 failure_username = account['username']

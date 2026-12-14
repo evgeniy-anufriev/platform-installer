@@ -21,6 +21,6 @@
       - >-
         kafka_authorization_cluster_bindings.splitlines()
         | select('search', 'operation=(ALL|ALTER|CREATE_TOKENS|DESCRIBE_TOKENS), permissionType=ALLOW')
-        | reject('search', 'principal=User:admin,') | list | length == 0
+        | reject('search', 'principal=User:' ~ (platform_kafka_admin_credential.username | default('admin') | regex_escape) ~ ',') | list | length == 0
     fail_msg: KAFKA_NON_ADMIN_SECURITY_ACL_CONFLICT
   no_log: true

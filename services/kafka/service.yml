@@ -61,6 +61,7 @@ configuration:
         additionalProperties: false
         required: [passwordSecretRef]
         properties:
+          username: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$'}
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Kafka admin password, section: Credentials, order: 40, x-runtimeSecretRequirement: {requirementRef: kafka-admin-password, purpose: SERVICE_PASSWORD}}
     schemaRegistryEnabled:

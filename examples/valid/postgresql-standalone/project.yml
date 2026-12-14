@@ -9,8 +9,8 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
+      digest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6

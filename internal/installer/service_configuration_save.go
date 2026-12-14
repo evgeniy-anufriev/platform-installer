@@ -96,7 +96,8 @@ func validateConfigurationValue(setting *projectlifecycle.ProjectCatalogSetting,
 			return invalidConfigurationValue()
 		}
 		_, usernamePresent := object["username"]
-		if setting.RuntimeSecretUsernameRequired != usernamePresent {
+		if (setting.RuntimeSecretUsernameRequired && !usernamePresent) ||
+			(usernamePresent && !setting.RuntimeSecretUsernameRequired && !setting.RuntimeSecretUsernameOptional) {
 			return invalidConfigurationValue()
 		}
 	default:

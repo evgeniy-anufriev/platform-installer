@@ -6,6 +6,10 @@ local pg_auto_failover autoctl_node trust
 {% endif %}
 host all {{ platform_postgresql_admin_superuser.username }} 127.0.0.1/32 scram-sha-256
 host all {{ platform_postgresql_admin_superuser.username }} ::1/128 scram-sha-256
+{% if (platform_postgresql_postgres_credential | default({})).passwordSecretRef is defined %}
+host all postgres 127.0.0.1/32 scram-sha-256
+host all postgres ::1/128 scram-sha-256
+{% endif %}
 {% if platform_postgresql_mode == 'pg_auto_failover' %}
 # HA traffic is TLS-only; no plaintext host rule is permitted.
 {% for monitor in platform_postgresql_instances | selectattr('roles', 'contains', 'monitor') %}

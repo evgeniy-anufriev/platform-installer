@@ -63,6 +63,19 @@ configuration:
           username: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$'}
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Administrator password, section: Administrator, order: 40, x-runtimeSecretRequirement: {requirementRef: postgresql-admin-password, purpose: SERVICE_PASSWORD}}
+    postgresCredential:
+      kind: MANAGED
+      roleVariable: platform_postgresql_postgres_credential
+      type: object
+      scopes: [deployment]
+      validation: {required: [passwordSecretRef]}
+      schema:
+        type: object
+        additionalProperties: false
+        required: [passwordSecretRef]
+        properties:
+          passwordSecretRef: {type: string, minLength: 1}
+      ui: {label: Пароль роли postgres, section: Administrator, order: 41, x-runtimeSecretRequirement: {requirementRef: postgresql-postgres-password, purpose: SERVICE_PASSWORD}}
     monitorCredential:
       kind: MANAGED
       roleVariable: platform_postgresql_monitor_credential

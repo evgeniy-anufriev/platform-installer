@@ -520,7 +520,7 @@ class KafkaAdminSelectionTest(unittest.TestCase):
             with self.subTest(reason=reason, username=username):
                 inputs = self.fixture(sasl_first=True)
                 settings = inputs[2]['services']['kafka-main']['configuration']
-                settings['adminSuperuser'] = {'value': {'username': 'provider_admin'}}
+                settings['adminCredential']['value']['username'] = 'provider_admin'
                 instance = inputs[1]['applicationLibraries']['libraries']['a']['instances']['app-a']
                 instance['slotId'] = 'app'
                 account = instance['credentialRequirements']['kafka']

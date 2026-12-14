@@ -140,6 +140,7 @@ type ProjectCatalogSetting struct {
 	ReferenceKind                 string   `json:"referenceKind,omitempty"`
 	RuntimeSecretRequirementRef   string   `json:"runtimeSecretRequirementRef,omitempty"`
 	RuntimeSecretUsernameRequired bool     `json:"runtimeSecretUsernameRequired,omitempty"`
+	RuntimeSecretUsernameOptional bool     `json:"runtimeSecretUsernameOptional,omitempty"`
 	RuntimeSecretDeploymentBound  bool     `json:"runtimeSecretDeploymentBound,omitempty"`
 	Minimum                       *float64 `json:"minimum,omitempty"`
 	Maximum                       *float64 `json:"maximum,omitempty"`
@@ -945,6 +946,9 @@ func projectCatalogSetting(id string, source catalogSetting) ProjectCatalogSetti
 			result.EditorShape = "RUNTIME_SECRET_REFERENCE_OBJECT"
 			result.RuntimeSecretRequirementRef = requirement
 			result.RuntimeSecretUsernameRequired = usernameRequired
+			properties := source.Schema["properties"].(map[string]any)
+			_, hasUsername := properties["username"]
+			result.RuntimeSecretUsernameOptional = hasUsername && !usernameRequired
 			result.RuntimeSecretDeploymentBound = source.XRuntimeSecretDeploymentBound
 		}
 		return result

@@ -52,7 +52,8 @@
       {% if kafka_cli_connection.securityProtocol == 'SASL_SSL' %}
       sasl.mechanism=SCRAM-SHA-512
       {% set admin_password = lookup('ansible.builtin.file', platform_kafka_secret_files[kafka_cli_connection.adminPasswordRef], rstrip=false) %}
-      {% set admin_jaas = 'org.apache.kafka.common.security.scram.ScramLoginModule required username="admin" password=' ~ (admin_password | to_json(ensure_ascii=false)) ~ ';' %}
+      {% set admin_username = platform_kafka_admin_credential.username | default('admin') %}
+      {% set admin_jaas = 'org.apache.kafka.common.security.scram.ScramLoginModule required username=' ~ (admin_username | to_json) ~ ' password=' ~ (admin_password | to_json(ensure_ascii=false)) ~ ';' %}
       sasl.jaas.config={{ admin_jaas | platform.core.platform_java_properties_value }}
       {% endif %}
     dest: "{{ _platform_kafka_cli_command_config.path }}"

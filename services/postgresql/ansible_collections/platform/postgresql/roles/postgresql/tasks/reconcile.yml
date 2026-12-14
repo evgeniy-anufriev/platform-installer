@@ -439,6 +439,16 @@
     fail_msg: POSTGRES_SERVICE_NOT_ACTIVE
   when: platform_postgresql_verify_only | bool
 
+- name: Согласование отдельного пароля встроенной роли postgres на доступном для записи узле
+  ansible.builtin.include_tasks: postgres_password.yml
+  when:
+    - platform_postgresql_postgres_credential | length > 0
+    - not (platform_postgresql_verify_only | bool)
+    - >-
+      platform_postgresql_mode == 'standalone'
+      or 'monitor' in _platform_postgresql_member.roles
+      or (platform_postgresql_data_write_state.stdout | default('') | trim) == 'primary'
+
 - name: Проверка настроенного входа администратора, не раскрывая пароль
   ansible.builtin.command:
     argv: [psql, -h, 127.0.0.1, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_admin_superuser.username }}", -d, postgres, -Atqc, 'SELECT 1']

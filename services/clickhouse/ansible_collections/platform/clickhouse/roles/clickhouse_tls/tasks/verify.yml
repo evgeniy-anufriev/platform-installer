@@ -30,11 +30,14 @@
           (platform_clickhouse_mode == 'standalone' and _platform_clickhouse_keeper_status.stdout != 'active')
         fail_msg: CLICKHOUSE_KEEPER_MODE_MISMATCH
 
-- name: HTTPS-запрос ClickHouse с runtime-паролем пользователя по умолчанию и доверенным CA
+- name: HTTPS-проверка администратора ClickHouse и отключения стандартной учётной записи
   ansible.builtin.uri:
-    url: "https://{{ clickhouse_member.address }}:{{ clickhouse_member.https_port }}/?query=SELECT%201"
+    url: >-
+      https://{{ clickhouse_member.address }}:{{ clickhouse_member.https_port }}/?query={{
+        ("SELECT toUInt8(count() = 0) FROM system.users WHERE name = 'default'"
+         if platform_clickhouse_default_credential.username is defined else 'SELECT 1') | urlencode }}
     method: GET
-    url_username: default
+    url_username: "{{ platform_clickhouse_default_credential.username | default('default') }}"
     url_password: "{{ _platform_clickhouse_default_password }}"
     force_basic_auth: true
     validate_certs: true

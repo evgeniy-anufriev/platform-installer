@@ -21,6 +21,7 @@
     certificate: "{{ redis_application_directory }}/pki/certificate.pem"
     private_key: "{{ redis_application_directory }}/pki/private-key.pem"
     admin_password: "{{ lookup('ansible.builtin.file', platform_redis_application_credential_files[item.0.adminPasswordRef], rstrip=false) }}"
+    admin_username: "{{ item.0.adminUsername | default('default') }}"
     username: "{{ item.0.name }}"
     password: "{{ lookup('ansible.builtin.file', platform_redis_application_credential_files[item.0.passwordRef], rstrip=false) }}"
     marker: "{{ item.0.marker }}"

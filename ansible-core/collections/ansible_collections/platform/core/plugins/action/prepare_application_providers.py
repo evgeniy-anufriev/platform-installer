@@ -44,6 +44,7 @@ class ActionModule(ActionBase):
                         if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                             raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
                         job['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                        job['adminUsername'] = credential['value'].get('username', 'default')
                     if job['serviceType'] in {'redis', 'clickhouse'}:
                         for account in job['accounts']:
                             setting = ('sentinelCredential' if account['listener'] == 'sentinel' else 'redisCredential') if job['serviceType'] == 'redis' else 'defaultCredential'
@@ -51,6 +52,7 @@ class ActionModule(ActionBase):
                             if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                                 raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
                             account['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                            account['adminUsername'] = credential['value'].get('username', 'default')
                     for candidate in job['candidates'] + job.get('adminCandidates', []):
                         plans = [p for p in prepared['pki_materialization'].get('materializationPlans', [])
                                  if p['hostId'] == candidate['hostId'] and p['tlsProfileId'] == candidate.get('tlsProfileRef')]

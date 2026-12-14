@@ -7,6 +7,30 @@
   register: _platform_redis_acl_configs
   no_log: true
 
+- name: Проверка выбранных именованных администраторов в существующих ACL
+  when:
+    - _platform_redis_has_persistent_state
+    - platform_redis_credential.username is defined or (platform_redis_sentinel_credential | default({})).username is defined
+  no_log: true
+  block:
+    - name: Чтение существующих файлов ACL
+      ansible.builtin.slurp:
+        src: "{{ redis_member.config_directory }}/{{ item }}.users.acl"
+      loop: "{{ ['redis'] + (['sentinel'] if 'sentinel' in redis_member.roles else []) }}"
+      register: _platform_redis_named_acl_files
+
+    - name: Отклонение прямой смены администратора без миграции
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.content | b64decode) is search('(?m)^user ' ~ (expected_admin | regex_escape) ~ ' on(?: |$)')
+          - >-
+            expected_admin == 'default' or (item.content | b64decode) is search('(?m)^user default off(?: |$)')
+        fail_msg: REDIS_ADMIN_MIGRATION_REQUIRED
+      vars:
+        expected_admin: "{{ (platform_redis_credential if item.item == 'redis' else platform_redis_sentinel_credential).username | default('default') }}"
+      loop: "{{ _platform_redis_named_acl_files.results }}"
+
 - name: Отклонение неуправляемых встроенных пользователей или путей ACL в сохранённых конфигурациях
   ansible.builtin.assert:
     that:
@@ -44,6 +68,7 @@
     directory: "{{ redis_member.config_directory }}"
     listener: "{{ item }}"
     phase: prepare
+    username: "{{ (platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).username | default('default') }}"
     password: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[(platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef], rstrip=false) }}"
     overwrite_default: "{{ _platform_redis_acl_overwrite_allowed | default(false) | bool }}"
   become: true

@@ -11,6 +11,8 @@
       - platform_clickhouse_tls_profile is string
       - platform_clickhouse_tls_profile | length > 0 or platform_clickhouse_tls_directory | default('') | length > 0
       - platform_clickhouse_default_credential is mapping
+      - platform_clickhouse_default_credential.username | default('default') is match('^[A-Za-z_][A-Za-z0-9_]{0,62}$')
+      - platform_clickhouse_default_credential.username | default('default') != 'default' or platform_clickhouse_default_credential.username is not defined
       - platform_clickhouse_default_credential.passwordSecretRef | default('') is match('^runtime:[a-z][a-z0-9-]{0,127}$')
       - platform_clickhouse_secret_files is mapping
       - platform_clickhouse_default_credential.passwordSecretRef in platform_clickhouse_secret_files

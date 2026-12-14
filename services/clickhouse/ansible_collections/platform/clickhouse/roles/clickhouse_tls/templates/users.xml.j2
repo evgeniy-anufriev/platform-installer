@@ -1,12 +1,13 @@
 <clickhouse>
   <users>
-    <default>
+{% set admin = platform_clickhouse_default_credential.username | default('default') %}
+    <{{ admin }}>
       <password_sha256_hex>{{ _platform_clickhouse_default_password | hash('sha256') }}</password_sha256_hex>
       <networks><ip>::/0</ip></networks>
       <profile>default</profile>
       <quota>default</quota>
       <access_management>1</access_management>
-    </default>
+    </{{ admin }}>
   </users>
   <profiles><default /></profiles>
   <quotas><default /></quotas>

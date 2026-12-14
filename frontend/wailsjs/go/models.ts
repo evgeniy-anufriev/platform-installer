@@ -1852,6 +1852,7 @@ export namespace desktop {
     requiredWhen?: string;
     operations?: string[];
     referenceConfigured: boolean;
+    optional?: boolean;
     hosts: string[];
 
     static createFrom(source: any = {}) {
@@ -1869,6 +1870,7 @@ export namespace desktop {
       this.requiredWhen = source["requiredWhen"];
       this.operations = source["operations"];
       this.referenceConfigured = source["referenceConfigured"];
+      this.optional = source["optional"];
       this.hosts = source["hosts"];
     }
   }
@@ -3749,6 +3751,7 @@ export namespace projectlifecycle {
     referenceKind?: string;
     runtimeSecretRequirementRef?: string;
     runtimeSecretUsernameRequired?: boolean;
+    runtimeSecretUsernameOptional?: boolean;
     runtimeSecretDeploymentBound?: boolean;
     minimum?: number;
     maximum?: number;
@@ -3776,6 +3779,8 @@ export namespace projectlifecycle {
       this.runtimeSecretRequirementRef = source["runtimeSecretRequirementRef"];
       this.runtimeSecretUsernameRequired =
         source["runtimeSecretUsernameRequired"];
+      this.runtimeSecretUsernameOptional =
+        source["runtimeSecretUsernameOptional"];
       this.runtimeSecretDeploymentBound =
         source["runtimeSecretDeploymentBound"];
       this.minimum = source["minimum"];

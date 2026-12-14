@@ -19,6 +19,9 @@ aclfile {{ redis_member.config_directory }}/redis.users.acl
 replicaof {{ (_platform_redis_instances | first).address }} {{ (_platform_redis_instances | first).redis_port }}
 {% endif %}
 masterauth {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) | to_json }}
+{% if platform_redis_credential.username is defined %}
+masteruser {{ platform_redis_credential.username }}
+{% endif %}
 {% endif %}
 {% for key, value in platform_redis_advanced_config | dictsort %}
 {{ key }} {{ value }}

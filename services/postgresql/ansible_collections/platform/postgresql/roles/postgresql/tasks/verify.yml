@@ -25,6 +25,16 @@
   until: _platform_postgresql_health.rc == 0 and _platform_postgresql_health.stdout | trim == '1'
   no_log: true
 
+- name: Проверка отдельного пароля postgres без изменений
+  ansible.builtin.command:
+    argv: [psql, -w, -h, 127.0.0.1, -p, "{{ _platform_postgresql_effective_port }}", -U, postgres, -d, postgres, -Atqc, "SELECT 1"]
+  environment:
+    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_postgres_credential.passwordSecretRef], rstrip=false) }}"
+    PGCONNECT_TIMEOUT: '5'
+  when: platform_postgresql_postgres_credential | length > 0
+  changed_when: false
+  no_log: true
+
 - name: Проверка кворума pg_auto_failover на мониторе
   when:
     - platform_postgresql_mode == 'pg_auto_failover'

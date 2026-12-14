@@ -298,6 +298,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -346,7 +349,7 @@ definitions:
       digest: sha256:796874f358d73b96ff8bf04c5aabbf474ea020303eb7d113f1009961739e41c7
       requiredOffline: true
     compatibilityRef: ../../services/clickhouse/compatibility.yml
-    x-definitionDigest: sha256:34239b407c2dada5dd19024e080913ef032de3116bf1ed74fcb695feac7963f6
+    x-definitionDigest: sha256:17d7454c623351fa3ae6b56f24e93aef5316fdac27c90c5f70c428f25a2768fb
     x-sourceManifest: services/clickhouse/service.yml
   docker:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -638,6 +641,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -921,7 +927,7 @@ definitions:
       sasl: SCRAM-SHA-512
       mtls: deferred
       customListeners: implemented-service-02a
-    x-definitionDigest: sha256:4fbf398cc6cd6e463464b779d453c2e4cdf5e4f6d5c340df60503f5460090c69
+    x-definitionDigest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
     x-sourceManifest: services/kafka/service.yml
   postgresql:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1091,6 +1097,31 @@ definitions:
             x-runtimeSecretRequirement:
               requirementRef: postgresql-admin-password
               purpose: SERVICE_PASSWORD
+        postgresCredential:
+          kind: MANAGED
+          roleVariable: platform_postgresql_postgres_credential
+          type: object
+          scopes:
+          - deployment
+          validation:
+            required:
+            - passwordSecretRef
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - passwordSecretRef
+            properties:
+              passwordSecretRef:
+                type: string
+                minLength: 1
+          ui:
+            label: Пароль роли postgres
+            section: Administrator
+            order: 41
+            x-runtimeSecretRequirement:
+              requirementRef: postgresql-postgres-password
+              purpose: SERVICE_PASSWORD
         monitorCredential:
           kind: MANAGED
           roleVariable: platform_postgresql_monitor_credential
@@ -1180,7 +1211,7 @@ definitions:
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:c36312a2dbd74f9967eec8d68952df7fe9808256ffa05bbdfdf565721a985934
+    x-definitionDigest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1335,6 +1366,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -1360,6 +1394,9 @@ definitions:
             required:
             - passwordSecretRef
             properties:
+              username:
+                type: string
+                pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -1418,7 +1455,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:6e3e551abeed5774e8bae4288c61c0abc0eacdd8af354ee72cab94ab9c2f2c6d
+    x-definitionDigest: sha256:4b96f0d909c66d3f5ec60d0387fdc6094b885e8a18903c6bc51fa542d6e814b0
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2072,4 +2109,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:3e20f5d3353c05ea79998e2426a94eb16e4ee70f5a353ec62f153f2925e1bed1
+digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee

@@ -6,9 +6,10 @@ def application_preflight_batches(accounts):
     for account in accounts:
         for target in account['candidates']:
             key = (target['hostId'], target['memberId'], target['address'], target['port'],
-                   account['listener'], account['adminPasswordRef'])
+                   account['listener'], account['adminPasswordRef'], account.get('adminUsername', 'default'))
             groups.setdefault(key, dict(target=target, listener=account['listener'],
-                                        adminPasswordRef=account['adminPasswordRef'], accounts=[]))['accounts'].append(account)
+                                        adminPasswordRef=account['adminPasswordRef'],
+                                        adminUsername=account.get('adminUsername', 'default'), accounts=[]))['accounts'].append(account)
     return [dict(group, accounts=group['accounts'][offset:offset + 100])
             for group in groups.values() for offset in range(0, len(group['accounts']), 100)]
 

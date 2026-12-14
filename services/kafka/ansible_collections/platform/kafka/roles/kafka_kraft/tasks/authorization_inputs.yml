@@ -2,6 +2,7 @@
 - name: Проверка runtime-учётных данных администратора, заданного планом
   ansible.builtin.assert:
     that:
+      - platform_kafka_admin_credential.username | default('admin') is match('^[A-Za-z_][A-Za-z0-9_]{0,62}$')
       - platform_kafka_admin_credential.passwordSecretRef | default('') is match('^runtime:[a-z][a-z0-9-]{0,127}$')
       - platform_kafka_admin_credential.passwordSecretRef in platform_kafka_secret_files
     fail_msg: KAFKA_ADMIN_RUNTIME_SECRET_REQUIRED
@@ -28,4 +29,43 @@
       - kafka_admin_secret_stat.stat.size <= 4096
       - kafka_admin_secret_stat.stat.mode in ['0600', '0400']
     fail_msg: KAFKA_ADMIN_RUNTIME_SECRET_INVALID
+  no_log: true
+
+- name: Проверка наличия существующих метаданных Kafka перед изменением администратора
+  ansible.builtin.stat:
+    path: "{{ kafka_admin_member.data_directory }}/meta.properties"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ _platform_kafka_local_instances }}"
+  loop_control:
+    loop_var: kafka_admin_member
+    label: "{{ kafka_admin_member.id }}"
+  register: kafka_admin_existing_store
+  when:
+    - not (platform_kafka_clean_install | bool)
+    - platform_kafka_phase != 'schema_registry'
+
+- name: Чтение действующей конфигурации экземпляров Kafka
+  ansible.builtin.slurp:
+    src: "{{ kafka_admin_store.kafka_admin_member.config_directory }}/server.properties"
+  loop: "{{ kafka_admin_existing_store.results | default([]) | selectattr('stat', 'defined') | selectattr('stat.exists') | list }}"
+  loop_control:
+    loop_var: kafka_admin_store
+    label: "{{ kafka_admin_store.kafka_admin_member.id }}"
+  register: kafka_admin_existing_configs
+  no_log: true
+
+- name: Блокировка неподготовленной смены администратора действующего экземпляра Kafka
+  ansible.builtin.assert:
+    that:
+      - >-
+        (kafka_admin_existing_config.content | b64decode) is search(
+          '(?m)^super\.users=User:' ~ (platform_kafka_admin_credential.username | default('admin') | regex_escape) ~ '\r?$')
+        or (platform_kafka_admin_credential.username | default('admin') == 'admin'
+            and (kafka_admin_existing_config.content | b64decode) is not search('(?m)^super\.users='))
+    fail_msg: KAFKA_ADMIN_MIGRATION_REQUIRED
+  loop: "{{ kafka_admin_existing_configs.results | default([]) | selectattr('content', 'defined') | list }}"
+  loop_control:
+    loop_var: kafka_admin_existing_config
   no_log: true

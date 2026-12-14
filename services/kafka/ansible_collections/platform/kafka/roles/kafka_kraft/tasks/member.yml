@@ -106,7 +106,7 @@
 
 - name: Включение авторизации KRaft с точными идентификаторами экземпляра доверенной службы
   ansible.builtin.set_fact:
-    kafka_effective_config: "{{ kafka_effective_config | combine({'authorizer.class.name': 'org.apache.kafka.metadata.authorizer.StandardAuthorizer', 'super.users': 'User:admin', 'allow.everyone.if.no.acl.found': false}) }}"
+    kafka_effective_config: "{{ kafka_effective_config | combine({'authorizer.class.name': 'org.apache.kafka.metadata.authorizer.StandardAuthorizer', 'super.users': 'User:' ~ (platform_kafka_admin_credential.username | default('admin')), 'allow.everyone.if.no.acl.found': false}) }}"
   when:
     - not (platform_kafka_verify_only | bool)
     - _platform_kafka_scram_enabled
@@ -264,7 +264,7 @@
 
     - name: Запись начальной SCRAM-записи в закрытый argfile без пароля в argv
       ansible.builtin.copy:
-        content: "--add-scram\n{{ lookup('ansible.builtin.file', platform_kafka_secret_files[platform_kafka_admin_credential.passwordSecretRef], rstrip=false) | platform.kafka.storage_scram }}\n"
+        content: "--add-scram\n{{ lookup('ansible.builtin.file', platform_kafka_secret_files[platform_kafka_admin_credential.passwordSecretRef], rstrip=false) | platform.kafka.storage_scram(username=platform_kafka_admin_credential.username | default('admin')) }}\n"
         dest: "{{ kafka_storage_scram_args.path }}"
         owner: "{{ platform_kafka_user }}"
         group: "{{ platform_kafka_group }}"

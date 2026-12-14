@@ -155,7 +155,7 @@
   ansible.builtin.lineinfile:
     path: "{{ redis_member.config_directory }}/sentinel.conf"
     regexp: '^sentinel sentinel-user\s+'
-    line: 'sentinel sentinel-user default'
+    line: "sentinel sentinel-user {{ platform_redis_sentinel_credential.username | default('default') }}"
   register: _platform_sentinel_peer_user
   when: "'sentinel' in redis_member.roles"
   no_log: true

@@ -18,6 +18,7 @@ options:
   job: {type: dict, required: true}
   directory: {type: path, required: true}
   admin_password: {type: str, required: true}
+  admin_username: {type: str, default: default}
   passwords: {type: dict, default: {}}
   tables: {type: list, elements: dict, default: []}
   phase: {type: str, choices: [preflight, resources, accounts, verify], required: true}
@@ -54,6 +55,7 @@ def main():
     module = AnsibleModule(argument_spec={
         'job': {'type': 'dict', 'required': True}, 'directory': {'type': 'path', 'required': True},
         'admin_password': {'type': 'str', 'required': True, 'no_log': True},
+        'admin_username': {'type': 'str', 'default': 'default'},
         'passwords': {'type': 'dict', 'default': {}, 'no_log': True},
         'tables': {'type': 'list', 'elements': 'dict', 'default': []},
         'phase': {'choices': ['preflight', 'resources', 'accounts', 'verify'], 'required': True},
@@ -81,7 +83,7 @@ def main():
         with custody(directory, args['lock_timeout']) as witness:
             original_witness = dict(witness)
             for target in targets:
-                clients.append(NativeClient(target, directory, args['admin_password'], timeout=args['query_timeout']))
+                clients.append(NativeClient(target, directory, args['admin_password'], args['admin_username'], timeout=args['query_timeout']))
             if job['mode'] == 'raft-ha':
                 topology = clients[0].query("SELECT host_name AS address, port FROM system.clusters WHERE cluster = 'default' FORMAT JSONEachRow;")
                 resolved = {(item['address'], int(item['port'])) for item in map(json.loads, topology.splitlines())}

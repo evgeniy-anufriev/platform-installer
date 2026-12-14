@@ -252,6 +252,17 @@ func TestRuntimeSecretReferenceObjectProjectionRequiresExactTrustedShape(t *test
 	if projected.EditorShape != "RUNTIME_SECRET_REFERENCE_OBJECT" || projected.RuntimeSecretRequirementRef != "postgresql-admin-password" || !projected.RuntimeSecretUsernameRequired {
 		t.Fatalf("descriptor=%#v", projected)
 	}
+	optional := secretObject
+	optional.Validation = map[string]any{"required": []any{"passwordSecretRef"}}
+	optional.Schema = make(map[string]any, len(secretObject.Schema))
+	for key, value := range secretObject.Schema {
+		optional.Schema[key] = value
+	}
+	optional.Schema["required"] = []any{"passwordSecretRef"}
+	projectedOptional := projectCatalogSetting("adminCredential", optional)
+	if !projectedOptional.RuntimeSecretUsernameOptional || projectedOptional.RuntimeSecretUsernameRequired {
+		t.Fatalf("optional username descriptor=%#v", projectedOptional)
+	}
 	for name, mutate := range map[string]func(*catalogSetting){
 		"unknown object property": func(value *catalogSetting) {
 			value.Schema["properties"].(map[string]any)["other"] = map[string]any{"type": "string"}

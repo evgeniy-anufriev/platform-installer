@@ -169,6 +169,7 @@ type RuntimeSecretDescriptorView struct {
 	RequiredWhen        string   `json:"requiredWhen,omitempty"`
 	Operations          []string `json:"operations,omitempty"`
 	ReferenceConfigured bool     `json:"referenceConfigured"`
+	Optional            bool     `json:"optional,omitempty"`
 	Hosts               []string `json:"hosts"`
 }
 
@@ -969,6 +970,9 @@ func (a *App) GetPendingRuntimeSecretDescriptors(serviceDeployment string) Runti
 func (a *App) serviceSecretsPresent(binding runtimesecret.Binding, descriptors []RuntimeSecretDescriptorView) bool {
 	requirements := make([]runtimesecret.RuntimeSecretInput, 0, len(descriptors))
 	for _, descriptor := range descriptors {
+		if descriptor.Optional && !descriptor.ReferenceConfigured {
+			continue
+		}
 		requirements = append(requirements, runtimesecret.RuntimeSecretInput{RequirementRef: descriptor.RequirementRef, Purpose: descriptor.Purpose, ServiceDeployment: descriptor.ServiceDeployment})
 	}
 	return a.secrets.ServiceSecretsPresent(binding, requirements)
@@ -991,6 +995,9 @@ func (a *App) SetPendingDeploymentRuntimeSecretValues(input PendingRuntimeSecret
 	}
 	requirements := make([]string, 0, len(descriptors))
 	for _, descriptor := range descriptors {
+		if descriptor.Optional && !descriptor.ReferenceConfigured && input.Values[descriptor.RequirementRef] == "" {
+			continue
+		}
 		if descriptor.DeploymentBound {
 			if len(descriptors) != 1 || descriptor.Purpose != "SERVICE_PASSWORD" || len(input.Values) != 1 || input.Values[descriptor.RequirementRef] == "" {
 				return errors.New("RUNTIME_SECRET_INPUT_INVALID")
@@ -1146,7 +1153,20 @@ func (a *App) pendingRuntimeSecretDescriptorsLocked(serviceDeployment string) ([
 	}
 	result := make([]RuntimeSecretDescriptorView, 0, len(mode.RequiredRuntimeSecretSettings)+len(service.SecretInputs))
 	seen := make(map[string]struct{}, len(mode.RequiredRuntimeSecretSettings))
-	for _, settingID := range mode.RequiredRuntimeSecretSettings {
+	requiredByAnyMode := make(map[string]bool)
+	for _, candidateMode := range service.Modes {
+		for _, settingID := range candidateMode.RequiredRuntimeSecretSettings {
+			requiredByAnyMode[settingID] = true
+		}
+	}
+	settingIDs := append([]string(nil), mode.RequiredRuntimeSecretSettings...)
+	for _, setting := range service.ConfigurationSettings {
+		if setting.EditorShape == "RUNTIME_SECRET_REFERENCE_OBJECT" && setting.RuntimeSecretRequirementRef != "" &&
+			!requiredByAnyMode[setting.ID] && !setting.RuntimeSecretDeploymentBound {
+			settingIDs = append(settingIDs, setting.ID)
+		}
+	}
+	for _, settingID := range settingIDs {
 		setting, exists := settings[settingID]
 		if !exists || setting.EditorShape != "RUNTIME_SECRET_REFERENCE_OBJECT" || !runtimeSecretDescriptorRequirement.MatchString(setting.RuntimeSecretRequirementRef) || setting.RuntimeSecretRequirementRef == "" || setting.Label == "" {
 			return nil, errors.New("RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE")
@@ -1162,7 +1182,8 @@ func (a *App) pendingRuntimeSecretDescriptorsLocked(serviceDeployment string) ([
 			}
 			value, valid := override.Value.(map[string]any)
 			referenceConfigured = valid && value["passwordSecretRef"] == "runtime:"+setting.RuntimeSecretRequirementRef
-			if setting.RuntimeSecretUsernameRequired {
+			_, hasUsername := value["username"]
+			if setting.RuntimeSecretUsernameRequired || (setting.RuntimeSecretUsernameOptional && hasUsername) {
 				username, ok := value["username"].(string)
 				referenceConfigured = referenceConfigured && len(value) == 2 && ok && runtimeSecretUsername.MatchString(username)
 			} else {
@@ -1170,7 +1191,7 @@ func (a *App) pendingRuntimeSecretDescriptorsLocked(serviceDeployment string) ([
 			}
 			break
 		}
-		result = append(result, RuntimeSecretDescriptorView{RequirementRef: setting.RuntimeSecretRequirementRef, Purpose: "SERVICE_PASSWORD", ServiceDeployment: serviceDeployment, Setting: settingID, DisplayLabel: setting.Label, ReferenceConfigured: referenceConfigured, DeploymentBound: setting.RuntimeSecretDeploymentBound})
+		result = append(result, RuntimeSecretDescriptorView{RequirementRef: setting.RuntimeSecretRequirementRef, Purpose: "SERVICE_PASSWORD", ServiceDeployment: serviceDeployment, Setting: settingID, DisplayLabel: setting.Label, ReferenceConfigured: referenceConfigured, Optional: !requiredByAnyMode[settingID], DeploymentBound: setting.RuntimeSecretDeploymentBound})
 	}
 	for _, input := range service.SecretInputs {
 		if !runtimeSecretDescriptorRequirement.MatchString(input.RequirementRef) || input.DisplayLabel == "" || (input.Purpose != secretfiles.PurposeAdminToken && input.Purpose != secretfiles.PurposeUnsealShares) || input.RequiredWhen == "" || len(input.Operations) == 0 {

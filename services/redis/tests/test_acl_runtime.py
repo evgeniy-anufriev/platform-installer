@@ -20,6 +20,12 @@ ROLE = Path(__file__).resolve().parents[1] / 'ansible_collections/platform/redis
 
 class RedisACLRuntimeTests(unittest.TestCase):
     def test_default_acl_save_repeat_and_read_only_verify_on_redis_and_sentinel(self):
+        self.run_acl_runtime(False)
+
+    def test_named_administrators_and_disabled_default_on_redis_and_sentinel(self):
+        self.run_acl_runtime(True)
+
+    def run_acl_runtime(self, named):
         if not all(shutil.which(name) for name in ['redis-server', 'redis-cli', 'ansible-playbook', 'openssl']):
             self.skipTest('Redis and Ansible runtime required')
         with tempfile.TemporaryDirectory(prefix='platform-redis-acl-') as directory:
@@ -41,9 +47,10 @@ class RedisACLRuntimeTests(unittest.TestCase):
             for reservation in reservations:
                 reservation.close()
             secrets = {}
+            passwords = {kind: 'fixture-' + kind + '-password' for kind in ['redis', 'sentinel']}
             for kind in ['redis', 'sentinel']:
                 path = root / (kind + '.secret')
-                path.write_text('fixture-' + kind + '-password', encoding='utf-8')
+                path.write_text(passwords[kind], encoding='utf-8')
                 path.chmod(0o600)
                 secrets[kind] = str(path)
             variables = {'redis_member': {'config_directory': str(root), 'roles': ['redis', 'sentinel'],
@@ -56,6 +63,10 @@ class RedisACLRuntimeTests(unittest.TestCase):
                          '_platform_redis_has_persistent_state': False,
                          '_platform_redis_acl_overwrite_allowed': False,
                          'platform_redis_verify_only': False}
+            usernames = {kind: kind + '_admin' if named else 'default' for kind in ('redis', 'sentinel')}
+            if named:
+                variables['platform_redis_credential']['username'] = usernames['redis']
+                variables['platform_redis_sentinel_credential']['username'] = usernames['sentinel']
 
             def run(tasks, values=variables, expected=0):
                 play = [{'hosts': 'localhost', 'connection': 'local', 'gather_facts': False,
@@ -82,7 +93,7 @@ class RedisACLRuntimeTests(unittest.TestCase):
                                       'tls-auth-clients yes\nunixsocket ' + str(unix_socket) + '\nunixsocketperm 700\n'
                                       'aclfile ' + str(root / (kind + '.users.acl')) + '\n'
                                       'dir ' + str(root) + '\n' +
-                                      ('sentinel sentinel-user default\nsentinel sentinel-pass ' +
+                                      ('sentinel sentinel-user ' + usernames[kind] + '\nsentinel sentinel-pass ' +
                                        json.dumps('fixture-sentinel-password') + '\n' if kind == 'sentinel' else ''),
                                       encoding='utf-8')
                     process = subprocess.Popen(['redis-server', str(config)] + (['--sentinel'] if kind == 'sentinel' else []),
@@ -97,6 +108,26 @@ class RedisACLRuntimeTests(unittest.TestCase):
                             self.fail(kind + ' failed to load ACL: ' + diagnostic[-1500:])
                         time.sleep(0.05)
                     self.assertTrue(unix_socket.exists())
+                    if named:
+                        environment = dict(os.environ, REDISCLI_AUTH='fixture-' + kind + '-password')
+                        for user, expected in ((usernames[kind], 'PONG'), ('default', 'NOAUTH')):
+                            result = subprocess.run(['redis-cli', '--raw', '-s', str(unix_socket), '--user', user, 'PING'],
+                                                    env=environment, capture_output=True, text=True, timeout=15)
+                            self.assertIn(expected, result.stdout + result.stderr)
+                if named:
+                    for kind in usernames:
+                        environment = dict(os.environ, REDISCLI_AUTH='fixture-' + kind + '-password')
+                        acl = subprocess.run(['redis-cli', '--raw', '-s', str(root / (kind + '.sock')),
+                                              '--user', usernames[kind], 'ACL', 'LIST'],
+                                             env=environment, capture_output=True, text=True, timeout=15, check=True)
+                        self.assertRegex(re.sub(r'#[a-f0-9]{64}', '#redacted', acl.stdout), r'user default off')
+                    self.assertIn('changed=0', run(runtime))
+                    self.assertIn('changed=0', run(runtime, dict(variables, platform_redis_verify_only=True)))
+                    for kind in usernames:
+                        content = (root / (kind + '.users.acl')).read_text(encoding='utf-8')
+                        self.assertIn('user default off', content)
+                        self.assertIn('user ' + usernames[kind] + ' on', content)
+                    return
                 fixture_runtime = copy.deepcopy(runtime)
                 for task in fixture_runtime:
                     if 'ansible.builtin.command' in task:

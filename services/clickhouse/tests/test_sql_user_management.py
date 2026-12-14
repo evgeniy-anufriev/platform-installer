@@ -14,7 +14,8 @@ class ClickHouseSQLUserManagementTests(unittest.TestCase):
         environment = Environment(autoescape=False)
         environment.filters["hash"] = lambda value, algorithm: hashlib.new(algorithm, value.encode()).hexdigest()
         user_template = environment.from_string((ROLE / "templates/users.xml.j2").read_text(encoding="utf-8"))
-        user_xml = ET.fromstring(user_template.render(_platform_clickhouse_default_password="fixture-password"))
+        user_xml = ET.fromstring(user_template.render(platform_clickhouse_default_credential={},
+                                                     _platform_clickhouse_default_password="fixture-password"))
         self.assertEqual("1", user_xml.findtext("./users/default/access_management"))
         self.assertNotIn("fixture-password", ET.tostring(user_xml, encoding="unicode"))
 
@@ -47,6 +48,7 @@ class ClickHouseSQLUserManagementTests(unittest.TestCase):
             clickhouse_member=members[0],
             platform_clickhouse_mode="raft-ha",
             _platform_clickhouse_instances=members,
+            platform_clickhouse_default_credential={},
         )
         server_xml = ET.fromstring(rendered)
         replicas = server_xml.findall("./remote_servers/default/shard/replica")

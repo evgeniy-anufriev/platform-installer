@@ -344,6 +344,43 @@ func TestPendingServiceSecretDescriptorAcceptsExactUsernameReference(t *testing.
 	}
 }
 
+func TestPendingPostgresBuiltinPasswordIsOptionalAndSeparate(t *testing.T) {
+	app := NewApp(snapshotReaderStub{}, lifecycleStub{})
+	defer app.secrets.Clear()
+	app.current = ProjectOpenResult{
+		Status: "OPEN", Root: t.TempDir(), Project: &projectlifecycle.Project{ID: "project-aaaaaaaaaaaaaaaa"},
+		Managed: &installer.ManagedProjectView{Deployments: map[string]installer.ManagedDeployment{
+			"db": {DeploymentID: "db", ServiceType: "postgresql", Mode: "standalone"},
+		}},
+		Catalog: &projectlifecycle.ProjectCatalogView{Status: "READY", Services: []projectlifecycle.ProjectCatalogService{{
+			ID: "postgresql", Modes: []projectlifecycle.ProjectCatalogMode{
+				{ID: "standalone", RequiredRuntimeSecretSettings: []string{"adminSuperuser"}},
+				{ID: "pg_auto_failover", RequiredRuntimeSecretSettings: []string{"adminSuperuser", "monitorCredential"}},
+			},
+			ConfigurationSettings: []projectlifecycle.ProjectCatalogSetting{
+				{ID: "adminSuperuser", EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: "postgresql-admin-password", RuntimeSecretUsernameRequired: true, Label: "Administrator password"},
+				{ID: "postgresCredential", EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: "postgresql-postgres-password", Label: "Postgres password"},
+				{ID: "monitorCredential", EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: "postgresql-monitor-password", Label: "Monitor password"},
+			},
+		}}},
+	}
+	operation := app.GetPendingRuntimeSecretDescriptors("db")
+	if operation.Status != "READY" || len(operation.Descriptors) != 2 || operation.Descriptors[0].Optional ||
+		!operation.Descriptors[1].Optional || operation.Descriptors[1].RequirementRef != "postgresql-postgres-password" {
+		t.Fatal("wanted a required administrator password and an optional postgres password")
+	}
+	input := PendingRuntimeSecretValuesInput{ServiceDeployment: "db", Values: map[string]string{
+		"postgresql-admin-password": "synthetic-admin",
+	}}
+	if err := app.SetPendingDeploymentRuntimeSecretValues(input); err != nil {
+		t.Fatal(err)
+	}
+	input.Values["postgresql-postgres-password"] = "synthetic-postgres"
+	if err := app.SetPendingDeploymentRuntimeSecretValues(input); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPendingDeploymentBoundAdminPasswordsRemainIndependent(t *testing.T) {
 	app := NewApp(snapshotReaderStub{}, lifecycleStub{})
 	defer app.secrets.Clear()

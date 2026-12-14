@@ -19,6 +19,7 @@
     directory: "{{ redis_member.config_directory }}"
     listener: "{{ item }}"
     phase: "{{ 'verify' if platform_redis_verify_only | bool else 'save' }}"
+    username: "{{ (platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).username | default('default') }}"
     address: "{{ redis_member.address }}"
     port: "{{ redis_member.redis_port if item == 'redis' else redis_member.sentinel_port }}"
     password: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[(platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef], rstrip=false) }}"

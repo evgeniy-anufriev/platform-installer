@@ -186,6 +186,9 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
             if setting.get('x-runtimeSecretDeploymentBound') is not True or not isinstance(metadata.get('requirementRef'), str):
                 raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
             job['adminPasswordRef'] = 'runtime:' + secret_input_requirement_ref(ref, metadata['requirementRef'], 'SERVICE_PASSWORD')
+            job['adminUsername'] = admin.get('username', 'admin')
+            if not isinstance(job['adminUsername'], str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,62}', job['adminUsername']):
+                raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
             job['adminCandidates'] = targets
         return jobs[ref]
 
@@ -305,7 +308,15 @@ def project_providers(rows, snapshot, configuration, desired, catalog):
                         raise ValueError('APPLICATION_PROVIDER_USERNAME_TEMPLATE_UNRESOLVED')
                     if not isinstance(username, str) or not USER.fullmatch(username):
                         raise ValueError('APPLICATION_PROVIDER_USERNAME_FORMAT_INVALID')
-                    admin = configuration['services'][ref]['configuration'].get('adminSuperuser', {}).get('value', {}).get('username')
+                    settings = configuration['services'][ref]['configuration']
+                    admin = settings.get('adminSuperuser', {}).get('value', {}).get('username')
+                    if service_type == 'kafka':
+                        admin = settings.get('adminCredential', {}).get('value', {}).get('username', 'admin')
+                    elif service_type == 'clickhouse':
+                        admin = settings.get('defaultCredential', {}).get('value', {}).get('username')
+                    elif service_type == 'redis':
+                        setting = 'sentinelCredential' if connection.get('connectionRef') == 'sentinel' else 'redisCredential'
+                        admin = settings.get(setting, {}).get('value', {}).get('username')
                     if username == admin:
                         raise ValueError('APPLICATION_PROVIDER_USERNAME_ADMIN_CONFLICT')
                     if (username.startswith('pg_') or username in RESERVED_IDENTIFIERS

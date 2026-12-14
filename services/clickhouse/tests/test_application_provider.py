@@ -19,6 +19,7 @@ from contextlib import nullcontext
 import xml.etree.ElementTree as ET
 
 import yaml
+from jinja2 import Environment
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ansible_collections.platform.clickhouse.plugins.filter.member_projection import application_preflight_jobs
@@ -99,7 +100,7 @@ class ApplicationProviderTests(unittest.TestCase):
         database = dict(name='analytics', mode='managed', marker='platform.application/v1:qa:ch:lib:db')
         job = dict(serviceType='clickhouse', mode='standalone', candidates=[dict(memberId='ch1', hostId='localhost')], databases=[database], accounts=[])
         table = dict(database='analytics', definition=dict(name='records'), sql='CREATE TABLE IF NOT EXISTS analytics.records;')
-        args = dict(job=job, tables=[table], directory='/unused', admin_password='qa-secret-canary', passwords={},
+        args = dict(job=job, tables=[table], directory='/unused', admin_password='qa-secret-canary', admin_username='analytics_admin', passwords={},
                     phase='preflight', lock_timeout=15, query_timeout=1)
         class Finished(Exception):
             pass
@@ -222,14 +223,18 @@ class ApplicationProviderTests(unittest.TestCase):
             secret_root = root / 'secrets'
             secret_root.mkdir(mode=0o700)
             admin_password, user_password = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+            admin_username = 'default' if clustered else 'analytics_admin'
             for name, password in [('admin', admin_password), ('app', user_password)]:
                 path = secret_root / name
                 path.write_text(password)
                 path.chmod(0o600)
             users = directory / 'users.xml'
-            users.write_text('<clickhouse><users><default><password_sha256_hex>' + hashlib.sha256(admin_password.encode()).hexdigest()
-                             + '</password_sha256_hex><networks><ip>127.0.0.1</ip></networks><profile>default</profile><quota>default</quota>'
-                             '<access_management>1</access_management></default></users><profiles><default/></profiles><quotas><default/></quotas></clickhouse>')
+            users_template = Path(__file__).resolve().parents[1] / 'ansible_collections/platform/clickhouse/roles/clickhouse_tls/templates/users.xml.j2'
+            jinja = Environment()
+            jinja.filters['hash'] = lambda value, algorithm: hashlib.new(algorithm, value.encode()).hexdigest()
+            users.write_text(jinja.from_string(users_template.read_text()).render(
+                platform_clickhouse_default_credential={} if clustered else {'username': admin_username},
+                _platform_clickhouse_default_password=admin_password))
             users.chmod(0o600)
             config = directory / 'server.xml'
             config.write_text('<clickhouse><logger><level>information</level><log>' + str(root / 'server.log')
@@ -312,7 +317,7 @@ class ApplicationProviderTests(unittest.TestCase):
                 launch('clickhouse-server', member_config)
             target = targets[0]
             process = processes[-1]
-            admin = NativeClient(target, str(directory), admin_password, timeout=3)
+            admin = NativeClient(target, str(directory), admin_password, admin_username, timeout=3)
             try:
                 ready = False
                 for _ in range(100):
@@ -329,10 +334,12 @@ class ApplicationProviderTests(unittest.TestCase):
                     safe = re.sub(r'[0-9a-fA-F]{64}', '[redacted-verifier]', '\n'.join(codes))
                     safe = safe.replace(admin_password, '[redacted]').replace(user_password, '[redacted]')
                     self.fail('Isolated ClickHouse TLS startup failed: ' + safe[:1600])
+                if not clustered:
+                    self.assertEqual('0', admin.query("SELECT count() FROM system.users WHERE name = 'default';").strip())
                 database = {'resourceId': 'analytics', 'name': 'analytics', 'mode': 'managed',
                             'marker': 'platform.application/v1:qa:ch-qa:lib:clickhouse.database:analytics'}
                 job = {'serviceType': 'clickhouse', 'providerId': 'ch-qa', 'mode': 'raft-ha' if clustered else 'standalone', 'candidates': targets,
-                       'adminPasswordRef': 'admin', 'databases': [database,dict(database,name='archive',resourceId='archive',
+                       'adminPasswordRef': 'admin', 'adminUsername': admin_username, 'databases': [database,dict(database,name='archive',resourceId='archive',
                            marker='platform.application/v1:qa:ch-qa:lib:clickhouse.database:archive')], 'accounts': []}
                 variables = {'platform_clickhouse_application_job': job, 'platform_clickhouse_config_root': str(root / 'config'),
                              'platform_clickhouse_user': getpass.getuser(), 'platform_application_secret_root': str(secret_root),
@@ -349,7 +356,9 @@ class ApplicationProviderTests(unittest.TestCase):
                         play[0]['tasks'].append({'ansible.builtin.file': {'path': str(publication_marker), 'state': 'touch', 'mode': '0600'}})
                     path = root / ('play-' + secrets.token_hex(4) + '.yml')
                     path.write_text(yaml.safe_dump(play))
-                    result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(path)], capture_output=True, text=True, timeout=90)
+                    result = subprocess.run(['ansible-playbook', '-i', 'localhost,',
+                                             '-e', 'ansible_connection=local', str(path)],
+                                            capture_output=True, text=True, timeout=90)
                     self.assertEqual(expected, result.returncode, result.stdout + result.stderr)
                     return result.stdout
 
@@ -360,7 +369,7 @@ class ApplicationProviderTests(unittest.TestCase):
                 # Fixture table preparation is outside the application resource hook.
                 admin.query('CREATE TABLE analytics.events (id UInt64) ENGINE = Memory;')
                 for other in targets[1:]:
-                    replica = NativeClient(other, str(directory), admin_password)
+                    replica = NativeClient(other, str(directory), admin_password, admin_username)
                     try:
                         replica.query('CREATE TABLE analytics.events (id UInt64) ENGINE = Memory;')
                     finally:
@@ -375,7 +384,7 @@ class ApplicationProviderTests(unittest.TestCase):
                     # A same-name object on one member without this run's witness
                     # must block the fan-out before Vault publication. Removing
                     # that foreign fixture permits a safe retry on all members.
-                    foreign = NativeClient(targets[-1], str(directory), admin_password)
+                    foreign = NativeClient(targets[-1], str(directory), admin_password, admin_username)
                     try:
                         foreign.query("CREATE USER `api-lib` IDENTIFIED WITH sha256_hash BY '%s';" % hashlib.sha256(user_password.encode()).hexdigest())
                     finally:
@@ -384,7 +393,7 @@ class ApplicationProviderTests(unittest.TestCase):
                     role('accounts', expected=2, publication_marker=publication_marker)
                     self.assertFalse(publication_marker.exists(), 'Vault publication task ran after a member ownership failure')
                     self.assertEqual(witness_before, (directory / 'application-objects.json').read_bytes())
-                    foreign = NativeClient(targets[-1], str(directory), admin_password)
+                    foreign = NativeClient(targets[-1], str(directory), admin_password, admin_username)
                     try:
                         foreign.query('DROP USER `api-lib`;')
                     finally:
@@ -433,7 +442,7 @@ class ApplicationProviderTests(unittest.TestCase):
                             (cluster,hashlib.sha256(user_password.encode()).hexdigest(),cluster))
                 neighbor_before = admin.query("SHOW GRANTS FOR neighbor;")
                 for member in targets:
-                    client = NativeClient(member,str(directory),admin_password)
+                    client = NativeClient(member,str(directory),admin_password,admin_username)
                     try:
                         client.query('CREATE TABLE analytics.future(id UInt64) ENGINE=Memory; CREATE TABLE archive.future(id UInt64) ENGINE=Memory;')
                     finally: client.close()

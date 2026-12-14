@@ -12,6 +12,18 @@ ROLE = Path(__file__).resolve().parents[1] / 'ansible_collections/platform/postg
 
 
 class ClientHBATests(unittest.TestCase):
+    def test_explicit_builtin_credential_adds_scram_loopback_without_removing_peer(self):
+        template = (ROLE / 'templates/pg_hba.conf.j2').read_text(encoding='utf-8')
+        variables = {'platform_postgresql_user': 'postgres', 'platform_postgresql_mode': 'standalone',
+                     'platform_postgresql_admin_superuser': {'username': 'platform_admin'},
+                     'platform_postgresql_postgres_credential': {'passwordSecretRef': 'runtime:postgresql-postgres-password'},
+                     '_platform_postgresql_client_subnet': '192.168.56.0/24'}
+        rendered = Templar(loader=DataLoader(), variables=variables).template(template)
+        self.assertIn('local all postgres peer', rendered)
+        self.assertIn('host all postgres 127.0.0.1/32 scram-sha-256', rendered)
+        self.assertIn('host all postgres ::1/128 scram-sha-256', rendered)
+        self.assertNotIn('postgresql-postgres-password', rendered)
+
     def test_subnet_is_tls_scram_and_follows_specific_ha_rules(self):
         template = (ROLE / 'templates/pg_hba.conf.j2').read_text(encoding='utf-8')
         variables = {'platform_postgresql_user': 'postgres',

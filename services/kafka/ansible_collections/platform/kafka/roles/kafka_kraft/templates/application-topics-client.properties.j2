@@ -3,7 +3,8 @@ security.protocol={{ application_topic_candidate.securityProtocol | default('SSL
 sasl.mechanism=SCRAM-SHA-512
 {% set files = platform_application_secret_files | default({}) | combine(platform_application_credential_files | default({})) %}
 {% set admin_password = lookup('ansible.builtin.file', files[platform_kafka_application_job.adminPasswordRef], rstrip=false) %}
-{% set admin_jaas = 'org.apache.kafka.common.security.scram.ScramLoginModule required username="admin" password=' ~ (admin_password | to_json(ensure_ascii=false)) ~ ';' %}
+{% set admin_username = platform_kafka_application_job.adminUsername | default('admin') %}
+{% set admin_jaas = 'org.apache.kafka.common.security.scram.ScramLoginModule required username=' ~ (admin_username | to_json) ~ ' password=' ~ (admin_password | to_json(ensure_ascii=false)) ~ ';' %}
 sasl.jaas.config={{ admin_jaas | platform.core.platform_java_properties_value }}
 {% endif %}
 request.timeout.ms={{ platform_kafka_application_timeout_ms }}

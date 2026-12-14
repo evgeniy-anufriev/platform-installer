@@ -317,13 +317,6 @@
     _platform_kafka_static_quorum_voters: >-
       {% for member in _platform_kafka_controller_instances %}{{ member.node_id }}@{{ member.controller_endpoint.bootstrap_host }}:{{ member.controller_endpoint.bootstrap_port }}{% if not loop.last %},{% endif %}{% endfor %}
 
-- name: Очистка выбранного развёртывания Kafka явно по запросу
-  ansible.builtin.include_tasks: clear.yml
-  when:
-    - not (platform_kafka_verify_only | bool) and platform_kafka_phase != 'schema_registry'
-    - platform_kafka_clean_install | bool
-    - _platform_kafka_local_instances | length > 0
-
 - name: Обнаружение требования авторизации SCRAM для всего развертывания
   ansible.builtin.set_fact:
     _platform_kafka_scram_enabled: "{{ _platform_kafka_instances | map(attribute='listeners') | map('dict2items') | flatten | selectattr('value.securityProtocol', 'equalto', 'SASL_SSL') | list | length > 0 }}"
@@ -332,6 +325,13 @@
 - name: Проверка административного контроля и определение начальной загрузки перед мутациями хоста
   ansible.builtin.include_tasks: authorization_inputs.yml
   when: _platform_kafka_scram_enabled and not (platform_kafka_verify_only | bool)
+
+- name: Очистка выбранного развёртывания Kafka явно по запросу
+  ansible.builtin.include_tasks: clear.yml
+  when:
+    - not (platform_kafka_verify_only | bool) and platform_kafka_phase != 'schema_registry'
+    - platform_kafka_clean_install | bool
+    - _platform_kafka_local_instances | length > 0
 
 - name: Однократная подготовка узла Kafka
   ansible.builtin.include_tasks: prepare_host.yml

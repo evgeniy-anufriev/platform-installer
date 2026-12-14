@@ -593,6 +593,25 @@ export function ServicesPage({
         );
         return;
       }
+      const usernames: Record<string, string> = {};
+      for (const descriptor of descriptors) {
+        const setting = settings.find((item) => item.id === descriptor.setting);
+        if (!setting?.runtimeSecretUsernameOptional) continue;
+        const saved = savedOverrides.find((item) => item.setting === descriptor.setting)?.value;
+        const pending = [...configurationIntents].reverse().find(
+          (item) => item.operation === "SetServiceConfigurationValue" &&
+            item.deploymentId === selected.deploymentId &&
+            item.scope === "DEPLOYMENT" && item.setting === descriptor.setting,
+        );
+        const value = pending?.operation === "SetServiceConfigurationValue"
+          ? pending.value
+          : saved;
+        if (value && typeof value === "object" && !Array.isArray(value) &&
+          typeof value.username === "string") {
+          usernames[descriptor.requirementRef] = value.username;
+        }
+      }
+      setSecretUsernames(usernames);
       setSecretOperation({ ...operation, descriptors });
     } catch {
       setSecretError("Не удалось безопасно получить требования к секретам.");
@@ -609,7 +628,8 @@ export function ServicesPage({
     )
       return;
     const descriptors = (secretOperation.descriptors || []).filter(
-      (item) => item.purpose === "SERVICE_PASSWORD",
+      (item) => item.purpose === "SERVICE_PASSWORD" &&
+        (!item.optional || item.referenceConfigured || !!secretValues[item.requirementRef]),
     );
     if (descriptors.length === 0) {
       closeSecrets();
@@ -627,13 +647,19 @@ export function ServicesPage({
     setSecretError("");
     try {
       const referencesAdded = descriptors.filter(
-        (descriptor) => !descriptor.referenceConfigured && descriptor.setting &&
+        (descriptor) => (!descriptor.referenceConfigured ||
+          (settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameOptional &&
+            !!secretUsernames[descriptor.requirementRef] &&
+            !savedOverrides.some((item) => item.setting === descriptor.setting &&
+              item.value && typeof item.value === "object" && !Array.isArray(item.value) &&
+              item.value.username === secretUsernames[descriptor.requirementRef]))) && descriptor.setting &&
           !configurationIntents.some((intent) => intent.operation === "SetServiceConfigurationValue" &&
             intent.deploymentId === selected.deploymentId && intent.scope === "DEPLOYMENT" &&
             intent.setting === descriptor.setting && typeof intent.value === "object" &&
             intent.value !== null && !Array.isArray(intent.value) &&
             intent.value.passwordSecretRef === `runtime:${descriptor.requirementRef}` &&
-            (!settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameRequired ||
+            (!(settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameRequired ||
+              settings.find((setting) => setting.id === descriptor.setting)?.runtimeSecretUsernameOptional) ||
               intent.value.username === secretUsernames[descriptor.requirementRef])),
       );
       if (
@@ -642,7 +668,8 @@ export function ServicesPage({
             (item) => item.id === descriptor.setting,
           );
           return (
-            setting?.runtimeSecretUsernameRequired &&
+            (setting?.runtimeSecretUsernameRequired ||
+              (setting?.runtimeSecretUsernameOptional && !!secretUsernames[descriptor.requirementRef])) &&
             !/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(
               secretUsernames[descriptor.requirementRef] || "",
             )
@@ -662,7 +689,7 @@ export function ServicesPage({
           deploymentId: selected.deploymentId,
           scope: "DEPLOYMENT",
           setting: descriptor.setting!,
-          value: setting?.runtimeSecretUsernameRequired
+          value: setting?.runtimeSecretUsernameRequired || (setting?.runtimeSecretUsernameOptional && username)
             ? {
                 username,
                 passwordSecretRef: `runtime:${descriptor.requirementRef}`,
@@ -1266,9 +1293,10 @@ export function ServicesPage({
                 )
                 .map((descriptor) => (
                   <div key={descriptor.requirementRef}>
-                    {settings.find((item) => item.id === descriptor.setting)
-                      ?.runtimeSecretUsernameRequired &&
-                      !descriptor.referenceConfigured && (
+                    {((settings.find((item) => item.id === descriptor.setting)
+                      ?.runtimeSecretUsernameRequired && !descriptor.referenceConfigured) ||
+                      settings.find((item) => item.id === descriptor.setting)
+                        ?.runtimeSecretUsernameOptional) && (
                         <label className="runtime-secret-username">
                           Имя пользователя
                           <input
@@ -1289,6 +1317,7 @@ export function ServicesPage({
                       )}
                     <label>
                       {descriptor.displayLabel}
+                      {descriptor.optional && !descriptor.referenceConfigured && " (необязательно)"}
                       <input
                         type="password"
                         autoComplete="new-password"

@@ -24,6 +24,7 @@
     tables: "{{ clickhouse_application_prepared_tables.tables }}"
     directory: "{{ hostvars[clickhouse_application_target.hostId].platform_clickhouse_config_root | default(platform_clickhouse_config_root) }}/{{ platform_clickhouse_application_job.providerId }}/{{ clickhouse_application_target.memberId }}"
     admin_password: "{{ lookup('ansible.builtin.file', platform_clickhouse_application_credential_files[platform_clickhouse_application_job.adminPasswordRef], rstrip=false) }}"
+    admin_username: "{{ platform_clickhouse_application_job.adminUsername | default('default') }}"
     passwords: "{{ dict(clickhouse_application_password_refs | zip(query('ansible.builtin.file', *clickhouse_application_password_paths, rstrip=false))) }}"
     phase: "{{ platform_clickhouse_application_phase }}"
     lock_timeout: "{{ platform_clickhouse_application_lock_timeout }}"
