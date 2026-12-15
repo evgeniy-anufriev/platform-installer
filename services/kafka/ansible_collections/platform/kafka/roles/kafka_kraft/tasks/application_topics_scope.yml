@@ -6,11 +6,6 @@
   register: application_kafka_private
   changed_when: false
 
-- name: Выбор пути временной конфигурации клиента Kafka
-  ansible.builtin.set_fact:
-    application_topic_client: "{{ {'path': application_kafka_private.path ~ '/client.properties'} }}"
-  changed_when: false
-
 - name: Применение проекции безопасности Kafka к запрошенным топикам
   block:
     - name: Подготовка защищённых PEM-файлов клиента для текущей операции
@@ -19,10 +14,8 @@
         - application_topic_candidate.tls
         - platform_kafka_store_type == 'PEM'
     - name: Формирование конфигурации клиента Kafka по runtime-проекции
-      ansible.builtin.template:
-        src: application-topics-client.properties.j2
-        dest: "{{ application_topic_client.path }}"
-        mode: '0600'
+      ansible.builtin.set_fact:
+        application_topic_cli_config: "{{ lookup('ansible.builtin.template', 'application-topics-client.properties.j2') }}"
       changed_when: false
       no_log: true
     - name: Однократное чтение метаданных и действующих конфигураций топиков библиотеки

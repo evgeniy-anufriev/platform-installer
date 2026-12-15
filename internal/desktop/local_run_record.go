@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"platform-installer/internal/installer"
 )
 
 const localRunRecordVersion = 1
@@ -34,7 +36,8 @@ type localRunRecord struct {
 	RunID              string `json:"runId,omitempty"`
 	TerminalState      string `json:"terminalState,omitempty"`
 	// Display evidence only; never used to approve, rebuild or start a plan.
-	Plan *InstallationPlanView `json:"plan,omitempty"`
+	Plan  *InstallationPlanView `json:"plan,omitempty"`
+	Vault *localVaultApply      `json:"vault,omitempty"`
 }
 
 func defaultLocalRunRecordRoot() string {
@@ -89,6 +92,9 @@ func validLocalRunRecord(record localRunRecord) bool {
 		return false
 	}
 	if record.Version != localRunRecordVersion || record.ProjectRoot == "" || record.ProjectID == "" || record.ProjectRevision == "" || record.PlanID == "" || record.NodeID == "" || record.NodeAddress == "" || record.NodePort == 0 || record.NodeUser == "" || !strings.HasPrefix(record.HostKeyFingerprint, "SHA256:") {
+		return false
+	}
+	if record.Vault != nil && !record.Vault.valid(record) {
 		return false
 	}
 	switch record.State {
@@ -167,6 +173,40 @@ func writeLocalRunRecord(storeRoot string, record localRunRecord) error {
 		return errors.New("LOCAL_RUN_RECORD_INVALID")
 	}
 	return writeLocalOperationalRecord(storeRoot, path, data)
+}
+
+func withLocalRunRecordLock(storeRoot, projectRoot, projectID string, use func(*localRunRecord) error) error {
+	path, err := localRunRecordPath(storeRoot, projectRoot, projectID)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(storeRoot, 0o700); err != nil {
+		return err
+	}
+	if err := safeLocalRunRecordRoot(storeRoot); err != nil {
+		return err
+	}
+	unlock, err := installer.LockOperationalRecord(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	current, err := readLocalRunRecord(storeRoot, projectRoot, projectID)
+	if err != nil {
+		return err
+	}
+	return use(current)
+}
+
+func compareAndWriteLocalRunRecord(storeRoot string, next localRunRecord, expected *localRunRecord) error {
+	return withLocalRunRecordLock(storeRoot, next.ProjectRoot, next.ProjectID, func(current *localRunRecord) error {
+		actual, actualErr := json.Marshal(current)
+		prior, priorErr := json.Marshal(expected)
+		if actualErr != nil || priorErr != nil || !bytes.Equal(actual, prior) {
+			return errors.New("LOCAL_RUN_RECORD_CHANGED")
+		}
+		return writeLocalRunRecord(storeRoot, next)
+	})
 }
 
 // Shared atomic publication for bounded operational records. Callers validate

@@ -38,8 +38,7 @@
               'account': account, 'workingDirectory': directory} }}
         _application_provider_script_files: >-
           {{ hostvars['localhost'].platform_application_secret_files |
-             combine(hostvars['localhost'].platform_application_credential_files | default({})) |
-             combine(application_provider_private_files | default({})) }}
+             combine(hostvars['localhost'].platform_application_credential_files | default({})) }}
       no_log: true
 
     - name: Вызов универсального средства запуска с явными входными данными сценария для выбранной цели
@@ -51,6 +50,7 @@
           become: "{{ application_provider_script.runOn | default('target') != 'execution_node' }}"
       vars:
         platform_script_on_controller: "{{ application_provider_script.runOn | default('target') == 'execution_node' }}"
+        platform_script_account_batch: "{{ application_provider_account_batch | default({}) }}"
         platform_script_job: "{{ _application_provider_script_job }}"
         platform_script_secret_files: "{{ _application_provider_script_files }}"
         platform_script_secret_root: "{{ hostvars['localhost'].platform_application_secret_root }}"

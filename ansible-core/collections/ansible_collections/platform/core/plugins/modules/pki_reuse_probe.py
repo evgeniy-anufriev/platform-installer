@@ -51,22 +51,34 @@ def source(args, uid, gid):
         if materialization_fingerprint(request_fingerprint, plan) != plan['materializationFingerprint']:
             raise ValueError('PKI request fingerprint mismatch')
         if plan['requestId'] not in expected:
-            paths = [authority / FILES[0][1], *(request / entry[1] for entry in FILES[1:])]
+            files = FILES[:3] if args['pem_only'] else FILES
+            paths = [authority / files[0][1], *(request / entry[1] for entry in files[1:])]
             expected[plan['requestId']] = [digest(regular(path, uid, gid, 0o600)) for path in paths]
+            if args['pem_only']:
+                continue
             ca, leaf, key, keystore, truststore = paths
             run('openssl', 'verify', '-CAfile', ca, leaf)
             public_key = run('openssl', 'pkey', '-in', key, '-passin', 'pass:', '-pubout')
             if public_key != run('openssl', 'x509', '-in', leaf, '-pubkey', '-noout'):
                 raise ValueError('PKI key mismatch')
-            password_file = args['secret_files'][plan['storePasswordSecretRef']]
+            ref = plan['storePasswordSecretRef']
+            passwords = args.get('secret_values', {})
+            if ref in passwords:
+                password_source = '/dev/stdin'
+                openssl_source = 'stdin'
+                password_input = passwords[ref].encode('utf-8') + b'\n'
+            else:
+                password_source = args['secret_files'][ref]
+                openssl_source = 'file:' + password_source
+                password_input = None
             for store, certificate, alias in ((keystore, leaf, plan['keyAlias']),
                                                (truststore, ca, plan['trustAlias'])):
                 stored = run('keytool', '-exportcert', '-storetype', 'PKCS12', '-keystore', store,
-                             '-alias', alias, '-storepass:file', password_file)
+                             '-alias', alias, '-storepass:file', password_source, data=password_input)
                 if stored != run('openssl', 'x509', '-in', certificate, '-outform', 'DER'):
                     raise ValueError('PKI store mismatch')
-            stored_key = run('openssl', 'pkcs12', '-in', keystore, '-passin', 'file:' + password_file,
-                             '-nocerts', '-nodes')
+            stored_key = run('openssl', 'pkcs12', '-in', keystore, '-passin', openssl_source,
+                             '-nocerts', '-nodes', data=password_input)
             if public_key != run('openssl', 'pkey', '-pubout', data=stored_key):
                 raise ValueError('PKI store key mismatch')
     return expected
@@ -74,15 +86,18 @@ def source(args, uid, gid):
 
 def target(args, uid, gid):
     token = digest(args['project_id'].encode())
+    files = FILES[:3] if args['pem_only'] else FILES
     for plan in args['plans']:
         directory = Path(plan['targetDirectory'])
         info = directory.lstat()
         if (directory.resolve() != directory or not stat.S_ISDIR(info.st_mode) or
                 (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (uid, gid, 0o700)):
             return False
-        actual = [digest(regular(directory / name, uid, gid, mode)) for name, _, mode in FILES]
+        actual = [digest(regular(directory / name, uid, gid, mode)) for name, _, mode in files]
         if actual != args['expected'].get(plan['requestId']):
             return False
+        if args['pem_only']:
+            continue
         marker = regular(directory / 'materialization-fingerprint', uid, gid, 0o644)
         if marker != (plan['materializationFingerprint'] + '\n').encode():
             return False
@@ -100,7 +115,9 @@ def main():
         owner=dict(type='str', required=True),
         group=dict(type='str', required=True),
         source_root=dict(type='path'),
+        pem_only=dict(type='bool', default=False),
         secret_files=dict(type='dict', default={}, no_log=True),
+        secret_values=dict(type='dict', default={}, no_log=True),
         expected=dict(type='dict', default={}, no_log=True),
     ), supports_check_mode=True)
     args = module.params

@@ -803,6 +803,23 @@ func (b *Broker) WithTargetCredential(binding Binding, use func(TargetCredential
 	return use(value)
 }
 
+// WithPendingVaultAdminToken lends only a still-valid token imported through
+// the typed service-secret editor for this project and Vault deployment.
+func (b *Broker) WithPendingVaultAdminToken(binding Binding, deployment string, use func([]byte)) {
+	b.mu.Lock()
+	if b.pending == nil || b.pending.binding != binding || !b.now().Before(b.pending.expiresAt) {
+		b.mu.Unlock()
+		return
+	}
+	input := b.pending.typed[typedSecretKey(deployment, "SERVICE_ADMIN_TOKEN")]
+	token := append([]byte(nil), input.Value...)
+	b.mu.Unlock()
+	defer zero(token)
+	if len(token) != 0 {
+		use(token)
+	}
+}
+
 func (b *Broker) buildLease(binding Binding, input Input) (*lease, error) {
 	username := stringTrimSpace(input.Username)
 	if username == "" || !utf8.ValidString(username) || len(username) > maxUsernameBytes {

@@ -57,7 +57,7 @@ printf '{"status":"ok","changed":false}\n'
             tasks = []
             for count, expected in [(0, '300s'), (1, '300s'), (3, '900s')]:
                 tasks.extend([
-                    {'ansible.builtin.set_fact': {'rendered_argv': command['ansible.builtin.command']['argv']},
+                    {'ansible.builtin.set_fact': {'rendered_argv': command['platform.core.execute_package_script']['argv']},
                      'vars': dict(_platform_script=context, platform_script_job=dict(
                          id='probe', argv=[], path='/unused', account='qa', workingDirectory='/unused',
                          secretInputs={}, invocations=[['input']] * count))},
@@ -69,7 +69,7 @@ printf '{"status":"ok","changed":false}\n'
         play.write_text(yaml.safe_dump([dict(hosts='localhost', connection='local', gather_facts=False,
                                              tasks=tasks)], sort_keys=False))
         result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(play)],
-                                env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')),
+                                env=dict(os.environ, ANSIBLE_PIPELINING='true', ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections')),
                                 capture_output=True, text=True, timeout=90)
         self.assertEqual(success, result.returncode == 0, (result.stdout + result.stderr)[-2500:])
         self.assertNotIn('private-probe-value', result.stdout + result.stderr)
@@ -180,11 +180,12 @@ printf '{"status":"ok","changed":false}\n'
             script = root / 'probe.sh'
             script.write_text('''#!/bin/sh
 set -eu
-[ "$(cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" = "$1" ]
+token=$(jq -er .token)
+[ "$token" = "$1" ]
 [ "$1" = one ] || [ ! -e "$PWD/.scripts/.secrets/previous" ]
 echo "$1" >> "$PWD/seen"
 if [ "$1" = stop ]; then
-    echo "connection refused: $(cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" >&2
+    echo "connection refused: $token" >&2
     printf '{"status":"error","step":12,"http_status":409,"curl_exit":7}'
     exit 7
 fi
@@ -241,11 +242,10 @@ printf '{"status":"ok","changed":false}'
             root = Path(directory)
             script = root / 'fail.sh'
             script.write_text('#!/bin/sh\nset -eu\n'
-                '[ "$(stat -c %a "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" = 600 ]\n'
                 '[ "$(stat -c %a "$1")" = 600 ]\n'
-                'cmp "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE" "$PWD/token"\n'
+                'token=$(jq -er .token)\n[ "$token" = "$(cat "$PWD/token")" ]\n'
                 'cat "$1" > "$PWD/seen"\n'
-                'cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE" >&2\n'
+                'printf "%s" "$token" >&2\n'
                 'printf \'{"status":"error","step":3,"http_status":409}\\n\'\nexit 1\n')
             token = root / 'token'
             token.write_text('private-probe-value')
@@ -263,7 +263,7 @@ printf '{"status":"ok","changed":false}'
         with tempfile.TemporaryDirectory(prefix='qa-script-batch-fail-') as directory:
             root = Path(directory)
             script = root / 'fail.sh'
-            script.write_text('#!/bin/sh\ncat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE" >&2\n'
+            script.write_text('#!/bin/sh\njq -er .token >&2\n'
                               'printf \'{"status":"error","step":3,"http_status":409}\\n\'\nexit 1\n')
             token = root / 'token'
             token.write_text('private-probe-value')

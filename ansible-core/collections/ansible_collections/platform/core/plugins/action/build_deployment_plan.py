@@ -5,7 +5,7 @@ import tempfile
 from ansible.plugins.action import ActionBase
 from ansible.errors import AnsibleError
 
-from ansible_collections.platform.core.plugins.module_utils.deployment_plan import build_deployment_plan
+from ansible_collections.platform.core.plugins.module_utils.deployment_plan import _finding, build_deployment_plan
 from ansible_collections.platform.core.plugins.module_utils.pki_reissue_state import inspect_reissue
 from ansible_collections.platform.core.plugins.module_utils.project_validation import canonical_digest
 
@@ -71,6 +71,17 @@ class ActionModule(ActionBase):
                         applicationImageIntentsDigest=canonical_digest(self._task.args['application_image_lock']))
                     if 'application_pki_bindings' in self._task.args:
                         result['executionManifest']['applicationPkiBindings'] = self._task.args['application_pki_bindings']
+                    from ansible_collections.platform.core.plugins.module_utils.vault_apply_routing import attach_vault_apply
+                    try:
+                        attach_vault_apply(result, snapshot, self._task.args.get("execution_configuration"), pki, canonical_digest)
+                    except (KeyError, TypeError, ValueError, StopIteration) as error:
+                        code = str(error)
+                        if not code.startswith('VAULT_APPLY_'):
+                            code = 'VAULT_APPLY_TRUST_UNAVAILABLE'
+                        result['deploymentPlan'].update(status='BLOCKED', readiness='BLOCKED')
+                        result['deploymentPlan']['findings'].append(_finding(
+                            code, 'deploymentOrder', 'Невозможно подготовить передачу секретов через Vault.'))
+                        result['executionManifest'] = None
             result['executionManifestDigest'] = canonical_digest(result['executionManifest']) if result.get('executionManifest') else None
             destination = os.environ.get("PLATFORM_EXECUTION_MANIFEST_OUTPUT")
             manifest = result["executionManifest"]

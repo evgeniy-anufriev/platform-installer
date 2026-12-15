@@ -1,4 +1,5 @@
 """Fixed image preparation protocol; all registry requests are Ansible tasks."""
+from contextlib import ExitStack
 import json
 import os
 import signal
@@ -8,6 +9,7 @@ import tempfile
 import time
 
 from execution_lifecycle import EXECUTION_STATE_ROOT, LifecycleError, digest
+from execution_memory_file import memory_file
 import execution_secret_lease as secrets
 import execution_target_trust as trust
 
@@ -58,14 +60,16 @@ def prepare(journal, value, release, runtime_release):
         result = inputs['ready'] if inputs.get('availabilityOnly') else dict(apiVersion='platform.installer/container-images/v1alpha2', placements=inputs['ready'])
         secrets._write(result_path, result)
         return dict(status='READY', preparationDigest=digest(result))
+    in_memory = inputs.get('credentialsInMemory') is True
+    if in_memory and inputs['requirements']:
+        raise LifecycleError('APPLICATION_IMAGE_VAULT_REQUIRES_DEFERRED_RESOLUTION')
     payload, known_hosts, values = preparation_payload(journal, inputs, runtime_release, value.get('preparationLease'))
     from execution_controller import _environment
-    with tempfile.TemporaryDirectory(prefix='.runtime-image-preparation-', dir=journal.directory) as temporary:
-        credentials_path = os.path.join(temporary, 'credentials.json')
+    with ExitStack() as stack:
+        temporary = stack.enter_context(tempfile.TemporaryDirectory(prefix='.runtime-image-preparation-', dir=journal.directory))
         credentials = {'ansible_password': payload['password']} if payload.get('password') is not None else {'privateKey': payload['privateKey']}
         if payload.get('sudoPassword') is not None:
             credentials['ansible_become_password'] = payload['sudoPassword']
-        secrets._write(credentials_path, credentials)
         trust_path = os.path.join(temporary, 'known_hosts')
         descriptor = os.open(trust_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(descriptor, 'wb') as stream:
@@ -78,14 +82,25 @@ def prepare(journal, value, release, runtime_release):
         variables = dict(platform_application_image_inputs=inputs, platform_application_image_bundle=bundle,
                          platform_application_image_secret_values=values, platform_application_image_result_path=result_path,
                          ansible_user=payload['username'])
+        command = ['ansible-playbook', '-i', os.path.join(journal.directory, 'project/inventory/hosts.yml'),
+                   os.path.join(release, 'ansible-core/playbooks/applications/images/' +
+                                ('availability.yml' if inputs.get('availabilityOnly') else 'prepare.yml'))]
+        environment = _environment(release, leased_private_key=bool(payload.get('privateKey')))
         variables_path = os.path.join(temporary, 'vars.json')
         secrets._write(variables_path, variables)
-        command = [sys.executable, os.path.join(release, 'ansible-core/tools/run_with_runtime_credentials.py'),
-                   '--credentials-file', credentials_path, '--runtime-dir', os.path.join(temporary, 'identity'), '--',
-                   'ansible-playbook', '-i', os.path.join(journal.directory, 'project/inventory/hosts.yml'),
-                   os.path.join(release, 'ansible-core/playbooks/applications/images/' +
-                                ('availability.yml' if inputs.get('availabilityOnly') else 'prepare.yml')), '-e', '@' + variables_path]
-        environment = _environment(release, leased_private_key=bool(payload.get('privateKey')))
+        command.extend(['-e', '@' + variables_path])
+        if in_memory:
+            private_key = credentials.pop('privateKey', None)
+            if private_key is not None:
+                environment['ANSIBLE_PRIVATE_KEY_FILE'] = stack.enter_context(memory_file(private_key.encode('utf-8')))
+            if credentials:
+                credentials_path = stack.enter_context(memory_file(json.dumps(credentials).encode('utf-8')))
+                command.extend(['-e', '@' + credentials_path])
+        else:
+            credentials_path = os.path.join(temporary, 'credentials.json')
+            secrets._write(credentials_path, credentials)
+            command = [sys.executable, os.path.join(release, 'ansible-core/tools/run_with_runtime_credentials.py'),
+                       '--credentials-file', credentials_path, '--runtime-dir', os.path.join(temporary, 'identity'), '--', *command]
         environment['ANSIBLE_SSH_ARGS'] = environment['ANSIBLE_SSH_ARGS'].replace(
             os.path.join(EXECUTION_STATE_ROOT, 'known_hosts'), trust_path)
         child = subprocess.Popen(command, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

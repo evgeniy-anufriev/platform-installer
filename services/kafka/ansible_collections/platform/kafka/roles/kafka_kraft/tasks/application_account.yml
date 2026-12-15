@@ -24,10 +24,8 @@
     fail_msg: APPLICATION_KAFKA_ACCOUNT_UNAVAILABLE_OR_CONFLICT
 
 - name: Подготовка фактического SASL-соединения приложения без регистрации секретов
-  ansible.builtin.template:
-    src: application-account-client.properties.j2
-    dest: "{{ application_kafka_private.path }}/account.properties"
-    mode: '0600'
+  ansible.builtin.set_fact:
+    application_kafka_account_cli_config: "{{ lookup('ansible.builtin.template', 'application-account-client.properties.j2') }}"
   when: "'SCRAM-SHA-512' in application_kafka_description.stdout"
   no_log: true
   changed_when: false
@@ -39,7 +37,8 @@
       - --bootstrap-server
       - "{{ application_kafka_account.candidates[0].address }}:{{ application_kafka_account.candidates[0].port }}"
       - --command-config
-      - "{{ application_kafka_private.path }}/account.properties"
+      - /dev/stdin
+    stdin: "{{ application_kafka_account_cli_config }}"
   register: application_kafka_password_probe
   when: "'SCRAM-SHA-512' in application_kafka_description.stdout"
   changed_when: false
@@ -67,35 +66,24 @@
     - application_kafka_account.mode == 'managed'
     - "'SCRAM-SHA-512' not in application_kafka_description.stdout or application_kafka_password_mismatch"
   block:
-    - name: "Подготовка параметров изменения SCRAM без передачи паролей в аргументах команды"
-      ansible.builtin.copy:
-        content: "SCRAM-SHA-512=iterations=8192,password={{ lookup('ansible.builtin.file', application_kafka_credentials[application_kafka_account.passwordRef], rstrip=false) | platform.core.platform_java_properties_value }}\n"
-        dest: "{{ application_kafka_private.path }}/scram.properties"
-        mode: '0600'
-      changed_when: false
-      no_log: true
-    - name: Установка пароля выбранного приложения SCRAM с помощью файлового интерфейса Kafka
-      ansible.builtin.command:
-        argv:
-          - "{{ application_topic_cli_directory }}/bin/kafka-configs{{ platform_kafka_script_extension }}"
-          - --bootstrap-server
-          - "{{ application_topic_candidate.address }}:{{ application_topic_candidate.port }}"
-          - --command-config
-          - "{{ application_kafka_private.path }}/admin.properties"
-          - --alter
-          - --entity-type
-          - users
-          - --entity-name
-          - "{{ application_kafka_account.name }}"
-          - --add-config-file
-          - "{{ application_kafka_private.path }}/scram.properties"
+    - name: Установка пароля приложения SCRAM через два входа Kafka CLI в памяти
+      platform.kafka.application_scram_set:
+        executable: "{{ application_topic_cli_directory }}/bin/kafka-configs{{ platform_kafka_script_extension }}"
+        bootstrap_server: "{{ application_topic_candidate.address }}:{{ application_topic_candidate.port }}"
+        username: "{{ application_kafka_account.name }}"
+        command_config: "{{ application_kafka_admin_cli_config }}"
+        scram_config: >-
+          SCRAM-SHA-512=iterations=8192,password={{
+          lookup('platform.core.runtime_credential', application_kafka_account.passwordRef, application_kafka_credentials,
+          (_platform_kafka_vault_values if application_kafka_account.passwordRef in (_platform_kafka_vault_values | default({})) else {}),
+          rstrip=false) | platform.core.platform_java_properties_value }}
       register: application_kafka_creation
       failed_when: false
-      changed_when: application_kafka_creation.rc == 0
+      changed_when: application_kafka_creation.rc | default(1) == 0
       no_log: true
     - name: Проверка успешности создания учётных данных
       ansible.builtin.assert:
-        that: application_kafka_creation.rc == 0
+        that: application_kafka_creation.rc | default(1) == 0
         fail_msg: APPLICATION_KAFKA_ACCOUNT_CREATE_FAILED
 
 - name: Проверка или обеспечение заявленных ресурсов ACL

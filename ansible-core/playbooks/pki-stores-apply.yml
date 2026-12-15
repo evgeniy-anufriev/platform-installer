@@ -1,0 +1,81 @@
+---
+- import_playbook: tasks/read-vault-apply-inputs.yml
+
+- name: Проверка уже выпущенных PEM для хранилищ PKCS12
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Проверка покрытия утверждённых планов PKCS12 целевыми узлами и паролями Vault
+      ansible.builtin.assert:
+        that:
+          - platform_pki_materialization_plans | length > 0
+          - platform_pki_materialization_plans | map(attribute='hostId') | difference(groups['platform_targets'] | default([])) | length == 0
+          - platform_pki_materialization_plans | map(attribute='storePasswordSecretRef') | difference(_platform_vault_secret_values | default({})) | length == 0
+          - "'' not in (_platform_vault_secret_values | default({})).values()"
+        fail_msg: PKI_STORES_INPUT_INVALID
+      no_log: true
+
+    - name: Чтение отпечатков выданных PEM из защищённого каталога PKI
+      platform.core.pki_reuse_probe:
+        plans: "{{ platform_pki_materialization_plans }}"
+        project_id: "{{ platform_project_id }}"
+        owner: "{{ platform_pki_owner | default(platform_execution_technical_user | default('root', true)) }}"
+        group: "{{ platform_pki_group | default(platform_execution_technical_group | default(platform_execution_technical_user | default('root', true), true)) }}"
+        source_root: "{{ platform_pki_state_root | default((platform_execution_state_root | default('/var/lib/platform-installer/execution')) ~ '/pki') }}/{{ platform_project_id }}"
+        pem_only: true
+      register: _platform_pki_source_pem
+      no_log: true
+
+    - name: Подтверждение совпадения исходных PEM с утверждённым планом
+      ansible.builtin.assert:
+        that: _platform_pki_source_pem.ready
+        fail_msg: PKI_STORES_SOURCE_PEM_INVALID
+
+- name: Проверка ранее доставленных PEM перед созданием хранилищ
+  hosts: platform_targets
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Сравнение доставленных PEM с выпущенными
+      platform.core.pki_reuse_probe:
+        plans: "{{ platform_pki_materialization_plans | selectattr('hostId', 'equalto', inventory_hostname) | list }}"
+        project_id: "{{ platform_project_id }}"
+        owner: "{{ platform_pki_owner | default('root') }}"
+        group: "{{ platform_pki_group | default('root') }}"
+        expected: "{{ hostvars.localhost._platform_pki_source_pem.expected }}"
+        pem_only: true
+      register: _platform_pki_target_pem
+      no_log: true
+
+    - name: Подтверждение совпадения доставленных PEM
+      ansible.builtin.assert:
+        that: _platform_pki_target_pem.ready
+        fail_msg: PKI_STORES_TARGET_PEM_INVALID
+
+- name: Создание хранилищ PKCS12 из проверенных PEM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    platform_pki_project_id: "{{ platform_project_id }}"
+    platform_pki_stores_only: true
+  tasks:
+    - name: Подготовка только хранилищ PKCS12
+      ansible.builtin.include_role:
+        name: platform.core.pki_materialize
+        tasks_from: stores_apply.yml
+
+- name: Доставка хранилищ PKCS12
+  hosts: platform_targets
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    platform_pki_project_id: "{{ platform_project_id }}"
+    platform_pki_stores_only: true
+  roles:
+    - role: platform.core.pki_deploy

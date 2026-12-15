@@ -253,27 +253,6 @@
     - not (platform_kafka_verify_only | bool)
     - not platform_kafka_member_metadata.stat.exists
   block:
-    - name: Создание временного argfile форматирования в оперативной памяти
-      ansible.builtin.tempfile:
-        path: /run
-        state: file
-        prefix: platform-kafka-format-
-      register: kafka_storage_scram_args
-      changed_when: false
-      when: _platform_kafka_scram_enabled | bool
-
-    - name: Запись начальной SCRAM-записи в закрытый argfile без пароля в argv
-      ansible.builtin.copy:
-        content: "--add-scram\n{{ lookup('ansible.builtin.file', platform_kafka_secret_files[platform_kafka_admin_credential.passwordSecretRef], rstrip=false) | platform.kafka.storage_scram(username=platform_kafka_admin_credential.username | default('admin')) }}\n"
-        dest: "{{ kafka_storage_scram_args.path }}"
-        owner: "{{ platform_kafka_user }}"
-        group: "{{ platform_kafka_group }}"
-        mode: '0600'
-      changed_when: false
-      no_log: true
-      diff: false
-      when: _platform_kafka_scram_enabled | bool
-
     - name: Форматирование неинициализированного хранилища Kafka ровно один раз
       become_user: "{{ platform_kafka_user }}"
       ansible.builtin.command:
@@ -286,7 +265,13 @@
                 if _platform_kafka_storage_format_strategy == 'INITIAL_CONTROLLERS'
                 else (['--standalone'] if _platform_kafka_storage_format_strategy == 'STANDALONE_COMPATIBILITY'
                       else ['--no-initial-controllers'])))
-             + (['@' ~ kafka_storage_scram_args.path] if _platform_kafka_scram_enabled | bool else []) }}
+             + (['@/dev/stdin'] if _platform_kafka_scram_enabled | bool else []) }}
+        stdin: >-
+          {{ ('--add-scram\n' ~ (lookup('platform.core.runtime_credential',
+              platform_kafka_admin_credential.passwordSecretRef, platform_kafka_secret_files,
+              _platform_kafka_vault_values | default({}), rstrip=false)
+              | platform.kafka.storage_scram(username=platform_kafka_admin_credential.username | default('admin'))))
+             if _platform_kafka_scram_enabled | bool else omit }}
       register: kafka_storage_format_result
       failed_when: false
       changed_when: kafka_storage_format_result.rc == 0
@@ -300,15 +285,6 @@
           (kafka_storage_format_result.stderr ~ kafka_storage_format_result.stdout)
           | regex_findall('(?:[A-Za-z]+Exception|[A-Za-z]+Error|unrecognized arguments|not found|required|Permission denied|Unknown argument|Invalid SCRAM)')
           | unique | join(',') }}
-  always:
-    - name: Удаление временного argfile после форматирования
-      ansible.builtin.file:
-        path: "{{ kafka_storage_scram_args.path }}"
-        state: absent
-      changed_when: false
-      when:
-        - _platform_kafka_scram_enabled | bool
-        - kafka_storage_scram_args.path is defined
 
 - name: Запись среды экземпляра systemd
   ansible.builtin.copy:

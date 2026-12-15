@@ -391,6 +391,11 @@ func bindExecutionManifest(plan *DeploymentPlan, response map[string]any, stagin
 	if !ok || !validSHA256(manifestDigest) {
 		return errors.New("DEPLOYMENT_PLAN_RESPONSE_INVALID")
 	}
+	if providers, exists := response["vaultApply"]; exists {
+		if err := plan.bindVaultApply(providers); err != nil {
+			return err
+		}
+	}
 	plan.stagingID = stagingID
 	plan.executionManifestDigest = manifestDigest
 	return nil
@@ -1532,6 +1537,7 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 	if err != nil {
 		return nil, err
 	}
+	defer clear(payload)
 	args := []string{"-n", "python3", "-c", "'" + strings.ReplaceAll(t.fixedPaths(runtimeProtocolLauncher), "'", "'\\''") + "'"}
 	if flag != "" {
 		if flag != "--stage-target-host-trust" || len(payload) > 65536 {

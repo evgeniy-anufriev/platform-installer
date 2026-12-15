@@ -18,6 +18,7 @@ platform_redis_sentinel_credential:
 platform_redis_advanced_config: {}
 platform_redis_instances: []
 platform_redis_secret_files: {}
+_platform_redis_vault_values: "{{ hostvars['localhost']._platform_vault_secret_values | default({}) }}"
 platform_redis_pki_materialization_plans: []
 platform_redis_verify_only: false
 platform_redis_install_from_system_repo: true

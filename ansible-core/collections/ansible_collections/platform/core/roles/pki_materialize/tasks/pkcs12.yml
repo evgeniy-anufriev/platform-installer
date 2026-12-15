@@ -1,0 +1,439 @@
+---
+- name: Экспорт исходного конечного сертификата в DER для сравнения хранилищ
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ _platform_pki_request_dir }}/leaf.crt"
+      - -outform
+      - DER
+      - -out
+      - "{{ _platform_pki_store_stage.path }}/expected-leaf.der"
+  changed_when: false
+  no_log: true
+
+- name: Экспорт исходного сертификата CA в DER для сравнения хранилищ
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ _platform_pki_authority_dir }}/ca.crt"
+      - -outform
+      - DER
+      - -out
+      - "{{ _platform_pki_store_stage.path }}/expected-ca.der"
+  changed_when: false
+  no_log: true
+
+- name: Проверка существующих производных хранилищ PKI без перехода по ссылкам
+  ansible.builtin.stat:
+    path: "{{ _platform_pki_request_dir }}/{{ item }}"
+    follow: false
+  loop: [keystore.p12, truststore.p12]
+  register: _platform_pki_store_stats
+  no_log: true
+
+- name: Отклонение замененных или незащищенных существующих путей хранения PKI
+  ansible.builtin.assert:
+    that:
+      - not item.stat.exists or (item.stat.isreg | default(false))
+      - not item.stat.exists or item.stat.pw_name == platform_pki_owner
+      - not item.stat.exists or item.stat.mode == '0600'
+    fail_msg: PKI_STORE_PATH_UNSAFE
+  loop: "{{ _platform_pki_store_stats.results }}"
+  no_log: true
+
+- name: Проверка существующего пароля хранилища ключей PKCS12 и ожидаемого псевдонима
+  ansible.builtin.command:
+    stdin: "{{ _platform_pki_store_stdin }}"
+    argv:
+      - keytool
+      - -list
+      - -v
+      - -storetype
+      - PKCS12
+      - -keystore
+      - "{{ _platform_pki_request_dir }}/keystore.p12"
+      - -alias
+      - "{{ _platform_pki_request_plans[0].keyAlias }}"
+      - -storepass:file
+      - "{{ _platform_pki_keytool_password_source }}"
+  register: _platform_pki_existing_keystore_check
+  changed_when: false
+  failed_when: false
+  when: _platform_pki_store_stats.results[0].stat.exists
+  no_log: true
+
+- name: Проверка существующего пароля хранилища доверенных сертификатов PKCS12 и ожидаемого псевдонима
+  ansible.builtin.command:
+    stdin: "{{ _platform_pki_store_stdin }}"
+    argv:
+      - keytool
+      - -list
+      - -v
+      - -storetype
+      - PKCS12
+      - -keystore
+      - "{{ _platform_pki_request_dir }}/truststore.p12"
+      - -alias
+      - "{{ _platform_pki_request_plans[0].trustAlias }}"
+      - -storepass:file
+      - "{{ _platform_pki_keytool_password_source }}"
+  register: _platform_pki_existing_truststore_check
+  changed_when: false
+  failed_when: false
+  when: _platform_pki_store_stats.results[1].stat.exists
+  no_log: true
+
+- name: Экспорт сертификата из хранилища ключей для проверки соответствия
+  ansible.builtin.command:
+    stdin: "{{ _platform_pki_store_stdin }}"
+    argv:
+      - keytool
+      - -exportcert
+      - -storetype
+      - PKCS12
+      - -keystore
+      - "{{ _platform_pki_request_dir }}/keystore.p12"
+      - -alias
+      - "{{ _platform_pki_request_plans[0].keyAlias }}"
+      - -storepass:file
+      - "{{ _platform_pki_keytool_password_source }}"
+      - -file
+      - "{{ _platform_pki_store_stage.path }}/existing-keystore.der"
+  register: _platform_pki_existing_keystore_export
+  changed_when: false
+  failed_when: false
+  when: (_platform_pki_existing_keystore_check.rc | default(1)) == 0
+  no_log: true
+
+- name: Экспорт сертификата из хранилища доверия для проверки соответствия
+  ansible.builtin.command:
+    stdin: "{{ _platform_pki_store_stdin }}"
+    argv:
+      - keytool
+      - -exportcert
+      - -storetype
+      - PKCS12
+      - -keystore
+      - "{{ _platform_pki_request_dir }}/truststore.p12"
+      - -alias
+      - "{{ _platform_pki_request_plans[0].trustAlias }}"
+      - -storepass:file
+      - "{{ _platform_pki_keytool_password_source }}"
+      - -file
+      - "{{ _platform_pki_store_stage.path }}/existing-truststore.der"
+  register: _platform_pki_existing_truststore_export
+  changed_when: false
+  failed_when: false
+  when: (_platform_pki_existing_truststore_check.rc | default(1)) == 0
+  no_log: true
+
+- name: Извлечение закрытого ключа из хранилища ключей для проверки соответствия
+  ansible.builtin.command:
+    stdin: "{{ _platform_pki_store_stdin }}"
+    argv:
+      - openssl
+      - pkcs12
+      - -in
+      - "{{ _platform_pki_request_dir }}/keystore.p12"
+      - -nocerts
+      - -nodes
+      - -passin
+      - "{{ _platform_pki_openssl_password_source }}"
+      - -out
+      - "{{ _platform_pki_store_stage.path }}/existing-keystore.key"
+  register: _platform_pki_existing_keystore_key
+  changed_when: false
+  failed_when: false
+  when: (_platform_pki_existing_keystore_check.rc | default(1)) == 0
+  no_log: true
+
+- name: "Ограничение прав доступа к извлечённому закрытому ключу"
+  ansible.builtin.file:
+    path: "{{ _platform_pki_store_stage.path }}/existing-keystore.key"
+    owner: "{{ platform_pki_owner }}"
+    group: "{{ platform_pki_group }}"
+    mode: '0600'
+  when: (_platform_pki_existing_keystore_key.rc | default(1)) == 0
+  changed_when: false
+  no_log: true
+
+- name: Получение открытого ключа из существующего хранилища ключей PKCS12
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - pkey
+      - -in
+      - "{{ _platform_pki_store_stage.path }}/existing-keystore.key"
+      - -pubout
+      - -out
+      - "{{ _platform_pki_store_stage.path }}/existing-keystore.pub"
+  register: _platform_pki_existing_keystore_public
+  changed_when: false
+  failed_when: false
+  when: (_platform_pki_existing_keystore_key.rc | default(1)) == 0
+  no_log: true
+
+- name: Сравнение текущего содержимого хранилища PKCS12 с исходными PEM-файлами
+  ansible.builtin.command:
+    argv: [cmp, -s, "{{ item.left }}", "{{ item.right }}"]
+  loop:
+    - left: "{{ _platform_pki_store_stage.path }}/existing-keystore.der"
+      right: "{{ _platform_pki_store_stage.path }}/expected-leaf.der"
+      name: keystore_certificate
+    - left: "{{ _platform_pki_store_stage.path }}/existing-truststore.der"
+      right: "{{ _platform_pki_store_stage.path }}/expected-ca.der"
+      name: truststore_certificate
+    - left: "{{ _platform_pki_store_stage.path }}/existing-keystore.pub"
+      right: "{{ _platform_pki_store_stage.path }}/source-key.pub"
+      name: keystore_private_key
+  register: _platform_pki_existing_store_comparisons
+  changed_when: false
+  failed_when: false
+  when:
+    - (_platform_pki_existing_keystore_export.rc | default(1)) == 0
+    - (_platform_pki_existing_truststore_export.rc | default(1)) == 0
+    - (_platform_pki_existing_keystore_public.rc | default(1)) == 0
+  no_log: true
+
+- name: Определение возможности повторного использования обоих хранилищ PKCS12
+  ansible.builtin.set_fact:
+    _platform_pki_existing_stores_match: >-
+      {{ (_platform_pki_existing_keystore_check.rc | default(1)) == 0 and
+         (_platform_pki_existing_truststore_check.rc | default(1)) == 0 and
+         (_platform_pki_existing_store_comparisons.results | default([]) | length) == 3 and
+         (_platform_pki_existing_store_comparisons.results | default([]) | map(attribute='rc') | select('equalto', 0) | list | length) == 3 }}
+
+- name: Восстановление и публикация пары хранилищ PKCS12 при изменении пароля или содержимого
+  when: not (_platform_pki_existing_stores_match | bool)
+  block:
+    - name: Создание замены хранилища ключей PKCS12 на основе проверенного PEM
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - openssl
+          - pkcs12
+          - -export
+          - -name
+          - "{{ _platform_pki_request_plans[0].keyAlias }}"
+          - -inkey
+          - "{{ _platform_pki_request_dir }}/leaf.key"
+          - -in
+          - "{{ _platform_pki_request_dir }}/leaf.crt"
+          - -certfile
+          - "{{ _platform_pki_authority_dir }}/ca.crt"
+          - -out
+          - "{{ _platform_pki_store_stage.path }}/keystore.p12"
+          - -passout
+          - "{{ _platform_pki_openssl_password_source }}"
+      changed_when: false
+      no_log: true
+
+    - name: Создание замены хранилища доверенных сертификатов PKCS12 на основе проверенного CA PEM
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - keytool
+          - -importcert
+          - -noprompt
+          - -storetype
+          - PKCS12
+          - -alias
+          - "{{ _platform_pki_request_plans[0].trustAlias }}"
+          - -file
+          - "{{ _platform_pki_authority_dir }}/ca.crt"
+          - -keystore
+          - "{{ _platform_pki_store_stage.path }}/truststore.p12"
+          - -storepass:file
+          - "{{ _platform_pki_keytool_password_source }}"
+      changed_when: false
+      no_log: true
+
+    - name: "Ограничение прав доступа к подготовленным хранилищам PKCS12"
+      ansible.builtin.file:
+        path: "{{ _platform_pki_store_stage.path }}/{{ item }}"
+        owner: "{{ platform_pki_owner }}"
+        group: "{{ platform_pki_group }}"
+        mode: '0600'
+      loop: [keystore.p12, truststore.p12]
+      changed_when: false
+      no_log: true
+
+    - name: Проверка псевдонима хранилища ключей-кандидатов и типа записи
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - keytool
+          - -list
+          - -v
+          - -storetype
+          - PKCS12
+          - -keystore
+          - "{{ _platform_pki_store_stage.path }}/keystore.p12"
+          - -alias
+          - "{{ _platform_pki_request_plans[0].keyAlias }}"
+          - -storepass:file
+          - "{{ _platform_pki_keytool_password_source }}"
+      register: _platform_pki_candidate_keystore_check
+      changed_when: false
+      no_log: true
+
+    - name: Проверка псевдонима и типа записи хранилища доверенных сертификатов кандидата
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - keytool
+          - -list
+          - -v
+          - -storetype
+          - PKCS12
+          - -keystore
+          - "{{ _platform_pki_store_stage.path }}/truststore.p12"
+          - -alias
+          - "{{ _platform_pki_request_plans[0].trustAlias }}"
+          - -storepass:file
+          - "{{ _platform_pki_keytool_password_source }}"
+      register: _platform_pki_candidate_truststore_check
+      changed_when: false
+      no_log: true
+
+    - name: Экспорт сертификата хранилища ключей замены
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - keytool
+          - -exportcert
+          - -storetype
+          - PKCS12
+          - -keystore
+          - "{{ _platform_pki_store_stage.path }}/keystore.p12"
+          - -alias
+          - "{{ _platform_pki_request_plans[0].keyAlias }}"
+          - -storepass:file
+          - "{{ _platform_pki_keytool_password_source }}"
+          - -file
+          - "{{ _platform_pki_store_stage.path }}/candidate-keystore.der"
+      changed_when: false
+      no_log: true
+
+    - name: Извлечение замещающего закрытого ключа хранилища ключей
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - openssl
+          - pkcs12
+          - -in
+          - "{{ _platform_pki_store_stage.path }}/keystore.p12"
+          - -nocerts
+          - -nodes
+          - -passin
+          - "{{ _platform_pki_openssl_password_source }}"
+          - -out
+          - "{{ _platform_pki_store_stage.path }}/candidate-keystore.key"
+      changed_when: false
+      no_log: true
+
+    - name: "Ограничение прав доступа к ключу, извлечённому из нового хранилища"
+      ansible.builtin.file:
+        path: "{{ _platform_pki_store_stage.path }}/candidate-keystore.key"
+        owner: "{{ platform_pki_owner }}"
+        group: "{{ platform_pki_group }}"
+        mode: '0600'
+      changed_when: false
+      no_log: true
+
+    - name: Получение открытого ключа из замещающего хранилища ключей
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - pkey
+          - -in
+          - "{{ _platform_pki_store_stage.path }}/candidate-keystore.key"
+          - -pubout
+          - -out
+          - "{{ _platform_pki_store_stage.path }}/candidate-keystore.pub"
+      changed_when: false
+      no_log: true
+
+    - name: Экспорт сертификата хранилища доверенных сертификатов замены
+      ansible.builtin.command:
+        stdin: "{{ _platform_pki_store_stdin }}"
+        argv:
+          - keytool
+          - -exportcert
+          - -storetype
+          - PKCS12
+          - -keystore
+          - "{{ _platform_pki_store_stage.path }}/truststore.p12"
+          - -alias
+          - "{{ _platform_pki_request_plans[0].trustAlias }}"
+          - -storepass:file
+          - "{{ _platform_pki_keytool_password_source }}"
+          - -file
+          - "{{ _platform_pki_store_stage.path }}/candidate-truststore.der"
+      changed_when: false
+      no_log: true
+
+    - name: "Проверка соответствия новых хранилищ исходным PEM-файлам"
+      ansible.builtin.command:
+        argv: [cmp, -s, "{{ item.left }}", "{{ item.right }}"]
+      loop:
+        - left: "{{ _platform_pki_store_stage.path }}/candidate-keystore.der"
+          right: "{{ _platform_pki_store_stage.path }}/expected-leaf.der"
+        - left: "{{ _platform_pki_store_stage.path }}/candidate-truststore.der"
+          right: "{{ _platform_pki_store_stage.path }}/expected-ca.der"
+        - left: "{{ _platform_pki_store_stage.path }}/candidate-keystore.pub"
+          right: "{{ _platform_pki_store_stage.path }}/source-key.pub"
+      changed_when: false
+      no_log: true
+
+    - name: "Проверка типов записей в новых хранилищах PKCS12"
+      ansible.builtin.assert:
+        that:
+          - "'PrivateKeyEntry' in _platform_pki_candidate_keystore_check.stdout"
+          - "'trustedCertEntry' in _platform_pki_candidate_truststore_check.stdout"
+        fail_msg: PKI_STORE_CANDIDATE_INVALID
+      no_log: true
+
+    - name: Атомарная публикация проверенного хранилища ключей PKCS12
+      ansible.builtin.copy:
+        src: "{{ _platform_pki_store_stage.path }}/keystore.p12"
+        dest: "{{ _platform_pki_request_dir }}/keystore.p12"
+        remote_src: true
+        owner: "{{ platform_pki_owner }}"
+        group: "{{ platform_pki_group }}"
+        mode: '0600'
+        unsafe_writes: false
+      register: _platform_pki_keystore_publish
+      no_log: true
+
+    - name: Атомарная публикация проверенного хранилища доверенных сертификатов PKCS12
+      ansible.builtin.copy:
+        src: "{{ _platform_pki_store_stage.path }}/truststore.p12"
+        dest: "{{ _platform_pki_request_dir }}/truststore.p12"
+        remote_src: true
+        owner: "{{ platform_pki_owner }}"
+        group: "{{ platform_pki_group }}"
+        mode: '0600'
+        unsafe_writes: false
+      register: _platform_pki_truststore_publish
+      no_log: true
+
+- name: Повторная проверка опубликованных хранилищ PKCS12
+  ansible.builtin.command:
+    stdin: "{{ _platform_pki_store_stdin }}"
+    argv:
+      - keytool
+      - -list
+      - -storetype
+      - PKCS12
+      - -keystore
+      - "{{ _platform_pki_request_dir }}/{{ item }}"
+      - -storepass:file
+      - "{{ _platform_pki_keytool_password_source }}"
+  loop: [keystore.p12, truststore.p12]
+  changed_when: false
+  no_log: true

@@ -1,7 +1,5 @@
 #!/bin/sh
 # QA fixture: compare restored published input to a separate session input.
 set -eu
-test -s "$PLATFORM_SCRIPT_SECRET_PASSWORD_FILE"
-test -s "$PLATFORM_SCRIPT_SECRET_EXPECTED_FILE"
-cmp -s "$PLATFORM_SCRIPT_SECRET_PASSWORD_FILE" "$PLATFORM_SCRIPT_SECRET_EXPECTED_FILE"
+jq -e '.password == .expected and (.password | type == "string" and length > 0)' >/dev/null
 printf '%s\n' '{"status":"ok","changed":false}'

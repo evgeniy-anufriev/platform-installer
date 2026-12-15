@@ -14,7 +14,7 @@
       - -Atqc
       - SELECT 1
   environment:
-    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef]) | trim }}"
+    PGPASSWORD: "{{ lookup('platform.core.runtime_credential', platform_postgresql_admin_superuser.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}"
     PGSSLMODE: "{{ 'verify-full' if platform_postgresql_tls_profile | length > 0 else 'prefer' }}"
     PGSSLROOTCERT: "{{ _platform_postgresql_tls_directory | default(platform_postgresql_config_directory ~ '/pki') }}/ca-chain.pem"
     PGCONNECT_TIMEOUT: '5'
@@ -29,7 +29,7 @@
   ansible.builtin.command:
     argv: [psql, -w, -h, 127.0.0.1, -p, "{{ _platform_postgresql_effective_port }}", -U, postgres, -d, postgres, -Atqc, "SELECT 1"]
   environment:
-    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_postgres_credential.passwordSecretRef], rstrip=false) }}"
+    PGPASSWORD: "{{ lookup('platform.core.runtime_credential', platform_postgresql_postgres_credential.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values, rstrip=false) }}"
     PGCONNECT_TIMEOUT: '5'
   when: platform_postgresql_postgres_credential | length > 0
   changed_when: false

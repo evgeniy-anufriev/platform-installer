@@ -81,6 +81,7 @@ type DeploymentPlan struct {
 	Findings                   []Finding
 	stagingID                  string
 	executionManifestDigest    string
+	vaultApply                 []VaultApplyProvider
 }
 
 // RequiredCredential is the bounded public-plan requirement projection. It
@@ -444,6 +445,13 @@ func (s *ExecutionService) StartService(ctx context.Context, node Node, planID s
 	})
 }
 
+type startDispatchCheckpointKey struct{}
+
+// WithStartDispatchCheckpoint saves an already prepared Start attempt before remote dispatch.
+func WithStartDispatchCheckpoint(ctx context.Context, checkpoint func(ExecutionStartV2Request) error) context.Context {
+	return context.WithValue(ctx, startDispatchCheckpointKey{}, checkpoint)
+}
+
 func (s *ExecutionService) start(ctx context.Context, node Node, planID string, prepare func(DeploymentPlan, ServicePlanRequest, string) error) (result ExecutionRun, resultErr error) {
 	s.startMu.Lock()
 	defer s.startMu.Unlock()
@@ -518,6 +526,11 @@ func (s *ExecutionService) start(ctx context.Context, node Node, planID string, 
 		s.invalidate(planID)
 		return ExecutionRun{}, &ExecutionError{Code: PlanStale}
 	}
+	if (len(fresh.vaultApply) > 0 || len(record.Plan.vaultApply) > 0) &&
+		fresh.executionManifestDigest != record.Plan.executionManifestDigest {
+		s.invalidate(planID)
+		return ExecutionRun{}, &ExecutionError{Code: PlanStale}
+	}
 	if fresh.stagingID == "" || fresh.executionManifestDigest == "" {
 		return ExecutionRun{}, errors.New("EXECUTION_START_BINDING_MISSING")
 	}
@@ -561,8 +574,9 @@ func (s *ExecutionService) start(ctx context.Context, node Node, planID string, 
 	provider := s.credentialProvider
 	s.mu.Unlock()
 	if !hasPending {
-		requiresPKIStorePassword := planRequiresPKIStorePassword(fresh)
+		requiresPKIStorePassword := planRequiresPKIStorePassword(fresh) && !fresh.vaultRoutes("pki-store-password")
 		runtimeSecretRequirements := planRuntimeSecretRequirements(fresh)
+		runtimeSecretRequirements = slices.DeleteFunc(runtimeSecretRequirements, fresh.vaultRoutes)
 		typedRuntimeSecretRequirements := planRuntimeSecretInputRequirements(fresh)
 		// The closed v4 payload carries pkiStorePassword too; v4 runtimes
 		// deliberately advertise only v4, not the legacy payload versions.
@@ -620,8 +634,14 @@ func (s *ExecutionService) start(ctx context.Context, node Node, planID string, 
 	}
 	// Set the boundary immediately before handing the request to the transport:
 	// any error from this call may conceal a committed remote Start.
+	request := ExecutionStartV2Request{StartAttemptID: pending.attemptID, ProjectIdentity: fresh.ProjectIdentity, ProjectRevision: fresh.ProjectRevision, PlanFingerprint: fresh.PlanFingerprint, ExecutionManifestDigest: fresh.executionManifestDigest, RuntimeRelease: fresh.RuntimeRelease, LeaseID: pending.leaseID}
+	if checkpoint, ok := ctx.Value(startDispatchCheckpointKey{}).(func(ExecutionStartV2Request) error); ok {
+		if err := checkpoint(request); err != nil {
+			return ExecutionRun{}, err
+		}
+	}
 	startRequestDispatched = true
-	response, err := client.StartExecutionV2(ctx, node, ExecutionStartV2Request{StartAttemptID: pending.attemptID, ProjectIdentity: fresh.ProjectIdentity, ProjectRevision: fresh.ProjectRevision, PlanFingerprint: fresh.PlanFingerprint, ExecutionManifestDigest: fresh.executionManifestDigest, RuntimeRelease: fresh.RuntimeRelease, LeaseID: pending.leaseID})
+	response, err := client.StartExecutionV2(ctx, node, request)
 	if err != nil {
 		return ExecutionRun{}, err
 	}

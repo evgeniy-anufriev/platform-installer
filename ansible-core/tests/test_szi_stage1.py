@@ -124,6 +124,7 @@ esac
                 result = subprocess.run(['sh', str(script), 'https://192.0.2.2:10411'],
                     env=dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH'],
                         TEST_KCADM_LOG=str(log), TEST_ADMIN_LOGIN_ALLOWED='1' if allowed else '0'),
+                    input=json.dumps(dict(admin_password='fixture-admin', bootstrap_client_secret='fixture-bootstrap')),
                     capture_output=True, text=True, timeout=15)
                 commands = log.read_text()
                 self.assertNotIn('set-password ', commands)
@@ -185,6 +186,7 @@ esac
             script.write_text(code)
             result = subprocess.run(['sh', str(script), 'https://192.0.2.2:10411'],
                 env=dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH'], TEST_STATE=str(root)),
+                input=json.dumps(dict(admin_password='fixture-password', bootstrap_client_secret='fixture-bootstrap')),
                 capture_output=True, text=True, timeout=15)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertTrue((root / 'password-set').exists())
@@ -212,7 +214,9 @@ esac
             docker.write_text('#!/bin/sh\nset -eu\n'
                 'cat "$PWD/.scripts/keycloak-create-admin-wrapper.sh" > "$PWD/captured-wrapper"\n'
                 'printf "%s\\n" "$@" > "$PWD/captured-argv"\n'
-                'printf unchanged > "$PWD/.scripts/.admin-work/result"\n')
+                'jq -e \'.admin_password == "fixture-only"\' >/dev/null\n'
+                'for arg do case "$arg" in *:/run/platform-admin-work) work=${arg%:*};; esac; done\n'
+                'printf unchanged > "$work/result"\n')
             docker.chmod(0o700)
             fixture_input = root / 'fixture-input'
             fixture_input.write_text('fixture-only')
@@ -220,9 +224,8 @@ esac
                 result = subprocess.run(['sh', str(script), '--realm', 'master', '--keycloak-url',
                     'https://192.0.2.2:10411', '--project', 'project', '--library', 'szi',
                     '--instance', 'keycloak', '--host', 'node2'], cwd=instance,
-                    env=dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH'],
-                        PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE=str(fixture_input),
-                        PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE=str(fixture_input)),
+                    env=dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH']),
+                    input=json.dumps(dict(admin_password='fixture-only', bootstrap_client_secret='fixture-only')),
                     capture_output=True, text=True, timeout=15)
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual({'status': 'ok', 'changed': False}, json.loads(result.stdout))
@@ -242,7 +245,8 @@ esac
                 binary.mkdir()
                 docker = binary / 'docker'
                 docker.write_text('#!/bin/sh\n'
-                    + ('printf 50 > "$PWD/.scripts/.admin-work/failure-step"\n' if internal_step else '')
+                    + ('for arg do case "$arg" in *:/run/platform-admin-work) work=${arg%:*};; esac; done\n'
+                       'printf 50 > "$work/failure-step"\n' if internal_step else '')
                     + 'printf "fixture-docker-start-failure\\n" >&2\nexit 7\n')
                 docker.chmod(0o700)
                 secret = root / 'input'
@@ -250,9 +254,8 @@ esac
                 result = subprocess.run(['sh', str(script), '--realm', 'master', '--keycloak-url',
                     'https://192.0.2.2:10411', '--project', 'project', '--library', 'szi',
                     '--instance', 'keycloak', '--host', 'node2'], cwd=instance,
-                    env=dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH'],
-                        PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE=str(secret),
-                        PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE=str(secret)),
+                    env=dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH']),
+                    input=json.dumps(dict(admin_password='fixture-private-password', bootstrap_client_secret='fixture-private-password')),
                     capture_output=True, text=True, timeout=15)
                 self.assertEqual(1, result.returncode)
                 self.assertEqual({'status': 'error', 'step': internal_step or 900}, json.loads(result.stdout))
@@ -293,11 +296,11 @@ esac
                     code = code.replace(original, str(replacement))
                 script = root / 'trace'
                 script.write_text(code)
+                inputs = dict(admin_password=password, db_password=password, bootstrap_client_secret=bootstrap)
                 result = subprocess.run(['sh', str(script), str(root / 'password'), str(root / 'bootstrap')],
-                    capture_output=True, text=True, timeout=15)
+                    input=json.dumps(inputs), capture_output=True, text=True, timeout=15)
                 self.assertEqual(exit_code, result.returncode, result.stderr)
                 self.assertEqual('', result.stdout)
-                self.assertIn(' trace:', result.stderr)
                 self.assertIn('stdout-visible', result.stderr)
                 self.assertIn('stderr-visible', result.stderr)
                 self.assertIn('[REDACTED_JWT]', result.stderr)

@@ -4,10 +4,10 @@
     that:
       - platform_redis_application_job.serviceType == 'redis'
       - >-
-        platform_redis_application_credential_files | platform.core.application_protected_secret_files(
+        platform_redis_application_credential_files | platform.core.application_protected_secret_sources(
         (platform_redis_application_job.accounts | map(attribute='passwordRef') | list)
         + (platform_redis_application_job.accounts | map(attribute='adminPasswordRef') | list),
-        platform_application_secret_root)
+        _platform_vault_secret_values | default({}), platform_application_secret_root)
     fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
   no_log: true
 
@@ -21,7 +21,7 @@
         ca: "{{ redis_application_directory }}/pki/ca-chain.pem"
         certificate: "{{ redis_application_directory }}/pki/certificate.pem"
         private_key: "{{ redis_application_directory }}/pki/private-key.pem"
-        admin_password: "{{ lookup('ansible.builtin.file', platform_redis_application_credential_files[redis_batch.adminPasswordRef], rstrip=false) }}"
+        admin_password: "{{ (platform_redis_application_credential_files | platform.core.application_secret_values([redis_batch.adminPasswordRef], _platform_vault_secret_values | default({})))[redis_batch.adminPasswordRef] }}"
         admin_username: "{{ redis_batch.adminUsername }}"
         listener: "{{ redis_batch.listener }}"
         accounts: >-
@@ -29,7 +29,7 @@
           {%- for account in redis_batch.accounts -%}
           {%- set _ = inputs.append({'username': account.name, 'marker': account.marker,
              'mode': account.mode, 'grants': account.grants,
-             'password': lookup('ansible.builtin.file', platform_redis_application_credential_files[account.passwordRef], rstrip=false)}) -%}
+             'password': (platform_redis_application_credential_files | platform.core.application_secret_values([account.passwordRef], _platform_vault_secret_values | default({})))[account.passwordRef]}) -%}
           {%- endfor -%}
           {{ inputs }}
         preflight: "{{ redis_application_preflight | bool }}"

@@ -268,11 +268,11 @@ section removes the temporary inputs.
 The SZI stage introduces a generic package script runner. The package declares
 phase, placement, file, nonsecret argv and runtime secret references; Core
 resolves those references without product-specific branches. Ansible copies
-the allowlisted script to the target, stages mode-0600 secret files for the
-selected account, executes exact argv with a timeout, validates a small JSON
-result and removes transient secrets. Source inputs need only be readable,
-nonempty files; no size, runtime-root, symlink, ownership or mode guards apply
-to them. The target copies still use private permissions and no-log tasks.
+the allowlisted script to the target, passes the named secrets as JSON on
+stdin, executes exact argv with a timeout and validates a small JSON result.
+Ansible reads Vault values by reference, or reads the existing input source
+on the controller for projects using that source. Secret-bearing remote
+invocations require pipelining before dispatch.
 Docker and Keycloak commands live in the
 Keycloak package scripts. Application Apply completes shared providers first,
 then runs materialization, image delivery, before-start scripts, activation,

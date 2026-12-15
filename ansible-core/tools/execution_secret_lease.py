@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -400,7 +401,7 @@ def validate_staged_runtime_secret_inputs(state_root, lease_id, requirements):
     if record.get("state") != "STAGED":
         raise LifecycleError("LEASE_NOT_STAGED")
     try:
-        with open(os.path.join(_lease_dir(_root(state_root), lease_id), "payload.json"), "rb") as stream:
+        with open(lease_payload_path(state_root, lease_id, record), "rb") as stream:
             raw = stream.read(MAX_PAYLOAD_BYTES + 1)
         value = json.loads(raw.decode("utf-8", "strict"))
     except (OSError, UnicodeError, ValueError):
@@ -435,7 +436,7 @@ def validate_staged_pki_store_password(state_root, lease_id, allow_service_value
     if record.get("state") != "STAGED":
         raise LifecycleError("LEASE_NOT_STAGED")
     try:
-        with open(os.path.join(_lease_dir(_root(state_root), lease_id), "payload.json"), "rb") as stream:
+        with open(lease_payload_path(state_root, lease_id, record), "rb") as stream:
             raw = stream.read(MAX_PAYLOAD_BYTES + 1)
         value = json.loads(raw.decode("utf-8", "strict"))
     except (OSError, UnicodeError, ValueError):
@@ -449,7 +450,8 @@ def validate_staged_pki_store_password(state_root, lease_id, allow_service_value
         raise LifecycleError("RUNTIME_SECRET_INPUTS_UNEXPECTED")
 
 
-def validate_staged_payload_without_pki_store_password(state_root, lease_id, allow_typed_inputs=False, allow_service_values=False):
+def validate_staged_payload_without_pki_store_password(state_root, lease_id, allow_typed_inputs=False,
+                                                        allow_service_values=False, require_volatile=False):
     """Reject a secret-bearing v2 lease when the private manifest did not
     attest the closed PKI requirement."""
     if not _safe_id(lease_id):
@@ -457,8 +459,10 @@ def validate_staged_payload_without_pki_store_password(state_root, lease_id, all
     record = _read(os.path.join(_lease_dir(_root(state_root), lease_id), "record.json"))
     if record.get("state") != "STAGED":
         raise LifecycleError("LEASE_NOT_STAGED")
+    if require_volatile and record.get("volatile") is not True:
+        raise LifecycleError("LEASE_VOLATILE_STORAGE_UNAVAILABLE")
     try:
-        with open(os.path.join(_lease_dir(_root(state_root), lease_id), "payload.json"), "rb") as stream:
+        with open(lease_payload_path(state_root, lease_id, record), "rb") as stream:
             raw = stream.read(MAX_PAYLOAD_BYTES + 1)
         value = json.loads(raw.decode("utf-8", "strict"))
     except (OSError, UnicodeError, ValueError):
@@ -480,7 +484,7 @@ def validate_staged_runtime_secret_values(state_root, lease_id, requirements):
     if record.get("state") != "STAGED":
         raise LifecycleError("LEASE_NOT_STAGED")
     try:
-        with open(os.path.join(_lease_dir(_root(state_root), lease_id), "payload.json"), "rb") as stream:
+        with open(lease_payload_path(state_root, lease_id, record), "rb") as stream:
             raw = stream.read(MAX_PAYLOAD_BYTES + 1)
         value = json.loads(raw.decode("utf-8", "strict"))
     except (OSError, UnicodeError, ValueError):
@@ -497,7 +501,47 @@ def _lease_dir(root, lease_id): return os.path.join(root, "leases", lease_id)
 def _prepared_path(root, start_attempt_id): return os.path.join(root, "prepared", start_attempt_id + ".json")
 
 
-def put(state_root, request_value, payload_value):
+def _volatile_payload_path(state_root, lease_id, create=False):
+    if not _safe_id(lease_id):
+        raise LifecycleError("LEASE_STORAGE_INVALID")
+    root = "/dev/shm"
+    try:
+        device = os.stat(root).st_dev
+        device_id = f"{os.major(device)}:{os.minor(device)}"
+        with open("/proc/self/mountinfo", encoding="utf-8") as mounts:
+            if os.path.realpath(root) != root or not any(
+                line.split()[2:5:2] == [device_id, root] and line.split(" - ", 1)[1].split()[0] == "tmpfs"
+                for line in mounts
+            ):
+                raise LifecycleError("LEASE_VOLATILE_STORAGE_UNAVAILABLE")
+        namespace = hashlib.sha256(os.fsencode(os.path.realpath(state_root))).hexdigest()[:24]
+        directory = os.path.join(root, f"platform-lease-{os.geteuid()}-{namespace}")
+        if create:
+            try:
+                os.mkdir(directory, 0o700)
+            except FileExistsError:
+                pass
+        details = os.lstat(directory)
+        if not stat.S_ISDIR(details.st_mode) or details.st_uid != os.geteuid() or details.st_mode & 0o077:
+            raise LifecycleError("LEASE_VOLATILE_STORAGE_UNAVAILABLE")
+    except OSError:
+        raise LifecycleError("LEASE_VOLATILE_STORAGE_UNAVAILABLE") from None
+    return os.path.join(directory, lease_id)
+
+
+def lease_payload_path(state_root, lease_id, record=None):
+    if not _safe_id(lease_id):
+        raise LifecycleError("LEASE_STORAGE_INVALID")
+    directory = _lease_dir(_root(state_root), lease_id)
+    if record is None:
+        record = _read(os.path.join(directory, "record.json"))
+    if record.get("volatile") is True:
+        return _volatile_payload_path(state_root, lease_id)
+    return os.path.join(directory, "payload.json")
+
+
+
+def put(state_root, request_value, payload_value, volatile=False):
     """Store a complete bounded payload, or return the original lease by request id."""
     request = _binding(request_value)
     payload = _payload(payload_value)
@@ -511,21 +555,35 @@ def put(state_root, request_value, payload_value):
             if not isinstance(existing, dict) or existing.get("binding") != request or existing.get("payloadDigest") != payload_digest or not _safe_id(existing.get("leaseId")):
                 raise LifecycleError("REQUEST_ID_CONFLICT")
             record = _read(os.path.join(_lease_dir(root, existing["leaseId"]), "record.json"))
-            if record.get("state") != "STAGED":
+            if record.get("state") != "STAGED" or bool(record.get("volatile")) != volatile:
                 raise LifecycleError("LEASE_NOT_STAGED")
+            if volatile and not os.path.isfile(lease_payload_path(state_root, existing["leaseId"], record)):
+                raise LifecycleError("LEASE_VOLATILE_STORAGE_UNAVAILABLE")
             return {"requestId": request["requestId"], "startAttemptId": request["startAttemptId"], "status": "ALREADY_STORED", "leaseId": existing["leaseId"], "stagedExpiresAt": record["stagedExpiresAt"]}
         lease_id = os.urandom(16).hex()
         directory = _lease_dir(root, lease_id)
         _mkdir(directory)
         expires = _stamp(datetime.fromtimestamp(time.time() + STAGED_TTL_SECONDS, timezone.utc).replace(microsecond=0))
         record = {"binding": request, "payloadDigest": payload_digest, "state": "STAGED", "stagedExpiresAt": expires}
-        _write(os.path.join(directory, "record.json"), record)
-        fd = os.open(os.path.join(directory, "payload.json"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        path = _volatile_payload_path(state_root, lease_id, create=True) if volatile else os.path.join(directory, "payload.json")
+        if volatile:
+            record["volatile"] = True
+        record_path = os.path.join(directory, "record.json")
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
         try:
-            os.write(fd, payload); os.fsync(fd)
-        finally:
-            os.close(fd)
-        _write(request_path, {"binding": request, "payloadDigest": payload_digest, "leaseId": lease_id})
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                if not volatile:
+                    os.fsync(stream.fileno())
+            _write(record_path, record)
+            _write(request_path, {"binding": request, "payloadDigest": payload_digest, "leaseId": lease_id})
+        except (OSError, ValueError):
+            for temporary in (path, record_path):
+                if os.path.lexists(temporary):
+                    os.unlink(temporary)
+            os.rmdir(directory)
+            raise
         return {"requestId": request["requestId"], "startAttemptId": request["startAttemptId"], "status": "STORED", "leaseId": lease_id, "stagedExpiresAt": expires}
     finally:
         os.close(lock)
@@ -563,7 +621,7 @@ def payload_path(state_root, lease_id, run_id):
     record = _read(os.path.join(_lease_dir(_root(state_root), lease_id), "record.json"))
     if record.get("state") != "ATTACHED" or record.get("runId") != run_id:
         raise LifecycleError("LEASE_NOT_ATTACHED")
-    return os.path.join(_lease_dir(_root(state_root), lease_id), "payload.json")
+    return lease_payload_path(state_root, lease_id, record)
 
 
 def cleanup_run(state_root, run_id):
@@ -584,6 +642,13 @@ def cleanup_run(state_root, run_id):
         record = _read(os.path.join(directory, "record.json"))
         if record.get("state") != "ATTACHED" or record.get("runId") != run_id:
             raise LifecycleError("LEASE_STORAGE_INVALID")
+        if record.get("volatile") is True:
+            try:
+                path = lease_payload_path(state_root, lease_id, record)
+            except LifecycleError:
+                path = None  # The tmpfs can disappear during a reboot.
+            if path is not None and os.path.lexists(path):
+                os.unlink(path)
         for name in ("payload.json", "record.json"):
             path = os.path.join(directory, name)
             if os.path.exists(path) and not os.path.islink(path):

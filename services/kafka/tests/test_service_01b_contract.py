@@ -132,7 +132,9 @@ class Service01BContractTests(unittest.TestCase):
         self.assertIn("security.protocol={{ kafka_cli_connection.securityProtocol }}", runner)
         self.assertIn("truststorePath", runner)
         self.assertIn("truststoreType", runner)
-        self.assertIn("Удаление временной конфигурации Kafka CLI", runner)
+        self.assertIn("'--command-config', '/dev/stdin'", runner)
+        self.assertIn('stdin:', runner)
+        self.assertNotIn('ansible.builtin.tempfile', runner)
 
     def test_listener_endpoint_projection_is_name_independent(self):
         normalize = (ROLE / "templates" / "normalized-members.json.j2").read_text(encoding="utf-8")

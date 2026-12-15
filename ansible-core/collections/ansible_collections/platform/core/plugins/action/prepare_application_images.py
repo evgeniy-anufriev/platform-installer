@@ -48,8 +48,13 @@ class ActionModule(ActionBase):
             snapshot = args['snapshot']
             if snapshot.get('validation', {}).get('status') != 'PASS':
                 raise ValueError('APPLICATION_IMAGE_PROJECT_INVALID')
+            vault_project = any(service.get('serviceType') == 'vault'
+                                for service in snapshot.get('serviceDeployments', {}).values())
             if values.get('platform_application_image_availability_only'):
-                return dict(changed=False, inputs=self._availability_inputs(args, values, snapshot))
+                inputs = self._availability_inputs(args, values, snapshot)
+                if vault_project:
+                    inputs['credentialsInMemory'] = True
+                return dict(changed=False, inputs=inputs)
             stage = 'bundle-manifest'
             bundle = self._loader.load_from_file(os.path.join(args['bundle_root'], 'manifest.yaml'))
             from ansible_collections.platform.core.plugins.module_utils.application_selection import execution_scope
@@ -86,10 +91,14 @@ class ActionModule(ActionBase):
             needed_refs = {pair[name]['source']['ref'] for item in placements
                            for pair in [item['credentials']] if pair for name in ('username', 'password')}
             requirements = [item for item in model['runtimeSecretRequirements'] if item['purpose'].startswith('APPLICATION_REGISTRY_') and item['runtimeReference'] in needed_refs]
+            if vault_project and requirements:
+                raise ValueError('APPLICATION_IMAGE_VAULT_REQUIRES_DEFERRED_RESOLUTION')
             connections = {host: args['connections'][host] for host in sorted(targets)}
             result = dict(projectIdentity=snapshot['project']['id'], projectRevision=snapshot['projectRevision'],
                           placements=placements, ready=ready, targetConnections=connections,
                           requirements=requirements, descriptorSetFingerprint=canonical_digest(requirements))
+            if vault_project:
+                result['credentialsInMemory'] = True
             return dict(changed=False, inputs=result)
         except (KeyError, TypeError, ValueError, OSError) as error:
             code = str(error)
@@ -109,6 +118,7 @@ class ActionModule(ActionBase):
                 'APPLICATION_ARTIFACT_LOCK_CONFLICT': 'Обнаружены противоречащие друг другу фиксации образа.',
                 'APPLICATION_IMAGE_REFERENCE_INVALID': 'Укажите имя образа с тегом, без SHA или @sha256.',
                 'APPLICATION_IMAGE_PROJECT_INVALID': 'Снимок проекта содержит блокирующие замечания.',
+                'APPLICATION_IMAGE_VAULT_REQUIRES_DEFERRED_RESOLUTION': 'В проекте с Vault доступ к registry предоставляется при выполнении плана.',
                 'APPLICATION_IMAGE_ARCHIVE_AMBIGUOUS': 'Найдено несколько подходящих архивов образа.',
                 'APPLICATION_IMAGE_ARCHIVE_NOT_LOCKED': 'Архив образа не подтверждён компонентами набора установки.',
             }

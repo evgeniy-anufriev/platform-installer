@@ -16,7 +16,8 @@ p=pathlib.Path(os.environ['STUB_STATE']); s=json.loads(p.read_text())
 a=sys.argv[1:]; u=urllib.parse.urlsplit(a[-1]); query=urllib.parse.parse_qs(u.query)
 path=u.path.split('/admin/realms/master/')[-1]
 method=a[a.index('--request')+1] if '--request' in a else 'POST'
-raw=pathlib.Path(a[a.index('--data-binary')+1][1:]).read_text() if '--data-binary' in a else ''
+source=a[a.index('--data-binary')+1] if '--data-binary' in a else ''
+raw=sys.stdin.read() if source=='@-' else pathlib.Path(source[1:]).read_text() if source else ''
 code=200; result={}
 if 'openid-connect/token' in u.path:
  body=urllib.parse.parse_qs(raw); user=body['username'][0]
@@ -75,11 +76,10 @@ class SziRoleRecoveryTests(unittest.TestCase):
                     'client_roles': {'account': ['manage'], 'master-realm': ['manage']}}})
             (work / 'batch').write_text(json.dumps({'accounts': [account], 'passwords': state['passwords']}))
             env = dict(os.environ, PATH=str(work) + ':' + os.environ['PATH'],
-                       STUB_STATE=str(work / 'state'), PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE=str(work / 'admin'),
-                       PLATFORM_SCRIPT_SECRET_ACCOUNT_BATCH_FILE=str(work / 'batch'))
+                       STUB_STATE=str(work / 'state'))
             for index in range(2 if scenario != 'permanent' else 1):
                 result = subprocess.run(['/bin/sh', str(SCRIPT), 'accounts', 'https://stub.invalid', 'master',
-                    'admin', 'keycloak', '', '', '{}'], cwd=work, env=env, capture_output=True, text=True, timeout=30)
+                    'admin', 'keycloak', '', '', '{}'], cwd=work, env=env, input=json.dumps(dict(admin_password=(work / 'admin').read_text(), account_batch=json.loads((work / 'batch').read_text()))), capture_output=True, text=True, timeout=30)
                 output = json.loads(result.stdout)
                 saved = json.loads((work / 'state').read_text())
                 if scenario == 'permanent':

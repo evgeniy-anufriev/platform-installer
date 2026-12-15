@@ -176,7 +176,7 @@ export type RuntimeBundleUpdate = desktop.RuntimeBundleUpdateResult;
 export type OrphanRunRecovery = Omit<
   desktop.OrphanRunRecoveryResult,
   "convertValues"
->;
+> & { vaultRecoveryPasswordRequired?: boolean };
 export type EditResult = Omit<
   desktop.EditOperationResult,
   "plan" | "commit"
@@ -432,6 +432,7 @@ export type RuntimeSecretStatuses = {
   applications?: Record<string, Record<string, boolean>>;
 };
 export type RuntimeSecretDescriptor = {
+  optional?: boolean;
   requirementRef: string;
   purpose:
     | "PKI_STORE_PASSWORD"

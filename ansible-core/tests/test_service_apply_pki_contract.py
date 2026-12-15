@@ -13,17 +13,19 @@ class ServiceApplyPkiContractTests(unittest.TestCase):
         )
         with open(os.path.join(role_root, "tasks/main.yml"), encoding="utf-8") as handle:
             tasks = handle.read()
-        with open(os.path.join(role_root, "tasks/stores.yml"), encoding="utf-8") as handle:
+        with open(os.path.join(role_root, "tasks/keytool.yml"), encoding="utf-8") as handle:
+            keytool = handle.read()
+        with open(os.path.join(role_root, "tasks/pkcs12.yml"), encoding="utf-8") as handle:
             stores = handle.read()
         with open(os.path.join(role_root, "defaults/main.yml"), encoding="utf-8") as handle:
             defaults = handle.read()
 
-        self.assertIn("Проверка доступности keytool перед установкой Java", tasks)
-        self.assertIn("Установка пакета Java с утилитой keytool, если она отсутствует", tasks)
-        self.assertIn("Повторная проверка keytool после проверки среды выполнения Java", tasks)
-        self.assertIn("PKI_KEYTOOL_UNAVAILABLE", tasks)
+        self.assertIn("Проверка доступности keytool перед установкой Java", keytool)
+        self.assertIn("Установка пакета Java с утилитой keytool, если она отсутствует", keytool)
+        self.assertIn("Повторная проверка keytool после проверки среды выполнения Java", keytool)
+        self.assertIn("PKI_KEYTOOL_UNAVAILABLE", keytool)
         self.assertIn("platform_pki_keytool_package: java-21-openjdk-headless", defaults)
-        self.assertLess(tasks.index("Проверка наличия keytool перед созданием хранилищ PKCS12"),
+        self.assertLess(tasks.index("ansible.builtin.import_tasks: keytool.yml"),
                         tasks.index("Подготовка сертификатов по рассчитанным запросам PKI"))
         self.assertIn("keytool", stores)
 

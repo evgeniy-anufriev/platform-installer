@@ -111,7 +111,7 @@ class PKISinglePassResolutionTests(unittest.TestCase):
         return {"hosts": hosts, "connection": "local", "gather_facts": False,
                 "become": False, "tasks": tasks}
 
-    def run_play(self, plays, *, skip=False, extra=None, success=True):
+    def run_play(self, plays, *, skip=False, tags=None, extra=None, success=True):
         self.sequence += 1
         variables = copy.deepcopy(self.variables)
         variables.update(extra or {})
@@ -121,6 +121,8 @@ class PKISinglePassResolutionTests(unittest.TestCase):
                    "--forks", "1", "--timeout", "10", "-e", "@" + str(variable_file), str(playbook)]
         if skip:
             command += ["--skip-tags", TAG]
+        if tags:
+            command += ["--tags", tags]
         result = subprocess.run(command, cwd=self.root, env=self.environment,
                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 # RED OS real PEM/PKCS12 runs reach truststore
@@ -314,6 +316,89 @@ class PKISinglePassResolutionTests(unittest.TestCase):
         self.assertEqual([], list(state.rglob("*.*")))
         self.assertFalse((self.root / "service-mutation").exists())
 
+    @unittest.skipUnless(shutil.which("openssl") and shutil.which("keytool"), "OpenSSL and Java required")
+    def test_pem_stage_delivers_without_password_then_applies_stores_only(self):
+        del self.desired["serviceDeployments"]["bravo"]
+        inventory = json.loads(self.inventory.read_text(encoding="utf-8"))
+        hosts = inventory["all"]["children"]["platform_targets"]["hosts"]
+        del hosts["qa-b"]
+        del hosts["qa-a"]["platform_deployments"]["bravo"]
+        self.write_json("hosts.json", inventory)
+        resolved = self.resolve_in_fresh_process()
+        plan = resolved["materializationPlans"][0]
+        self.variables["platform_pki_materialization_plans"] = resolved["materializationPlans"]
+        pem = ("ca-chain.pem", "certificate.pem", "private-key.pem")
+        target = Path(plan["targetDirectory"])
+        plays = yaml.safe_load((CORE / "playbooks/pki-apply.yml").read_text(encoding="utf-8"))
+        plays[0]["import_playbook"] = str(CORE / "playbooks" / plays[0]["import_playbook"])
+        plays[-1]["roles"] = [{"role": self.deploy_role}]
+        first = self.run_play(plays, tags="all,platform_pki_reuse",
+                              extra={"platform_pki_pem_stage": True})
+        self.assertRegex(first, r"Проверка доступности keytool перед установкой Java[^\n]*\n[^\n]*skipping:")
+        self.assertEqual(set(pem), {item.name for item in target.iterdir()})
+        # Vault Apply imports this same PKI prologue with materialization skipped.
+        vault_apply = CORE.parent / "services/vault/playbooks/apply.yml"
+        vault_imports = yaml.safe_load(vault_apply.read_text(encoding="utf-8"))
+        self.assertEqual(CORE / "playbooks/pki-apply.yml",
+                         (vault_apply.parent / vault_imports[1]["import_playbook"]).resolve())
+        prologue = self.run_play(plays, skip=True, extra={"platform_pki_pem_stage": True})
+        self.assertIn("Проверка доступности исходных PKI-файлов", prologue)
+        self.assertRegex(prologue, r"qa-a\s+:.*changed=0.*failed=0")
+        self.assertEqual(set(pem), {item.name for item in target.iterdir()})
+        self.run_play(plays, skip=True, success=False)
+
+        original = {name: (target / name).read_bytes() for name in pem}
+        trust_marker = self.root / "trust-refreshed"
+        trust_mtime = trust_marker.stat().st_mtime_ns
+
+        late = yaml.safe_load((CORE / "playbooks/pki-stores-apply.yml").read_text(encoding="utf-8"))
+        late[0]["import_playbook"] = str(CORE / "playbooks" / late[0]["import_playbook"])
+        late[-1]["roles"] = [{"role": self.deploy_role}]
+        password = "test-only-password"
+        operation_values = {"runtime:qa-missing-password": password}
+        late_inputs = {"_platform_vault_secret_values": operation_values}
+        missing = self.run_play(late, success=False)
+        self.assertNotIn("Создание хранилищ PKCS12", missing)
+        (target / pem[0]).write_bytes(b"drift")
+        rejected = self.run_play(late, extra=late_inputs, success=False)
+        self.assertIn("PKI_STORES_TARGET_PEM_INVALID", rejected)
+        self.assertEqual(set(pem), {item.name for item in target.iterdir()})
+        self.assertEqual([], list((self.root / "pki-state").rglob("*.p12")))
+        (target / pem[0]).write_bytes(original[pem[0]])
+
+        request = self.root / "pki-state/single-pass-qa/requests" / plan["requestId"]
+        marker = request / "request-fingerprint"
+        fingerprint = marker.read_bytes()
+        marker.write_bytes(b"stale\n")
+        rejected = self.run_play(late, extra=late_inputs, success=False)
+        self.assertIn("PKI_STORES_SOURCE_PEM_INVALID", rejected)
+        marker.write_bytes(fingerprint)
+
+        pem_paths = [target / name for name in pem] + [request / "leaf.crt", request / "leaf.key", marker]
+        mtimes = {path: path.stat().st_mtime_ns for path in pem_paths}
+        output = self.run_play(late, extra=late_inputs)
+        self.assertNotIn(password, output)
+        self.assertNotIn("Определение путей файлов запроса PKI", output)
+        self.assertEqual(original, {name: (target / name).read_bytes() for name in pem})
+        self.assertEqual(mtimes, {path: path.stat().st_mtime_ns for path in pem_paths})
+        self.assertEqual(trust_mtime, trust_marker.stat().st_mtime_ns)
+        self.assertTrue((target / "keystore.p12").is_file())
+        self.assertTrue((target / "truststore.p12").is_file())
+        self.assertEqual(plan["materializationFingerprint"], (target / "materialization-fingerprint").read_text().strip())
+        checked = self.run_play(plays, skip=True)
+        self.assertRegex(checked, r"qa-a\s+:.*changed=0.*failed=0")
+        (target / "keystore.p12").unlink()
+        repaired = self.run_play(plays, skip=True)
+        self.assertRegex(repaired, r"qa-a\s+:.*changed=[1-9][0-9]*.*failed=0")
+        self.assertTrue((target / "keystore.p12").is_file())
+        probe = {"platform.core.pki_reuse_probe": {
+            "plans": [plan], "project_id": "single-pass-qa",
+            "source_root": str(self.root / "pki-state/single-pass-qa"),
+            "owner": self.variables["platform_pki_owner"], "group": self.variables["platform_pki_group"],
+            "secret_values": operation_values,
+        }, "register": "probe", "no_log": True}
+        self.run_play([self.play([probe, {"ansible.builtin.assert": {"that": "probe.ready | bool"}}])])
+
     def _pki_store_apply(self, password, *, success=True, reissue_ids=None):
         password_file = self.root / "runtime-password"
         password_file.write_text(password, encoding="utf-8")
@@ -347,6 +432,7 @@ class PKISinglePassResolutionTests(unittest.TestCase):
         # Exercise production plays and roles while redirecting only the OS
         # trust boundary so the QA VM's installed CAs are never modified.
         plays = yaml.safe_load((CORE / "playbooks/pki-apply.yml").read_text(encoding="utf-8"))
+        plays[0]["import_playbook"] = str(CORE / "playbooks" / plays[0]["import_playbook"])
         plays[-1]["roles"] = [self.deploy_role]
         module = CORE / "collections/ansible_collections/platform/core/plugins/modules/pki_reuse_probe.py"
         library = self.root / "library"
@@ -358,7 +444,7 @@ class PKISinglePassResolutionTests(unittest.TestCase):
             .replace("run('openssl', 'verify', directory / 'certificate.pem')",
                      "run('openssl', 'verify', '-CAfile', directory / 'ca-chain.pem', directory / 'certificate.pem')"),
             encoding="utf-8")
-        for play in plays[:2]:
+        for play in plays[1:3]:
             task = play["tasks"][0]
             task["pki_reuse_probe"] = task.pop("platform.core.pki_reuse_probe")
         playbook = self.write_json("approved-pki.json", plays)

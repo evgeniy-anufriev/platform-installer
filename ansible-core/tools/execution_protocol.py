@@ -24,6 +24,7 @@ import yaml
 from execution_lifecycle import ACTIVE, EXECUTION_STATE_ROOT, Journal, LifecycleError, digest, recover, validate_ownership
 import execution_secret_lease
 import execution_target_trust
+import execution_vault_inputs
 import execution_image_preparation as image_preparation
 import infrastructure_verification as infra
 
@@ -127,6 +128,18 @@ def request():
     if isinstance(value, dict) and value.get("apiVersion") == "platform.installer/execution-start/v1alpha2" and value.get("kind") == "StartExecutionRequest":
         return value
     if isinstance(value, dict) and value.get("apiVersion") in ("platform.installer/runtime-secret-lease/v1alpha1", "platform.installer/runtime-secret-lease/v1alpha2") and value.get("kind") == "PutRuntimeSecretLeaseRequest":
+        return value
+    if isinstance(value, dict) and value.get('apiVersion') == execution_vault_inputs.CONTINUE_VERSION:
+        operation = value.get('operation')
+        if operation == 'ResolveVaultApplyStart' and set(value) == {'apiVersion', 'operation', 'attempt'}:
+            _v2_start_request(value['attempt'])
+            return value
+        attribute = ({'ContinueVaultApply': 'continuation', 'DescribeVaultApply': 'binding',
+                      'CheckVaultApplyStopped': 'binding', 'GetVaultApplyAcceptance': 'binding',
+                      'DescribeVaultApplyCleanup': 'binding'}.get(operation)
+                     if isinstance(operation, str) else None)
+        if attribute is None or set(value) != {'apiVersion', 'operation', 'runId', attribute}:
+            raise LifecycleError('VAULT_APPLY_CONTINUATION_INVALID')
         return value
     if not isinstance(value, dict) or value.get("apiVersion") not in ("platform.installer/execution-runtime/v1alpha1", DEPLOYMENT_PLAN_REQUEST_VERSION, APPLICATION_PLAN_REQUEST_VERSION, B0_PLAN_REQUEST_VERSION, SKIP_PLAN_REQUEST_VERSION, image_preparation.REQUEST_VERSION, SELECTION_REQUEST_VERSION, SERVICE_SELECTION_REQUEST_VERSION, AVAILABILITY_REQUEST_VERSION):
         raise LifecycleError("EXECUTION_PROTOCOL_INVALID")
@@ -315,9 +328,33 @@ def _v2_start_request(value):
     return value
 
 
+def _start_attempt_binding(value):
+    return {"projectIdentity": value["projectIdentity"], "projectRevision": value["projectRevision"],
+            "planFingerprint": value["planFingerprint"], "executionManifestDigest": value["executionManifestDigest"],
+            "runtimeRelease": value["runtimeRelease"], "leaseId": value.get("leaseId")}
+
+
+def _resolve_vault_apply_start(value, state_root, active_bundle_digest):
+    binding = _start_attempt_binding(value)
+    if binding['runtimeRelease']['bundleDigest'] != active_bundle_digest:
+        raise LifecycleError('EXECUTION_RUNTIME_RELEASE_MISMATCH')
+    attempt_id = value['startAttemptId']
+    run_id, known = execution_secret_lease.attempt(state_root, attempt_id, binding)
+    if not known:
+        return {'status': 'PENDING', 'startAttemptId': attempt_id, 'runId': ''}
+    journal = Journal(state_root, run_id)
+    metadata = owned(journal)
+    if (metadata.get('projectIdentity') != binding['projectIdentity'] or
+            metadata.get('planFingerprint') != binding['planFingerprint'] or
+            metadata.get('manifestDigest') != binding['executionManifestDigest'] or
+            metadata.get('runtimeRelease') != active_bundle_digest):
+        raise LifecycleError('EXECUTION_IDENTITY_MISMATCH')
+    return {'status': 'COMMITTED', 'startAttemptId': attempt_id, 'runId': run_id}
+
+
 def _start_v2(value, state_root, runtime_release, controller, active_bundle_digest):
     value = _v2_start_request(value)
-    attempt_binding = {"projectIdentity": value["projectIdentity"], "projectRevision": value["projectRevision"], "planFingerprint": value["planFingerprint"], "executionManifestDigest": value["executionManifestDigest"], "runtimeRelease": value["runtimeRelease"], "leaseId": value.get("leaseId")}
+    attempt_binding = _start_attempt_binding(value)
     prepared = execution_secret_lease.prepared_start(state_root, value["startAttemptId"], attempt_binding)
     if prepared is not None:
         _, published = execution_secret_lease.attempt(state_root, value["startAttemptId"], attempt_binding)
@@ -362,6 +399,11 @@ def _start_v2(value, state_root, runtime_release, controller, active_bundle_dige
         raise LifecycleError("EXECUTION_MANIFEST_INVALID")
     app_inputs = [item for item in manifest.get('applicationSecretRequirements', []) if item['source'] == 'RUNTIME_INPUT']
     service.extend(app_inputs)
+    from execution_vault_inputs import routed_references, validated_routing
+    routing = validated_routing(manifest)
+    routed = routed_references(routing)
+    pki = [item for item in pki if item["requirementRef"] not in routed]
+    service = [item for item in service if item["requirementRef"] not in routed]
     if pki and not value.get("leaseId"):
         raise LifecycleError("PKI_STORE_PASSWORD_RUNTIME_SECRET_REQUIRED")
     if service and not value.get("leaseId"):
@@ -374,7 +416,7 @@ def _start_v2(value, state_root, runtime_release, controller, active_bundle_dige
         else:
             execution_secret_lease.validate_staged_payload_without_pki_store_password(
                 state_root, value["leaseId"], allow_typed_inputs=bool(typed_requirements),
-                allow_service_values=bool(service))
+                allow_service_values=bool(service), require_volatile=routing is not None)
         if service:
             execution_secret_lease.validate_staged_runtime_secret_values(state_root, value["leaseId"], service)
         provided = execution_secret_lease.validate_staged_runtime_secret_inputs(state_root, value["leaseId"], typed_requirements)
@@ -385,8 +427,7 @@ def _start_v2(value, state_root, runtime_release, controller, active_bundle_dige
             if item['purpose'] == 'SERVICE_ADMIN_TOKEN' and requirement:
                 if requirement['source'] == 'CURRENT_RUN_BOOTSTRAP':
                     raise LifecycleError('APPLICATION_VAULT_SOURCE_AMBIGUOUS')
-                payload_path = os.path.join(execution_secret_lease._lease_dir(
-                    execution_secret_lease._root(state_root), value['leaseId']), 'payload.json')
+                payload_path = execution_secret_lease.lease_payload_path(state_root, value['leaseId'])
                 payload = execution_secret_lease._read(payload_path)
                 if item['value'] != payload['runtimeSecretValues'][requirement['requirementRef']]:
                     raise LifecycleError('APPLICATION_VAULT_SOURCE_AMBIGUOUS')
@@ -1072,7 +1113,16 @@ def _core_operation(value, state_root, runtime_release, operation, runtime_ident
         validate_application_manifest(manifest)
         manifest_digest = digest(manifest)
         execution_secret_lease.register_plan(state_root, journal.run_id, manifest_digest, manifest)
-        return {"deploymentPlan": plan, "executionManifestDigest": manifest_digest}
+        reply = {"deploymentPlan": plan, "executionManifestDigest": manifest_digest}
+        if manifest.get('vaultApply', {}).get('providers'):
+            reply['vaultApply'] = [
+                dict(providerDeployment=provider, adminReference=route['adminReference'],
+                     requiresExistingAdmin=route['gateAfter'] is None,
+                     inputs=[dict(reference=ref, purpose=item['purpose'])
+                             for ref, item in sorted(route['references'].items())])
+                for provider, route in sorted(manifest['vaultApply']['providers'].items())
+            ]
+        return reply
     return {"validation": "PASS"}
 
 
@@ -1117,7 +1167,19 @@ def put_runtime_secret_lease(value, state_root):
     else:
         raise LifecycleError("LEASE_REQUEST_INVALID")
     metadata = {key: value.get(key) for key in ("requestId", "startAttemptId", "projectIdentity", "projectRevision", "planFingerprint", "executionManifestDigest", "runtimeRelease")}
-    return execution_secret_lease.put(state_root, metadata, payload)
+    from execution_vault_inputs import routed_references, validated_routing
+    staged = execution_secret_lease.resolve_plan(state_root, metadata)
+    manifest = execution_secret_lease._read(os.path.join(state_root, "runs", staged["stagingId"], "manifest.json"))
+    if digest(manifest) != metadata["executionManifestDigest"]:
+        raise LifecycleError("EXECUTION_MANIFEST_TAMPERED")
+    routing = validated_routing(manifest)
+    if routing:
+        execution_secret_lease._payload(payload)
+        routed = routed_references(routing)
+        if (set(payload.get("runtimeSecretValues", {})) & routed
+                or ("pki-store-password" in routed and "pkiStorePassword" in payload)):
+            raise LifecycleError("VAULT_APPLY_PLAINTEXT_INPUT_REJECTED")
+    return execution_secret_lease.put(state_root, metadata, payload, volatile=bool(routing))
 
 
 def get(value, state_root):
@@ -1238,6 +1300,22 @@ def main():
         return reply(_start_v2(value, args.state_root, args.runtime_release, args.controller, args.bundle_digest))
     if value.get("apiVersion") in ("platform.installer/runtime-secret-lease/v1alpha1", "platform.installer/runtime-secret-lease/v1alpha2"):
         return reply(put_runtime_secret_lease(value, args.state_root))
+    if value.get('apiVersion') == execution_vault_inputs.CONTINUE_VERSION:
+        if value['operation'] == 'ResolveVaultApplyStart':
+            return reply(_resolve_vault_apply_start(value['attempt'], args.state_root, args.bundle_digest))
+        journal = Journal(args.state_root, value['runId'])
+        metadata = owned(journal)
+        if metadata.get('runtimeRelease') != args.bundle_digest:
+            raise LifecycleError('EXECUTION_RUNTIME_RELEASE_MISMATCH')
+        if value['operation'] == 'CheckVaultApplyStopped':
+            return reply(execution_vault_inputs.stopped_binding(journal, value['binding'], active))
+        if value['operation'] == 'DescribeVaultApply':
+            return reply(execution_vault_inputs.describe_apply(journal, value['binding']))
+        if value['operation'] == 'GetVaultApplyAcceptance':
+            return reply(execution_vault_inputs.accepted_binding(journal, value['binding']))
+        if value['operation'] == 'DescribeVaultApplyCleanup':
+            return reply(execution_vault_inputs.describe_cleanup(journal, value['binding'], active))
+        return reply(execution_vault_inputs.continue_apply(journal, value['continuation']))
     operation = value["operation"]
     if value.get('apiVersion') in IMAGE_REQUEST_VERSIONS and operation in ('PrepareApplicationImages', 'BuildDeploymentPlan'):
         observed = runtime_evidence(args)
