@@ -31,6 +31,32 @@ class VaultApplyInputsTests(unittest.TestCase):
         self.scope = dict(binding=self.binding, mount='secret', requirements=['registry-password'],
                           endpoint='https://vault.example:8200', ca_pem='fixture-ca')
 
+    def test_vault_lease_accepts_null_pki_store_password_but_rejects_plaintext(self):
+        manifest = self.manifest
+        payload = dict(apiVersion=execution_secret_lease.TYPED_RUNTIME_SECRET_PAYLOAD_VERSION,
+                       kind='TargetCredentialLeasePayload', username='automation',
+                       password='fixture-ssh-password', privateKey=None, sudoPassword=None,
+                       pkiStorePassword=None, runtimeSecretValues={}, runtimeSecretInputs=[])
+        request = dict(apiVersion='platform.installer/runtime-secret-lease/v1alpha2',
+                       kind='PutRuntimeSecretLeaseRequest', requestId='request',
+                       startAttemptId='attempt', projectIdentity='project',
+                       projectRevision=self.binding['projectRevision'],
+                       planFingerprint=self.binding['planFingerprint'],
+                       executionManifestDigest=self.binding['executionManifestDigest'],
+                       runtimeRelease={}, payload=payload)
+        routing = {'providers': {'vault': {'references': {'pki-store-password': {}}}}}
+        with patch.object(execution_secret_lease, 'resolve_plan', return_value={'stagingId': 'staged'}), \
+             patch.object(execution_secret_lease, '_read', return_value=manifest), \
+             patch.object(vault, 'validated_routing', return_value=routing), \
+             patch.object(execution_secret_lease, 'put') as put:
+            execution_protocol.put_runtime_secret_lease(request, '/unused')
+            put.assert_called_once()
+            self.assertTrue(put.call_args.kwargs['volatile'])
+            payload['pkiStorePassword'] = 'fixture-pki-password'
+            with self.assertRaisesRegex(LifecycleError, 'VAULT_APPLY_PLAINTEXT_INPUT_REJECTED'):
+                execution_protocol.put_runtime_secret_lease(request, '/unused')
+            put.assert_called_once()
+
     def test_exact_reference_map_and_no_ciphertext_indirection(self):
         self.assertEqual({'registry-password': 'secret/data/platform-installer/inputs/project/installer-run/registry-password'},
                          self.references)

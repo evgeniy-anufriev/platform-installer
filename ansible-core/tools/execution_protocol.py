@@ -1177,7 +1177,7 @@ def put_runtime_secret_lease(value, state_root):
         execution_secret_lease._payload(payload)
         routed = routed_references(routing)
         if (set(payload.get("runtimeSecretValues", {})) & routed
-                or ("pki-store-password" in routed and "pkiStorePassword" in payload)):
+                or ("pki-store-password" in routed and payload.get("pkiStorePassword") is not None)):
             raise LifecycleError("VAULT_APPLY_PLAINTEXT_INPUT_REJECTED")
     return execution_secret_lease.put(state_root, metadata, payload, volatile=bool(routing))
 
