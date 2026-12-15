@@ -196,11 +196,6 @@ describe("application provided connections", () => {
       screen.getByLabelText("Подключение identity"),
       "provider/api",
     );
-    await user.click(
-      within(screen.getByRole("row", { name: /^identity / })).getByText(
-        "В черновик",
-      ),
-    );
     expect(save).toHaveBeenCalledWith({
       identity: {
         providedConnectionRef: { libraryId: "provider", name: "api" },

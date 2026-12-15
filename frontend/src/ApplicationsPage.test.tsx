@@ -1164,6 +1164,65 @@ describe("application editor", () => {
       "fingerprint",
     );
   });
+  it("stages all unique connections with creation before the connections tab opens", async () => {
+    const view = structuredClone(managed);
+    Object.assign(view.deployments, {
+      pg: { serviceType: "postgresql" },
+      k1: { serviceType: "kafka" },
+      k2: { serviceType: "kafka" },
+    });
+    Object.assign(view, {
+      endpointGroups: { apps: {} },
+      pki: { tlsProfiles: { server: {} } },
+    });
+    Object.assign(view.applicationPackages["library:sdku@1.0.0"].definition, {
+      shared_secrets: {
+        cert: { source: { kind: "pki_credential", binding: "tls" } },
+      },
+    });
+    const calls: ApplicationIntent[] = [];
+    render(<Harness calls={calls} view={view} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Добавить библиотеку" }),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Пакет"), "sdku@1.0.0");
+    await userEvent.type(screen.getByLabelText("ID библиотеки"), "-new");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Docker runtime"),
+      "docker",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "В черновик" }));
+    const bindings = {
+      db: { deploymentRef: "pg" },
+      tls: { profileRef: "server" },
+      endpoint: { endpointGroupRef: "apps" },
+    };
+    expect(calls).toHaveLength(1);
+    expect(calls[0].entity?.bindings).toEqual(bindings);
+    await userEvent.click(screen.getByRole("button", { name: "Подключения" }));
+    expect(screen.getByLabelText("Подключение db")).toHaveProperty("value", "pg");
+    expect(screen.getByLabelText("Подключение messaging")).toHaveProperty(
+      "value",
+      "",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Подключение messaging"),
+      "k2",
+    );
+    expect(calls.at(-1)?.entity?.bindings).toEqual({
+      ...bindings,
+      messaging: { deploymentRef: "k2" },
+    });
+    await userEvent.click(
+      within(screen.getByLabelText("Подключение db").closest("tr")!).getByText(
+        "Сбросить",
+      ),
+    );
+    expect(screen.getByLabelText("Подключение db")).toHaveProperty("value", "");
+    await userEvent.click(screen.getByRole("button", { name: "Общее" }));
+    await userEvent.click(screen.getByRole("button", { name: "Подключения" }));
+    expect(screen.getByLabelText("Подключение db")).toHaveProperty("value", "");
+  });
   it("defaults a new library ID from its package without replacing a custom ID", async () => {
     render(<Harness calls={[]} />);
     await userEvent.click(
@@ -1428,23 +1487,10 @@ it("offers declared SSO without a Core snapshot and saves the library endpoint s
     "providedConnectionRef",
   );
   expect(screen.getByRole("option", { name: "sdku/sso" })).toBeTruthy();
-  const ssoSelect = screen.getByLabelText("Подключение sso");
-  await userEvent.selectOptions(ssoSelect, "sdku/sso");
-  await userEvent.click(
-    within(ssoSelect.closest("tr")!).getByRole("button", {
-      name: "В черновик",
-    }),
-  );
+  expect(screen.getByLabelText("Подключение sso")).toHaveProperty("value", "sdku/sso");
   const select = screen.getByLabelText("Подключение Endpoint библиотеки");
-  await userEvent.selectOptions(select, "apps");
-  await userEvent.click(
-    within(select.closest("tr")!).getByRole("button", { name: "В черновик" }),
-  );
-  expect(calls.at(-1)).toMatchObject({
-    operation: "SetApplicationLibraryEndpointGroup",
-    deploymentId: "sdku",
-    value: "apps",
-  });
+  expect(select).toHaveProperty("value", "apps");
+  expect(calls).toHaveLength(1);
   expect(applicationDraft(view, calls).libraryEndpointGroups.sdku).toBe("apps");
   expect(applicationDraft(view, calls).libraries.sdku.bindings).toMatchObject({
     endpoint: { endpointGroupRef: "apps" },

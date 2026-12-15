@@ -212,12 +212,6 @@ describe("application connection settings", () => {
       screen.getByLabelText("Подключение database"),
       "db-two",
     );
-    const group = screen.getByLabelText("Подключение database").closest("tr")!;
-    await userEvent.click(
-      Array.from(group.querySelectorAll("button")).find(
-        (b) => b.textContent === "В черновик",
-      )!,
-    );
     expect(save).toHaveBeenCalledWith({
       keep: { deploymentRef: "existing" },
       database: { deploymentRef: "db-two" },

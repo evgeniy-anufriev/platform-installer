@@ -69,6 +69,14 @@ service type, using connection roles rather than arbitrary binding names.
 Unknown roles retain unfiltered choices. Keep saved incompatible values visible;
 do not rewrite them. Core remains authoritative for compatibility/admission.
 
+Owner refinement (2026-12-15): in Applications, stage each unambiguous
+library connection in the creation command, including provided connections,
+TLS profiles and the library endpoint group. Leave empty and ambiguous lists
+unselected. Opening Connections for an existing library fills missing unique
+choices in one draft edit. Selecting or clearing a connection updates the
+draft immediately. Preserve explicit resets in the draft and keep project
+Save separate.
+
 Owner refinement (2026-10-31): omit service/member settings without a supported
 editor instead of rendering read-only placeholders. Ordinary computed settings
 remain visible. Project verification is invoked from the shared header and its

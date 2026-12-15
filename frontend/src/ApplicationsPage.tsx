@@ -9,6 +9,7 @@ import { ApplicationRegistryCredentials } from "./ApplicationRegistryCredentials
 import {
   ApplicationBindings,
   connectionCandidates,
+  singleBindings,
 } from "./ApplicationBindings";
 import { ApplicationSecretBindings } from "./ApplicationSecretBindings";
 import { ApplicationCredentials } from "./ApplicationCredentials";
@@ -291,46 +292,71 @@ export function ApplicationsPage({
       ),
     );
   };
-  const declaredConnections = (value: unknown): ObjectValue =>
+  const declaredConnections = (
+    value: unknown,
+    source = definition,
+  ): ObjectValue =>
     Array.isArray(value)
       ? Object.fromEntries(
           value.map((key) => [
             String(key),
-            objectValue(objectValue(definition.connections)[String(key)]),
+            objectValue(objectValue(source.connections)[String(key)]),
           ]),
         )
       : objectValue(value);
   const recipe = objectValue(definition.slots);
-  const bindingHints: Record<string, string> = {};
-  const bindingConnectionNames: Record<string, string[]> = {};
-  const declareConnection = (connectionName: string, connection: unknown) => {
-    const name = objectValue(connection).library_binding;
-    if (typeof name === "string") {
-      bindingHints[name] = "deployment";
-      (bindingConnectionNames[name] ??= []).push(connectionName);
-    }
-  };
-  for (const [name, connection] of Object.entries(
-    objectValue(definition.connections),
-  )) {
-    declareConnection(name, connection);
-  }
-  for (const raw of Object.values(recipe)) {
-    const def = packageDefinition(
-      "application",
-      objectValue(raw).applicationRef,
-    );
+  const bindingChoices = (
+    definition: ObjectValue,
+    providedConnections: string[],
+  ) => {
+    const bindingHints: Record<string, string> = {};
+    const bindingConnectionNames: Record<string, string[]> = {};
+    const declareConnection = (connectionName: string, connection: unknown) => {
+      const name = objectValue(connection).library_binding;
+      if (typeof name === "string") {
+        bindingHints[name] = "deployment";
+        (bindingConnectionNames[name] ??= []).push(connectionName);
+      }
+    };
     for (const [name, connection] of Object.entries(
-      declaredConnections(def.connections),
+      objectValue(definition.connections),
     )) {
       declareConnection(name, connection);
     }
-  }
-  for (const raw of Object.values(objectValue(definition.shared_secrets))) {
-    const source = objectValue(objectValue(raw).source);
-    if (source.kind === "pki_credential" && typeof source.binding === "string")
-      bindingHints[source.binding] = "pki";
-  }
+    for (const raw of Object.values(objectValue(definition.slots))) {
+      const def = packageDefinition(
+        "application",
+        objectValue(raw).applicationRef,
+      );
+      for (const [name, connection] of Object.entries(
+        declaredConnections(def.connections, definition),
+      )) {
+        declareConnection(name, connection);
+      }
+    }
+    for (const raw of Object.values(objectValue(definition.shared_secrets))) {
+      const source = objectValue(objectValue(raw).source);
+      if (source.kind === "pki_credential" && typeof source.binding === "string")
+        bindingHints[source.binding] = "pki";
+    }
+    return {
+      hints: bindingHints,
+      candidates: connectionCandidates(
+        bindingConnectionNames,
+        Object.fromEntries(
+          Object.entries(managed?.deployments ?? {}).map(([id, row]) => [
+            id,
+            row.serviceType,
+          ]),
+        ),
+        providedConnections,
+      ),
+      deployments: Object.keys(managed?.deployments ?? {}),
+      profiles: Object.keys(managed?.pki?.tlsProfiles ?? {}),
+      endpointGroups: Object.keys(managed?.endpointGroups ?? {}),
+      providedConnections,
+    };
+  };
   const slotDefinition = objectValue(recipe[slot]);
   const appDefinition = packageDefinition(
     "application",
@@ -609,6 +635,17 @@ export function ApplicationsPage({
         ),
       ).map((name) => id + "/" + name),
   );
+  const initialBindings = () => {
+    const source = packageDefinition("library", ref);
+    const provided = [
+      ...providedConnectionChoices,
+      ...Object.keys(objectValue(source.provided_connections)).map(
+        (name) => id + "/" + name,
+      ),
+    ];
+    const bindings = singleBindings(bindingChoices(source, provided));
+    return Object.keys(bindings).length ? { bindings } : {};
+  };
   const secretContext = JSON.stringify([
     selected,
     slot,
@@ -973,6 +1010,7 @@ export function ApplicationsPage({
                     deploymentId: id,
                     entity: {
                       libraryRef: ref,
+                      ...initialBindings(),
                       runtimeRef: selectedRuntime,
                       applications: Object.fromEntries(
                         Object.entries(
@@ -1414,8 +1452,11 @@ export function ApplicationsPage({
                     <ApplicationBindings
                       key={selected + "bindings"}
                       value={objectValue(library.bindings)}
-                      endpointGroups={Object.keys(
-                        managed?.endpointGroups ?? {},
+                      {...bindingChoices(definition, providedConnectionChoices)}
+                      bindingsEdited={intents.some((intent) =>
+                        intent.deploymentId === selected &&
+                        (intent.entity?.bindings !== undefined ||
+                          intent.operation === "ClearApplicationLibraryEndpointGroup")
                       )}
                       endpointGroupRef={libraryEndpointGroups[selected]}
                       onSaveEndpointGroup={(ref) =>
@@ -1427,19 +1468,6 @@ export function ApplicationsPage({
                           ...(ref ? { value: ref } : {}),
                         })
                       }
-                      hints={bindingHints}
-                      candidates={connectionCandidates(
-                        bindingConnectionNames,
-                        Object.fromEntries(
-                          Object.entries(managed?.deployments ?? {}).map(
-                            ([id, row]) => [id, row.serviceType],
-                          ),
-                        ),
-                        providedConnectionChoices,
-                      )}
-                      deployments={Object.keys(managed?.deployments ?? {})}
-                      profiles={Object.keys(managed?.pki?.tlsProfiles ?? {})}
-                      providedConnections={providedConnectionChoices}
                       disabled={busy}
                       onDirtyChange={(v) => markChildDirty(v, "bindings")}
                       onSave={(bindings) =>

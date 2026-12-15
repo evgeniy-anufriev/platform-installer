@@ -93,7 +93,12 @@ describe("library connections table", () => {
       true,
     );
     expect(options("sso")).toEqual(["", "szi/sso"]);
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      database: { deploymentRef: "old-redis" },
+      cache: { deploymentRef: "old-redis" },
+      secrets: { deploymentRef: "vault-a" },
+      sso: { providedConnectionRef: { libraryId: "szi", name: "sso" } },
+    });
   });
   it("renders the full list in one scroll region without pagination", () => {
     render(
@@ -153,14 +158,12 @@ describe("library connections table", () => {
   it("changes one binding and preserves its sibling", async () => {
     const { user, save, dirty } = setup();
     await user.selectOptions(screen.getByLabelText("Подключение pg"), "pg2");
-    await user.click(
-      within(screen.getByRole("row", { name: /pg/ })).getByText("В черновик"),
-    );
+    expect(screen.queryByText("В черновик")).toBeNull();
     expect(save).toHaveBeenCalledWith({
       pg: { deploymentRef: "pg2" },
       tls: { profileRef: "server" },
     });
-    expect(dirty).toHaveBeenLastCalledWith(false);
+    expect(dirty).not.toHaveBeenCalledWith(true);
   });
   it("locks all reference kinds while retaining saved bindings and target selection", async () => {
     const { user, save } = setup();
@@ -189,11 +192,7 @@ describe("library connections table", () => {
       screen.getByLabelText("Подключение tls"),
       "client",
     );
-    await user.click(
-      within(screen.getByRole("row", { name: /^tls / })).getByText(
-        "В черновик",
-      ),
-    );
+    expect(screen.queryByText("В черновик")).toBeNull();
     expect(save).toHaveBeenCalledWith({
       pg: { deploymentRef: "pg1" },
       tls: { profileRef: "client" },
@@ -206,13 +205,15 @@ describe("library connections table", () => {
     );
     expect(save).toHaveBeenCalledWith({ tls: { profileRef: "server" } });
   });
-  it("retains dirty state after rejected staging", async () => {
+  it("restores the draft selection after rejected staging", async () => {
     const { user, dirty } = setup(vi.fn(async () => false));
     await user.selectOptions(screen.getByLabelText("Подключение pg"), "pg2");
-    await user.click(
-      within(screen.getByRole("row", { name: /^pg / })).getByText("В черновик"),
+    expect(screen.queryByText("В черновик")).toBeNull();
+    expect(dirty).not.toHaveBeenCalledWith(true);
+    expect(screen.getByLabelText("Подключение pg")).toHaveProperty(
+      "value",
+      "pg1",
     );
-    expect(dirty).toHaveBeenLastCalledWith(true);
   });
 });
 
@@ -254,7 +255,7 @@ it.each([{ refs: [] }, { refs: ["szi/sso"] }])(
         screen.getByLabelText("Подключение identity"),
         "szi/sso",
       );
-      await userEvent.click(screen.getByRole("button", { name: "В черновик" }));
+
       expect(save).toHaveBeenCalledWith({
         identity: { providedConnectionRef: { libraryId: "szi", name: "sso" } },
       });

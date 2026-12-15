@@ -444,6 +444,7 @@ export type RuntimeSecretDescriptor = {
   requiredWhen?: string;
   operations?: string[];
   referenceConfigured?: boolean;
+  optional?: boolean;
   hosts: string[];
 };
 export type RuntimeSecretDescriptorOperation = {

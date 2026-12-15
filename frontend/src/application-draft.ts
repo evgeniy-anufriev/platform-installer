@@ -113,5 +113,10 @@ export function applicationDraft(
       if (c.property) target[c.property] = fields;
     }
   }
+  for (const [id, library] of Object.entries(libraries)) {
+    const endpoint = objectValue(objectValue(library.bindings).endpoint);
+    if (typeof endpoint.endpointGroupRef === "string")
+      libraryEndpointGroups[id] = endpoint.endpointGroupRef;
+  }
   return { libraries, placements, libraryEndpointGroups };
 }

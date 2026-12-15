@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { objectValue } from "./application-draft";
 
 type Obj = Record<string, unknown>;
@@ -44,23 +44,7 @@ export function connectionCandidates(
   }
   return result;
 }
-export function ApplicationBindings({
-  value,
-  hints,
-  deployments,
-  profiles,
-  providedConnections = [],
-  disabled,
-  onSave,
-  onDirtyChange,
-  candidates,
-  endpointGroups = [],
-  endpointGroupRef,
-  onSaveEndpointGroup,
-}: {
-  endpointGroups?: string[];
-  endpointGroupRef?: string;
-  onSaveEndpointGroup?: (ref: string) => Promise<boolean>;
+type Choices = {
   candidates?: Record<
     string,
     {
@@ -69,33 +53,133 @@ export function ApplicationBindings({
       kind?: string;
     }
   >;
-  value: Obj;
   hints: Record<string, string>;
   deployments: string[];
   profiles: string[];
   providedConnections?: string[];
-  disabled: boolean;
-  onSave: (value: Obj) => Promise<boolean>;
-  onDirtyChange: (dirty: boolean) => void;
-}) {
-  const dirtyRows = useRef(new Set<string>());
+  endpointGroups?: string[];
+};
+
+function bindingChoice(name: string, value: Obj, choices: Choices) {
+  const {
+    hints,
+    candidates: filtered,
+    profiles,
+    endpointGroups = [],
+  } = choices;
+  const deployments = filtered?.[name]?.deploymentRefs ?? choices.deployments;
+  const providedConnections =
+    filtered?.[name]?.providedConnectionRefs ??
+    choices.providedConnections ??
+    [];
+  const hint =
+    name === "endpoint"
+      ? "endpoint"
+      : hints[name] === "pki"
+        ? "pki"
+        : (filtered?.[name]?.kind ?? hints[name]);
+  const savedKind = Object.hasOwn(value, "providedConnectionRef")
+    ? "providedConnectionRef"
+    : Object.hasOwn(value, "profileRef")
+      ? "profileRef"
+      : Object.hasOwn(value, "deploymentRef")
+        ? "deploymentRef"
+        : undefined;
+  const kind =
+    hint === "endpoint"
+      ? "endpointGroupRef"
+      : hint === "pki"
+        ? "profileRef"
+        : hint === "providedConnectionRef"
+          ? "providedConnectionRef"
+          : hint === "deployment" || hint === "deploymentRef"
+            ? "deploymentRef"
+            : (savedKind ?? "deploymentRef");
+  const candidates =
+    kind === "endpointGroupRef"
+      ? endpointGroups
+      : kind === "providedConnectionRef"
+        ? providedConnections
+        : kind === "profileRef"
+          ? profiles
+          : deployments;
+  return { kind, savedKind, candidates };
+}
+
+function withReference(value: Obj, kind: string, ref: string) {
+  const next = { ...value };
+  delete next.deploymentRef;
+  delete next.profileRef;
+  delete next.providedConnectionRef;
+  const [libraryId, name] = ref.split("/");
+  return {
+    ...next,
+    [kind]: kind === "providedConnectionRef" ? { libraryId, name } : ref,
+  };
+}
+
+export function singleBindings(choices: Choices, value: Obj = {}) {
+  const defaults: Obj = {};
+  for (const key of new Set([
+    ...Object.keys(choices.hints),
+    ...Object.keys(value),
+    "endpoint",
+  ])) {
+    const entry = objectValue(value[key]);
+    const { kind, savedKind, candidates } = bindingChoice(key, entry, choices);
+    if (
+      candidates.length !== 1 ||
+      !candidates[0] ||
+      entry[kind] ||
+      (savedKind && savedKind !== kind)
+    )
+      continue;
+    defaults[key] = withReference(entry, kind, candidates[0]);
+  }
+  return defaults;
+}
+
+export function ApplicationBindings(
+  props: Choices & {
+    bindingsEdited?: boolean;
+    endpointGroupRef?: string;
+    onSaveEndpointGroup?: (ref: string) => Promise<boolean>;
+    value: Obj;
+    disabled: boolean;
+    onSave: (value: Obj) => Promise<boolean>;
+    onDirtyChange: (dirty: boolean) => void;
+  },
+) {
+  const {
+    value,
+    hints,
+    disabled,
+    onSave,
+    onDirtyChange,
+    endpointGroupRef,
+    onSaveEndpointGroup,
+  } = props;
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (disabled || props.bindingsEdited || initialized.current) return;
+    initialized.current = true;
+    const defaults = singleBindings(props, value);
+    if (endpointGroupRef || !onSaveEndpointGroup) delete defaults.endpoint;
+    if (Object.keys(defaults).length) void onSave({ ...value, ...defaults });
+  }, [disabled, props, value, endpointGroupRef, onSaveEndpointGroup, onSave]);
   const [name, setName] = useState("");
   const [added, setAdded] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const names = [
     ...new Set([...Object.keys(hints), ...Object.keys(value), ...added]),
   ].filter((name) => name !== "endpoint" || !onSaveEndpointGroup);
-  const mark = (key: string, dirty: boolean) => {
-    if (dirty) dirtyRows.current.add(key);
-    else dirtyRows.current.delete(key);
-    onDirtyChange(dirtyRows.current.size > 0 || !!name);
-  };
   return (
     <section className="application-bindings-table">
       <h3>Подключения библиотеки</h3>
       <p>
         Выберите сервис, предоставляемое подключение или TLS-профиль.
-        Совместимость проверяет Core.
+        Единственный вариант выбирается автоматически. Изменения сразу попадают
+        в черновик.
       </p>
       <div
         className="application-connections-scroll"
@@ -117,14 +201,10 @@ export function ApplicationBindings({
               <BindingRow
                 key={"library-endpoint:" + endpointGroupRef}
                 name="Endpoint библиотеки"
-                hint="endpoint"
                 value={endpointGroupRef ? { endpointGroupRef } : {}}
-                deployments={[]}
-                profiles={[]}
-                endpointGroups={endpointGroups}
+                choice={bindingChoice("endpoint", {}, props)}
                 disabled={disabled}
                 selectedVault={false}
-                onDirtyChange={(dirty) => mark("$library-endpoint", dirty)}
                 onSave={(entry) =>
                   onSaveEndpointGroup(String(entry.endpointGroupRef ?? ""))
                 }
@@ -133,28 +213,12 @@ export function ApplicationBindings({
             )}
             {names.map((key) => (
               <BindingRow
-                key={
-                  key +
-                  hints[key] +
-                  candidates?.[key]?.kind +
-                  JSON.stringify(value[key])
-                }
+                key={key}
                 name={key}
                 selectedVault={key === "secrets"}
                 value={objectValue(value[key])}
-                hint={
-                  hints[key] === "pki"
-                    ? "pki"
-                    : (candidates?.[key]?.kind ?? hints[key])
-                }
-                deployments={candidates?.[key]?.deploymentRefs ?? deployments}
-                profiles={profiles}
-                providedConnections={
-                  candidates?.[key]?.providedConnectionRefs ??
-                  providedConnections
-                }
+                choice={bindingChoice(key, objectValue(value[key]), props)}
                 disabled={disabled}
-                onDirtyChange={(dirty) => mark(key, dirty)}
                 onSave={(entry) => onSave({ ...value, [key]: entry })}
                 onRemove={() => {
                   const next = { ...value };
@@ -169,7 +233,7 @@ export function ApplicationBindings({
       {!adding ? (
         <button
           className="outline"
-          disabled={disabled || dirtyRows.current.size > 0}
+          disabled={disabled}
           onClick={() => setAdding(true)}
         >
           Добавить подключение
@@ -183,23 +247,26 @@ export function ApplicationBindings({
               disabled={disabled}
               onChange={(e) => {
                 setName(e.target.value);
-                onDirtyChange(!!e.target.value || dirtyRows.current.size > 0);
+                onDirtyChange(!!e.target.value);
               }}
             />
           </label>
           <button
             className="outline"
             disabled={
-              disabled ||
-              !name ||
-              names.includes(name) ||
-              dirtyRows.current.size > 0
+              disabled || !name || names.includes(name) || name === "endpoint"
             }
             onClick={() => {
               setAdded((rows) => [...rows, name]);
+              const { kind, candidates } = bindingChoice(name, {}, props);
+              if (candidates.length === 1)
+                void onSave({
+                  ...value,
+                  [name]: withReference({}, kind, candidates[0]),
+                });
               setName("");
               setAdding(false);
-              onDirtyChange(dirtyRows.current.size > 0);
+              onDirtyChange(false);
             }}
           >
             Добавить
@@ -210,7 +277,7 @@ export function ApplicationBindings({
             onClick={() => {
               setName("");
               setAdding(false);
-              onDirtyChange(dirtyRows.current.size > 0);
+              onDirtyChange(false);
             }}
           >
             Отмена
@@ -224,62 +291,25 @@ function BindingRow({
   name,
   selectedVault,
   value,
-  hint,
-  deployments,
-  profiles,
-  providedConnections = [],
+  choice: { kind, savedKind, candidates },
   disabled,
   onSave,
   onRemove,
-  onDirtyChange,
-  endpointGroups = [],
 }: {
-  endpointGroups?: string[];
   name: string;
   selectedVault: boolean;
   value: Obj;
-  hint?: string;
-  deployments: string[];
-  profiles: string[];
-  providedConnections?: string[];
+  choice: ReturnType<typeof bindingChoice>;
   disabled: boolean;
   onSave: (value: Obj) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
-  onDirtyChange: (dirty: boolean) => void;
 }) {
-  const savedKind = Object.hasOwn(value, "providedConnectionRef")
-    ? "providedConnectionRef"
-    : Object.hasOwn(value, "profileRef")
-      ? "profileRef"
-      : Object.hasOwn(value, "deploymentRef")
-        ? "deploymentRef"
-        : undefined;
-  const kind =
-    hint === "endpoint"
-      ? "endpointGroupRef"
-      : hint === "pki"
-        ? "profileRef"
-        : hint === "providedConnectionRef"
-          ? "providedConnectionRef"
-          : hint === "deployment" || hint === "deploymentRef"
-            ? "deploymentRef"
-            : (savedKind ?? "deploymentRef");
-  const [ref, setRef] = useState(
+  const ref =
     kind === "providedConnectionRef" && value.providedConnectionRef
       ? String(objectValue(value.providedConnectionRef).libraryId) +
-          "/" +
-          String(objectValue(value.providedConnectionRef).name)
-      : String(value[kind] ?? ""),
-  );
-  const [dirty, setDirty] = useState(false);
-  const candidates =
-    kind === "endpointGroupRef"
-      ? endpointGroups
-      : kind === "providedConnectionRef"
-        ? providedConnections
-        : kind === "profileRef"
-          ? profiles
-          : deployments;
+        "/" +
+        String(objectValue(value.providedConnectionRef).name)
+      : String(value[kind] ?? "");
   return (
     <tr>
       <td>
@@ -312,9 +342,9 @@ function BindingRow({
           disabled={disabled}
           value={ref}
           onChange={(e) => {
-            setRef(e.target.value);
-            setDirty(true);
-            onDirtyChange(true);
+            if (e.target.value)
+              void onSave(withReference(value, kind, e.target.value));
+            else void onRemove();
           }}
         >
           <option value="">Не выбрано</option>
@@ -329,36 +359,9 @@ function BindingRow({
       <td>
         <div className="row">
           <button
-            disabled={disabled || !dirty || !ref}
-            onClick={() => {
-              const next = { ...value };
-              delete next.deploymentRef;
-              delete next.profileRef;
-              delete next.providedConnectionRef;
-              void onSave({
-                ...next,
-                [kind]:
-                  kind === "providedConnectionRef"
-                    ? { libraryId: ref.split("/")[0], name: ref.split("/")[1] }
-                    : ref,
-              }).then((ok) => {
-                if (ok) {
-                  setDirty(false);
-                  onDirtyChange(false);
-                }
-              });
-            }}
-          >
-            В черновик
-          </button>
-          <button
             className="outline"
             disabled={disabled || !Object.keys(value).length}
-            onClick={() =>
-              void onRemove().then((ok) => {
-                if (ok) onDirtyChange(false);
-              })
-            }
+            onClick={() => void onRemove()}
           >
             Сбросить
           </button>
