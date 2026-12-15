@@ -849,14 +849,17 @@ class ExecutionLifecycleTests(unittest.TestCase):
             {"operationId": "apply:vault", "operation": "SERVICE_APPLY", "serviceDeployment": "vault"},
             {"operationId": "verify:vault", "operation": "SERVICE_VERIFY", "serviceDeployment": "vault"},
             {"operationId": "pki:stores", "operation": "PKI_APPLY"},
-            {"operationId": "apply:kafka", "operation": "SERVICE_APPLY", "serviceDeployment": "kafka"},
+            {"operationId": "apply:docker", "operation": "SERVICE_APPLY", "serviceDeployment": "docker", "serviceType": "docker"},
         ]
         manifest = {"operations": operations, "vaultApply": {"pemOnly": True},
                     "runtimeSecretRequirements": [{"requirementRef": "pki-store-password",
-                        "runtimeReference": "runtime:pki-store-password", "purpose": "PKI_STORE_PASSWORD"}]}
+                        "runtimeReference": "runtime:pki-store-password", "purpose": "PKI_STORE_PASSWORD"},
+                        {"requirementRef": "docker-account-password", "serviceDeployment": "docker",
+                         "runtimeReference": "runtime:docker-account-password", "purpose": "SERVICE_PASSWORD"}]}
         scopes = mock.Mock()
+        scope_requirements = {"pki:stores": ["pki-store-password"], "apply:docker": ["docker-account-password"]}
         scopes.prepare.side_effect = lambda operation_id: (
-            [{"requirements": ["pki-store-password"]}] if operation_id == "pki:stores" else [])
+            [{"requirements": scope_requirements[operation_id]}] if operation_id in scope_requirements else [])
         with tempfile.TemporaryDirectory() as root:
             journal = Journal(root, "run-1")
             journal.initialize(metadata())
@@ -875,8 +878,8 @@ class ExecutionLifecycleTests(unittest.TestCase):
         self.assertIn(flag, commands["pki:apply"])
         self.assertIn(flag, commands["apply:vault"])
         self.assertNotIn(flag, commands["pki:stores"])
-        self.assertNotIn(flag, commands["apply:kafka"])
-        for operation_id in ("apply:vault", "apply:kafka"):
+        self.assertNotIn(flag, commands["apply:docker"])
+        for operation_id in ("apply:vault", "apply:docker"):
             self.assertIn("platform_installer_pki_materialization", commands[operation_id])
 
     def test_reissue_command_selects_only_manifest_bound_request_ids(self):

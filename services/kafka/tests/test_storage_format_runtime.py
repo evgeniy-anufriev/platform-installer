@@ -16,7 +16,7 @@ ROLE = ROOT / 'services/kafka/ansible_collections/platform/kafka/roles/kafka_kra
 
 @unittest.skipUnless(shutil.which('ansible-playbook'), 'Ansible runtime required')
 class StorageFormatRuntimeTests(unittest.TestCase):
-    def probe(self, mode, modern=False, roles=None, directory_id=True, controller_count=3, native=False):
+    def probe(self, mode, modern=False, roles=None, directory_id=True, controller_count=3, native=False, scram=False):
         member_tasks = yaml.safe_load((ROLE / 'tasks/member.yml').read_text())
         preparation = yaml.safe_load((ROLE / 'tasks/prepare_host.yml').read_text())
         strategy = next(task for task in member_tasks if task['name'] == 'Определение стратегии формата хранения Kafka')
@@ -29,16 +29,19 @@ class StorageFormatRuntimeTests(unittest.TestCase):
             cli = base / 'bin/kafka-storage'
             cli.write_text('#!/usr/bin/python3\n' + '''
 import argparse, json, pathlib, sys
-parser = argparse.ArgumentParser()
+parser = argparse.ArgumentParser(fromfile_prefix_chars='@')
 parser.add_argument('command', choices=['format'])
 parser.add_argument('--config', required=True)
 parser.add_argument('--cluster-id', required=True)
+parser.add_argument('--add-scram')
 ''' + ('''
 parser.add_argument('--initial-controllers')
 parser.add_argument('--no-initial-controllers', action='store_true')
 parser.add_argument('--standalone', action='store_true')
 ''' if modern else '') + '''
 args = parser.parse_args()
+if '@/dev/stdin' in sys.argv and not (args.add_scram or '').startswith('SCRAM-SHA-512=[name=qa_admin,'):
+    parser.error('expected a separate SCRAM credential argument on stdin')
 config = pathlib.Path(args.config).read_text()
 values = dict(line.split('=', 1) for line in config.splitlines() if '=' in line)
 advertised = values.get('advertised.listeners', '')
@@ -62,7 +65,10 @@ if 'controller.quorum.voters=' not in config or 'controller.quorum.bootstrap.ser
                 platform_kafka_user=getpass.getuser(), platform_kafka_quorum_mode=mode,
                 platform_kafka_cluster_id='MkU3OEVBNTcwNTJENDM2Qk', platform_kafka_verify_only=False,
                 platform_kafka_member_metadata={'stat': {'exists': False}}, kafka_member=member,
-                _platform_kafka_scram_enabled=False,
+                _platform_kafka_scram_enabled=scram,
+                platform_kafka_admin_credential={'username': 'qa_admin', 'passwordSecretRef': 'runtime:qa-kafka-admin'},
+                platform_kafka_secret_files={},
+                _platform_kafka_vault_values={'runtime:qa-kafka-admin': 'synthetic-fixture-password'},
                 _platform_kafka_controller_instances=[{}] * controller_count,
                 _platform_kafka_initial_controllers='1@node1:9093:qa-directory-id',
                 _platform_kafka_static_quorum_voters='1@127.0.0.1:19193,2@127.0.0.1:19293,3@127.0.0.1:19393',
@@ -130,6 +136,9 @@ if 'controller.quorum.voters=' not in config or 'controller.quorum.bootstrap.ser
 
     def test_modern_broker_format_keeps_no_initial_controllers(self):
         self.probe('dynamic', modern=True, roles=['broker'], directory_id=False)
+
+    def test_scram_formatter_reads_separate_arguments_from_stdin(self):
+        self.probe('static', modern=True, scram=True)
 
     def test_static_controller_only_omits_advertised_listeners(self):
         self.probe('static', roles=['controller'])

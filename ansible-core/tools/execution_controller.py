@@ -1130,7 +1130,7 @@ def _dispatch(release, journal, manifest, stopped, *, vault_barriers=None):
                 applicable.extend(item for item in requirements
                                   if item['purpose'] in ('SERVICE_PASSWORD', 'PKI_STORE_PASSWORD'))
             elif (kind in ('SERVICE_APPLY', 'SERVICE_VERIFY')
-                  and operation.get('serviceType') in ('postgresql', 'redis', 'clickhouse', 'kafka')):
+                  and operation.get('serviceType') in ('postgresql', 'redis', 'clickhouse', 'kafka', 'docker')):
                 applicable = [item for item in requirements if item['purpose'] == 'SERVICE_PASSWORD'
                               and item['serviceDeployment'] == operation['serviceDeployment']]
                 if operation['serviceType'] == 'kafka':

@@ -266,12 +266,14 @@
                 else (['--standalone'] if _platform_kafka_storage_format_strategy == 'STANDALONE_COMPATIBILITY'
                       else ['--no-initial-controllers'])))
              + (['@/dev/stdin'] if _platform_kafka_scram_enabled | bool else []) }}
-        stdin: >-
-          {{ ('--add-scram\n' ~ (lookup('platform.core.runtime_credential',
-              platform_kafka_admin_credential.passwordSecretRef, platform_kafka_secret_files,
-              _platform_kafka_vault_values | default({}), rstrip=false)
-              | platform.kafka.storage_scram(username=platform_kafka_admin_credential.username | default('admin'))))
-             if _platform_kafka_scram_enabled | bool else omit }}
+        stdin: "{{ _platform_kafka_storage_stdin if _platform_kafka_scram_enabled | bool else omit }}"
+      vars:
+        _platform_kafka_storage_stdin: |-
+          --add-scram
+          {{ lookup('platform.core.runtime_credential',
+             platform_kafka_admin_credential.passwordSecretRef, platform_kafka_secret_files,
+             _platform_kafka_vault_values | default({}), rstrip=false)
+             | platform.kafka.storage_scram(username=platform_kafka_admin_credential.username | default('admin')) }}
       register: kafka_storage_format_result
       failed_when: false
       changed_when: kafka_storage_format_result.rc == 0
