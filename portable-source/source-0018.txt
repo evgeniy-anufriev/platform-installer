@@ -1,3 +1,1319 @@
+@@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/text/cases/tables15.0.0.go","mode":420,"size":109041,"sha256":"68d3c1d6960ec0fa66d2ec9cdc9d8c58572f5d3216ad6b3e1e0486948b6c950c","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+0, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8c},
+	{value: 0x0010, lo: 0x8f, hi: 0x90},
+	{value: 0x0010, lo: 0x93, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb0},
+	{value: 0x0010, lo: 0xb2, hi: 0xb2},
+	{value: 0x0010, lo: 0xb6, hi: 0xb9},
+	{value: 0x0034, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbf},
+	// Block 0x1c, offset 0xd6
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x84},
+	{value: 0x0010, lo: 0x87, hi: 0x88},
+	{value: 0x0010, lo: 0x8b, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x8e, hi: 0x8e},
+	{value: 0x0010, lo: 0x97, hi: 0x97},
+	{value: 0x0010, lo: 0x9c, hi: 0x9d},
+	{value: 0x0010, lo: 0x9f, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa3},
+	{value: 0x0010, lo: 0xa6, hi: 0xb1},
+	{value: 0x0010, lo: 0xbc, hi: 0xbc},
+	{value: 0x0024, lo: 0xbe, hi: 0xbe},
+	// Block 0x1d, offset 0xe3
+	{value: 0x0014, lo: 0x81, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8a},
+	{value: 0x0010, lo: 0x8f, hi: 0x90},
+	{value: 0x0010, lo: 0x93, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb0},
+	{value: 0x0010, lo: 0xb2, hi: 0xb3},
+	{value: 0x0010, lo: 0xb5, hi: 0xb6},
+	{value: 0x0010, lo: 0xb8, hi: 0xb9},
+	{value: 0x0034, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbe, hi: 0xbf},
+	// Block 0x1e, offset 0xee
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x82},
+	{value: 0x0014, lo: 0x87, hi: 0x88},
+	{value: 0x0014, lo: 0x8b, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0014, lo: 0x91, hi: 0x91},
+	{value: 0x0010, lo: 0x99, hi: 0x9c},
+	{value: 0x0010, lo: 0x9e, hi: 0x9e},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0014, lo: 0xb0, hi: 0xb1},
+	{value: 0x0010, lo: 0xb2, hi: 0xb4},
+	{value: 0x0014, lo: 0xb5, hi: 0xb5},
+	// Block 0x1f, offset 0xfa
+	{value: 0x0014, lo: 0x81, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8d},
+	{value: 0x0010, lo: 0x8f, hi: 0x91},
+	{value: 0x0010, lo: 0x93, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb0},
+	{value: 0x0010, lo: 0xb2, hi: 0xb3},
+	{value: 0x0010, lo: 0xb5, hi: 0xb9},
+	{value: 0x0034, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbf},
+	// Block 0x20, offset 0x104
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x85},
+	{value: 0x0014, lo: 0x87, hi: 0x88},
+	{value: 0x0010, lo: 0x89, hi: 0x89},
+	{value: 0x0010, lo: 0x8b, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0x90},
+	{value: 0x0010, lo: 0xa0, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa3},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0010, lo: 0xb9, hi: 0xb9},
+	{value: 0x0014, lo: 0xba, hi: 0xbf},
+	// Block 0x21, offset 0x110
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8c},
+	{value: 0x0010, lo: 0x8f, hi: 0x90},
+	{value: 0x0010, lo: 0x93, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb0},
+	{value: 0x0010, lo: 0xb2, hi: 0xb3},
+	{value: 0x0010, lo: 0xb5, hi: 0xb9},
+	{value: 0x0034, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbe},
+	{value: 0x0014, lo: 0xbf, hi: 0xbf},
+	// Block 0x22, offset 0x11b
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x84},
+	{value: 0x0010, lo: 0x87, hi: 0x88},
+	{value: 0x0010, lo: 0x8b, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0014, lo: 0x95, hi: 0x96},
+	{value: 0x0010, lo: 0x97, hi: 0x97},
+	{value: 0x0010, lo: 0x9c, hi: 0x9d},
+	{value: 0x0010, lo: 0x9f, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa3},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0010, lo: 0xb1, hi: 0xb1},
+	// Block 0x23, offset 0x127
+	{value: 0x0014, lo: 0x82, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8a},
+	{value: 0x0010, lo: 0x8e, hi: 0x90},
+	{value: 0x0010, lo: 0x92, hi: 0x95},
+	{value: 0x0010, lo: 0x99, hi: 0x9a},
+	{value: 0x0010, lo: 0x9c, hi: 0x9c},
+	{value: 0x0010, lo: 0x9e, hi: 0x9f},
+	{value: 0x0010, lo: 0xa3, hi: 0xa4},
+	{value: 0x0010, lo: 0xa8, hi: 0xaa},
+	{value: 0x0010, lo: 0xae, hi: 0xb9},
+	{value: 0x0010, lo: 0xbe, hi: 0xbf},
+	// Block 0x24, offset 0x133
+	{value: 0x0014, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x81, hi: 0x82},
+	{value: 0x0010, lo: 0x86, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0x90},
+	{value: 0x0010, lo: 0x97, hi: 0x97},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	// Block 0x25, offset 0x13b
+	{value: 0x0014, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x81, hi: 0x83},
+	{value: 0x0014, lo: 0x84, hi: 0x84},
+	{value: 0x0010, lo: 0x85, hi: 0x8c},
+	{value: 0x0010, lo: 0x8e, hi: 0x90},
+	{value: 0x0010, lo: 0x92, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb9},
+	{value: 0x0034, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbd},
+	{value: 0x0014, lo: 0xbe, hi: 0xbf},
+	// Block 0x26, offset 0x145
+	{value: 0x0014, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x81, hi: 0x84},
+	{value: 0x0014, lo: 0x86, hi: 0x88},
+	{value: 0x0014, lo: 0x8a, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0034, lo: 0x95, hi: 0x96},
+	{value: 0x0010, lo: 0x98, hi: 0x9a},
+	{value: 0x0010, lo: 0x9d, hi: 0x9d},
+	{value: 0x0010, lo: 0xa0, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa3},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	// Block 0x27, offset 0x150
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8c},
+	{value: 0x0010, lo: 0x8e, hi: 0x90},
+	{value: 0x0010, lo: 0x92, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb3},
+	{value: 0x0010, lo: 0xb5, hi: 0xb9},
+	{value: 0x0034, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbe},
+	{value: 0x0014, lo: 0xbf, hi: 0xbf},
+	// Block 0x28, offset 0x15b
+	{value: 0x0010, lo: 0x80, hi: 0x84},
+	{value: 0x0014, lo: 0x86, hi: 0x86},
+	{value: 0x0010, lo: 0x87, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0x8b},
+	{value: 0x0014, lo: 0x8c, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x95, hi: 0x96},
+	{value: 0x0010, lo: 0x9d, hi: 0x9e},
+	{value: 0x0010, lo: 0xa0, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa3},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0010, lo: 0xb1, hi: 0xb3},
+	// Block 0x29, offset 0x167
+	{value: 0x0014, lo: 0x80, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0x8c},
+	{value: 0x0010, lo: 0x8e, hi: 0x90},
+	{value: 0x0010, lo: 0x92, hi: 0xba},
+	{value: 0x0034, lo: 0xbb, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbf},
+	// Block 0x2a, offset 0x16d
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x84},
+	{value: 0x0010, lo: 0x86, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x8e, hi: 0x8e},
+	{value: 0x0010, lo: 0x94, hi: 0x97},
+	{value: 0x0010, lo: 0x9f, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa3},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0010, lo: 0xba, hi: 0xbf},
+	// Block 0x2b, offset 0x178
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x96},
+	{value: 0x0010, lo: 0x9a, hi: 0xb1},
+	{value: 0x0010, lo: 0xb3, hi: 0xbb},
+	{value: 0x0010, lo: 0xbd, hi: 0xbd},
+	// Block 0x2c, offset 0x17e
+	{value: 0x0010, lo: 0x80, hi: 0x86},
+	{value: 0x0034, lo: 0x8a, hi: 0x8a},
+	{value: 0x0010, lo: 0x8f, hi: 0x91},
+	{value: 0x0014, lo: 0x92, hi: 0x94},
+	{value: 0x0014, lo: 0x96, hi: 0x96},
+	{value: 0x0010, lo: 0x98, hi: 0x9f},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0010, lo: 0xb2, hi: 0xb3},
+	// Block 0x2d, offset 0x186
+	{value: 0x0014, lo: 0xb1, hi: 0xb1},
+	{value: 0x0014, lo: 0xb4, hi: 0xb7},
+	{value: 0x0034, lo: 0xb8, hi: 0xba},
+	// Block 0x2e, offset 0x189
+	{value: 0x0004, lo: 0x86, hi: 0x86},
+	{value: 0x0014, lo: 0x87, hi: 0x87},
+	{value: 0x0034, lo: 0x88, hi: 0x8b},
+	{value: 0x0014, lo: 0x8c, hi: 0x8e},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	// Block 0x2f, offset 0x18e
+	{value: 0x0014, lo: 0xb1, hi: 0xb1},
+	{value: 0x0014, lo: 0xb4, hi: 0xb7},
+	{value: 0x0034, lo: 0xb8, hi: 0xba},
+	{value: 0x0014, lo: 0xbb, hi: 0xbc},
+	// Block 0x30, offset 0x192
+	{value: 0x0004, lo: 0x86, hi: 0x86},
+	{value: 0x0034, lo: 0x88, hi: 0x8b},
+	{value: 0x0014, lo: 0x8c, hi: 0x8e},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	// Block 0x31, offset 0x196
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0034, lo: 0x98, hi: 0x99},
+	{value: 0x0010, lo: 0xa0, hi: 0xa9},
+	{value: 0x0034, lo: 0xb5, hi: 0xb5},
+	{value: 0x0034, lo: 0xb7, hi: 0xb7},
+	{value: 0x0034, lo: 0xb9, hi: 0xb9},
+	{value: 0x0010, lo: 0xbe, hi: 0xbf},
+	// Block 0x32, offset 0x19d
+	{value: 0x0010, lo: 0x80, hi: 0x87},
+	{value: 0x0010, lo: 0x89, hi: 0xac},
+	{value: 0x0034, lo: 0xb1, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb3},
+	{value: 0x0034, lo: 0xb4, hi: 0xb4},
+	{value: 0x0014, lo: 0xb5, hi: 0xb9},
+	{value: 0x0034, lo: 0xba, hi: 0xbd},
+	{value: 0x0014, lo: 0xbe, hi: 0xbe},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0x33, offset 0x1a6
+	{value: 0x0034, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	{value: 0x0024, lo: 0x82, hi: 0x83},
+	{value: 0x0034, lo: 0x84, hi: 0x84},
+	{value: 0x0024, lo: 0x86, hi: 0x87},
+	{value: 0x0010, lo: 0x88, hi: 0x8c},
+	{value: 0x0014, lo: 0x8d, hi: 0x97},
+	{value: 0x0014, lo: 0x99, hi: 0xbc},
+	// Block 0x34, offset 0x1ae
+	{value: 0x0034, lo: 0x86, hi: 0x86},
+	// Block 0x35, offset 0x1af
+	{value: 0x0010, lo: 0xab, hi: 0xac},
+	{value: 0x0014, lo: 0xad, hi: 0xb0},
+	{value: 0x0010, lo: 0xb1, hi: 0xb1},
+	{value: 0x0014, lo: 0xb2, hi: 0xb6},
+	{value: 0x0034, lo: 0xb7, hi: 0xb7},
+	{value: 0x0010, lo: 0xb8, hi: 0xb8},
+	{value: 0x0034, lo: 0xb9, hi: 0xba},
+	{value: 0x0010, lo: 0xbb, hi: 0xbc},
+	{value: 0x0014, lo: 0xbd, hi: 0xbe},
+	// Block 0x36, offset 0x1b8
+	{value: 0x0010, lo: 0x80, hi: 0x89},
+	{value: 0x0010, lo: 0x96, hi: 0x97},
+	{value: 0x0014, lo: 0x98, hi: 0x99},
+	{value: 0x0014, lo: 0x9e, hi: 0xa0},
+	{value: 0x0010, lo: 0xa2, hi: 0xa4},
+	{value: 0x0010, lo: 0xa7, hi: 0xad},
+	{value: 0x0014, lo: 0xb1, hi: 0xb4},
+	// Block 0x37, offset 0x1bf
+	{value: 0x0014, lo: 0x82, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0x84},
+	{value: 0x0014, lo: 0x85, hi: 0x86},
+	{value: 0x0010, lo: 0x87, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x8f, hi: 0x9c},
+	{value: 0x0014, lo: 0x9d, hi: 0x9d},
+	{value: 0x6c53, lo: 0xa0, hi: 0xbf},
+	// Block 0x38, offset 0x1c7
+	{value: 0x0010, lo: 0x80, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0x96},
+	{value: 0x0010, lo: 0x98, hi: 0x98},
+	{value: 0x0010, lo: 0x9a, hi: 0x9d},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0x39, offset 0x1cd
+	{value: 0x0010, lo: 0x80, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0xb0},
+	{value: 0x0010, lo: 0xb2, hi: 0xb5},
+	{value: 0x0010, lo: 0xb8, hi: 0xbe},
+	// Block 0x3a, offset 0x1d2
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x82, hi: 0x85},
+	{value: 0x0010, lo: 0x88, hi: 0x96},
+	{value: 0x0010, lo: 0x98, hi: 0xbf},
+	// Block 0x3b, offset 0x1d6
+	{value: 0x0010, lo: 0x80, hi: 0x90},
+	{value: 0x0010, lo: 0x92, hi: 0x95},
+	{value: 0x0010, lo: 0x98, hi: 0xbf},
+	// Block 0x3c, offset 0x1d9
+	{value: 0x0010, lo: 0x80, hi: 0x9a},
+	{value: 0x0024, lo: 0x9d, hi: 0x9f},
+	// Block 0x3d, offset 0x1db
+	{value: 0x0010, lo: 0x80, hi: 0x8f},
+	{value: 0x7453, lo: 0xa0, hi: 0xaf},
+	{value: 0x7853, lo: 0xb0, hi: 0xbf},
+	// Block 0x3e, offset 0x1de
+	{value: 0x7c53, lo: 0x80, hi: 0x8f},
+	{value: 0x8053, lo: 0x90, hi: 0x9f},
+	{value: 0x7c53, lo: 0xa0, hi: 0xaf},
+	{value: 0x0813, lo: 0xb0, hi: 0xb5},
+	{value: 0x0892, lo: 0xb8, hi: 0xbd},
+	// Block 0x3f, offset 0x1e3
+	{value: 0x0010, lo: 0x81, hi: 0xbf},
+	// Block 0x40, offset 0x1e4
+	{value: 0x0010, lo: 0x80, hi: 0xac},
+	{value: 0x0010, lo: 0xaf, hi: 0xbf},
+	// Block 0x41, offset 0x1e6
+	{value: 0x0010, lo: 0x81, hi: 0x9a},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0x42, offset 0x1e8
+	{value: 0x0010, lo: 0x80, hi: 0xaa},
+	{value: 0x0010, lo: 0xae, hi: 0xb8},
+	// Block 0x43, offset 0x1ea
+	{value: 0x0010, lo: 0x80, hi: 0x91},
+	{value: 0x0014, lo: 0x92, hi: 0x93},
+	{value: 0x0034, lo: 0x94, hi: 0x94},
+	{value: 0x0030, lo: 0x95, hi: 0x95},
+	{value: 0x0010, lo: 0x9f, hi: 0xb1},
+	{value: 0x0014, lo: 0xb2, hi: 0xb3},
+	{value: 0x0030, lo: 0xb4, hi: 0xb4},
+	// Block 0x44, offset 0x1f1
+	{value: 0x0010, lo: 0x80, hi: 0x91},
+	{value: 0x0014, lo: 0x92, hi: 0x93},
+	{value: 0x0010, lo: 0xa0, hi: 0xac},
+	{value: 0x0010, lo: 0xae, hi: 0xb0},
+	{value: 0x0014, lo: 0xb2, hi: 0xb3},
+	// Block 0x45, offset 0x1f6
+	{value: 0x0014, lo: 0xb4, hi: 0xb5},
+	{value: 0x0010, lo: 0xb6, hi: 0xb6},
+	{value: 0x0014, lo: 0xb7, hi: 0xbd},
+	{value: 0x0010, lo: 0xbe, hi: 0xbf},
+	// Block 0x46, offset 0x1fa
+	{value: 0x0010, lo: 0x80, hi: 0x85},
+	{value: 0x0014, lo: 0x86, hi: 0x86},
+	{value: 0x0010, lo: 0x87, hi: 0x88},
+	{value: 0x0014, lo: 0x89, hi: 0x91},
+	{value: 0x0034, lo: 0x92, hi: 0x92},
+	{value: 0x0014, lo: 0x93, hi: 0x93},
+	{value: 0x0004, lo: 0x97, hi: 0x97},
+	{value: 0x0024, lo: 0x9d, hi: 0x9d},
+	{value: 0x0010, lo: 0xa0, hi: 0xa9},
+	// Block 0x47, offset 0x203
+	{value: 0x0014, lo: 0x8b, hi: 0x8f},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0x48, offset 0x206
+	{value: 0x0010, lo: 0x80, hi: 0x82},
+	{value: 0x0014, lo: 0x83, hi: 0x83},
+	{value: 0x0010, lo: 0x84, hi: 0xb8},
+	// Block 0x49, offset 0x209
+	{value: 0x0010, lo: 0x80, hi: 0x84},
+	{value: 0x0014, lo: 0x85, hi: 0x86},
+	{value: 0x0010, lo: 0x87, hi: 0xa8},
+	{value: 0x0034, lo: 0xa9, hi: 0xa9},
+	{value: 0x0010, lo: 0xaa, hi: 0xaa},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0x4a, offset 0x20f
+	{value: 0x0010, lo: 0x80, hi: 0xb5},
+	// Block 0x4b, offset 0x210
+	{value: 0x0010, lo: 0x80, hi: 0x9e},
+	{value: 0x0014, lo: 0xa0, hi: 0xa2},
+	{value: 0x0010, lo: 0xa3, hi: 0xa6},
+	{value: 0x0014, lo: 0xa7, hi: 0xa8},
+	{value: 0x0010, lo: 0xa9, hi: 0xab},
+	{value: 0x0010, lo: 0xb0, hi: 0xb1},
+	{value: 0x0014, lo: 0xb2, hi: 0xb2},
+	{value: 0x0010, lo: 0xb3, hi: 0xb8},
+	{value: 0x0034, lo: 0xb9, hi: 0xb9},
+	{value: 0x0024, lo: 0xba, hi: 0xba},
+	{value: 0x0034, lo: 0xbb, hi: 0xbb},
+	// Block 0x4c, offset 0x21b
+	{value: 0x0010, lo: 0x86, hi: 0x8f},
+	// Block 0x4d, offset 0x21c
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	// Block 0x4e, offset 0x21d
+	{value: 0x0010, lo: 0x80, hi: 0x96},
+	{value: 0x0024, lo: 0x97, hi: 0x97},
+	{value: 0x0034, lo: 0x98, hi: 0x98},
+	{value: 0x0010, lo: 0x99, hi: 0x9a},
+	{value: 0x0014, lo: 0x9b, hi: 0x9b},
+	// Block 0x4f, offset 0x222
+	{value: 0x0010, lo: 0x95, hi: 0x95},
+	{value: 0x0014, lo: 0x96, hi: 0x96},
+	{value: 0x0010, lo: 0x97, hi: 0x97},
+	{value: 0x0014, lo: 0x98, hi: 0x9e},
+	{value: 0x0034, lo: 0xa0, hi: 0xa0},
+	{value: 0x0010, lo: 0xa1, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa2},
+	{value: 0x0010, lo: 0xa3, hi: 0xa4},
+	{value: 0x0014, lo: 0xa5, hi: 0xac},
+	{value: 0x0010, lo: 0xad, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb4},
+	{value: 0x0024, lo: 0xb5, hi: 0xbc},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0x50, offset 0x22f
+	{value: 0x0010, lo: 0x80, hi: 0x89},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0004, lo: 0xa7, hi: 0xa7},
+	{value: 0x0024, lo: 0xb0, hi: 0xb4},
+	{value: 0x0034, lo: 0xb5, hi: 0xba},
+	{value: 0x0024, lo: 0xbb, hi: 0xbc},
+	{value: 0x0034, lo: 0xbd, hi: 0xbd},
+	{value: 0x0014, lo: 0xbe, hi: 0xbe},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0x51, offset 0x238
+	{value: 0x0034, lo: 0x80, hi: 0x80},
+	{value: 0x0024, lo: 0x81, hi: 0x82},
+	{value: 0x0034, lo: 0x83, hi: 0x84},
+	{value: 0x0024, lo: 0x85, hi: 0x89},
+	{value: 0x0034, lo: 0x8a, hi: 0x8a},
+	{value: 0x0024, lo: 0x8b, hi: 0x8e},
+	// Block 0x52, offset 0x23e
+	{value: 0x0014, lo: 0x80, hi: 0x83},
+	{value: 0x0010, lo: 0x84, hi: 0xb3},
+	{value: 0x0034, lo: 0xb4, hi: 0xb4},
+	{value: 0x0010, lo: 0xb5, hi: 0xb5},
+	{value: 0x0014, lo: 0xb6, hi: 0xba},
+	{value: 0x0010, lo: 0xbb, hi: 0xbb},
+	{value: 0x0014, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbf},
+	// Block 0x53, offset 0x246
+	{value: 0x0010, lo: 0x80, hi: 0x81},
+	{value: 0x0014, lo: 0x82, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0x83},
+	{value: 0x0030, lo: 0x84, hi: 0x84},
+	{value: 0x0010, lo: 0x85, hi: 0x8c},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0024, lo: 0xab, hi: 0xab},
+	{value: 0x0034, lo: 0xac, hi: 0xac},
+	{value: 0x0024, lo: 0xad, hi: 0xb3},
+	// Block 0x54, offset 0x24f
+	{value: 0x0014, lo: 0x80, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa5},
+	{value: 0x0010, lo: 0xa6, hi: 0xa7},
+	{value: 0x0014, lo: 0xa8, hi: 0xa9},
+	{value: 0x0030, lo: 0xaa, hi: 0xaa},
+	{value: 0x0034, lo: 0xab, hi: 0xab},
+	{value: 0x0014, lo: 0xac, hi: 0xad},
+	{value: 0x0010, lo: 0xae, hi: 0xbf},
+	// Block 0x55, offset 0x258
+	{value: 0x0010, lo: 0x80, hi: 0xa5},
+	{value: 0x0034, lo: 0xa6, hi: 0xa6},
+	{value: 0x0010, lo: 0xa7, hi: 0xa7},
+	{value: 0x0014, lo: 0xa8, hi: 0xa9},
+	{value: 0x0010, lo: 0xaa, hi: 0xac},
+	{value: 0x0014, lo: 0xad, hi: 0xad},
+	{value: 0x0010, lo: 0xae, hi: 0xae},
+	{value: 0x0014, lo: 0xaf, hi: 0xb1},
+	{value: 0x0030, lo: 0xb2, hi: 0xb3},
+	// Block 0x56, offset 0x261
+	{value: 0x0010, lo: 0x80, hi: 0xab},
+	{value: 0x0014, lo: 0xac, hi: 0xb3},
+	{value: 0x0010, lo: 0xb4, hi: 0xb5},
+	{value: 0x0014, lo: 0xb6, hi: 0xb6},
+	{value: 0x0034, lo: 0xb7, hi: 0xb7},
+	// Block 0x57, offset 0x266
+	{value: 0x0010, lo: 0x80, hi: 0x89},
+	{value: 0x0010, lo: 0x8d, hi: 0xb7},
+	{value: 0x0014, lo: 0xb8, hi: 0xbd},
+	// Block 0x58, offset 0x269
+	{value: 0x31ea, lo: 0x80, hi: 0x80},
+	{value: 0x326a, lo: 0x81, hi: 0x81},
+	{value: 0x32ea, lo: 0x82, hi: 0x82},
+	{value: 0x336a, lo: 0x83, hi: 0x83},
+	{value: 0x33ea, lo: 0x84, hi: 0x84},
+	{value: 0x346a, lo: 0x85, hi: 0x85},
+	{value: 0x34ea, lo: 0x86, hi: 0x86},
+	{value: 0x356a, lo: 0x87, hi: 0x87},
+	{value: 0x35ea, lo: 0x88, hi: 0x88},
+	{value: 0x8353, lo: 0x90, hi: 0xba},
+	{value: 0x8353, lo: 0xbd, hi: 0xbf},
+	// Block 0x59, offset 0x274
+	{value: 0x0024, lo: 0x90, hi: 0x92},
+	{value: 0x0034, lo: 0x94, hi: 0x99},
+	{value: 0x0024, lo: 0x9a, hi: 0x9b},
+	{value: 0x0034, lo: 0x9c, hi: 0x9f},
+	{value: 0x0024, lo: 0xa0, hi: 0xa0},
+	{value: 0x0010, lo: 0xa1, hi: 0xa1},
+	{value: 0x0034, lo: 0xa2, hi: 0xa8},
+	{value: 0x0010, lo: 0xa9, hi: 0xac},
+	{value: 0x0034, lo: 0xad, hi: 0xad},
+	{value: 0x0010, lo: 0xae, hi: 0xb3},
+	{value: 0x0024, lo: 0xb4, hi: 0xb4},
+	{value: 0x0010, lo: 0xb5, hi: 0xb7},
+	{value: 0x0024, lo: 0xb8, hi: 0xb9},
+	{value: 0x0010, lo: 0xba, hi: 0xba},
+	// Block 0x5a, offset 0x282
+	{value: 0x0012, lo: 0x80, hi: 0xab},
+	{value: 0x0015, lo: 0xac, hi: 0xbf},
+	// Block 0x5b, offset 0x284
+	{value: 0x0015, lo: 0x80, hi: 0xaa},
+	{value: 0x0012, lo: 0xab, hi: 0xb7},
+	{value: 0x0015, lo: 0xb8, hi: 0xb8},
+	{value: 0x8752, lo: 0xb9, hi: 0xb9},
+	{value: 0x0012, lo: 0xba, hi: 0xbc},
+	{value: 0x8b52, lo: 0xbd, hi: 0xbd},
+	{value: 0x0012, lo: 0xbe, hi: 0xbf},
+	// Block 0x5c, offset 0x28b
+	{value: 0x0012, lo: 0x80, hi: 0x8d},
+	{value: 0x8f52, lo: 0x8e, hi: 0x8e},
+	{value: 0x0012, lo: 0x8f, hi: 0x9a},
+	{value: 0x0015, lo: 0x9b, hi: 0xbf},
+	// Block 0x5d, offset 0x28f
+	{value: 0x0024, lo: 0x80, hi: 0x81},
+	{value: 0x0034, lo: 0x82, hi: 0x82},
+	{value: 0x0024, lo: 0x83, hi: 0x89},
+	{value: 0x0034, lo: 0x8a, hi: 0x8a},
+	{value: 0x0024, lo: 0x8b, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x90},
+	{value: 0x0024, lo: 0x91, hi: 0xb5},
+	{value: 0x0034, lo: 0xb6, hi: 0xba},
+	{value: 0x0024, lo: 0xbb, hi: 0xbb},
+	{value: 0x0034, lo: 0xbc, hi: 0xbd},
+	{value: 0x0024, lo: 0xbe, hi: 0xbe},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0x5e, offset 0x29b
+	{value: 0x0117, lo: 0x80, hi: 0xbf},
+	// Block 0x5f, offset 0x29c
+	{value: 0x0117, lo: 0x80, hi: 0x95},
+	{value: 0x369a, lo: 0x96, hi: 0x96},
+	{value: 0x374a, lo: 0x97, hi: 0x97},
+	{value: 0x37fa, lo: 0x98, hi: 0x98},
+	{value: 0x38aa, lo: 0x99, hi: 0x99},
+	{value: 0x395a, lo: 0x9a, hi: 0x9a},
+	{value: 0x3a0a, lo: 0x9b, hi: 0x9b},
+	{value: 0x0012, lo: 0x9c, hi: 0x9d},
+	{value: 0x3abb, lo: 0x9e, hi: 0x9e},
+	{value: 0x0012, lo: 0x9f, hi: 0x9f},
+	{value: 0x0117, lo: 0xa0, hi: 0xbf},
+	// Block 0x60, offset 0x2a7
+	{value: 0x0812, lo: 0x80, hi: 0x87},
+	{value: 0x0813, lo: 0x88, hi: 0x8f},
+	{value: 0x0812, lo: 0x90, hi: 0x95},
+	{value: 0x0813, lo: 0x98, hi: 0x9d},
+	{value: 0x0812, lo: 0xa0, hi: 0xa7},
+	{value: 0x0813, lo: 0xa8, hi: 0xaf},
+	{value: 0x0812, lo: 0xb0, hi: 0xb7},
+	{value: 0x0813, lo: 0xb8, hi: 0xbf},
+	// Block 0x61, offset 0x2af
+	{value: 0x0004, lo: 0x8b, hi: 0x8b},
+	{value: 0x0014, lo: 0x8c, hi: 0x8f},
+	{value: 0x0054, lo: 0x98, hi: 0x99},
+	{value: 0x0054, lo: 0xa4, hi: 0xa4},
+	{value: 0x0054, lo: 0xa7, hi: 0xa7},
+	{value: 0x0014, lo: 0xaa, hi: 0xae},
+	{value: 0x0010, lo: 0xaf, hi: 0xaf},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0x62, offset 0x2b7
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x94, hi: 0x94},
+	{value: 0x0014, lo: 0xa0, hi: 0xa4},
+	{value: 0x0014, lo: 0xa6, hi: 0xaf},
+	{value: 0x0015, lo: 0xb1, hi: 0xb1},
+	{value: 0x0015, lo: 0xbf, hi: 0xbf},
+	// Block 0x63, offset 0x2bd
+	{value: 0x0015, lo: 0x90, hi: 0x9c},
+	// Block 0x64, offset 0x2be
+	{value: 0x0024, lo: 0x90, hi: 0x91},
+	{value: 0x0034, lo: 0x92, hi: 0x93},
+	{value: 0x0024, lo: 0x94, hi: 0x97},
+	{value: 0x0034, lo: 0x98, hi: 0x9a},
+	{value: 0x0024, lo: 0x9b, hi: 0x9c},
+	{value: 0x0014, lo: 0x9d, hi: 0xa0},
+	{value: 0x0024, lo: 0xa1, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa4},
+	{value: 0x0034, lo: 0xa5, hi: 0xa6},
+	{value: 0x0024, lo: 0xa7, hi: 0xa7},
+	{value: 0x0034, lo: 0xa8, hi: 0xa8},
+	{value: 0x0024, lo: 0xa9, hi: 0xa9},
+	{value: 0x0034, lo: 0xaa, hi: 0xaf},
+	{value: 0x0024, lo: 0xb0, hi: 0xb0},
+	// Block 0x65, offset 0x2cc
+	{value: 0x0016, lo: 0x85, hi: 0x86},
+	{value: 0x0012, lo: 0x87, hi: 0x89},
+	{value: 0xa452, lo: 0x8e, hi: 0x8e},
+	{value: 0x1013, lo: 0xa0, hi: 0xaf},
+	{value: 0x1012, lo: 0xb0, hi: 0xbf},
+	// Block 0x66, offset 0x2d1
+	{value: 0x0010, lo: 0x80, hi: 0x82},
+	{value: 0x0716, lo: 0x83, hi: 0x84},
+	{value: 0x0010, lo: 0x85, hi: 0x88},
+	// Block 0x67, offset 0x2d4
+	{value: 0xa753, lo: 0xb6, hi: 0xb7},
+	{value: 0xaa53, lo: 0xb8, hi: 0xb9},
+	{value: 0xad53, lo: 0xba, hi: 0xbb},
+	{value: 0xaa53, lo: 0xbc, hi: 0xbd},
+	{value: 0xa753, lo: 0xbe, hi: 0xbf},
+	// Block 0x68, offset 0x2d9
+	{value: 0x3013, lo: 0x80, hi: 0x8f},
+	{value: 0x6553, lo: 0x90, hi: 0x9f},
+	{value: 0xb053, lo: 0xa0, hi: 0xaf},
+	{value: 0x3012, lo: 0xb0, hi: 0xbf},
+	// Block 0x69, offset 0x2dd
+	{value: 0x0117, lo: 0x80, hi: 0xa3},
+	{value: 0x0012, lo: 0xa4, hi: 0xa4},
+	{value: 0x0716, lo: 0xab, hi: 0xac},
+	{value: 0x0316, lo: 0xad, hi: 0xae},
+	{value: 0x0024, lo: 0xaf, hi: 0xb1},
+	{value: 0x0117, lo: 0xb2, hi: 0xb3},
+	// Block 0x6a, offset 0x2e3
+	{value: 0x6c52, lo: 0x80, hi: 0x9f},
+	{value: 0x7052, lo: 0xa0, hi: 0xa5},
+	{value: 0x7052, lo: 0xa7, hi: 0xa7},
+	{value: 0x7052, lo: 0xad, hi: 0xad},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0x6b, offset 0x2e8
+	{value: 0x0010, lo: 0x80, hi: 0xa7},
+	{value: 0x0014, lo: 0xaf, hi: 0xaf},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0x6c, offset 0x2eb
+	{value: 0x0010, lo: 0x80, hi: 0x96},
+	{value: 0x0010, lo: 0xa0, hi: 0xa6},
+	{value: 0x0010, lo: 0xa8, hi: 0xae},
+	{value: 0x0010, lo: 0xb0, hi: 0xb6},
+	{value: 0x0010, lo: 0xb8, hi: 0xbe},
+	// Block 0x6d, offset 0x2f0
+	{value: 0x0010, lo: 0x80, hi: 0x86},
+	{value: 0x0010, lo: 0x88, hi: 0x8e},
+	{value: 0x0010, lo: 0x90, hi: 0x96},
+	{value: 0x0010, lo: 0x98, hi: 0x9e},
+	{value: 0x0024, lo: 0xa0, hi: 0xbf},
+	// Block 0x6e, offset 0x2f5
+	{value: 0x0014, lo: 0xaf, hi: 0xaf},
+	// Block 0x6f, offset 0x2f6
+	{value: 0x0014, lo: 0x85, hi: 0x85},
+	{value: 0x0034, lo: 0xaa, hi: 0xad},
+	{value: 0x0030, lo: 0xae, hi: 0xaf},
+	{value: 0x0004, lo: 0xb1, hi: 0xb5},
+	{value: 0x0014, lo: 0xbb, hi: 0xbb},
+	{value: 0x0010, lo: 0xbc, hi: 0xbc},
+	// Block 0x70, offset 0x2fc
+	{value: 0x0034, lo: 0x99, hi: 0x9a},
+	{value: 0x0004, lo: 0x9b, hi: 0x9e},
+	// Block 0x71, offset 0x2fe
+	{value: 0x0004, lo: 0xbc, hi: 0xbe},
+	// Block 0x72, offset 0x2ff
+	{value: 0x0010, lo: 0x85, hi: 0xaf},
+	{value: 0x0010, lo: 0xb1, hi: 0xbf},
+	// Block 0x73, offset 0x301
+	{value: 0x0010, lo: 0x80, hi: 0x8e},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0x74, offset 0x303
+	{value: 0x0010, lo: 0x80, hi: 0x94},
+	{value: 0x0014, lo: 0x95, hi: 0x95},
+	{value: 0x0010, lo: 0x96, hi: 0xbf},
+	// Block 0x75, offset 0x306
+	{value: 0x0010, lo: 0x80, hi: 0x8c},
+	// Block 0x76, offset 0x307
+	{value: 0x0010, lo: 0x90, hi: 0xb7},
+	{value: 0x0014, lo: 0xb8, hi: 0xbd},
+	// Block 0x77, offset 0x309
+	{value: 0x0010, lo: 0x80, hi: 0x8b},
+	{value: 0x0014, lo: 0x8c, hi: 0x8c},
+	{value: 0x0010, lo: 0x90, hi: 0xab},
+	// Block 0x78, offset 0x30c
+	{value: 0x0117, lo: 0x80, hi: 0xad},
+	{value: 0x0010, lo: 0xae, hi: 0xae},
+	{value: 0x0024, lo: 0xaf, hi: 0xaf},
+	{value: 0x0014, lo: 0xb0, hi: 0xb2},
+	{value: 0x0024, lo: 0xb4, hi: 0xbd},
+	{value: 0x0014, lo: 0xbf, hi: 0xbf},
+	// Block 0x79, offset 0x312
+	{value: 0x0117, lo: 0x80, hi: 0x9b},
+	{value: 0x0015, lo: 0x9c, hi: 0x9d},
+	{value: 0x0024, lo: 0x9e, hi: 0x9f},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0x7a, offset 0x316
+	{value: 0x0010, lo: 0x80, hi: 0xaf},
+	{value: 0x0024, lo: 0xb0, hi: 0xb1},
+	// Block 0x7b, offset 0x318
+	{value: 0x0004, lo: 0x80, hi: 0x87},
+	{value: 0x0014, lo: 0x88, hi: 0xa1},
+	{value: 0x0117, lo: 0xa2, hi: 0xaf},
+	{value: 0x0012, lo: 0xb0, hi: 0xb1},
+	{value: 0x0117, lo: 0xb2, hi: 0xbf},
+	// Block 0x7c, offset 0x31d
+	{value: 0x0117, lo: 0x80, hi: 0xaf},
+	{value: 0x0015, lo: 0xb0, hi: 0xb0},
+	{value: 0x0012, lo: 0xb1, hi: 0xb8},
+	{value: 0x0316, lo: 0xb9, hi: 0xba},
+	{value: 0x0716, lo: 0xbb, hi: 0xbc},
+	{value: 0x8753, lo: 0xbd, hi: 0xbd},
+	{value: 0x0117, lo: 0xbe, hi: 0xbf},
+	// Block 0x7d, offset 0x324
+	{value: 0x0117, lo: 0x80, hi: 0x83},
+	{value: 0x6553, lo: 0x84, hi: 0x84},
+	{value: 0x908b, lo: 0x85, hi: 0x85},
+	{value: 0x8f53, lo: 0x86, hi: 0x86},
+	{value: 0x0f16, lo: 0x87, hi: 0x88},
+	{value: 0x0316, lo: 0x89, hi: 0x8a},
+	{value: 0x0117, lo: 0x90, hi: 0x91},
+	{value: 0x0012, lo: 0x93, hi: 0x93},
+	{value: 0x0012, lo: 0x95, hi: 0x95},
+	{value: 0x0117, lo: 0x96, hi: 0x99},
+	{value: 0x0015, lo: 0xb2, hi: 0xb4},
+	{value: 0x0316, lo: 0xb5, hi: 0xb6},
+	{value: 0x0010, lo: 0xb7, hi: 0xb7},
+	{value: 0x0015, lo: 0xb8, hi: 0xb9},
+	{value: 0x0012, lo: 0xba, hi: 0xba},
+	{value: 0x0010, lo: 0xbb, hi: 0xbf},
+	// Block 0x7e, offset 0x334
+	{value: 0x0010, lo: 0x80, hi: 0x81},
+	{value: 0x0014, lo: 0x82, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0x85},
+	{value: 0x0034, lo: 0x86, hi: 0x86},
+	{value: 0x0010, lo: 0x87, hi: 0x8a},
+	{value: 0x0014, lo: 0x8b, hi: 0x8b},
+	{value: 0x0010, lo: 0x8c, hi: 0xa4},
+	{value: 0x0014, lo: 0xa5, hi: 0xa6},
+	{value: 0x0010, lo: 0xa7, hi: 0xa7},
+	{value: 0x0034, lo: 0xac, hi: 0xac},
+	// Block 0x7f, offset 0x33e
+	{value: 0x0010, lo: 0x80, hi: 0xb3},
+	// Block 0x80, offset 0x33f
+	{value: 0x0010, lo: 0x80, hi: 0x83},
+	{value: 0x0034, lo: 0x84, hi: 0x84},
+	{value: 0x0014, lo: 0x85, hi: 0x85},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0024, lo: 0xa0, hi: 0xb1},
+	{value: 0x0010, lo: 0xb2, hi: 0xb7},
+	{value: 0x0010, lo: 0xbb, hi: 0xbb},
+	{value: 0x0010, lo: 0xbd, hi: 0xbe},
+	{value: 0x0014, lo: 0xbf, hi: 0xbf},
+	// Block 0x81, offset 0x348
+	{value: 0x0010, lo: 0x80, hi: 0xa5},
+	{value: 0x0014, lo: 0xa6, hi: 0xaa},
+	{value: 0x0034, lo: 0xab, hi: 0xad},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0x82, offset 0x34c
+	{value: 0x0010, lo: 0x80, hi: 0x86},
+	{value: 0x0014, lo: 0x87, hi: 0x91},
+	{value: 0x0010, lo: 0x92, hi: 0x92},
+	{value: 0x0030, lo: 0x93, hi: 0x93},
+	{value: 0x0010, lo: 0xa0, hi: 0xbc},
+	// Block 0x83, offset 0x351
+	{value: 0x0014, lo: 0x80, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0xb2},
+	{value: 0x0034, lo: 0xb3, hi: 0xb3},
+	{value: 0x0010, lo: 0xb4, hi: 0xb5},
+	{value: 0x0014, lo: 0xb6, hi: 0xb9},
+	{value: 0x0010, lo: 0xba, hi: 0xbb},
+	{value: 0x0014, lo: 0xbc, hi: 0xbd},
+	{value: 0x0010, lo: 0xbe, hi: 0xbf},
+	// Block 0x84, offset 0x359
+	{value: 0x0030, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x8f, hi: 0x8f},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0014, lo: 0xa5, hi: 0xa5},
+	{value: 0x0004, lo: 0xa6, hi: 0xa6},
+	{value: 0x0010, lo: 0xb0, hi: 0xb9},
+	// Block 0x85, offset 0x35f
+	{value: 0x0010, lo: 0x80, hi: 0xa8},
+	{value: 0x0014, lo: 0xa9, hi: 0xae},
+	{value: 0x0010, lo: 0xaf, hi: 0xb0},
+	{value: 0x0014, lo: 0xb1, hi: 0xb2},
+	{value: 0x0010, lo: 0xb3, hi: 0xb4},
+	{value: 0x0014, lo: 0xb5, hi: 0xb6},
+	// Block 0x86, offset 0x365
+	{value: 0x0010, lo: 0x80, hi: 0x82},
+	{value: 0x0014, lo: 0x83, hi: 0x83},
+	{value: 0x0010, lo: 0x84, hi: 0x8b},
+	{value: 0x0014, lo: 0x8c, hi: 0x8c},
+	{value: 0x0010, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0004, lo: 0xb0, hi: 0xb0},
+	{value: 0x0010, lo: 0xbb, hi: 0xbb},
+	{value: 0x0014, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbd},
+	// Block 0x87, offset 0x36f
+	{value: 0x0024, lo: 0xb0, hi: 0xb0},
+	{value: 0x0024, lo: 0xb2, hi: 0xb3},
+	{value: 0x0034, lo: 0xb4, hi: 0xb4},
+	{value: 0x0024, lo: 0xb7, hi: 0xb8},
+	{value: 0x0024, lo: 0xbe, hi: 0xbf},
+	// Block 0x88, offset 0x374
+	{value: 0x0024, lo: 0x81, hi: 0x81},
+	{value: 0x0004, lo: 0x9d, hi: 0x9d},
+	{value: 0x0010, lo: 0xa0, hi: 0xab},
+	{value: 0x0014, lo: 0xac, hi: 0xad},
+	{value: 0x0010, lo: 0xae, hi: 0xaf},
+	{value: 0x0010, lo: 0xb2, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb4},
+	{value: 0x0010, lo: 0xb5, hi: 0xb5},
+	{value: 0x0034, lo: 0xb6, hi: 0xb6},
+	// Block 0x89, offset 0x37d
+	{value: 0x0010, lo: 0x81, hi: 0x86},
+	{value: 0x0010, lo: 0x89, hi: 0x8e},
+	{value: 0x0010, lo: 0x91, hi: 0x96},
+	{value: 0x0010, lo: 0xa0, hi: 0xa6},
+	{value: 0x0010, lo: 0xa8, hi: 0xae},
+	{value: 0x0012, lo: 0xb0, hi: 0xbf},
+	// Block 0x8a, offset 0x383
+	{value: 0x0012, lo: 0x80, hi: 0x92},
+	{value: 0xb352, lo: 0x93, hi: 0x93},
+	{value: 0x0012, lo: 0x94, hi: 0x9a},
+	{value: 0x0014, lo: 0x9b, hi: 0x9b},
+	{value: 0x0015, lo: 0x9c, hi: 0x9f},
+	{value: 0x0012, lo: 0xa0, hi: 0xa8},
+	{value: 0x0015, lo: 0xa9, hi: 0xa9},
+	{value: 0x0004, lo: 0xaa, hi: 0xab},
+	{value: 0x74d2, lo: 0xb0, hi: 0xbf},
+	// Block 0x8b, offset 0x38c
+	{value: 0x78d2, lo: 0x80, hi: 0x8f},
+	{value: 0x7cd2, lo: 0x90, hi: 0x9f},
+	{value: 0x80d2, lo: 0xa0, hi: 0xaf},
+	{value: 0x7cd2, lo: 0xb0, hi: 0xbf},
+	// Block 0x8c, offset 0x390
+	{value: 0x0010, lo: 0x80, hi: 0xa4},
+	{value: 0x0014, lo: 0xa5, hi: 0xa5},
+	{value: 0x0010, lo: 0xa6, hi: 0xa7},
+	{value: 0x0014, lo: 0xa8, hi: 0xa8},
+	{value: 0x0010, lo: 0xa9, hi: 0xaa},
+	{value: 0x0010, lo: 0xac, hi: 0xac},
+	{value: 0x0034, lo: 0xad, hi: 0xad},
+	{value: 0x0010, lo: 0xb0, hi: 0xb9},
+	// Block 0x8d, offset 0x398
+	{value: 0x0010, lo: 0x80, hi: 0xa3},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0x8e, offset 0x39a
+	{value: 0x0010, lo: 0x80, hi: 0x86},
+	{value: 0x0010, lo: 0x8b, hi: 0xbb},
+	// Block 0x8f, offset 0x39c
+	{value: 0x0010, lo: 0x80, hi: 0x81},
+	{value: 0x0010, lo: 0x83, hi: 0x84},
+	{value: 0x0010, lo: 0x86, hi: 0xbf},
+	// Block 0x90, offset 0x39f
+	{value: 0x0010, lo: 0x80, hi: 0xb1},
+	{value: 0x0004, lo: 0xb2, hi: 0xbf},
+	// Block 0x91, offset 0x3a1
+	{value: 0x0004, lo: 0x80, hi: 0x82},
+	{value: 0x0010, lo: 0x93, hi: 0xbf},
+	// Block 0x92, offset 0x3a3
+	{value: 0x0010, lo: 0x80, hi: 0xbd},
+	// Block 0x93, offset 0x3a4
+	{value: 0x0010, lo: 0x90, hi: 0xbf},
+	// Block 0x94, offset 0x3a5
+	{value: 0x0010, lo: 0x80, hi: 0x8f},
+	{value: 0x0010, lo: 0x92, hi: 0xbf},
+	// Block 0x95, offset 0x3a7
+	{value: 0x0010, lo: 0x80, hi: 0x87},
+	{value: 0x0010, lo: 0xb0, hi: 0xbb},
+	// Block 0x96, offset 0x3a9
+	{value: 0x0014, lo: 0x80, hi: 0x8f},
+	{value: 0x0054, lo: 0x93, hi: 0x93},
+	{value: 0x0024, lo: 0xa0, hi: 0xa6},
+	{value: 0x0034, lo: 0xa7, hi: 0xad},
+	{value: 0x0024, lo: 0xae, hi: 0xaf},
+	{value: 0x0010, lo: 0xb3, hi: 0xb4},
+	// Block 0x97, offset 0x3af
+	{value: 0x0010, lo: 0x8d, hi: 0x8f},
+	{value: 0x0054, lo: 0x92, hi: 0x92},
+	{value: 0x0054, lo: 0x95, hi: 0x95},
+	{value: 0x0010, lo: 0xb0, hi: 0xb4},
+	{value: 0x0010, lo: 0xb6, hi: 0xbf},
+	// Block 0x98, offset 0x3b4
+	{value: 0x0010, lo: 0x80, hi: 0xbc},
+	{value: 0x0014, lo: 0xbf, hi: 0xbf},
+	// Block 0x99, offset 0x3b6
+	{value: 0x0054, lo: 0x87, hi: 0x87},
+	{value: 0x0054, lo: 0x8e, hi: 0x8e},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0054, lo: 0x9a, hi: 0x9a},
+	{value: 0x5f53, lo: 0xa1, hi: 0xba},
+	{value: 0x0004, lo: 0xbe, hi: 0xbe},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0x9a, offset 0x3bd
+	{value: 0x0004, lo: 0x80, hi: 0x80},
+	{value: 0x5f52, lo: 0x81, hi: 0x9a},
+	{value: 0x0004, lo: 0xb0, hi: 0xb0},
+	// Block 0x9b, offset 0x3c0
+	{value: 0x0014, lo: 0x9e, hi: 0x9f},
+	{value: 0x0010, lo: 0xa0, hi: 0xbe},
+	// Block 0x9c, offset 0x3c2
+	{value: 0x0010, lo: 0x82, hi: 0x87},
+	{value: 0x0010, lo: 0x8a, hi: 0x8f},
+	{value: 0x0010, lo: 0x92, hi: 0x97},
+	{value: 0x0010, lo: 0x9a, hi: 0x9c},
+	{value: 0x0004, lo: 0xa3, hi: 0xa3},
+	{value: 0x0014, lo: 0xb9, hi: 0xbb},
+	// Block 0x9d, offset 0x3c8
+	{value: 0x0010, lo: 0x80, hi: 0x8b},
+	{value: 0x0010, lo: 0x8d, hi: 0xa6},
+	{value: 0x0010, lo: 0xa8, hi: 0xba},
+	{value: 0x0010, lo: 0xbc, hi: 0xbd},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0x9e, offset 0x3cd
+	{value: 0x0010, lo: 0x80, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0x9d},
+	// Block 0x9f, offset 0x3cf
+	{value: 0x0010, lo: 0x80, hi: 0xba},
+	// Block 0xa0, offset 0x3d0
+	{value: 0x0010, lo: 0x80, hi: 0xb4},
+	// Block 0xa1, offset 0x3d1
+	{value: 0x0034, lo: 0xbd, hi: 0xbd},
+	// Block 0xa2, offset 0x3d2
+	{value: 0x0010, lo: 0x80, hi: 0x9c},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0xa3, offset 0x3d4
+	{value: 0x0010, lo: 0x80, hi: 0x90},
+	{value: 0x0034, lo: 0xa0, hi: 0xa0},
+	// Block 0xa4, offset 0x3d6
+	{value: 0x0010, lo: 0x80, hi: 0x9f},
+	{value: 0x0010, lo: 0xad, hi: 0xbf},
+	// Block 0xa5, offset 0x3d8
+	{value: 0x0010, lo: 0x80, hi: 0x8a},
+	{value: 0x0010, lo: 0x90, hi: 0xb5},
+	{value: 0x0024, lo: 0xb6, hi: 0xba},
+	// Block 0xa6, offset 0x3db
+	{value: 0x0010, lo: 0x80, hi: 0x9d},
+	{value: 0x0010, lo: 0xa0, hi: 0xbf},
+	// Block 0xa7, offset 0x3dd
+	{value: 0x0010, lo: 0x80, hi: 0x83},
+	{value: 0x0010, lo: 0x88, hi: 0x8f},
+	{value: 0x0010, lo: 0x91, hi: 0x95},
+	// Block 0xa8, offset 0x3e0
+	{value: 0x2813, lo: 0x80, hi: 0x87},
+	{value: 0x3813, lo: 0x88, hi: 0x8f},
+	{value: 0x2813, lo: 0x90, hi: 0x97},
+	{value: 0xb653, lo: 0x98, hi: 0x9f},
+	{value: 0xb953, lo: 0xa0, hi: 0xa7},
+	{value: 0x2812, lo: 0xa8, hi: 0xaf},
+	{value: 0x3812, lo: 0xb0, hi: 0xb7},
+	{value: 0x2812, lo: 0xb8, hi: 0xbf},
+	// Block 0xa9, offset 0x3e8
+	{value: 0xb652, lo: 0x80, hi: 0x87},
+	{value: 0xb952, lo: 0x88, hi: 0x8f},
+	{value: 0x0010, lo: 0x90, hi: 0xbf},
+	// Block 0xaa, offset 0x3eb
+	{value: 0x0010, lo: 0x80, hi: 0x9d},
+	{value: 0x0010, lo: 0xa0, hi: 0xa9},
+	{value: 0xb953, lo: 0xb0, hi: 0xb7},
+	{value: 0xb653, lo: 0xb8, hi: 0xbf},
+	// Block 0xab, offset 0x3ef
+	{value: 0x2813, lo: 0x80, hi: 0x87},
+	{value: 0x3813, lo: 0x88, hi: 0x8f},
+	{value: 0x2813, lo: 0x90, hi: 0x93},
+	{value: 0xb952, lo: 0x98, hi: 0x9f},
+	{value: 0xb652, lo: 0xa0, hi: 0xa7},
+	{value: 0x2812, lo: 0xa8, hi: 0xaf},
+	{value: 0x3812, lo: 0xb0, hi: 0xb7},
+	{value: 0x2812, lo: 0xb8, hi: 0xbb},
+	// Block 0xac, offset 0x3f7
+	{value: 0x0010, lo: 0x80, hi: 0xa7},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0xad, offset 0x3f9
+	{value: 0x0010, lo: 0x80, hi: 0xa3},
+	{value: 0xbc53, lo: 0xb0, hi: 0xb0},
+	{value: 0xbf53, lo: 0xb1, hi: 0xb1},
+	{value: 0xc253, lo: 0xb2, hi: 0xb2},
+	{value: 0xbf53, lo: 0xb3, hi: 0xb3},
+	{value: 0xc553, lo: 0xb4, hi: 0xb4},
+	{value: 0xbf53, lo: 0xb5, hi: 0xb5},
+	{value: 0xc253, lo: 0xb6, hi: 0xb6},
+	{value: 0xbf53, lo: 0xb7, hi: 0xb7},
+	{value: 0xbc53, lo: 0xb8, hi: 0xb8},
+	{value: 0xc853, lo: 0xb9, hi: 0xb9},
+	{value: 0xcb53, lo: 0xba, hi: 0xba},
+	{value: 0xce53, lo: 0xbc, hi: 0xbc},
+	{value: 0xc853, lo: 0xbd, hi: 0xbd},
+	{value: 0xcb53, lo: 0xbe, hi: 0xbe},
+	{value: 0xc853, lo: 0xbf, hi: 0xbf},
+	// Block 0xae, offset 0x409
+	{value: 0x0010, lo: 0x80, hi: 0xb6},
+	// Block 0xaf, offset 0x40a
+	{value: 0x0010, lo: 0x80, hi: 0x95},
+	{value: 0x0010, lo: 0xa0, hi: 0xa7},
+	// Block 0xb0, offset 0x40c
+	{value: 0x0015, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x82},
+	{value: 0x0015, lo: 0x83, hi: 0x85},
+	{value: 0x0015, lo: 0x87, hi: 0xb0},
+	{value: 0x0015, lo: 0xb2, hi: 0xba},
+	// Block 0xb1, offset 0x411
+	{value: 0x0010, lo: 0x80, hi: 0x85},
+	{value: 0x0010, lo: 0x88, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0xb5},
+	{value: 0x0010, lo: 0xb7, hi: 0xb8},
+	{value: 0x0010, lo: 0xbc, hi: 0xbc},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0xb2, offset 0x417
+	{value: 0x0010, lo: 0x80, hi: 0x95},
+	{value: 0x0010, lo: 0xa0, hi: 0xb6},
+	// Block 0xb3, offset 0x419
+	{value: 0x0010, lo: 0x80, hi: 0x9e},
+	// Block 0xb4, offset 0x41a
+	{value: 0x0010, lo: 0xa0, hi: 0xb2},
+	{value: 0x0010, lo: 0xb4, hi: 0xb5},
+	// Block 0xb5, offset 0x41c
+	{value: 0x0010, lo: 0x80, hi: 0x95},
+	{value: 0x0010, lo: 0xa0, hi: 0xb9},
+	// Block 0xb6, offset 0x41e
+	{value: 0x0010, lo: 0x80, hi: 0xb7},
+	{value: 0x0010, lo: 0xbe, hi: 0xbf},
+	// Block 0xb7, offset 0x420
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x83},
+	{value: 0x0014, lo: 0x85, hi: 0x86},
+	{value: 0x0014, lo: 0x8c, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x8d},
+	{value: 0x0014, lo: 0x8e, hi: 0x8e},
+	{value: 0x0024, lo: 0x8f, hi: 0x8f},
+	{value: 0x0010, lo: 0x90, hi: 0x93},
+	{value: 0x0010, lo: 0x95, hi: 0x97},
+	{value: 0x0010, lo: 0x99, hi: 0xb5},
+	{value: 0x0024, lo: 0xb8, hi: 0xb8},
+	{value: 0x0034, lo: 0xb9, hi: 0xba},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0xb8, offset 0x42d
+	{value: 0x0010, lo: 0xa0, hi: 0xbc},
+	// Block 0xb9, offset 0x42e
+	{value: 0x0010, lo: 0x80, hi: 0x9c},
+	// Block 0xba, offset 0x42f
+	{value: 0x0010, lo: 0x80, hi: 0x87},
+	{value: 0x0010, lo: 0x89, hi: 0xa4},
+	{value: 0x0024, lo: 0xa5, hi: 0xa5},
+	{value: 0x0034, lo: 0xa6, hi: 0xa6},
+	// Block 0xbb, offset 0x433
+	{value: 0x0010, lo: 0x80, hi: 0x95},
+	{value: 0x0010, lo: 0xa0, hi: 0xb2},
+	// Block 0xbc, offset 0x435
+	{value: 0x0010, lo: 0x80, hi: 0x91},
+	// Block 0xbd, offset 0x436
+	{value: 0x0010, lo: 0x80, hi: 0x88},
+	// Block 0xbe, offset 0x437
+	{value: 0x5653, lo: 0x80, hi: 0xb2},
+	// Block 0xbf, offset 0x438
+	{value: 0x5652, lo: 0x80, hi: 0xb2},
+	// Block 0xc0, offset 0x439
+	{value: 0x0010, lo: 0x80, hi: 0xa3},
+	{value: 0x0024, lo: 0xa4, hi: 0xa7},
+	{value: 0x0010, lo: 0xb0, hi: 0xb9},
+	// Block 0xc1, offset 0x43c
+	{value: 0x0010, lo: 0x80, hi: 0xa9},
+	{value: 0x0024, lo: 0xab, hi: 0xac},
+	{value: 0x0010, lo: 0xb0, hi: 0xb1},
+	// Block 0xc2, offset 0x43f
+	{value: 0x0034, lo: 0xbd, hi: 0xbf},
+	// Block 0xc3, offset 0x440
+	{value: 0x0010, lo: 0x80, hi: 0x9c},
+	{value: 0x0010, lo: 0xa7, hi: 0xa7},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0xc4, offset 0x443
+	{value: 0x0010, lo: 0x80, hi: 0x85},
+	{value: 0x0034, lo: 0x86, hi: 0x87},
+	{value: 0x0024, lo: 0x88, hi: 0x8a},
+	{value: 0x0034, lo: 0x8b, hi: 0x8b},
+	{value: 0x0024, lo: 0x8c, hi: 0x8c},
+	{value: 0x0034, lo: 0x8d, hi: 0x90},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0xc5, offset 0x44a
+	{value: 0x0010, lo: 0x80, hi: 0x81},
+	{value: 0x0024, lo: 0x82, hi: 0x82},
+	{value: 0x0034, lo: 0x83, hi: 0x83},
+	{value: 0x0024, lo: 0x84, hi: 0x84},
+	{value: 0x0034, lo: 0x85, hi: 0x85},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0xc6, offset 0x450
+	{value: 0x0010, lo: 0x80, hi: 0x84},
+	{value: 0x0010, lo: 0xa0, hi: 0xb6},
+	// Block 0xc7, offset 0x452
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0xb7},
+	{value: 0x0014, lo: 0xb8, hi: 0xbf},
+	// Block 0xc8, offset 0x456
+	{value: 0x0014, lo: 0x80, hi: 0x85},
+	{value: 0x0034, lo: 0x86, hi: 0x86},
+	{value: 0x0010, lo: 0xa6, hi: 0xaf},
+	{value: 0x0034, lo: 0xb0, hi: 0xb0},
+	{value: 0x0010, lo: 0xb1, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb4},
+	{value: 0x0010, lo: 0xb5, hi: 0xb5},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0xc9, offset 0x45e
+	{value: 0x0014, lo: 0x80, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb6},
+	{value: 0x0010, lo: 0xb7, hi: 0xb8},
+	{value: 0x0034, lo: 0xb9, hi: 0xba},
+	{value: 0x0014, lo: 0xbd, hi: 0xbd},
+	// Block 0xca, offset 0x464
+	{value: 0x0014, lo: 0x82, hi: 0x82},
+	{value: 0x0014, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0xa8},
+	{value: 0x0010, lo: 0xb0, hi: 0xb9},
+	// Block 0xcb, offset 0x468
+	{value: 0x0024, lo: 0x80, hi: 0x82},
+	{value: 0x0010, lo: 0x83, hi: 0xa6},
+	{value: 0x0014, lo: 0xa7, hi: 0xab},
+	{value: 0x0010, lo: 0xac, hi: 0xac},
+	{value: 0x0014, lo: 0xad, hi: 0xb2},
+	{value: 0x0034, lo: 0xb3, hi: 0xb4},
+	{value: 0x0010, lo: 0xb6, hi: 0xbf},
+	// Block 0xcc, offset 0x46f
+	{value: 0x0010, lo: 0x84, hi: 0x87},
+	{value: 0x0010, lo: 0x90, hi: 0xb2},
+	{value: 0x0034, lo: 0xb3, hi: 0xb3},
+	{value: 0x0010, lo: 0xb6, hi: 0xb6},
+	// Block 0xcd, offset 0x473
+	{value: 0x0014, lo: 0x80, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0xb5},
+	{value: 0x0014, lo: 0xb6, hi: 0xbe},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0xce, offset 0x477
+	{value: 0x0030, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x81, hi: 0x84},
+	{value: 0x0014, lo: 0x89, hi: 0x89},
+	{value: 0x0034, lo: 0x8a, hi: 0x8a},
+	{value: 0x0014, lo: 0x8b, hi: 0x8c},
+	{value: 0x0010, lo: 0x8e, hi: 0x8e},
+	{value: 0x0014, lo: 0x8f, hi: 0x8f},
+	{value: 0x0010, lo: 0x90, hi: 0x9a},
+	{value: 0x0010, lo: 0x9c, hi: 0x9c},
+	// Block 0xcf, offset 0x480
+	{value: 0x0010, lo: 0x80, hi: 0x91},
+	{value: 0x0010, lo: 0x93, hi: 0xae},
+	{value: 0x0014, lo: 0xaf, hi: 0xb1},
+	{value: 0x0010, lo: 0xb2, hi: 0xb3},
+	{value: 0x0014, lo: 0xb4, hi: 0xb4},
+	{value: 0x0030, lo: 0xb5, hi: 0xb5},
+	{value: 0x0034, lo: 0xb6, hi: 0xb6},
+	{value: 0x0014, lo: 0xb7, hi: 0xb7},
+	{value: 0x0014, lo: 0xbe, hi: 0xbe},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0xd0, offset 0x48a
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x81},
+	// Block 0xd1, offset 0x48c
+	{value: 0x0010, lo: 0x80, hi: 0x86},
+	{value: 0x0010, lo: 0x88, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0x8d},
+	{value: 0x0010, lo: 0x8f, hi: 0x9d},
+	{value: 0x0010, lo: 0x9f, hi: 0xa8},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0xd2, offset 0x492
+	{value: 0x0010, lo: 0x80, hi: 0x9e},
+	{value: 0x0014, lo: 0x9f, hi: 0x9f},
+	{value: 0x0010, lo: 0xa0, hi: 0xa2},
+	{value: 0x0014, lo: 0xa3, hi: 0xa8},
+	{value: 0x0034, lo: 0xa9, hi: 0xaa},
+	{value: 0x0010, lo: 0xb0, hi: 0xb9},
+	// Block 0xd3, offset 0x498
+	{value: 0x0014, lo: 0x80, hi: 0x81},
+	{value: 0x0010, lo: 0x82, hi: 0x83},
+	{value: 0x0010, lo: 0x85, hi: 0x8c},
+	{value: 0x0010, lo: 0x8f, hi: 0x90},
+	{value: 0x0010, lo: 0x93, hi: 0xa8},
+	{value: 0x0010, lo: 0xaa, hi: 0xb0},
+	{value: 0x0010, lo: 0xb2, hi: 0xb3},
+	{value: 0x0010, lo: 0xb5, hi: 0xb9},
+	{value: 0x0034, lo: 0xbb, hi: 0xbc},
+	{value: 0x0010, lo: 0xbd, hi: 0xbf},
+	// Block 0xd4, offset 0x4a2
+	{value: 0x0014, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x81, hi: 0x84},
+	{value: 0x0010, lo: 0x87, hi: 0x88},
+	{value: 0x0010, lo: 0x8b, hi: 0x8c},
+	{value: 0x0030, lo: 0x8d, hi: 0x8d},
+	{value: 0x0010, lo: 0x90, hi: 0x90},
+	{value: 0x0010, lo: 0x97, hi: 0x97},
+	{value: 0x0010, lo: 0x9d, hi: 0xa3},
+	{value: 0x0024, lo: 0xa6, hi: 0xac},
+	{value: 0x0024, lo: 0xb0, hi: 0xb4},
+	// Block 0xd5, offset 0x4ac
+	{value: 0x0010, lo: 0x80, hi: 0xb7},
+	{value: 0x0014, lo: 0xb8, hi: 0xbf},
+	// Block 0xd6, offset 0x4ae
+	{value: 0x0010, lo: 0x80, hi: 0x81},
+	{value: 0x0034, lo: 0x82, hi: 0x82},
+	{value: 0x0014, lo: 0x83, hi: 0x84},
+	{value: 0x0010, lo: 0x85, hi: 0x85},
+	{value: 0x0034, lo: 0x86, hi: 0x86},
+	{value: 0x0010, lo: 0x87, hi: 0x8a},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	{value: 0x0024, lo: 0x9e, hi: 0x9e},
+	{value: 0x0010, lo: 0x9f, hi: 0xa1},
+	// Block 0xd7, offset 0x4b7
+	{value: 0x0010, lo: 0x80, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb8},
+	{value: 0x0010, lo: 0xb9, hi: 0xb9},
+	{value: 0x0014, lo: 0xba, hi: 0xba},
+	{value: 0x0010, lo: 0xbb, hi: 0xbe},
+	{value: 0x0014, lo: 0xbf, hi: 0xbf},
+	// Block 0xd8, offset 0x4bd
+	{value: 0x0014, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x81, hi: 0x81},
+	{value: 0x0034, lo: 0x82, hi: 0x83},
+	{value: 0x0010, lo: 0x84, hi: 0x85},
+	{value: 0x0010, lo: 0x87, hi: 0x87},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	// Block 0xd9, offset 0x4c3
+	{value: 0x0010, lo: 0x80, hi: 0xb1},
+	{value: 0x0014, lo: 0xb2, hi: 0xb5},
+	{value: 0x0010, lo: 0xb8, hi: 0xbb},
+	{value: 0x0014, lo: 0xbc, hi: 0xbd},
+	{value: 0x0010, lo: 0xbe, hi: 0xbe},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0xda, offset 0x4c9
+	{value: 0x0034, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x98, hi: 0x9b},
+	{value: 0x0014, lo: 0x9c, hi: 0x9d},
+	// Block 0xdb, offset 0x4cc
+	{value: 0x0010, lo: 0x80, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xba},
+	{value: 0x0010, lo: 0xbb, hi: 0xbc},
+	{value: 0x0014, lo: 0xbd, hi: 0xbd},
+	{value: 0x0010, lo: 0xbe, hi: 0xbe},
+	{value: 0x0034, lo: 0xbf, hi: 0xbf},
+	// Block 0xdc, offset 0x4d2
+	{value: 0x0014, lo: 0x80, hi: 0x80},
+	{value: 0x0010, lo: 0x84, hi: 0x84},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	// Block 0xdd, offset 0x4d5
+	{value: 0x0010, lo: 0x80, hi: 0xaa},
+	{value: 0x0014, lo: 0xab, hi: 0xab},
+	{value: 0x0010, lo: 0xac, hi: 0xac},
+	{value: 0x0014, lo: 0xad, hi: 0xad},
+	{value: 0x0010, lo: 0xae, hi: 0xaf},
+	{value: 0x0014, lo: 0xb0, hi: 0xb5},
+	{value: 0x0030, lo: 0xb6, hi: 0xb6},
+	{value: 0x0034, lo: 0xb7, hi: 0xb7},
+	{value: 0x0010, lo: 0xb8, hi: 0xb8},
+	// Block 0xde, offset 0x4de
+	{value: 0x0010, lo: 0x80, hi: 0x89},
+	// Block 0xdf, offset 0x4df
+	{value: 0x0014, lo: 0x9d, hi: 0x9f},
+	{value: 0x0010, lo: 0xa0, hi: 0xa1},
+	{value: 0x0014, lo: 0xa2, hi: 0xa5},
+	{value: 0x0010, lo: 0xa6, hi: 0xa6},
+	{value: 0x0014, lo: 0xa7, hi: 0xaa},
+	{value: 0x0034, lo: 0xab, hi: 0xab},
+	{value: 0x0010, lo: 0xb0, hi: 0xb9},
+	// Block 0xe0, offset 0x4e6
+	{value: 0x0010, lo: 0x80, hi: 0xae},
+	{value: 0x0014, lo: 0xaf, hi: 0xb7},
+	{value: 0x0010, lo: 0xb8, hi: 0xb8},
+	{value: 0x0034, lo: 0xb9, hi: 0xba},
+	// Block 0xe1, offset 0x4ea
+	{value: 0x5f53, lo: 0xa0, hi: 0xbf},
+	// Block 0xe2, offset 0x4eb
+	{value: 0x5f52, lo: 0x80, hi: 0x9f},
+	{value: 0x0010, lo: 0xa0, hi: 0xa9},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0xe3, offset 0x4ee
+	{value: 0x0010, lo: 0x80, hi: 0x86},
+	{value: 0x0010, lo: 0x89, hi: 0x89},
+	{value: 0x0010, lo: 0x8c, hi: 0x93},
+	{value: 0x0010, lo: 0x95, hi: 0x96},
+	{value: 0x0010, lo: 0x98, hi: 0xb5},
+	{value: 0x0010, lo: 0xb7, hi: 0xb8},
+	{value: 0x0014, lo: 0xbb, hi: 0xbc},
+	{value: 0x0030, lo: 0xbd, hi: 0xbd},
+	{value: 0x0034, lo: 0xbe, hi: 0xbe},
+	{value: 0x0010, lo: 0xbf, hi: 0xbf},
+	// Block 0xe4, offset 0x4f8
+	{value: 0x0010, lo: 0x80, hi: 0x82},
+	{value: 0x0034, lo: 0x83, hi: 0x83},
+	{value: 0x0010, lo: 0x90, hi: 0x99},
+	// Block 0xe5, offset 0x4fb
+	{value: 0x0010, lo: 0xa0, hi: 0xa7},
+	{value: 0x0010, lo: 0xaa, hi: 0xbf},
+	// Block 0xe6, offset 0x4fd
+	{value: 0x0010, lo: 0x80, hi: 0x93},
+	{value: 0x0014, lo: 0x94, hi: 0x97},
+	{value: 0x0014, lo: 0x9a, hi: 0x9b},
+	{value: 0x0010, lo: 0x9c, hi: 0x9f},
+	{value: 0x0034, lo: 0xa0, hi: 0xa0},
+	{value: 0x0010, lo: 0xa1, hi: 0xa1},
+	{value: 0x0010, lo: 0xa3, hi: 0xa4},
+	// Block 0xe7, offset 0x504
+	{value: 0x0010, lo: 0x80, hi: 0x80},
+	{value: 0x0014, lo: 0x81, hi: 0x8a},
+	{value: 0x0010, lo: 0x8b, hi: 0xb2},
+	{value: 0x0014, lo: 0xb3, hi: 0xb3},
+	{value: 0x0034, lo: 0xb4, hi: 0xb4},
+	{value: 0x0014, lo: 0xb5, hi: 0xb8},
+	{value: 0x0010, lo: 0xb9, hi: 0xba},
+	{value: 0x0014, lo: 0xbb, hi: 0xbe},
+	// Block 0xe8, offset 0x50c
+	{value: 0x0034, lo: 0x87, hi: 0x87},
+	{value: 0x0010, lo: 0x90, hi: 0x90},
+	{value: 0x0014, lo: 0x91, hi: 0x96},
+	{value: 0x0010, lo: 0x97, hi: 0x98},
+	{value: 0x0014, lo: 0x99, hi: 0x9b},
+	{value: 0x0010, lo: 0x9c, hi: 0xbf},
+	// Block 0xe9, offset 0x512
+	{value: 0x0010, lo: 0x80, hi: 0x89},
+	{value: 0x0014, lo: 0x8a, hi: 0x96},
+	{value: 0x0010, lo: 0x97, hi: 0x97},
+	{value: 0x0014, lo: 0x98, hi: 0x98},
+	{value: 0x0034, lo: 0x99, hi: 0x99},
+	{value: 0x0010, lo: 0x9d, hi: 0x9d},
+	{value: 0x0010, lo: 0xb0, hi: 0xbf},
+	// Block 0xea, offset 0x519
+	{value: 0x0010, lo: 0x80, hi: 0xb8},
+	// Block 0xeb, offset 0x51a
+	{value: 0x0010, lo: 0x80, hi: 0x88},
+	{value: 0x0010, lo: 0x8a, hi: 0xaf},
+	{valu
+@@END
 @@PORTABLE {"path":"third_party/wails/vendor/golang.org/x/text/cases/tables15.0.0.go","mode":420,"size":109041,"sha256":"68d3c1d6960ec0fa66d2ec9cdc9d8c58572f5d3216ad6b3e1e0486948b6c950c","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":11939}
 e: 0x0014, lo: 0xb0, hi: 0xb6},
 	{value: 0x0014, lo: 0xb8, hi: 0xbd},
@@ -137184,2029 +138500,6 @@ func Length(input string, options ...ParseOption) (int, error) {
 		result += userPerceivedChars
 	}
 	return result, nil
-}
-
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/go-ansi-parser/cols.go","mode":420,"size":30110,"sha256":"ff58aeef8281b7bf56ee24801458d8bb574dba523d12f65c23ada6d8003fb8a0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30110}
-package ansi
-
-// Rgb represents an RGB colour value
-// with 8bits per channel
-type Rgb struct {
-	R uint8 `json:"r"`
-	G uint8 `json:"g"`
-	B uint8 `json:"b"`
-}
-
-// Hsl represents the HSL value of the colour
-type Hsl struct {
-	H float64 `json:"h"`
-	S float64 `json:"s"`
-	L float64 `json:"l"`
-}
-
-// Col represents a colour value.
-// The Id is the ANSI colour ID.
-type Col struct {
-	Id   int    `json:"id"`
-	Hex  string `json:"hex"`
-	Rgb  Rgb    `json:"rgb"`
-	Hsl  Hsl    `json:"hsl"`
-	Name string `json:"name"`
-}
-
-// Cols represents the default colour definitions
-// used by the library. This may be overridden.
-var Cols = []*Col{
-	{
-		Id:   0,
-		Hex:  "#000000",
-		Rgb:  Rgb{0, 0, 0},
-		Hsl:  Hsl{0, 0, 0},
-		Name: "Black",
-	},
-	{
-		Id:   1,
-		Hex:  "#800000",
-		Rgb:  Rgb{128, 0, 0},
-		Hsl:  Hsl{0, 100, 25},
-		Name: "Maroon",
-	},
-	{
-		Id:   2,
-		Hex:  "#008000",
-		Rgb:  Rgb{0, 128, 0},
-		Hsl:  Hsl{120, 100, 25},
-		Name: "Green",
-	},
-	{
-		Id:   3,
-		Hex:  "#808000",
-		Rgb:  Rgb{128, 128, 0},
-		Hsl:  Hsl{60, 100, 25},
-		Name: "Olive",
-	},
-	{
-		Id:   4,
-		Hex:  "#000080",
-		Rgb:  Rgb{0, 0, 128},
-		Hsl:  Hsl{240, 100, 25},
-		Name: "Navy",
-	},
-	{
-		Id:   5,
-		Hex:  "#800080",
-		Rgb:  Rgb{128, 0, 128},
-		Hsl:  Hsl{300, 100, 25},
-		Name: "Purple",
-	},
-	{
-		Id:   6,
-		Hex:  "#008080",
-		Rgb:  Rgb{0, 128, 128},
-		Hsl:  Hsl{180, 100, 25},
-		Name: "Teal",
-	},
-	{
-		Id:   7,
-		Hex:  "#c0c0c0",
-		Rgb:  Rgb{192, 192, 192},
-		Hsl:  Hsl{0, 0, 75},
-		Name: "Silver",
-	},
-	{
-		Id:   8,
-		Hex:  "#808080",
-		Rgb:  Rgb{128, 128, 128},
-		Hsl:  Hsl{0, 0, 50},
-		Name: "Grey",
-	},
-	{
-		Id:   9,
-		Hex:  "#ff0000",
-		Rgb:  Rgb{255, 0, 0},
-		Hsl:  Hsl{0, 100, 50},
-		Name: "Red",
-	},
-	{
-		Id:   10,
-		Hex:  "#00ff00",
-		Rgb:  Rgb{0, 255, 0},
-		Hsl:  Hsl{120, 100, 50},
-		Name: "Lime",
-	},
-	{
-		Id:   11,
-		Hex:  "#ffff00",
-		Rgb:  Rgb{255, 255, 0},
-		Hsl:  Hsl{60, 100, 50},
-		Name: "Yellow",
-	},
-	{
-		Id:   12,
-		Hex:  "#0000ff",
-		Rgb:  Rgb{0, 0, 255},
-		Hsl:  Hsl{240, 100, 50},
-		Name: "Blue",
-	},
-	{
-		Id:   13,
-		Hex:  "#ff00ff",
-		Rgb:  Rgb{255, 0, 255},
-		Hsl:  Hsl{300, 100, 50},
-		Name: "Fuchsia",
-	},
-	{
-		Id:   14,
-		Hex:  "#00ffff",
-		Rgb:  Rgb{0, 255, 255},
-		Hsl:  Hsl{180, 100, 50},
-		Name: "Aqua",
-	},
-	{
-		Id:   15,
-		Hex:  "#ffffff",
-		Rgb:  Rgb{255, 255, 255},
-		Hsl:  Hsl{0, 0, 100},
-		Name: "White",
-	},
-	{
-		Id:   16,
-		Hex:  "#000000",
-		Rgb:  Rgb{0, 0, 0},
-		Hsl:  Hsl{0, 0, 0},
-		Name: "Grey0",
-	},
-	{
-		Id:   17,
-		Hex:  "#00005f",
-		Rgb:  Rgb{0, 0, 95},
-		Hsl:  Hsl{240, 100, 18},
-		Name: "NavyBlue",
-	},
-	{
-		Id:   18,
-		Hex:  "#000087",
-		Rgb:  Rgb{0, 0, 135},
-		Hsl:  Hsl{240, 100, 26},
-		Name: "DarkBlue",
-	},
-	{
-		Id:   19,
-		Hex:  "#0000af",
-		Rgb:  Rgb{0, 0, 175},
-		Hsl:  Hsl{240, 100, 34},
-		Name: "Blue3",
-	},
-	{
-		Id:   20,
-		Hex:  "#0000d7",
-		Rgb:  Rgb{0, 0, 215},
-		Hsl:  Hsl{240, 100, 42},
-		Name: "Blue3",
-	},
-	{
-		Id:   21,
-		Hex:  "#0000ff",
-		Rgb:  Rgb{0, 0, 255},
-		Hsl:  Hsl{240, 100, 50},
-		Name: "Blue1",
-	},
-	{
-		Id:   22,
-		Hex:  "#005f00",
-		Rgb:  Rgb{0, 95, 0},
-		Hsl:  Hsl{120, 100, 18},
-		Name: "DarkGreen",
-	},
-	{
-		Id:   23,
-		Hex:  "#005f5f",
-		Rgb:  Rgb{0, 95, 95},
-		Hsl:  Hsl{180, 100, 18},
-		Name: "DeepSkyBlue4",
-	},
-	{
-		Id:   24,
-		Hex:  "#005f87",
-		Rgb:  Rgb{0, 95, 135},
-		Hsl:  Hsl{197.777777777778, 100, 26},
-		Name: "DeepSkyBlue4",
-	},
-	{
-		Id:   25,
-		Hex:  "#005faf",
-		Rgb:  Rgb{0, 95, 175},
-		Hsl:  Hsl{207.428571428571, 100, 34},
-		Name: "DeepSkyBlue4",
-	},
-	{
-		Id:   26,
-		Hex:  "#005fd7",
-		Rgb:  Rgb{0, 95, 215},
-		Hsl:  Hsl{213.488372093023, 100, 42},
-		Name: "DodgerBlue3",
-	},
-	{
-		Id:   27,
-		Hex:  "#005fff",
-		Rgb:  Rgb{0, 95, 255},
-		Hsl:  Hsl{217.647058823529, 100, 50},
-		Name: "DodgerBlue2",
-	},
-	{
-		Id:   28,
-		Hex:  "#008700",
-		Rgb:  Rgb{0, 135, 0},
-		Hsl:  Hsl{120, 100, 26},
-		Name: "Green4",
-	},
-	{
-		Id:   29,
-		Hex:  "#00875f",
-		Rgb:  Rgb{0, 135, 95},
-		Hsl:  Hsl{162.222222222222, 100, 26},
-		Name: "SpringGreen4",
-	},
-	{
-		Id:   30,
-		Hex:  "#008787",
-		Rgb:  Rgb{0, 135, 135},
-		Hsl:  Hsl{180, 100, 26},
-		Name: "Turquoise4",
-	},
-	{
-		Id:   31,
-		Hex:  "#0087af",
-		Rgb:  Rgb{0, 135, 175},
-		Hsl:  Hsl{193.714285714286, 100, 34},
-		Name: "DeepSkyBlue3",
-	},
-	{
-		Id:   32,
-		Hex:  "#0087d7",
-		Rgb:  Rgb{0, 135, 215},
-		Hsl:  Hsl{202.325581395349, 100, 42},
-		Name: "DeepSkyBlue3",
-	},
-	{
-		Id:   33,
-		Hex:  "#0087ff",
-		Rgb:  Rgb{0, 135, 255},
-		Hsl:  Hsl{208.235294117647, 100, 50},
-		Name: "DodgerBlue1",
-	},
-	{
-		Id:   34,
-		Hex:  "#00af00",
-		Rgb:  Rgb{0, 175, 0},
-		Hsl:  Hsl{120, 100, 34},
-		Name: "Green3",
-	},
-	{
-		Id:   35,
-		Hex:  "#00af5f",
-		Rgb:  Rgb{0, 175, 95},
-		Hsl:  Hsl{152.571428571429, 100, 34},
-		Name: "SpringGreen3",
-	},
-	{
-		Id:   36,
-		Hex:  "#00af87",
-		Rgb:  Rgb{0, 175, 135},
-		Hsl:  Hsl{166.285714285714, 100, 34},
-		Name: "DarkCyan",
-	},
-	{
-		Id:   37,
-		Hex:  "#00afaf",
-		Rgb:  Rgb{0, 175, 175},
-		Hsl:  Hsl{180, 100, 34},
-		Name: "LightSeaGreen",
-	},
-	{
-		Id:   38,
-		Hex:  "#00afd7",
-		Rgb:  Rgb{0, 175, 215},
-		Hsl:  Hsl{191.162790697674, 100, 42},
-		Name: "DeepSkyBlue2",
-	},
-	{
-		Id:   39,
-		Hex:  "#00afff",
-		Rgb:  Rgb{0, 175, 255},
-		Hsl:  Hsl{198.823529411765, 100, 50},
-		Name: "DeepSkyBlue1",
-	},
-	{
-		Id:   40,
-		Hex:  "#00d700",
-		Rgb:  Rgb{0, 215, 0},
-		Hsl:  Hsl{120, 100, 42},
-		Name: "Green3",
-	},
-	{
-		Id:   41,
-		Hex:  "#00d75f",
-		Rgb:  Rgb{0, 215, 95},
-		Hsl:  Hsl{146.511627906977, 100, 42},
-		Name: "SpringGreen3",
-	},
-	{
-		Id:   42,
-		Hex:  "#00d787",
-		Rgb:  Rgb{0, 215, 135},
-		Hsl:  Hsl{157.674418604651, 100, 42},
-		Name: "SpringGreen2",
-	},
-	{
-		Id:   43,
-		Hex:  "#00d7af",
-		Rgb:  Rgb{0, 215, 175},
-		Hsl:  Hsl{168.837209302326, 100, 42},
-		Name: "Cyan3",
-	},
-	{
-		Id:   44,
-		Hex:  "#00d7d7",
-		Rgb:  Rgb{0, 215, 215},
-		Hsl:  Hsl{180, 100, 42},
-		Name: "DarkTurquoise",
-	},
-	{
-		Id:   45,
-		Hex:  "#00d7ff",
-		Rgb:  Rgb{0, 215, 255},
-		Hsl:  Hsl{189.411764705882, 100, 50},
-		Name: "Turquoise2",
-	},
-	{
-		Id:   46,
-		Hex:  "#00ff00",
-		Rgb:  Rgb{0, 255, 0},
-		Hsl:  Hsl{120, 100, 50},
-		Name: "Green1",
-	},
-	{
-		Id:   47,
-		Hex:  "#00ff5f",
-		Rgb:  Rgb{0, 255, 95},
-		Hsl:  Hsl{142.352941176471, 100, 50},
-		Name: "SpringGreen2",
-	},
-	{
-		Id:   48,
-		Hex:  "#00ff87",
-		Rgb:  Rgb{0, 255, 135},
-		Hsl:  Hsl{151.764705882353, 100, 50},
-		Name: "SpringGreen1",
-	},
-	{
-		Id:   49,
-		Hex:  "#00ffaf",
-		Rgb:  Rgb{0, 255, 175},
-		Hsl:  Hsl{161.176470588235, 100, 50},
-		Name: "MediumSpringGreen",
-	},
-	{
-		Id:   50,
-		Hex:  "#00ffd7",
-		Rgb:  Rgb{0, 255, 215},
-		Hsl:  Hsl{170.588235294118, 100, 50},
-		Name: "Cyan2",
-	},
-	{
-		Id:   51,
-		Hex:  "#00ffff",
-		Rgb:  Rgb{0, 255, 255},
-		Hsl:  Hsl{180, 100, 50},
-		Name: "Cyan1",
-	},
-	{
-		Id:   52,
-		Hex:  "#5f0000",
-		Rgb:  Rgb{95, 0, 0},
-		Hsl:  Hsl{0, 100, 18},
-		Name: "DarkRed",
-	},
-	{
-		Id:   53,
-		Hex:  "#5f005f",
-		Rgb:  Rgb{95, 0, 95},
-		Hsl:  Hsl{300, 100, 18},
-		Name: "DeepPink4",
-	},
-	{
-		Id:   54,
-		Hex:  "#5f0087",
-		Rgb:  Rgb{95, 0, 135},
-		Hsl:  Hsl{282.222222222222, 100, 26},
-		Name: "Purple4",
-	},
-	{
-		Id:   55,
-		Hex:  "#5f00af",
-		Rgb:  Rgb{95, 0, 175},
-		Hsl:  Hsl{272.571428571429, 100, 34},
-		Name: "Purple4",
-	},
-	{
-		Id:   56,
-		Hex:  "#5f00d7",
-		Rgb:  Rgb{95, 0, 215},
-		Hsl:  Hsl{266.511627906977, 100, 42},
-		Name: "Purple3",
-	},
-	{
-		Id:   57,
-		Hex:  "#5f00ff",
-		Rgb:  Rgb{95, 0, 255},
-		Hsl:  Hsl{262.352941176471, 100, 50},
-		Name: "BlueViolet",
-	},
-	{
-		Id:   58,
-		Hex:  "#5f5f00",
-		Rgb:  Rgb{95, 95, 0},
-		Hsl:  Hsl{60, 100, 18},
-		Name: "Orange4",
-	},
-	{
-		Id:   59,
-		Hex:  "#5f5f5f",
-		Rgb:  Rgb{95, 95, 95},
-		Hsl:  Hsl{0, 0, 37},
-		Name: "Grey37",
-	},
-	{
-		Id:   60,
-		Hex:  "#5f5f87",
-		Rgb:  Rgb{95, 95, 135},
-		Hsl:  Hsl{240, 17, 45},
-		Name: "MediumPurple4",
-	},
-	{
-		Id:   61,
-		Hex:  "#5f5faf",
-		Rgb:  Rgb{95, 95, 175},
-		Hsl:  Hsl{240, 33, 52},
-		Name: "SlateBlue3",
-	},
-	{
-		Id:   62,
-		Hex:  "#5f5fd7",
-		Rgb:  Rgb{95, 95, 215},
-		Hsl:  Hsl{240, 60, 60},
-		Name: "SlateBlue3",
-	},
-	{
-		Id:   63,
-		Hex:  "#5f5fff",
-		Rgb:  Rgb{95, 95, 255},
-		Hsl:  Hsl{240, 100, 68},
-		Name: "RoyalBlue1",
-	},
-	{
-		Id:   64,
-		Hex:  "#5f8700",
-		Rgb:  Rgb{95, 135, 0},
-		Hsl:  Hsl{77.7777777777778, 100, 26},
-		Name: "Chartreuse4",
-	},
-	{
-		Id:   65,
-		Hex:  "#5f875f",
-		Rgb:  Rgb{95, 135, 95},
-		Hsl:  Hsl{120, 17, 45},
-		Name: "DarkSeaGreen4",
-	},
-	{
-		Id:   66,
-		Hex:  "#5f8787",
-		Rgb:  Rgb{95, 135, 135},
-		Hsl:  Hsl{180, 17, 45},
-		Name: "PaleTurquoise4",
-	},
-	{
-		Id:   67,
-		Hex:  "#5f87af",
-		Rgb:  Rgb{95, 135, 175},
-		Hsl:  Hsl{210, 33, 52},
-		Name: "SteelBlue",
-	},
-	{
-		Id:   68,
-		Hex:  "#5f87d7",
-		Rgb:  Rgb{95, 135, 215},
-		Hsl:  Hsl{220, 60, 60},
-		Name: "SteelBlue3",
-	},
-	{
-		Id:   69,
-		Hex:  "#5f87ff",
-		Rgb:  Rgb{95, 135, 255},
-		Hsl:  Hsl{225, 100, 68},
-		Name: "CornflowerBlue",
-	},
-	{
-		Id:   70,
-		Hex:  "#5faf00",
-		Rgb:  Rgb{95, 175, 0},
-		Hsl:  Hsl{87.4285714285714, 100, 34},
-		Name: "Chartreuse3",
-	},
-	{
-		Id:   71,
-		Hex:  "#5faf5f",
-		Rgb:  Rgb{95, 175, 95},
-		Hsl:  Hsl{120, 33, 52},
-		Name: "DarkSeaGreen4",
-	},
-	{
-		Id:   72,
-		Hex:  "#5faf87",
-		Rgb:  Rgb{95, 175, 135},
-		Hsl:  Hsl{150, 33, 52},
-		Name: "CadetBlue",
-	},
-	{
-		Id:   73,
-		Hex:  "#5fafaf",
-		Rgb:  Rgb{95, 175, 175},
-		Hsl:  Hsl{180, 33, 52},
-		Name: "CadetBlue",
-	},
-	{
-		Id:   74,
-		Hex:  "#5fafd7",
-		Rgb:  Rgb{95, 175, 215},
-		Hsl:  Hsl{200, 60, 60},
-		Name: "SkyBlue3",
-	},
-	{
-		Id:   75,
-		Hex:  "#5fafff",
-		Rgb:  Rgb{95, 175, 255},
-		Hsl:  Hsl{210, 100, 68},
-		Name: "SteelBlue1",
-	},
-	{
-		Id:   76,
-		Hex:  "#5fd700",
-		Rgb:  Rgb{95, 215, 0},
-		Hsl:  Hsl{93.4883720930233, 100, 42},
-		Name: "Chartreuse3",
-	},
-	{
-		Id:   77,
-		Hex:  "#5fd75f",
-		Rgb:  Rgb{95, 215, 95},
-		Hsl:  Hsl{120, 60, 60},
-		Name: "PaleGreen3",
-	},
-	{
-		Id:   78,
-		Hex:  "#5fd787",
-		Rgb:  Rgb{95, 215, 135},
-		Hsl:  Hsl{140, 60, 60},
-		Name: "SeaGreen3",
-	},
-	{
-		Id:   79,
-		Hex:  "#5fd7af",
-		Rgb:  Rgb{95, 215, 175},
-		Hsl:  Hsl{160, 60, 60},
-		Name: "Aquamarine3",
-	},
-	{
-		Id:   80,
-		Hex:  "#5fd7d7",
-		Rgb:  Rgb{95, 215, 215},
-		Hsl:  Hsl{180, 60, 60},
-		Name: "MediumTurquoise",
-	},
-	{
-		Id:   81,
-		Hex:  "#5fd7ff",
-		Rgb:  Rgb{95, 215, 255},
-		Hsl:  Hsl{195, 100, 68},
-		Name: "SteelBlue1",
-	},
-	{
-		Id:   82,
-		Hex:  "#5fff00",
-		Rgb:  Rgb{95, 255, 0},
-		Hsl:  Hsl{97.6470588235294, 100, 50},
-		Name: "Chartreuse2",
-	},
-	{
-		Id:   83,
-		Hex:  "#5fff5f",
-		Rgb:  Rgb{95, 255, 95},
-		Hsl:  Hsl{120, 100, 68},
-		Name: "SeaGreen2",
-	},
-	{
-		Id:   84,
-		Hex:  "#5fff87",
-		Rgb:  Rgb{95, 255, 135},
-		Hsl:  Hsl{135, 100, 68},
-		Name: "SeaGreen1",
-	},
-	{
-		Id:   85,
-		Hex:  "#5fffaf",
-		Rgb:  Rgb{95, 255, 175},
-		Hsl:  Hsl{150, 100, 68},
-		Name: "SeaGreen1",
-	},
-	{
-		Id:   86,
-		Hex:  "#5fffd7",
-		Rgb:  Rgb{95, 255, 215},
-		Hsl:  Hsl{165, 100, 68},
-		Name: "Aquamarine1",
-	},
-	{
-		Id:   87,
-		Hex:  "#5fffff",
-		Rgb:  Rgb{95, 255, 255},
-		Hsl:  Hsl{180, 100, 68},
-		Name: "DarkSlateGray2",
-	},
-	{
-		Id:   88,
-		Hex:  "#870000",
-		Rgb:  Rgb{135, 0, 0},
-		Hsl:  Hsl{0, 100, 26},
-		Name: "DarkRed",
-	},
-	{
-		Id:   89,
-		Hex:  "#87005f",
-		Rgb:  Rgb{135, 0, 95},
-		Hsl:  Hsl{317.777777777778, 100, 26},
-		Name: "DeepPink4",
-	},
-	{
-		Id:   90,
-		Hex:  "#870087",
-		Rgb:  Rgb{135, 0, 135},
-		Hsl:  Hsl{300, 100, 26},
-		Name: "DarkMagenta",
-	},
-	{
-		Id:   91,
-		Hex:  "#8700af",
-		Rgb:  Rgb{135, 0, 175},
-		Hsl:  Hsl{286.285714285714, 100, 34},
-		Name: "DarkMagenta",
-	},
-	{
-		Id:   92,
-		Hex:  "#8700d7",
-		Rgb:  Rgb{135, 0, 215},
-		Hsl:  Hsl{277.674418604651, 100, 42},
-		Name: "DarkViolet",
-	},
-	{
-		Id:   93,
-		Hex:  "#8700ff",
-		Rgb:  Rgb{135, 0, 255},
-		Hsl:  Hsl{271.764705882353, 100, 50},
-		Name: "Purple",
-	},
-	{
-		Id:   94,
-		Hex:  "#875f00",
-		Rgb:  Rgb{135, 95, 0},
-		Hsl:  Hsl{42.2222222222222, 100, 26},
-		Name: "Orange4",
-	},
-	{
-		Id:   95,
-		Hex:  "#875f5f",
-		Rgb:  Rgb{135, 95, 95},
-		Hsl:  Hsl{0, 17, 45},
-		Name: "LightPink4",
-	},
-	{
-		Id:   96,
-		Hex:  "#875f87",
-		Rgb:  Rgb{135, 95, 135},
-		Hsl:  Hsl{300, 17, 45},
-		Name: "Plum4",
-	},
-	{
-		Id:   97,
-		Hex:  "#875faf",
-		Rgb:  Rgb{135, 95, 175},
-		Hsl:  Hsl{270, 33, 52},
-		Name: "MediumPurple3",
-	},
-	{
-		Id:   98,
-		Hex:  "#875fd7",
-		Rgb:  Rgb{135, 95, 215},
-		Hsl:  Hsl{260, 60, 60},
-		Name: "MediumPurple3",
-	},
-	{
-		Id:   99,
-		Hex:  "#875fff",
-		Rgb:  Rgb{135, 95, 255},
-		Hsl:  Hsl{255, 100, 68},
-		Name: "SlateBlue1",
-	},
-	{
-		Id:   100,
-		Hex:  "#878700",
-		Rgb:  Rgb{135, 135, 0},
-		Hsl:  Hsl{60, 100, 26},
-		Name: "Yellow4",
-	},
-	{
-		Id:   101,
-		Hex:  "#87875f",
-		Rgb:  Rgb{135, 135, 95},
-		Hsl:  Hsl{60, 17, 45},
-		Name: "Wheat4",
-	},
-	{
-		Id:   102,
-		Hex:  "#878787",
-		Rgb:  Rgb{135, 135, 135},
-		Hsl:  Hsl{0, 0, 52},
-		Name: "Grey53",
-	},
-	{
-		Id:   103,
-		Hex:  "#8787af",
-		Rgb:  Rgb{135, 135, 175},
-		Hsl:  Hsl{240, 20, 60},
-		Name: "LightSlateGrey",
-	},
-	{
-		Id:   104,
-		Hex:  "#8787d7",
-		Rgb:  Rgb{135, 135, 215},
-		Hsl:  Hsl{240, 50, 68},
-		Name: "MediumPurple",
-	},
-	{
-		Id:   105,
-		Hex:  "#8787ff",
-		Rgb:  Rgb{135, 135, 255},
-		Hsl:  Hsl{240, 100, 76},
-		Name: "LightSlateBlue",
-	},
-	{
-		Id:   106,
-		Hex:  "#87af00",
-		Rgb:  Rgb{135, 175, 0},
-		Hsl:  Hsl{73.7142857142857, 100, 34},
-		Name: "Yellow4",
-	},
-	{
-		Id:   107,
-		Hex:  "#87af5f",
-		Rgb:  Rgb{135, 175, 95},
-		Hsl:  Hsl{90, 33, 52},
-		Name: "DarkOliveGreen3",
-	},
-	{
-		Id:   108,
-		Hex:  "#87af87",
-		Rgb:  Rgb{135, 175, 135},
-		Hsl:  Hsl{120, 20, 60},
-		Name: "DarkSeaGreen",
-	},
-	{
-		Id:   109,
-		Hex:  "#87afaf",
-		Rgb:  Rgb{135, 175, 175},
-		Hsl:  Hsl{180, 20, 60},
-		Name: "LightSkyBlue3",
-	},
-	{
-		Id:   110,
-		Hex:  "#87afd7",
-		Rgb:  Rgb{135, 175, 215},
-		Hsl:  Hsl{210, 50, 68},
-		Name: "LightSkyBlue3",
-	},
-	{
-		Id:   111,
-		Hex:  "#87afff",
-		Rgb:  Rgb{135, 175, 255},
-		Hsl:  Hsl{220, 100, 76},
-		Name: "SkyBlue2",
-	},
-	{
-		Id:   112,
-		Hex:  "#87d700",
-		Rgb:  Rgb{135, 215, 0},
-		Hsl:  Hsl{82.3255813953488, 100, 42},
-		Name: "Chartreuse2",
-	},
-	{
-		Id:   113,
-		Hex:  "#87d75f",
-		Rgb:  Rgb{135, 215, 95},
-		Hsl:  Hsl{100, 60, 60},
-		Name: "DarkOliveGreen3",
-	},
-	{
-		Id:   114,
-		Hex:  "#87d787",
-		Rgb:  Rgb{135, 215, 135},
-		Hsl:  Hsl{120, 50, 68},
-		Name: "PaleGreen3",
-	},
-	{
-		Id:   115,
-		Hex:  "#87d7af",
-		Rgb:  Rgb{135, 215, 175},
-		Hsl:  Hsl{150, 50, 68},
-		Name: "DarkSeaGreen3",
-	},
-	{
-		Id:   116,
-		Hex:  "#87d7d7",
-		Rgb:  Rgb{135, 215, 215},
-		Hsl:  Hsl{180, 50, 68},
-		Name: "DarkSlateGray3",
-	},
-	{
-		Id:   117,
-		Hex:  "#87d7ff",
-		Rgb:  Rgb{135, 215, 255},
-		Hsl:  Hsl{200, 100, 76},
-		Name: "SkyBlue1",
-	},
-	{
-		Id:   118,
-		Hex:  "#87ff00",
-		Rgb:  Rgb{135, 255, 0},
-		Hsl:  Hsl{88.2352941176471, 100, 50},
-		Name: "Chartreuse1",
-	},
-	{
-		Id:   119,
-		Hex:  "#87ff5f",
-		Rgb:  Rgb{135, 255, 95},
-		Hsl:  Hsl{105, 100, 68},
-		Name: "LightGreen",
-	},
-	{
-		Id:   120,
-		Hex:  "#87ff87",
-		Rgb:  Rgb{135, 255, 135},
-		Hsl:  Hsl{120, 100, 76},
-		Name: "LightGreen",
-	},
-	{
-		Id:   121,
-		Hex:  "#87ffaf",
-		Rgb:  Rgb{135, 255, 175},
-		Hsl:  Hsl{140, 100, 76},
-		Name: "PaleGreen1",
-	},
-	{
-		Id:   122,
-		Hex:  "#87ffd7",
-		Rgb:  Rgb{135, 255, 215},
-		Hsl:  Hsl{160, 100, 76},
-		Name: "Aquamarine1",
-	},
-	{
-		Id:   123,
-		Hex:  "#87ffff",
-		Rgb:  Rgb{135, 255, 255},
-		Hsl:  Hsl{180, 100, 76},
-		Name: "DarkSlateGray1",
-	},
-	{
-		Id:   124,
-		Hex:  "#af0000",
-		Rgb:  Rgb{175, 0, 0},
-		Hsl:  Hsl{0, 100, 34},
-		Name: "Red3",
-	},
-	{
-		Id:   125,
-		Hex:  "#af005f",
-		Rgb:  Rgb{175, 0, 95},
-		Hsl:  Hsl{327.428571428571, 100, 34},
-		Name: "DeepPink4",
-	},
-	{
-		Id:   126,
-		Hex:  "#af0087",
-		Rgb:  Rgb{175, 0, 135},
-		Hsl:  Hsl{313.714285714286, 100, 34},
-		Name: "MediumVioletRed",
-	},
-	{
-		Id:   127,
-		Hex:  "#af00af",
-		Rgb:  Rgb{175, 0, 175},
-		Hsl:  Hsl{300, 100, 34},
-		Name: "Magenta3",
-	},
-	{
-		Id:   128,
-		Hex:  "#af00d7",
-		Rgb:  Rgb{175, 0, 215},
-		Hsl:  Hsl{288.837209302326, 100, 42},
-		Name: "DarkViolet",
-	},
-	{
-		Id:   129,
-		Hex:  "#af00ff",
-		Rgb:  Rgb{175, 0, 255},
-		Hsl:  Hsl{281.176470588235, 100, 50},
-		Name: "Purple",
-	},
-	{
-		Id:   130,
-		Hex:  "#af5f00",
-		Rgb:  Rgb{175, 95, 0},
-		Hsl:  Hsl{32.5714285714286, 100, 34},
-		Name: "DarkOrange3",
-	},
-	{
-		Id:   131,
-		Hex:  "#af5f5f",
-		Rgb:  Rgb{175, 95, 95},
-		Hsl:  Hsl{0, 33, 52},
-		Name: "IndianRed",
-	},
-	{
-		Id:   132,
-		Hex:  "#af5f87",
-		Rgb:  Rgb{175, 95, 135},
-		Hsl:  Hsl{330, 33, 52},
-		Name: "HotPink3",
-	},
-	{
-		Id:   133,
-		Hex:  "#af5faf",
-		Rgb:  Rgb{175, 95, 175},
-		Hsl:  Hsl{300, 33, 52},
-		Name: "MediumOrchid3",
-	},
-	{
-		Id:   134,
-		Hex:  "#af5fd7",
-		Rgb:  Rgb{175, 95, 215},
-		Hsl:  Hsl{280, 60, 60},
-		Name: "MediumOrchid",
-	},
-	{
-		Id:   135,
-		Hex:  "#af5fff",
-		Rgb:  Rgb{175, 95, 255},
-		Hsl:  Hsl{270, 100, 68},
-		Name: "MediumPurple2",
-	},
-	{
-		Id:   136,
-		Hex:  "#af8700",
-		Rgb:  Rgb{175, 135, 0},
-		Hsl:  Hsl{46.2857142857143, 100, 34},
-		Name: "DarkGoldenrod",
-	},
-	{
-		Id:   137,
-		Hex:  "#af875f",
-		Rgb:  Rgb{175, 135, 95},
-		Hsl:  Hsl{30, 33, 52},
-		Name: "LightSalmon3",
-	},
-	{
-		Id:   138,
-		Hex:  "#af8787",
-		Rgb:  Rgb{175, 135, 135},
-		Hsl:  Hsl{0, 20, 60},
-		Name: "RosyBrown",
-	},
-	{
-		Id:   139,
-		Hex:  "#af87af",
-		Rgb:  Rgb{175, 135, 175},
-		Hsl:  Hsl{300, 20, 60},
-		Name: "Grey63",
-	},
-	{
-		Id:   140,
-		Hex:  "#af87d7",
-		Rgb:  Rgb{175, 135, 215},
-		Hsl:  Hsl{270, 50, 68},
-		Name: "MediumPurple2",
-	},
-	{
-		Id:   141,
-		Hex:  "#af87ff",
-		Rgb:  Rgb{175, 135, 255},
-		Hsl:  Hsl{260, 100, 76},
-		Name: "MediumPurple1",
-	},
-	{
-		Id:   142,
-		Hex:  "#afaf00",
-		Rgb:  Rgb{175, 175, 0},
-		Hsl:  Hsl{60, 100, 34},
-		Name: "Gold3",
-	},
-	{
-		Id:   143,
-		Hex:  "#afaf5f",
-		Rgb:  Rgb{175, 175, 95},
-		Hsl:  Hsl{60, 33, 52},
-		Name: "DarkKhaki",
-	},
-	{
-		Id:   144,
-		Hex:  "#afaf87",
-		Rgb:  Rgb{175, 175, 135},
-		Hsl:  Hsl{60, 20, 60},
-		Name: "NavajoWhite3",
-	},
-	{
-		Id:   145,
-		Hex:  "#afafaf",
-		Rgb:  Rgb{175, 175, 175},
-		Hsl:  Hsl{0, 0, 68},
-		Name: "Grey69",
-	},
-	{
-		Id:   146,
-		Hex:  "#afafd7",
-		Rgb:  Rgb{175, 175, 215},
-		Hsl:  Hsl{240, 33, 76},
-		Name: "LightSteelBlue3",
-	},
-	{
-		Id:   147,
-		Hex:  "#afafff",
-		Rgb:  Rgb{175, 175, 255},
-		Hsl:  Hsl{240, 100, 84},
-		Name: "LightSteelBlue",
-	},
-	{
-		Id:   148,
-		Hex:  "#afd700",
-		Rgb:  Rgb{175, 215, 0},
-		Hsl:  Hsl{71.1627906976744, 100, 42},
-		Name: "Yellow3",
-	},
-	{
-		Id:   149,
-		Hex:  "#afd75f",
-		Rgb:  Rgb{175, 215, 95},
-		Hsl:  Hsl{80, 60, 60},
-		Name: "DarkOliveGreen3",
-	},
-	{
-		Id:   150,
-		Hex:  "#afd787",
-		Rgb:  Rgb{175, 215, 135},
-		Hsl:  Hsl{90, 50, 68},
-		Name: "DarkSeaGreen3",
-	},
-	{
-		Id:   151,
-		Hex:  "#afd7af",
-		Rgb:  Rgb{175, 215, 175},
-		Hsl:  Hsl{120, 33, 76},
-		Name: "DarkSeaGreen2",
-	},
-	{
-		Id:   152,
-		Hex:  "#afd7d7",
-		Rgb:  Rgb{175, 215, 215},
-		Hsl:  Hsl{180, 33, 76},
-		Name: "LightCyan3",
-	},
-	{
-		Id:   153,
-		Hex:  "#afd7ff",
-		Rgb:  Rgb{175, 215, 255},
-		Hsl:  Hsl{210, 100, 84},
-		Name: "LightSkyBlue1",
-	},
-	{
-		Id:   154,
-		Hex:  "#afff00",
-		Rgb:  Rgb{175, 255, 0},
-		Hsl:  Hsl{78.8235294117647, 100, 50},
-		Name: "GreenYellow",
-	},
-	{
-		Id:   155,
-		Hex:  "#afff5f",
-		Rgb:  Rgb{175, 255, 95},
-		Hsl:  Hsl{90, 100, 68},
-		Name: "DarkOliveGreen2",
-	},
-	{
-		Id:   156,
-		Hex:  "#afff87",
-		Rgb:  Rgb{175, 255, 135},
-		Hsl:  Hsl{100, 100, 76},
-		Name: "PaleGreen1",
-	},
-	{
-		Id:   157,
-		Hex:  "#afffaf",
-		Rgb:  Rgb{175, 255, 175},
-		Hsl:  Hsl{120, 100, 84},
-		Name: "DarkSeaGreen2",
-	},
-	{
-		Id:   158,
-		Hex:  "#afffd7",
-		Rgb:  Rgb{175, 255, 215},
-		Hsl:  Hsl{150, 100, 84},
-		Name: "DarkSeaGreen1",
-	},
-	{
-		Id:   159,
-		Hex:  "#afffff",
-		Rgb:  Rgb{175, 255, 255},
-		Hsl:  Hsl{180, 100, 84},
-		Name: "PaleTurquoise1",
-	},
-	{
-		Id:   160,
-		Hex:  "#d70000",
-		Rgb:  Rgb{215, 0, 0},
-		Hsl:  Hsl{0, 100, 42},
-		Name: "Red3",
-	},
-	{
-		Id:   161,
-		Hex:  "#d7005f",
-		Rgb:  Rgb{215, 0, 95},
-		Hsl:  Hsl{333.488372093023, 100, 42},
-		Name: "DeepPink3",
-	},
-	{
-		Id:   162,
-		Hex:  "#d70087",
-		Rgb:  Rgb{215, 0, 135},
-		Hsl:  Hsl{322.325581395349, 100, 42},
-		Name: "DeepPink3",
-	},
-	{
-		Id:   163,
-		Hex:  "#d700af",
-		Rgb:  Rgb{215, 0, 175},
-		Hsl:  Hsl{311.162790697674, 100, 42},
-		Name: "Magenta3",
-	},
-	{
-		Id:   164,
-		Hex:  "#d700d7",
-		Rgb:  Rgb{215, 0, 215},
-		Hsl:  Hsl{300, 100, 42},
-		Name: "Magenta3",
-	},
-	{
-		Id:   165,
-		Hex:  "#d700ff",
-		Rgb:  Rgb{215, 0, 255},
-		Hsl:  Hsl{290.588235294118, 100, 50},
-		Name: "Magenta2",
-	},
-	{
-		Id:   166,
-		Hex:  "#d75f00",
-		Rgb:  Rgb{215, 95, 0},
-		Hsl:  Hsl{26.5116279069767, 100, 42},
-		Name: "DarkOrange3",
-	},
-	{
-		Id:   167,
-		Hex:  "#d75f5f",
-		Rgb:  Rgb{215, 95, 95},
-		Hsl:  Hsl{0, 60, 60},
-		Name: "IndianRed",
-	},
-	{
-		Id:   168,
-		Hex:  "#d75f87",
-		Rgb:  Rgb{215, 95, 135},
-		Hsl:  Hsl{340, 60, 60},
-		Name: "HotPink3",
-	},
-	{
-		Id:   169,
-		Hex:  "#d75faf",
-		Rgb:  Rgb{215, 95, 175},
-		Hsl:  Hsl{320, 60, 60},
-		Name: "HotPink2",
-	},
-	{
-		Id:   170,
-		Hex:  "#d75fd7",
-		Rgb:  Rgb{215, 95, 215},
-		Hsl:  Hsl{300, 60, 60},
-		Name: "Orchid",
-	},
-	{
-		Id:   171,
-		Hex:  "#d75fff",
-		Rgb:  Rgb{215, 95, 255},
-		Hsl:  Hsl{285, 100, 68},
-		Name: "MediumOrchid1",
-	},
-	{
-		Id:   172,
-		Hex:  "#d78700",
-		Rgb:  Rgb{215, 135, 0},
-		Hsl:  Hsl{37.6744186046512, 100, 42},
-		Name: "Orange3",
-	},
-	{
-		Id:   173,
-		Hex:  "#d7875f",
-		Rgb:  Rgb{215, 135, 95},
-		Hsl:  Hsl{20, 60, 60},
-		Name: "LightSalmon3",
-	},
-	{
-		Id:   174,
-		Hex:  "#d78787",
-		Rgb:  Rgb{215, 135, 135},
-		Hsl:  Hsl{0, 50, 68},
-		Name: "LightPink3",
-	},
-	{
-		Id:   175,
-		Hex:  "#d787af",
-		Rgb:  Rgb{215, 135, 175},
-		Hsl:  Hsl{330, 50, 68},
-		Name: "Pink3",
-	},
-	{
-		Id:   176,
-		Hex:  "#d787d7",
-		Rgb:  Rgb{215, 135, 215},
-		Hsl:  Hsl{300, 50, 68},
-		Name: "Plum3",
-	},
-	{
-		Id:   177,
-		Hex:  "#d787ff",
-		Rgb:  Rgb{215, 135, 255},
-		Hsl:  Hsl{280, 100, 76},
-		Name: "Violet",
-	},
-	{
-		Id:   178,
-		Hex:  "#d7af00",
-		Rgb:  Rgb{215, 175, 0},
-		Hsl:  Hsl{48.8372093023256, 100, 42},
-		Name: "Gold3",
-	},
-	{
-		Id:   179,
-		Hex:  "#d7af5f",
-		Rgb:  Rgb{215, 175, 95},
-		Hsl:  Hsl{40, 60, 60},
-		Name: "LightGoldenrod3",
-	},
-	{
-		Id:   180,
-		Hex:  "#d7af87",
-		Rgb:  Rgb{215, 175, 135},
-		Hsl:  Hsl{30, 50, 68},
-		Name: "Tan",
-	},
-	{
-		Id:   181,
-		Hex:  "#d7afaf",
-		Rgb:  Rgb{215, 175, 175},
-		Hsl:  Hsl{0, 33, 76},
-		Name: "MistyRose3",
-	},
-	{
-		Id:   182,
-		Hex:  "#d7afd7",
-		Rgb:  Rgb{215, 175, 215},
-		Hsl:  Hsl{300, 33, 76},
-		Name: "Thistle3",
-	},
-	{
-		Id:   183,
-		Hex:  "#d7afff",
-		Rgb:  Rgb{215, 175, 255},
-		Hsl:  Hsl{270, 100, 84},
-		Name: "Plum2",
-	},
-	{
-		Id:   184,
-		Hex:  "#d7d700",
-		Rgb:  Rgb{215, 215, 0},
-		Hsl:  Hsl{60, 100, 42},
-		Name: "Yellow3",
-	},
-	{
-		Id:   185,
-		Hex:  "#d7d75f",
-		Rgb:  Rgb{215, 215, 95},
-		Hsl:  Hsl{60, 60, 60},
-		Name: "Khaki3",
-	},
-	{
-		Id:   186,
-		Hex:  "#d7d787",
-		Rgb:  Rgb{215, 215, 135},
-		Hsl:  Hsl{60, 50, 68},
-		Name: "LightGoldenrod2",
-	},
-	{
-		Id:   187,
-		Hex:  "#d7d7af",
-		Rgb:  Rgb{215, 215, 175},
-		Hsl:  Hsl{60, 33, 76},
-		Name: "LightYellow3",
-	},
-	{
-		Id:   188,
-		Hex:  "#d7d7d7",
-		Rgb:  Rgb{215, 215, 215},
-		Hsl:  Hsl{0, 0, 84},
-		Name: "Grey84",
-	},
-	{
-		Id:   189,
-		Hex:  "#d7d7ff",
-		Rgb:  Rgb{215, 215, 255},
-		Hsl:  Hsl{240, 100, 92},
-		Name: "LightSteelBlue1",
-	},
-	{
-		Id:   190,
-		Hex:  "#d7ff00",
-		Rgb:  Rgb{215, 255, 0},
-		Hsl:  Hsl{69.4117647058823, 100, 50},
-		Name: "Yellow2",
-	},
-	{
-		Id:   191,
-		Hex:  "#d7ff5f",
-		Rgb:  Rgb{215, 255, 95},
-		Hsl:  Hsl{75, 100, 68},
-		Name: "DarkOliveGreen1",
-	},
-	{
-		Id:   192,
-		Hex:  "#d7ff87",
-		Rgb:  Rgb{215, 255, 135},
-		Hsl:  Hsl{80, 100, 76},
-		Name: "DarkOliveGreen1",
-	},
-	{
-		Id:   193,
-		Hex:  "#d7ffaf",
-		Rgb:  Rgb{215, 255, 175},
-		Hsl:  Hsl{90, 100, 84},
-		Name: "DarkSeaGreen1",
-	},
-	{
-		Id:   194,
-		Hex:  "#d7ffd7",
-		Rgb:  Rgb{215, 255, 215},
-		Hsl:  Hsl{120, 100, 92},
-		Name: "Honeydew2",
-	},
-	{
-		Id:   195,
-		Hex:  "#d7ffff",
-		Rgb:  Rgb{215, 255, 255},
-		Hsl:  Hsl{180, 100, 92},
-		Name: "LightCyan1",
-	},
-	{
-		Id:   196,
-		Hex:  "#ff0000",
-		Rgb:  Rgb{255, 0, 0},
-		Hsl:  Hsl{0, 100, 50},
-		Name: "Red1",
-	},
-	{
-		Id:   197,
-		Hex:  "#ff005f",
-		Rgb:  Rgb{255, 0, 95},
-		Hsl:  Hsl{337.647058823529, 100, 50},
-		Name: "DeepPink2",
-	},
-	{
-		Id:   198,
-		Hex:  "#ff0087",
-		Rgb:  Rgb{255, 0, 135},
-		Hsl:  Hsl{328.235294117647, 100, 50},
-		Name: "DeepPink1",
-	},
-	{
-		Id:   199,
-		Hex:  "#ff00af",
-		Rgb:  Rgb{255, 0, 175},
-		Hsl:  Hsl{318.823529411765, 100, 50},
-		Name: "DeepPink1",
-	},
-	{
-		Id:   200,
-		Hex:  "#ff00d7",
-		Rgb:  Rgb{255, 0, 215},
-		Hsl:  Hsl{309.411764705882, 100, 50},
-		Name: "Magenta2",
-	},
-	{
-		Id:   201,
-		Hex:  "#ff00ff",
-		Rgb:  Rgb{255, 0, 255},
-		Hsl:  Hsl{300, 100, 50},
-		Name: "Magenta1",
-	},
-	{
-		Id:   202,
-		Hex:  "#ff5f00",
-		Rgb:  Rgb{255, 95, 0},
-		Hsl:  Hsl{22.3529411764706, 100, 50},
-		Name: "OrangeRed1",
-	},
-	{
-		Id:   203,
-		Hex:  "#ff5f5f",
-		Rgb:  Rgb{255, 95, 95},
-		Hsl:  Hsl{0, 100, 68},
-		Name: "IndianRed1",
-	},
-	{
-		Id:   204,
-		Hex:  "#ff5f87",
-		Rgb:  Rgb{255, 95, 135},
-		Hsl:  Hsl{345, 100, 68},
-		Name: "IndianRed1",
-	},
-	{
-		Id:   205,
-		Hex:  "#ff5faf",
-		Rgb:  Rgb{255, 95, 175},
-		Hsl:  Hsl{330, 100, 68},
-		Name: "HotPink",
-	},
-	{
-		Id:   206,
-		Hex:  "#ff5fd7",
-		Rgb:  Rgb{255, 95, 215},
-		Hsl:  Hsl{315, 100, 68},
-		Name: "HotPink",
-	},
-	{
-		Id:   207,
-		Hex:  "#ff5fff",
-		Rgb:  Rgb{255, 95, 255},
-		Hsl:  Hsl{300, 100, 68},
-		Name: "MediumOrchid1",
-	},
-	{
-		Id:   208,
-		Hex:  "#ff8700",
-		Rgb:  Rgb{255, 135, 0},
-		Hsl:  Hsl{31.7647058823529, 100, 50},
-		Name: "DarkOrange",
-	},
-	{
-		Id:   209,
-		Hex:  "#ff875f",
-		Rgb:  Rgb{255, 135, 95},
-		Hsl:  Hsl{15, 100, 68},
-		Name: "Salmon1",
-	},
-	{
-		Id:   210,
-		Hex:  "#ff8787",
-		Rgb:  Rgb{255, 135, 135},
-		Hsl:  Hsl{0, 100, 76},
-		Name: "LightCoral",
-	},
-	{
-		Id:   211,
-		Hex:  "#ff87af",
-		Rgb:  Rgb{255, 135, 175},
-		Hsl:  Hsl{340, 100, 76},
-		Name: "PaleVioletRed1",
-	},
-	{
-		Id:   212,
-		Hex:  "#ff87d7",
-		Rgb:  Rgb{255, 135, 215},
-		Hsl:  Hsl{320, 100, 76},
-		Name: "Orchid2",
-	},
-	{
-		Id:   213,
-		Hex:  "#ff87ff",
-		Rgb:  Rgb{255, 135, 255},
-		Hsl:  Hsl{300, 100, 76},
-		Name: "Orchid1",
-	},
-	{
-		Id:   214,
-		Hex:  "#ffaf00",
-		Rgb:  Rgb{255, 175, 0},
-		Hsl:  Hsl{41.1764705882353, 100, 50},
-		Name: "Orange1",
-	},
-	{
-		Id:   215,
-		Hex:  "#ffaf5f",
-		Rgb:  Rgb{255, 175, 95},
-		Hsl:  Hsl{30, 100, 68},
-		Name: "SandyBrown",
-	},
-	{
-		Id:   216,
-		Hex:  "#ffaf87",
-		Rgb:  Rgb{255, 175, 135},
-		Hsl:  Hsl{20, 100, 76},
-		Name: "LightSalmon1",
-	},
-	{
-		Id:   217,
-		Hex:  "#ffafaf",
-		Rgb:  Rgb{255, 175, 175},
-		Hsl:  Hsl{0, 100, 84},
-		Name: "LightPink1",
-	},
-	{
-		Id:   218,
-		Hex:  "#ffafd7",
-		Rgb:  Rgb{255, 175, 215},
-		Hsl:  Hsl{330, 100, 84},
-		Name: "Pink1",
-	},
-	{
-		Id:   219,
-		Hex:  "#ffafff",
-		Rgb:  Rgb{255, 175, 255},
-		Hsl:  Hsl{300, 100, 84},
-		Name: "Plum1",
-	},
-	{
-		Id:   220,
-		Hex:  "#ffd700",
-		Rgb:  Rgb{255, 215, 0},
-		Hsl:  Hsl{50.5882352941176, 100, 50},
-		Name: "Gold1",
-	},
-	{
-		Id:   221,
-		Hex:  "#ffd75f",
-		Rgb:  Rgb{255, 215, 95},
-		Hsl:  Hsl{45, 100, 68},
-		Name: "LightGoldenrod2",
-	},
-	{
-		Id:   222,
-		Hex:  "#ffd787",
-		Rgb:  Rgb{255, 215, 135},
-		Hsl:  Hsl{40, 100, 76},
-		Name: "LightGoldenrod2",
-	},
-	{
-		Id:   223,
-		Hex:  "#ffd7af",
-		Rgb:  Rgb{255, 215, 175},
-		Hsl:  Hsl{30, 100, 84},
-		Name: "NavajoWhite1",
-	},
-	{
-		Id:   224,
-		Hex:  "#ffd7d7",
-		Rgb:  Rgb{255, 215, 215},
-		Hsl:  Hsl{0, 100, 92},
-		Name: "MistyRose1",
-	},
-	{
-		Id:   225,
-		Hex:  "#ffd7ff",
-		Rgb:  Rgb{255, 215, 255},
-		Hsl:  Hsl{300, 100, 92},
-		Name: "Thistle1",
-	},
-	{
-		Id:   226,
-		Hex:  "#ffff00",
-		Rgb:  Rgb{255, 255, 0},
-		Hsl:  Hsl{60, 100, 50},
-		Name: "Yellow1",
-	},
-	{
-		Id:   227,
-		Hex:  "#ffff5f",
-		Rgb:  Rgb{255, 255, 95},
-		Hsl:  Hsl{60, 100, 68},
-		Name: "LightGoldenrod1",
-	},
-	{
-		Id:   228,
-		Hex:  "#ffff87",
-		Rgb:  Rgb{255, 255, 135},
-		Hsl:  Hsl{60, 100, 76},
-		Name: "Khaki1",
-	},
-	{
-		Id:   229,
-		Hex:  "#ffffaf",
-		Rgb:  Rgb{255, 255, 175},
-		Hsl:  Hsl{60, 100, 84},
-		Name: "Wheat1",
-	},
-	{
-		Id:   230,
-		Hex:  "#ffffd7",
-		Rgb:  Rgb{255, 255, 215},
-		Hsl:  Hsl{60, 100, 92},
-		Name: "Cornsilk1",
-	},
-	{
-		Id:   231,
-		Hex:  "#ffffff",
-		Rgb:  Rgb{255, 255, 255},
-		Hsl:  Hsl{0, 0, 100},
-		Name: "Grey100",
-	},
-	{
-		Id:   232,
-		Hex:  "#080808",
-		Rgb:  Rgb{8, 8, 8},
-		Hsl:  Hsl{0, 0, 3},
-		Name: "Grey3",
-	},
-	{
-		Id:   233,
-		Hex:  "#121212",
-		Rgb:  Rgb{18, 18, 18},
-		Hsl:  Hsl{0, 0, 7},
-		Name: "Grey7",
-	},
-	{
-		Id:   234,
-		Hex:  "#1c1c1c",
-		Rgb:  Rgb{28, 28, 28},
-		Hsl:  Hsl{0, 0, 10},
-		Name: "Grey11",
-	},
-	{
-		Id:   235,
-		Hex:  "#262626",
-		Rgb:  Rgb{38, 38, 38},
-		Hsl:  Hsl{0, 0, 14},
-		Name: "Grey15",
-	},
-	{
-		Id:   236,
-		Hex:  "#303030",
-		Rgb:  Rgb{48, 48, 48},
-		Hsl:  Hsl{0, 0, 18},
-		Name: "Grey19",
-	},
-	{
-		Id:   237,
-		Hex:  "#3a3a3a",
-		Rgb:  Rgb{58, 58, 58},
-		Hsl:  Hsl{0, 0, 22},
-		Name: "Grey23",
-	},
-	{
-		Id:   238,
-		Hex:  "#444444",
-		Rgb:  Rgb{68, 68, 68},
-		Hsl:  Hsl{0, 0, 26},
-		Name: "Grey27",
-	},
-	{
-		Id:   239,
-		Hex:  "#4e4e4e",
-		Rgb:  Rgb{78, 78, 78},
-		Hsl:  Hsl{0, 0, 30},
-		Name: "Grey30",
-	},
-	{
-		Id:   240,
-		Hex:  "#585858",
-		Rgb:  Rgb{88, 88, 88},
-		Hsl:  Hsl{0, 0, 34},
-		Name: "Grey35",
-	},
-	{
-		Id:   241,
-		Hex:  "#626262",
-		Rgb:  Rgb{98, 98, 98},
-		Hsl:  Hsl{0, 0, 37},
-		Name: "Grey39",
-	},
-	{
-		Id:   242,
-		Hex:  "#6c6c6c",
-		Rgb:  Rgb{108, 108, 108},
-		Hsl:  Hsl{0, 0, 40},
-		Name: "Grey42",
-	},
-	{
-		Id:   243,
-		Hex:  "#767676",
-		Rgb:  Rgb{118, 118, 118},
-		Hsl:  Hsl{0, 0, 46},
-		Name: "Grey46",
-	},
-	{
-		Id:   244,
-		Hex:  "#808080",
-		Rgb:  Rgb{128, 128, 128},
-		Hsl:  Hsl{0, 0, 50},
-		Name: "Grey50",
-	},
-	{
-		Id:   245,
-		Hex:  "#8a8a8a",
-		Rgb:  Rgb{138, 138, 138},
-		Hsl:  Hsl{0, 0, 54},
-		Name: "Grey54",
-	},
-	{
-		Id:   246,
-		Hex:  "#949494",
-		Rgb:  Rgb{148, 148, 148},
-		Hsl:  Hsl{0, 0, 58},
-		Name: "Grey58",
-	},
-	{
-		Id:   247,
-		Hex:  "#9e9e9e",
-		Rgb:  Rgb{158, 158, 158},
-		Hsl:  Hsl{0, 0, 61},
-		Name: "Grey62",
-	},
-	{
-		Id:   248,
-		Hex:  "#a8a8a8",
-		Rgb:  Rgb{168, 168, 168},
-		Hsl:  Hsl{0, 0, 65},
-		Name: "Grey66",
-	},
-	{
-		Id:   249,
-		Hex:  "#b2b2b2",
-		Rgb:  Rgb{178, 178, 178},
-		Hsl:  Hsl{0, 0, 69},
-		Name: "Grey70",
-	},
-	{
-		Id:   250,
-		Hex:  "#bcbcbc",
-		Rgb:  Rgb{188, 188, 188},
-		Hsl:  Hsl{0, 0, 73},
-		Name: "Grey74",
-	},
-	{
-		Id:   251,
-		Hex:  "#c6c6c6",
-		Rgb:  Rgb{198, 198, 198},
-		Hsl:  Hsl{0, 0, 77},
-		Name: "Grey78",
-	},
-	{
-		Id:   252,
-		Hex:  "#d0d0d0",
-		Rgb:  Rgb{208, 208, 208},
-		Hsl:  Hsl{0, 0, 81},
-		Name: "Grey82",
-	},
-	{
-		Id:   253,
-		Hex:  "#dadada",
-		Rgb:  Rgb{218, 218, 218},
-		Hsl:  Hsl{0, 0, 85},
-		Name: "Grey85",
-	},
-	{
-		Id:   254,
-		Hex:  "#e4e4e4",
-		Rgb:  Rgb{228, 228, 228},
-		Hsl:  Hsl{0, 0, 89},
-		Name: "Grey89",
-	},
-	{
-		Id:   255,
-		Hex:  "#eeeeee",
-		Rgb:  Rgb{238, 238, 238},
-		Hsl:  Hsl{0, 0, 93},
-		Name: "Grey93",
-	},
-}
-
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/go-ansi-parser/logo.png","mode":420,"size":10362,"sha256":"87a36c82f2898cd5ab2bbc76096dadf422933f6f7b77f76a269526243f945d1b","index":0,"count":1,"newline":"lf","encoding":"base64","payloadBytes":13816}
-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
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/go-ansi-parser/options.go","mode":420,"size":845,"sha256":"1e7ed890b78e3a4fa87b6c41fd50be1a7331065de846bfa7c25e98a977bbe238","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":845}
-package ansi
-
-// ParseOption specifies parse option.
-type ParseOption struct {
-	ignoreUnexpectedCode bool
-	ansiForegroundColor  string
-	ansiBackgroundColor  string
-}
-
-// WithIgnoreInvalidCodes disables returning an error on invalid ANSI code.
-func WithIgnoreInvalidCodes() ParseOption {
-	return ParseOption{ignoreUnexpectedCode: true}
-}
-
-// WithDefaultForegroundColor specifies default foreground code (ANSI 39).
-// See ColourMap variable and foreground color codes 30-37.
-func WithDefaultForegroundColor(ansiColor string) ParseOption {
-	return ParseOption{ansiForegroundColor: ansiColor}
-}
-
-// WithDefaultBackgroundColor specifies default foreground code (ANSI 49).
-// See ColourMap variable and foreground color codes 30-37.
-func WithDefaultBackgroundColor(ansiColor string) ParseOption {
-	return ParseOption{ansiBackgroundColor: ansiColor}
-}
-
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/gosod/.gitignore","mode":420,"size":272,"sha256":"750e5fd3dc47744ff1c098703e872469c972d8b9b5ab56449793592eb47de1ad","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":272}
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-
-# Test binary, build with `go test -c`
-*.test
-
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-
-generated
-examples/ignore/ignore
-examples/basic/basic
-examples/filters/filters
-
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/gosod/LICENSE","mode":420,"size":1068,"sha256":"6ec71bfac83b3a260158e53408a81392f84982fe19c43b4c2b6e2b6f0b44457b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1068}
-MIT License
-
-Copyright (c) 2019 Lea Anthony
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/gosod/README.md","mode":420,"size":3097,"sha256":"78372ba337881cb00dc7107ec7e82fecfef35829092a73f8894846673d831313","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":3097}
-<p align="center" style="text-align: center">
-   <img src="logo.png" width="50%"><br/>
-</p>
-
-<p align="center">
-	Scaffolding simplified<br/><br/>
-   <a href="https://github.com/leaanthony/gosod/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-   <a href="https://goreportcard.com/report/github.com/leaanthony/gosod"><img src="https://goreportcard.com/badge/github.com/leaanthony/gosod"/></a>
-   <a href="https://godoc.org/github.com/leaanthony/gosod"><img src="https://img.shields.io/badge/godoc-reference-blue.svg"/></a>
-   <a href="https://github.com/leaanthony/gosod/issues"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat" alt="CodeFactor" /></a>
-   <a href="https://app.fossa.io/projects/git%2Bgithub.com%2Fleaanthony%2Fgosod?ref=badge_shield" alt="FOSSA Status"><img src="https://app.fossa.io/api/projects/git%2Bgithub.com%2Fleaanthony%2Fgosod.svg?type=shield"/></a>
-</p>
-
-
-Features:
-  - Scaffold out project directories from templates
-  - Uses Go's native templating engine
-  - Uses `fs.FS` for input, so it works well with `go:embed` and [debme](https://github.com/leaanthony/debme)
-  - Go alternative to [cookiecutter](https://github.com/cookiecutter/cookiecutter)
-
-## Installation 
-
-`go get github.com/leaanthony/gosod`
-
-## Usage
-
-  1. Define a template directory
-  2. Define some data
-  3. Extract to a target directory
-
-```go
-package main
-
-import (
-	"log"
-
-	"github.com/leaanthony/gosod"
-)
-
-type config struct {
-	Name string
-}
-
-
-// mytemplate/
-// ├── custom.filtername.txt
-// ├── ignored.txt
-// ├── subdir
-// │   ├── included.txt
-// │   └── sub.tmpl.go
-// └── test.tmpl.go
-//go:embed mytemplate/*
-var mytemplate embed.FS
-
-func main() {
-
-	// Define a new Template directory
-	basic, err := gosod.New(mytemplate)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// Make some config data
-	myConfig := &config{
-		Name: "Mat",
-	}
-		
-	// Ignore files
-	basic.IgnoreFile("ignored.txt")
-	
-	// Custom template filters
-	basic.SetTemplateFilters([]string{ ".filtername", ".tmpl" })
-
-	// Create a new directory using the template and config
-	err = basic.Extract("./generated", myConfig)
-	if err != nil {
-		log.Fatal(err)
-	}
-	
-	// Ouput FS:
-	// generated/
-	// ├── custom.txt
-	// ├── subdir
-	// │   ├── included.txt
-	// │   └── sub.go
-	// └── test.go
-}
-```
-
-## Template Directories
-
-A template directory is simply a directory structure contianing files you wish to copy. The algorithm for copying is:
-
-  * Categorise all files into one of: directory, standard file and template files
-	* Create the directory structure
-	* Copy standard files
-	* Copy template files, assembled using the given data
-
-Template files, by default, are any file with ".tmpl" in their filename. To change this, use `SetTemplateFilters([]string)`. This allows you to set any number of filters.
-
-Files may also be ignored by using the `IgnoreFilename(string)` method.
-
-## What's with the name?
-
-Google is your [friend](https://translate.google.com/?sl=cy&tl=en&text=gosod&op=translate)
-
-@@END
-@@PORTABLE {"path":"vendor/github.com/leaanthony/gosod/gosod.go","mode":420,"size":232,"sha256":"f9fc78ccf72763047b815f0f00aa3be3c3c4dee1c8bf2ba683edae44cb87c1e9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":232}
-package gosod
-
-import (
-	"github.com/leaanthony/gosod/internal/templatedir"
-	"io/fs"
-)
-
-// New creates a new TemplateDir structure for the given filesystem
-func New(fs fs.FS) *templatedir.TemplateDir {
-	return templatedir.New(fs)
 }
 
 @@END
