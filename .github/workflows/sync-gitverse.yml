@@ -4,22 +4,35 @@ on:
   push:
     branches: ['*']
     tags: ['*']
+  workflow_dispatch:
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Push to GitVerse
         env:
           GV_USER: ${{ secrets.GITVERSE_USER }}
           GV_TOKEN: ${{ secrets.GITVERSE_TOKEN }}
           GV_REPO: ${{ secrets.GITVERSE_REPO }}
+          GIT_TERMINAL_PROMPT: 0
         run: |
-          git remote add gitverse https://${GV_USER}:${GV_TOKEN}@gitverse.ru/${GV_USER}/${GV_REPO}.git
+          git config http.version HTTP/1.1
+
+          git remote add gitverse "https://${GV_USER}:${GV_TOKEN}@gitverse.ru/${GV_USER}/${GV_REPO}.git"
+
+          echo "Checking GitVerse access..."
+          git ls-remote gitverse > /dev/null
+
+          echo "Pushing branches..."
           git push gitverse --all --force
+
+          echo "Pushing tags..."
           git push gitverse --tags --force
