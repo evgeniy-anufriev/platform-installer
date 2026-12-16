@@ -25,6 +25,7 @@ jobs:
           GIT_TERMINAL_PROMPT: 0
         run: |
           git config http.version HTTP/1.1
+          git config http.postBuffer 524288000
 
           git remote add gitverse "https://${GV_USER}:${GV_TOKEN}@gitverse.ru/${GV_USER}/${GV_REPO}.git"
 
