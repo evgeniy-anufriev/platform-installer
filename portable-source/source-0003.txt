@@ -10997,7 +10997,7 @@ catalogLock:
 </svg>
 
 @@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":144251,"sha256":"00f42df9a3c97400d92a843c5d6e3d24848eb41fe8b777ee63be8ed64bc4be8e","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":145157,"sha256":"85d08b3ab2d33c35ff7aa0d15ba12969f3438e61f3b68b4ac688e3685d9bc082","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49724}
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
@@ -11508,6 +11508,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     serviceConfigurationPreview.safeLabel === executionNode.safeLabel
       ? serviceConfigurationPreview.value
       : undefined;
+  const projectDeployments = managed?.deployments ??
+    (snapshot?.serviceDeployments as Record<string, { serviceType?: string }> | undefined);
+  const showVaultStatus = projectOpen &&
+    Object.values(projectDeployments ?? {}).some((deployment) => deployment?.serviceType === "vault");
+  const vaultStatus = savedServiceConfigurationPreview?.vaultStatus;
   const coreProjectionReady = !!savedServiceConfigurationPreview;
   const coreProjectKey = projectOpen && result.root
     ? JSON.stringify([result.root, result.project?.id]) : "";
@@ -12311,7 +12316,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         : undefined;
       setRunProgress(runProgressRef.current);
       setInstallationTab("execution");
-      if (operation.run && api.subscribeInstallationRun) {
+      if (operation.
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":145157,"sha256":"85d08b3ab2d33c35ff7aa0d15ba12969f3438e61f3b68b4ac688e3685d9bc082","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49643}
+run && api.subscribeInstallationRun) {
         if (
           installationSubscriptionRef.current &&
           api.unsubscribeInstallationRun
@@ -12321,10 +12329,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           );
           installationSubscriptionRef.current = "";
         }
-        const subscription = awa
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":144251,"sha256":"00f42df9a3c97400d92a843c5d6e3d24848eb41fe8b777ee63be8ed64bc4be8e","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":49645}
-it api.subscribeInstallationRun(
+        const subscription = await api.subscribeInstallationRun(
           operation.run.runId,
           0,
         );
@@ -13268,8 +13273,8 @@ it api.subscribeInstallationRun(
           }
         : current,
     );
-    if (readiness.status === "READY" && (!coreProjectionReady || serviceConfigurationPreviewError)) {
-      if (serviceConfigurationPreviewError)
+    if (readiness.status === "READY" && (showVaultStatus || !coreProjectionReady || serviceConfigurationPreviewError)) {
+      if (showVaultStatus || serviceConfigurationPreviewError)
         servicePreviewRequests.current.clear();
       setServicePreviewAttempt((value) => value + 1);
     }
@@ -13500,6 +13505,15 @@ it api.subscribeInstallationRun(
             </span>
           </div>
           <div className="app-header-statuses">
+            {showVaultStatus && (
+              <span
+                role="status"
+                className={`status-chip status-chip--${vaultStatus === "CONNECTED" ? "success" : vaultStatus === "ERROR" ? "danger" : "neutral"}`}
+                title="Доступность Vault с машины Installer"
+              >
+                Vault · {vaultStatus === "CONNECTED" ? "Подключен" : vaultStatus === "ERROR" ? "Ошибка" : "Не известно"}
+              </span>
+            )}
             {projectOpen && (
               <div className={sessionId ? "unsaved" : "readonly"}>
                 {sessionId ? "Есть несохранённые изменения" : "Сохранено"}
@@ -13675,7 +13689,10 @@ it api.subscribeInstallationRun(
                   Открыть папку проекта
                 </button>
               </section>
-            )}
+           
+@@END
+@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":145157,"sha256":"85d08b3ab2d33c35ff7aa0d15ba12969f3438e61f3b68b4ac688e3685d9bc082","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":45790}
+ )}
           {!loading &&
             !creating &&
             result.status === "ERROR" &&
@@ -13698,10 +13715,7 @@ it api.subscribeInstallationRun(
               snapshot={snapshot}
               managed={managed}
               catalogStatus={result.catalog?.status}
-         
-@@END
-@@PORTABLE {"path":"frontend/src/App.tsx","mode":420,"size":144251,"sha256":"00f42df9a3c97400d92a843c5d6e3d24848eb41fe8b777ee63be8ed64bc4be8e","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":44882}
-     verification={verification}
+              verification={verification}
               local={local}
               onClose={close}
               onServers={() => setPage("servers")}
@@ -34548,7 +34562,7 @@ export function applicationDraft(
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/backend.ts","mode":420,"size":30355,"sha256":"b79cca903c6fa8bd4578f9642d2125dc8459c9697ce5cf6da0335e61c2dfef34","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30355}
+@@PORTABLE {"path":"frontend/src/backend.ts","mode":420,"size":30406,"sha256":"1dffd2524cd102282802654a76f2fc2532d8c0d7b9f1edc28c58e390466df0cb","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":30406}
 import {
   ProbeServerInformation,
   CheckServerInformation,
@@ -35022,6 +35036,7 @@ export type RuntimeSecretDescriptorOperation = {
   error?: { code: string; message: string };
 };
 export type ServiceConfigurationPreview = {
+  vaultStatus?: "CONNECTED" | "UNKNOWN" | "ERROR";
   diagnostic?: { Code: string; SafeMessage: string };
   apiVersion: string;
   kind: string;
@@ -36954,7 +36969,7 @@ const qaE4 =
 renderApplication(qaE4 ? qaE4Backend : backend);
 
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77371,"sha256":"6a1315368de56440e568ca23f216b6182d4a92aa46becc45ef66ab3c7cdf532b","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48023}
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77390,"sha256":"810a7a6d263659fb367c9813c6a293a4d093c874e45b4c2c3f0856db80b5faef","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48023}
 /* Desktop target from UI-DESIGN-01. Work regions, not the window, own overflow. */
 :root {
   --evo-navy: #00447c;
@@ -37146,6 +37161,7 @@ button.primary {
 .app-header-statuses {
   grid-area: statuses;
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   justify-content: flex-end;
 }
@@ -39099,10 +39115,10 @@ button:disabled {
   > .topology-list
   .topology-row {
   grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
+  a
 @@END
-@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77371,"sha256":"6a1315368de56440e568ca23f216b6182d4a92aa46becc45ef66ab3c7cdf532b","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":29348}
-
+@@PORTABLE {"path":"frontend/src/production-ui.css","mode":420,"size":77390,"sha256":"810a7a6d263659fb367c9813c6a293a4d093c874e45b4c2c3f0856db80b5faef","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":29367}
+lign-items: center;
   column-gap: 9px;
   min-height: 52px;
   padding: 6px 9px;
@@ -64355,7 +64371,7 @@ fi
 `
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":74243,"sha256":"4d1980584998b1bb37836ef0bf94e331689abbb11f58ce9e647621af494fe18e","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":74436,"sha256":"fa6216f8aa2d0659e67c7a6a4a0b1edeb0f3e803349fb50d34cd143ace144100","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 package executionnode
 
 // Typed access to the fixed UI-BE-04C runtime protocol.  This is transport
@@ -64779,6 +64795,7 @@ type ServiceConfigurationPreview struct {
 	Services        map[string]ServiceConfigurationScope `json:"services"`
 	// Populated only from attested runtime evidence after decoding the closed
 	// Core response; this is Wails presentation metadata, not a Core field.
+	VaultStatus   string          `json:"vaultStatus,omitempty"`
 	RuntimeDigest string          `json:"runtimeDigest,omitempty"`
 	Runtime       RuntimeEvidence `json:"-"`
 	// Wails/browser-only safe failure metadata; not accepted from Core JSON.
@@ -64815,7 +64832,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	if err != nil {
 		return ServiceConfigurationPreview{}, err
 	}
-	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildServiceConfigurationPreview", "runId": runID, "runtimeRelease": runtimeRelease})
+	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildServiceConfigurationPreview", "runId": runID, "runtimeRelease": runtimeRelease, "probeVault": true})
 	if err != nil {
 		return ServiceConfigurationPreview{}, err
 	}
@@ -64826,7 +64843,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	var result ServiceConfigurationPreview
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || result.RuntimeDigest != "" || result.Diagnostic != nil || result.APIVersion != "platform.installer/service-configuration-preview/v1alpha1" || result.Kind != "ServiceConfigurationPreview" || !validSHA256(result.ProjectRevision) || result.Services == nil || len(result.Services) > 512 {
+	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || result.RuntimeDigest != "" || result.VaultStatus != "" || result.Diagnostic != nil || result.APIVersion != "platform.installer/service-configuration-preview/v1alpha1" || result.Kind != "ServiceConfigurationPreview" || !validSHA256(result.ProjectRevision) || result.Services == nil || len(result.Services) > 512 {
 		return ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_RESPONSE_INVALID")
 	}
 	for deploymentID, service := range result.Services {
@@ -64851,6 +64868,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	}
 	result.Runtime = runtime
 	result.RuntimeDigest = runtime.BundleDigest
+	result.VaultStatus = checkProjectVaultHealth(ctx, response["vaultHealthTargets"])
 	return result, nil
 }
 
@@ -65282,14 +65300,14 @@ func (t OpenSSHTransport) GetEvents(ctx context.Context, node Node, runID string
 	if err != nil {
 		return ExecutionEventPage{}, err
 	}
-	return decodeEventPage(response, runID, afterSequence, limit)
+	return 
+@@END
+@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":74436,"sha256":"fa6216f8aa2d0659e67c7a6a4a0b1edeb0f3e803349fb50d34cd143ace144100","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":26436}
+decodeEventPage(response, runID, afterSequence, limit)
 }
 
 func (t OpenSSHTransport) CancelExecution(ctx context.Context, node Node, runID string) (ExecutionRun, error) {
-	ctx = sshpassword.With
-@@END
-@@PORTABLE {"path":"internal/executionnode/runtime_protocol.go","mode":420,"size":74243,"sha256":"4d1980584998b1bb37836ef0bf94e331689abbb11f58ce9e647621af494fe18e","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":26243}
-Scope(ctx, sshpassword.Scope{RunID: runID})
+	ctx = sshpassword.WithScope(ctx, sshpassword.Scope{RunID: runID})
 	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "CancelExecution", "runId": runID})
 	if err != nil {
 		return ExecutionRun{}, err
@@ -67434,6 +67452,114 @@ func (p DeploymentPlan) VaultBinding(runID, provider string) VaultApplyBinding {
 }
 
 @@END
+@@PORTABLE {"path":"internal/executionnode/vault_health.go","mode":420,"size":2633,"sha256":"ece508aabc929073b015ce9ae00ce266629895213cfc8672700d2cc26c4955a4","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":2633}
+package executionnode
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+)
+
+type vaultHealthTarget struct {
+	Endpoint string `json:"endpoint"`
+	CAPEM    string `json:"caPem"`
+}
+
+func checkProjectVaultHealth(ctx context.Context, raw any) string {
+	encoded, err := json.Marshal(raw)
+	if err != nil || len(encoded) > 1024*1024 {
+		return "UNKNOWN"
+	}
+	var providers map[string][]vaultHealthTarget
+	if json.Unmarshal(encoded, &providers) != nil || len(providers) == 0 || len(providers) > 16 {
+		return "UNKNOWN"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	names := make([]string, 0, len(providers))
+	for name := range providers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	status := "CONNECTED"
+	for _, name := range names {
+		targets := providers[name]
+		if len(targets) == 0 || len(targets) > 16 {
+			status = "UNKNOWN"
+			continue
+		}
+		providerStatus := "UNKNOWN"
+		for _, target := range targets {
+			if ctx.Err() != nil {
+				break
+			}
+			endpointStatus := vaultEndpointHealth(ctx, target)
+			if endpointStatus == "CONNECTED" {
+				providerStatus = endpointStatus
+				break
+			}
+			if endpointStatus == "ERROR" {
+				providerStatus = endpointStatus
+			}
+		}
+		if providerStatus == "ERROR" {
+			return providerStatus
+		}
+		if providerStatus == "UNKNOWN" {
+			status = providerStatus
+		}
+	}
+	return status
+}
+
+func vaultEndpointHealth(ctx context.Context, target vaultHealthTarget) string {
+	endpoint, err := vaultHTTPSOrigin(target.Endpoint)
+	if err != nil || len(target.CAPEM) > 32768 {
+		return "UNKNOWN"
+	}
+	client, err := vaultHTTPClient([]byte(target.CAPEM), 1500*time.Millisecond)
+	if err != nil {
+		return "UNKNOWN"
+	}
+	defer client.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		strings.TrimSuffix(endpoint.String(), "/")+"/v1/sys/health", nil)
+	if err != nil {
+		return "UNKNOWN"
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return "UNKNOWN"
+	}
+	defer response.Body.Close()
+	var health struct {
+		Initialized *bool `json:"initialized"`
+		Sealed      *bool `json:"sealed"`
+		Standby     *bool `json:"standby"`
+	}
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusServiceUnavailable {
+		return "UNKNOWN"
+	}
+	if json.NewDecoder(io.LimitReader(response.Body, 8192)).Decode(&health) != nil ||
+		health.Initialized == nil || !*health.Initialized || health.Sealed == nil {
+		return "UNKNOWN"
+	}
+	if *health.Sealed {
+		return "ERROR"
+	}
+	if response.StatusCode == http.StatusOK && health.Standby != nil && !*health.Standby {
+		return "CONNECTED"
+	}
+	return "UNKNOWN"
+}
+
+@@END
 @@PORTABLE {"path":"internal/executionnode/vault_run_authority.go","mode":420,"size":6381,"sha256":"b6eaa77f3997a8dcf27628f21d399a764b3fe0c4e08879ebf3c0ec6371a12c9f","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":6381}
 package executionnode
 
@@ -67621,7 +67747,7 @@ func (v *VaultRunInputs) authorityRequest(ctx context.Context, method, route, to
 }
 
 @@END
-@@PORTABLE {"path":"internal/executionnode/vault_run_inputs.go","mode":420,"size":9020,"sha256":"b27d9dc9167a06a65d9e32d719b2153d5010b1454317dd98779f99a74994eeed","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9020}
+@@PORTABLE {"path":"internal/executionnode/vault_run_inputs.go","mode":420,"size":9357,"sha256":"24449a27956286cd6280250870951b6d531bb3bb05123a9b76aa13c5eb24bd20","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":9357}
 package executionnode
 
 import (
@@ -67704,10 +67830,9 @@ func NewVaultRunInputs(endpoint string, caPEM []byte, mount, projectID, runID st
 	if len(inputs) == 0 || len(inputs) > 512 {
 		return nil, errors.New("VAULT_INPUT_SCOPE_INVALID")
 	}
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
-		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
-		return nil, errors.New("VAULT_INPUT_ENDPOINT_INVALID")
+	u, err := vaultHTTPSOrigin(endpoint)
+	if err != nil {
+		return nil, err
 	}
 	for _, value := range []string{mount, projectID, runID} {
 		if !vaultRunSegment.MatchString(value) {
@@ -67729,23 +67854,40 @@ func NewVaultRunInputs(endpoint string, caPEM []byte, mount, projectID, runID st
 		}
 		scope[input.Reference] = input.Purpose
 	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(caPEM) {
-		return nil, errors.New("VAULT_INPUT_CA_INVALID")
+	client, err := vaultHTTPClient(caPEM, 15*time.Second)
+	if err != nil {
+		return nil, err
 	}
 	return &VaultRunInputs{
-		client: &http.Client{
-			Timeout: 15 * time.Second,
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-				IdleConnTimeout: 30 * time.Second,
-			},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		client:   client,
 		endpoint: strings.TrimSuffix(u.String(), "/"),
 		mount:    mount,
 		prefix:   "platform-installer/inputs/" + projectID + "/" + runID + "/",
 		inputs:   scope,
+	}, nil
+}
+
+func vaultHTTPSOrigin(endpoint string) (*url.URL, error) {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
+		return nil, errors.New("VAULT_INPUT_ENDPOINT_INVALID")
+	}
+	return u, nil
+}
+
+func vaultHTTPClient(caPEM []byte, timeout time.Duration) (*http.Client, error) {
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(caPEM) {
+		return nil, errors.New("VAULT_INPUT_CA_INVALID")
+	}
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+			IdleConnTimeout: 30 * time.Second,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, nil
 }
 

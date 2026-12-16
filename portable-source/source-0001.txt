@@ -2172,7 +2172,7 @@ class ActionModule(ActionBase):
             return dict(failed=True, changed=False, msg=code, error_code=code)
 
 @@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/project_snapshot.py","mode":420,"size":50036,"sha256":"6580419d1a13a639df7cfc1bbffb2b958b9b75bc5c2b7b40ccff68302595d213","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48300}
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/project_snapshot.py","mode":420,"size":52166,"sha256":"bb41fb61469df29986b9bfe5aeb6e6aa6d19fc6385cf251e12f5dba99bcf08a0","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48300}
 from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
@@ -2529,6 +2529,34 @@ class ActionModule(ActionBase):
         result['_ansible_no_log'] = True
         return result
 
+    def _configuration_preview(self, configuration, catalog, revision, hostvars, snapshot=None, pki=None):
+        preview = _safe_configuration_preview(configuration, catalog, revision, hostvars, self._templar)
+        if self._task.args.get("resolve_vault_health") and snapshot:
+            from ansible_collections.platform.core.plugins.module_utils.vault_apply_routing import _trusted_candidates
+            project_id = snapshot.get("project", {}).get("id", "")
+            providers = {}
+            for provider, deployment in snapshot.get("serviceDeployments", {}).items():
+                if deployment.get("serviceType") != "vault":
+                    continue
+                try:
+                    providers[provider] = {"trust": _trusted_candidates(provider, snapshot, configuration, pki)}
+                except (KeyError, TypeError, ValueError):
+                    providers[provider] = {"trust": []}
+            if providers and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", project_id):
+                preview["_vaultHealth"] = {"projectIdentity": project_id, "vaultApply": {"providers": providers}}
+        return self._public_result({"changed": False, "snapshot": preview})
+
+    def _resolve_pki(self, project_id, materialized, host_addresses, endpoints, inventory_deployments, bindings=None):
+        defaults_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+            "roles", "pki_materialize", "defaults", "main.yml",
+        )
+        defaults = self._load(defaults_path).get("platform_pki_policy_defaults", {})
+        return resolve_certificate_requests(
+            project_id, materialized, host_addresses, defaults, endpoints, inventory_deployments,
+            application_bindings=bindings,
+        )
+
     def _load(self, path, required=True):
         if not os.path.isfile(path):
             if required:
@@ -2704,8 +2732,10 @@ class ActionModule(ActionBase):
                 cached = reuse.read(os.path.join(task_vars['platform_project_resolution_directory'],
                                                 reuse.scope_name(project_root, runtime)), expected)
                 if cached is not None:
-                    return self._public_result(dict(changed=False, snapshot=_safe_configuration_preview(
-                        cached['execution_configuration'], catalog, expected['revision'], task_vars.get('hostvars', {}), self._templar)))
+                    return self._configuration_preview(
+                        cached['execution_configuration'], catalog, expected['revision'],
+                        task_vars.get('hostvars', {}), cached['snapshot'], cached['pki_materialization'],
+                    )
             repo_root = self._repo_root(catalog_path, catalog)
             stage = 'чтение desired state и библиотек приложений'
             desired_state = task_vars.get("platform_desired_state", {})
@@ -2796,7 +2826,14 @@ class ActionModule(ActionBase):
             )
             if self._task.args.get("configuration_only") is True:
                 _, revision = project_documents(project_root, [])
-                return self._public_result({"changed": False, "snapshot": _safe_configuration_preview(configuration, catalog, revision, hostvars, self._templar)})
+                snapshot, pki = None, None
+                if self._task.args.get("resolve_vault_health") and "vault" in service_types:
+                    project_id = manifest.get("metadata", {}).get("id", os.path.basename(project_root))
+                    endpoints = resolve_service_endpoints(materialized, catalog, configuration, inventory_deployments)
+                    pki = self._resolve_pki(project_id, materialized, host_addresses, endpoints, inventory_deployments)
+                    snapshot = {"project": {"id": project_id or ""}, "hosts": hosts,
+                                "serviceDeployments": materialized["serviceDeployments"], "topology": {"resolved": topology["resolvedTopology"]}}
+                return self._configuration_preview(configuration, catalog, revision, hostvars, snapshot, pki)
             _resolve_docker_role_defaults(configuration, catalog, self._templar, ("accountName",))
             deployments = materialized.get("serviceDeployments", {}) if isinstance(materialized, dict) else {}
             definitions = catalog.get("definitions", {}) if isinstance(catalog, dict) else {}
@@ -2819,16 +2856,11 @@ class ActionModule(ActionBase):
             stage = 'разрешение endpoints, DNS, PKI и HAProxy'
             endpoints = resolve_service_endpoints(materialized, catalog, configuration, inventory_deployments)
             dns = resolve_dns_zones(materialized, catalog, host_addresses, inventory_deployments)
-            pki_defaults_path = os.path.join(
-                os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-                "roles", "pki_materialize", "defaults", "main.yml"
-            )
-            pki_defaults = self._load(pki_defaults_path).get("platform_pki_policy_defaults", {})
             pki_bindings = application_pki_bindings(task_vars.get("platform_application_rows", ()), materialized)
-            pki = resolve_certificate_requests(
+            pki = self._resolve_pki(
                 manifest.get("metadata", {}).get("id", os.path.basename(project_root)),
-                materialized, host_addresses, pki_defaults, endpoints, inventory_deployments,
-                application_bindings=pki_bindings,
+                materialized, host_addresses, endpoints, inventory_deployments,
+                pki_bindings,
             )
             haproxy = resolve_haproxy_backends(
                 materialized, catalog, host_addresses, inventory_deployments, endpoints, {}, configuration,
@@ -2930,7 +2962,10 @@ class ActionModule(ActionBase):
                                                         None if self._task.args.get('desired_only') else task_vars.get('platform_prepared_application_images'))
                 if task_vars.get('platform_application_expected_fingerprint'):
                     scope = task_vars.get('platform_application_execution_scope', {})
-                    model = application_execution_model(snapshot, task_vars.get('platform_application_image_intents') or private_image_lock,
+                    model = application_execution_mode
+@@END
+@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/project_snapshot.py","mode":420,"size":52166,"sha256":"bb41fb61469df29986b9bfe5aeb6e6aa6d19fc6385cf251e12f5dba99bcf08a0","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":3866}
+l(snapshot, task_vars.get('platform_application_image_intents') or private_image_lock,
                                                        scope.get('libraryOrder', task_vars.get('platform_application_expected_library_ids')),
                                                        scope.get('skippedLibraries'))
                     if (model['semanticFingerprint'] != task_vars['platform_application_expected_fingerprint'] or
@@ -2959,10 +2994,7 @@ class ActionModule(ActionBase):
                 "error_code": "PROJECT_SNAPSHOT_INPUT_INVALID",
                 "msg": "Project snapshot inputs could not be loaded; inspect the structured finding",
                 "finding": {
-       
-@@END
-@@PORTABLE {"path":"ansible-core/collections/ansible_collections/platform/core/plugins/action/project_snapshot.py","mode":420,"size":50036,"sha256":"6580419d1a13a639df7cfc1bbffb2b958b9b75bc5c2b7b40ccff68302595d213","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":1736}
-             "apiVersion": "platform.installer/finding/v1alpha1",
+                    "apiVersion": "platform.installer/finding/v1alpha1",
                     "kind": "Finding", "code": "PROJECT_SNAPSHOT_INPUT_INVALID",
                     "status": "BLOCKED", "category": "project-snapshot",
                     "field": "project", "safeMessage": snapshot_input_message(stage, error),
@@ -43685,7 +43717,7 @@ artifactLock:
       changed_when: false
 
 @@END
-@@PORTABLE {"path":"ansible-core/playbooks/service-configuration-preview.yml","mode":420,"size":665,"sha256":"b277e3229eda8a7cb3a2d325deb31da0b146f708cb5b42a5b662f36ab1cd9a9b","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":665}
+@@PORTABLE {"path":"ansible-core/playbooks/service-configuration-preview.yml","mode":420,"size":757,"sha256":"5fd82ec363629e4eff58aa030334a36735eeeb17a900f500c0ce552927f0c301","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":757}
 ---
 - name: Определение сохранённых настроек службы на контроллере без обращения к целевым узлам
   hosts: localhost
@@ -43697,6 +43729,7 @@ artifactLock:
         project_root: "{{ platform_project_root }}"
         service_catalog_path: "{{ platform_service_catalog_path }}"
         configuration_only: true
+        resolve_vault_health: "{{ platform_preview_vault_health | default(false) | bool }}"
       register: platform_service_configuration_preview
       run_once: true
       become: false
@@ -47695,7 +47728,7 @@ def memory_file(content):
             os.close(descriptor)
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":91310,"sha256":"44c423ad3b50d21a5cf09cceffe144d70c4770573031fc876940502585e0f3cb","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":91725,"sha256":"3e9427308526f9da68d40942da9b0d150e88e8513a0539a8e71df4a7fd236039","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 #!/usr/bin/env python3
 """Fixed JSON protocol for the activated Execution Node runtime.
 
@@ -48470,7 +48503,7 @@ def _fixed_ansible_environment(**values):
 def _candidate_ansible_environment(project, release, output_path):
     from execution_controller import _collection_
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":91310,"sha256":"44c423ad3b50d21a5cf09cceffe144d70c4770573031fc876940502585e0f3cb","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":43310}
+@@PORTABLE {"path":"ansible-core/tools/execution_protocol.py","mode":420,"size":91725,"sha256":"3e9427308526f9da68d40942da9b0d150e88e8513a0539a8e71df4a7fd236039","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":43725}
 path
     candidate_config = os.path.join(project, "ansible.cfg")
     if os.path.islink(candidate_config) or not os.path.isfile(candidate_config) or Path(candidate_config).read_bytes() != APPROVED_CANDIDATE_ANSIBLE_CONFIG:
@@ -48706,7 +48739,9 @@ def _core_operation(value, state_root, runtime_release, operation, runtime_ident
         extra.update(platform_project_resolution_directory=os.path.join(state_root, 'project-resolutions'),
                      platform_project_resolution_local_path=os.path.join(journal.directory, '.project-resolution.json'),
                      platform_project_resolution_runtime=runtime_identity)
-    elif runtime_identity is not None and operation == 'BuildServiceConfigurationPreview':
+    if operation == "BuildServiceConfigurationPreview" and value.get("probeVault") is True:
+        extra["platform_preview_vault_health"] = True
+    if runtime_identity is not None and operation == 'BuildServiceConfigurationPreview':
         extra.update(platform_project_resolution_directory=os.path.join(state_root, 'project-resolutions'),
                      platform_project_resolution_runtime=runtime_identity)
     diagnostic_path = os.path.join(journal.directory, "core-diagnostic.json")
@@ -48766,7 +48801,11 @@ def _core_operation(value, state_root, runtime_release, operation, runtime_ident
                 raise LifecycleError("SERVICE_CONFIGURATION_PREVIEW_RESPONSE_INVALID")
             if runtime_identity is None:
                 raise LifecycleError("EXECUTION_RUNTIME_RELEASE_INVALID")
-            return {"serviceConfigurationPreview": snapshot, "runtimeEvidence": runtime_identity}
+            vault_health = snapshot.pop("_vaultHealth", None)
+            result = {"serviceConfigurationPreview": snapshot, "runtimeEvidence": runtime_identity}
+            if value.get("probeVault") is True and vault_health:
+                result["vaultHealthTargets"] = execution_vault_inputs.preview_health_targets(journal, vault_health)
+            return result
         request_value = value.get("snapshotRequest")
         if request_value is not None and snapshot.get("projectRevision") != request_value.get("candidateProjectRevision"):
             raise LifecycleError("PROJECT_SNAPSHOT_REVISION_MISMATCH")
@@ -51440,7 +51479,7 @@ def safe_task_error(result, no_log=False):
     return {'code': code, 'summary': summary}
 
 @@END
-@@PORTABLE {"path":"ansible-core/tools/execution_vault_inputs.py","mode":420,"size":17024,"sha256":"a599f9ebf17dc746c64322fd97810cbed95b15783cc8c2387ebb8f67db57af9e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17024}
+@@PORTABLE {"path":"ansible-core/tools/execution_vault_inputs.py","mode":420,"size":17785,"sha256":"400f522b4474213e7a52b118cd6e7c6d59c22cd891bfb197c74bab473e0826f2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":17785}
 """Verify and read KV v2 inputs for an approved Apply barrier.
 
 The trusted run supplies the binding, endpoint, CA, mount and requirement ids.
@@ -51728,20 +51767,41 @@ def routed_references(config):
     return {ref for route in config['providers'].values() for ref in route['references']}
 
 
+def _provider_ca(journal, manifest, candidate):
+    path = Path(journal.root, 'pki', manifest['projectIdentity'], 'authorities',
+                candidate['authorityId'], 'ca.crt')
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o022 or not 1 <= info.st_size <= 32768):
+            raise ValueError('VAULT_APPLY_TRUST_UNAVAILABLE')
+        return stream.read(32769).decode('ascii')
+
+
+def preview_health_targets(journal, manifest):
+    """Return only the current project's resolved endpoints and public CA certificates."""
+    routes = manifest["vaultApply"]["providers"]
+    if len(routes) > 16 or sum(len(route["trust"]) for route in routes.values()) > 16:
+        return {}
+    providers = {}
+    for provider, route in routes.items():
+        targets = []
+        for candidate in route["trust"]:
+            try:
+                targets.append(dict(endpoint=candidate["endpoint"], caPem=_provider_ca(journal, manifest, candidate)))
+            except (OSError, ValueError):
+                continue
+        providers[provider] = targets
+    return providers
+
+
 def verified_provider_trust(journal, manifest, provider):
     """Probe only exact manifest endpoints with an existing managed CA and no token."""
     route = manifest['vaultApply']['providers'][provider]
     for candidate in route['trust']:
         try:
-            path = Path(journal.root, 'pki', manifest['projectIdentity'], 'authorities',
-                        candidate['authorityId'], 'ca.crt')
-            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-            with os.fdopen(descriptor, 'rb') as stream:
-                info = os.fstat(stream.fileno())
-                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
-                        or info.st_mode & 0o022 or not 1 <= info.st_size <= 32768):
-                    continue
-                ca = stream.read(32769).decode('ascii')
+            ca = _provider_ca(journal, manifest, candidate)
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.load_verify_locations(cadata=ca)
