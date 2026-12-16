@@ -6414,7 +6414,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":932,"sha256":"56b4bdb5c4882ce63ed4abae50424901e08283376c717016995dd3e856667e9a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":932}
+@@PORTABLE {"path":"examples/valid/bind-authoritative/project.yml","mode":420,"size":932,"sha256":"b5cf0134929c66a3aca5b8e33cd8fcb8c9bf5d96ab58503820b8c53d34cab6e3","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":932}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6426,7 +6426,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -6463,7 +6463,7 @@ all:
         bind1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"f6b8d5ae244760bfad09921db70f0bf87c24d183e58e713231ea623ac97a33db","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
+@@PORTABLE {"path":"examples/valid/bind-standalone/project.yml","mode":420,"size":646,"sha256":"6febf14fdbebe76d4dd020c6ece8a9ee2695249ddd5934ffac11379e32858593","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":646}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6475,7 +6475,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -6502,7 +6502,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"d82c6b2f8bf0b0d22e2857eeb763d36b6d9ebadd2bfc9ff0d8de7c0e11acfbf9","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
+@@PORTABLE {"path":"examples/valid/empty/project.yml","mode":420,"size":494,"sha256":"49e269dee7660b713708b72c96aef1b935c7b4c5fc000bb786caebe4e25c1c99","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":494}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6514,7 +6514,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services: {}
 
 @@END
@@ -6608,7 +6608,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":924,"sha256":"5c30b5065a8e7e3eef518088a549aba77884e7fcec0dd227e405551c4d821978","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":924}
+@@PORTABLE {"path":"examples/valid/haproxy-routing/project.yml","mode":420,"size":924,"sha256":"25ca13eef170e3752b48e739e2159ffb5e3bfd3cacf2d4b9cb32c6d374ecdbb2","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":924}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6620,7 +6620,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     haproxy:
       definitionVersion: 1.0.0-alpha.1
@@ -6696,7 +6696,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"d9a3ef361b0c9aa71b86bb10ce7fd62c0b4c3788e238f2289c8360cd434211b7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/valid/kafka-distributed/project.yml","mode":420,"size":641,"sha256":"0bd51f78ce5be6af68151fd18f7c01d8a74e298c1aff9a27e462b1369e8d08dd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6708,7 +6708,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -6797,7 +6797,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"c7cb9466367ef82d6b8229ce4302f32e40d0f31333cd53ba847fa2ccaec20726","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
+@@PORTABLE {"path":"examples/valid/kafka-real-multihost/project.yml","mode":420,"size":648,"sha256":"86b461d3107dc531885508af7ed41d93d813b4c177fa5f24c8dea0c7024fbc88","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":648}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6809,7 +6809,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -6877,7 +6877,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"97e89791ddb9025c8930fc378354ea0d7a92bda6db0c80feaae9ed8262646362","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
+@@PORTABLE {"path":"examples/valid/kafka-single/project.yml","mode":420,"size":636,"sha256":"8a200110ffe2b91cf5fac94f3dee52ae708dda2b43fa56cec68be7c38615a777","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":636}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6889,7 +6889,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -6961,7 +6961,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"cb3069bd1a31e64b574fb7da559820af078e6ed1c8467ea9c9d008f6e418ff11","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
+@@PORTABLE {"path":"examples/valid/kafka-split-multihost/project.yml","mode":420,"size":657,"sha256":"a260802055c3b6c9a68681a33f66b3631561465bd6d10cf991f5f03a1bd7678a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":657}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -6973,7 +6973,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -7098,7 +7098,7 @@ all:
         node3: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"35dc5594e2ebc07221b1464b387b330de310ecf1d4fc1a0cb92e755400539564","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/keepalived-vrrp/project.yml","mode":420,"size":656,"sha256":"660e8cfe7fad13f989d263c4060a023ae5405d34bc8e8f701dd0461275a04ee7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -7110,7 +7110,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     keepalived:
       definitionVersion: 1.0.0-alpha.1
@@ -7196,7 +7196,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1222,"sha256":"26ef89e1be6e5747e472210653091cfe2777508b319ed128ae4ce5cabaddcc99","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1222}
+@@PORTABLE {"path":"examples/valid/net-04-2-integration/project.yml","mode":420,"size":1222,"sha256":"7465432e563ed9a7c7e35a2dcd93ad6d680ca25d1013a7756cbdf47456042478","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1222}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -7208,7 +7208,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -7271,7 +7271,7 @@ all:
         node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"b08b53859008a4df4145bcf10c1beac5b353572e6ec64da68e12b7a7665ebe83","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
+@@PORTABLE {"path":"examples/valid/pki-host-scope/project.yml","mode":420,"size":637,"sha256":"a75e7918dd806e8d429d7a52f2c5e43e426a68865a1e2ca18286c5535c3c0e55","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":637}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -7283,7 +7283,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -7325,7 +7325,7 @@ all:
       hosts: {db-node1: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"b215298aa172c67aadb1abda9b5e0cab1590202268795ac09ff5cf955e91dbb0","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
+@@PORTABLE {"path":"examples/valid/postgresql-standalone/project.yml","mode":420,"size":656,"sha256":"33381220dcac91cc10a84f541112314b5d52c5b0271cafcd024577c1a716d5dd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":656}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -7337,7 +7337,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     postgresql:
       definitionVersion: 1.0.0-alpha.1
@@ -7458,7 +7458,7 @@ all:
       hosts: {node1: {}, node2: {}, node3: {}}
 
 @@END
-@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1489,"sha256":"6b1a07fb0082c8255c7bdaf80cb2822fd2b8a555c08bf59b3afb01b50e78ed2c","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1489}
+@@PORTABLE {"path":"examples/valid/ui-project-snapshot/project.yml","mode":420,"size":1489,"sha256":"5b7fc4c297a7ec97503a17a9b20afe76fd5b702aff645992b625b90862e91340","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":1489}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -7470,7 +7470,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -27963,7 +27963,7 @@ function DeleteDialog({
 }
 
 @@END
-@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":71900,"sha256":"fc20c1ecf4303cdf6bf5ad2178bdbfba855b66f82b5ea3459eaf4a32c6d46849","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":50211}
+@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":72324,"sha256":"7355217005cb2bfe9a4d2a90caf7af65640bac4cedafd9446d3520bd3e481d4a","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":50177}
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   OpenResult,
@@ -28600,6 +28600,14 @@ export function ServicesPage({
     if (descriptors.length === 0) {
       closeSecrets();
       return;
+    }
+    for (const descriptor of descriptors) {
+      const excluded = settings.find((setting) => setting.id === descriptor.setting)
+        ?.runtimeSecretUsernameExcluded;
+      if (excluded && secretUsernames[descriptor.requirementRef] === excluded) {
+        setSecretError(`Имя «${excluded}» зарезервировано. Укажите другое имя пользователя.`);
+        return;
+      }
     }
     const values: Record<string, string> = {};
     for (const descriptor of descriptors)
@@ -29247,7 +29255,10 @@ export function ServicesPage({
               closeSecrets();
             }}
           >
-            <form method="dialog" onSubmit={submitSecrets}>
+            <form method="dialog" onSubmit={submitSecret
+@@END
+@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":72324,"sha256":"7355217005cb2bfe9a4d2a90caf7af65640bac4cedafd9446d3520bd3e481d4a","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":22147}
+s}>
               <h2>Секреты: {selected.deploymentId}</h2>
               <p className="muted">
                 Значения остаются только в памяти приложения и перед запуском
@@ -29255,10 +29266,7 @@ export function ServicesPage({
               </p>
               {(secretOperation.descriptors || [])
                 .filter(
-                  (descriptor) => descriptor.purpose === "SE
-@@END
-@@PORTABLE {"path":"frontend/src/ServicesPage.tsx","mode":420,"size":71900,"sha256":"fc20c1ecf4303cdf6bf5ad2178bdbfba855b66f82b5ea3459eaf4a32c6d46849","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":21689}
-RVICE_PASSWORD",
+                  (descriptor) => descriptor.purpose === "SERVICE_PASSWORD",
                 )
                 .map((descriptor) => (
                   <div key={descriptor.requirementRef}>
@@ -41518,7 +41526,7 @@ export function VerifyProject() {
 }
 
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120065,"sha256":"9b4c70894ea552e2c45dec3a71db694be098d154355af809c0fea3b0e09e94c6","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120201,"sha256":"7ba001984e4496047643c4546a66371cc8c5048740e6de4726c501fadc11f415","index":0,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 export namespace appconfig {
   export class LibraryExecutionPriority {
     libraryName: string;
@@ -43090,7 +43098,7 @@ export namespace desktop {
         return (a as any[]).map((elem) => this.convertValues(elem, classs));
    
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120065,"sha256":"9b4c70894ea552e2c45dec3a71db694be098d154355af809c0fea3b0e09e94c6","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120201,"sha256":"7ba001984e4496047643c4546a66371cc8c5048740e6de4726c501fadc11f415","index":1,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
    } else if ("object" === typeof a) {
         if (asMap) {
           for (const key of Object.keys(a)) {
@@ -44691,7 +44699,7 @@ export namespace installer {
     operation: string;
     entityId?: s
 @@END
-@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120065,"sha256":"9b4c70894ea552e2c45dec3a71db694be098d154355af809c0fea3b0e09e94c6","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":24065}
+@@PORTABLE {"path":"frontend/wailsjs/go/models.ts","mode":420,"size":120201,"sha256":"7ba001984e4496047643c4546a66371cc8c5048740e6de4726c501fadc11f415","index":2,"count":3,"newline":"lf","encoding":"utf-8","payloadBytes":24201}
 tring;
     property?: string;
     safeSummary: string;
@@ -45279,6 +45287,7 @@ export namespace projectlifecycle {
     runtimeSecretRequirementRef?: string;
     runtimeSecretUsernameRequired?: boolean;
     runtimeSecretUsernameOptional?: boolean;
+    runtimeSecretUsernameExcluded?: string;
     runtimeSecretDeploymentBound?: boolean;
     minimum?: number;
     maximum?: number;
@@ -45308,6 +45317,8 @@ export namespace projectlifecycle {
         source["runtimeSecretUsernameRequired"];
       this.runtimeSecretUsernameOptional =
         source["runtimeSecretUsernameOptional"];
+      this.runtimeSecretUsernameExcluded =
+        source["runtimeSecretUsernameExcluded"];
       this.runtimeSecretDeploymentBound =
         source["runtimeSecretDeploymentBound"];
       this.minimum = source["minimum"];
@@ -75721,7 +75732,7 @@ func serverReferenceInUse(snapshot *coreadapter.Snapshot, expectations []expecta
 }
 
 @@END
-@@PORTABLE {"path":"internal/installer/service_configuration_save.go","mode":420,"size":8620,"sha256":"7a9a11f6dc9f074f33dfe5b9c0e63b08c8891d22265023d685240264c21d7e72","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8620}
+@@PORTABLE {"path":"internal/installer/service_configuration_save.go","mode":420,"size":8812,"sha256":"aa7821c3ce3fcb90d19f94f9c0f5d80057c9f92d197ff82335a56f5f7ca15742","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":8812}
 package installer
 
 import (
@@ -75819,7 +75830,10 @@ func validateConfigurationValue(setting *projectlifecycle.ProjectCatalogSetting,
 		if !ok || !safeRuntimeSecretReferenceObject(object) || object["passwordSecretRef"] != "runtime:"+setting.RuntimeSecretRequirementRef {
 			return invalidConfigurationValue()
 		}
-		_, usernamePresent := object["username"]
+		username, usernamePresent := object["username"]
+		if usernamePresent && username == setting.RuntimeSecretUsernameExcluded {
+			return blocked("INVALID_VALUE", "This username is reserved by the service", "command.value.username")
+		}
 		if (setting.RuntimeSecretUsernameRequired && !usernamePresent) ||
 			(usernamePresent && !setting.RuntimeSecretUsernameRequired && !setting.RuntimeSecretUsernameOptional) {
 			return invalidConfigurationValue()
@@ -79873,7 +79887,7 @@ func deterministicYAML(document map[string]any) ([]byte, error) {
 }
 
 @@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55466,"sha256":"f4155cba053c93f85dfbf0b0a9d70470254434bd7d80bc4b52a4a41a26f1dd7b","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55966,"sha256":"5ed86e8b1b31a1734cd9f5751435775eb0a85cbc88f96e6599ec8e2b39b958e6","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":48000}
 // Package projectlifecycle owns the local, metadata-only project lifecycle.
 // It deliberately does not load Ansible, contact an Execution Node or create
 // any first-save inventory documents.
@@ -80017,6 +80031,7 @@ type ProjectCatalogSetting struct {
 	RuntimeSecretRequirementRef   string   `json:"runtimeSecretRequirementRef,omitempty"`
 	RuntimeSecretUsernameRequired bool     `json:"runtimeSecretUsernameRequired,omitempty"`
 	RuntimeSecretUsernameOptional bool     `json:"runtimeSecretUsernameOptional,omitempty"`
+	RuntimeSecretUsernameExcluded string   `json:"runtimeSecretUsernameExcluded,omitempty"`
 	RuntimeSecretDeploymentBound  bool     `json:"runtimeSecretDeploymentBound,omitempty"`
 	Minimum                       *float64 `json:"minimum,omitempty"`
 	Maximum                       *float64 `json:"maximum,omitempty"`
@@ -80823,7 +80838,9 @@ func projectCatalogSetting(id string, source catalogSetting) ProjectCatalogSetti
 			result.RuntimeSecretRequirementRef = requirement
 			result.RuntimeSecretUsernameRequired = usernameRequired
 			properties := source.Schema["properties"].(map[string]any)
-			_, hasUsername := properties["username"]
+			username, hasUsername := properties["username"].(map[string]any)
+			exclusion, _ := username["not"].(map[string]any)
+			result.RuntimeSecretUsernameExcluded, _ = exclusion["const"].(string)
 			result.RuntimeSecretUsernameOptional = hasUsername && !usernameRequired
 			result.RuntimeSecretDeploymentBound = source.XRuntimeSecretDeploymentBound
 		}
@@ -80910,8 +80927,15 @@ func runtimeSecretReferenceObject(source catalogSetting) (string, bool, bool) {
 	usernameRequired := requiredField(schema["required"], "username")
 	if hasUsername {
 		value, ok := username.(map[string]any)
-		if !ok || len(value) != 2 || value["type"] != "string" || value["pattern"] != "^[A-Za-z_][A-Za-z0-9_]{0,62}$" {
+		if !ok || value["type"] != "string" || value["pattern"] != "^[A-Za-z_][A-Za-z0-9_]{0,62}$" {
 			return "", false, false
+		}
+		if len(value) != 2 {
+			exclusion, ok := value["not"].(map[string]any)
+			excluded, stringOK := exclusion["const"].(string)
+			if len(value) != 3 || !ok || len(exclusion) != 1 || !stringOK || !catalogIdentifierPattern.MatchString(excluded) {
+				return "", false, false
+			}
 		}
 	} else if usernameRequired {
 		return "", false, false
@@ -81131,7 +81155,10 @@ type RuntimeLockUpgradeCandidate struct {
 }
 
 type RuntimeCatalogServiceLock struct {
-	DefinitionVersion string `yaml:"definitionVersion"`
+	DefinitionVersion strin
+@@END
+@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55966,"sha256":"5ed86e8b1b31a1734cd9f5751435775eb0a85cbc88f96e6599ec8e2b39b958e6","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7966}
+g `yaml:"definitionVersion"`
 	Digest            string `yaml:"digest"`
 }
 
@@ -81139,10 +81166,7 @@ type RuntimeCatalogServiceLock struct {
 // pair for a managed project. Unlike ValidateArtifactLockCandidate it is for
 // the explicit catalog-changing upgrade operation, so it deliberately proves
 // the new complete catalog lock rather than requiring the old catalog digest.
-func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, digest string) (RuntimeLockUpgradeCa
-@@END
-@@PORTABLE {"path":"internal/projectlifecycle/lifecycle.go","mode":420,"size":55466,"sha256":"f4155cba053c93f85dfbf0b0a9d70470254434bd7d80bc4b52a4a41a26f1dd7b","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":7466}
-ndidate, error) {
+func ResolveRuntimeLockUpgradeCandidate(ctx context.Context, root, bundleRoot, digest string) (RuntimeLockUpgradeCandidate, error) {
 	if err := ctx.Err(); err != nil {
 		return RuntimeLockUpgradeCandidate{}, err
 	}

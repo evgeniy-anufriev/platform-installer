@@ -41429,7 +41429,7 @@ all:
       hosts: {}
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"21cca4838e6210f3617ca533f5c065f3cb3281de593e6d935ae9136141359d38","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
+@@PORTABLE {"path":"ansible-core/examples/empty/project.yml","mode":420,"size":481,"sha256":"9d2f4cb2e058f59baa5cd367e493277a0d919b2f9b48a08344ca6ee5aa17d85a","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":481}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -41437,7 +41437,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services: {}
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1
@@ -41479,7 +41479,7 @@ all:
           ansible_host: 192.0.2.10
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"08e9c4b00fd0747756c06490e8c3b4af453b129cbaa090a970dbb01741ac16a7","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
+@@PORTABLE {"path":"ansible-core/examples/invalid-reference/project.yml","mode":420,"size":617,"sha256":"43b2eba487cea754ad9b0155c3c9d1b16193c801a684bef225fb91122f85c810","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":617}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -41487,7 +41487,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -41534,7 +41534,7 @@ all:
                   roles: [broker, controller]
 
 @@END
-@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"92aafcecda29eda5cc0c50cad01e1e35fc8c104ee22d2d617fa101decf15f9e5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
+@@PORTABLE {"path":"ansible-core/examples/valid/project.yml","mode":420,"size":662,"sha256":"1d728a4514968f118bf854620bfc35cad85d347a79925c674081f5dc408276d6","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":662}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -41543,7 +41543,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -75672,7 +75672,7 @@ artifacts: []
 x-conformanceOnly: true
 
 @@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63851,"sha256":"d0fe1a7adef32824ebe74922660be0844b240e64768ec9e2e3b31b872d1cd986","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49627}
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":64013,"sha256":"949cb61d17183ed91ff72339adfacd00e0f65dbbaa1752413fb4b70d7eb5da42","index":0,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":49627}
 apiVersion: platform.installer/catalog/v1alpha1
 kind: ServiceCatalog
 definitions:
@@ -75976,6 +75976,8 @@ definitions:
               username:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                not:
+                  const: default
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -76024,7 +76026,7 @@ definitions:
       digest: sha256:796874f358d73b96ff8bf04c5aabbf474ea020303eb7d113f1009961739e41c7
       requiredOffline: true
     compatibilityRef: ../../services/clickhouse/compatibility.yml
-    x-definitionDigest: sha256:17d7454c623351fa3ae6b56f24e93aef5316fdac27c90c5f70c428f25a2768fb
+    x-definitionDigest: sha256:72d6565e98ac7cea152580cf67ce3efda430f2c19a6815086e51a84d0e36f20a
     x-sourceManifest: services/clickhouse/service.yml
   docker:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -77044,6 +77046,8 @@ definitions:
               username:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                not:
+                  const: default
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -77072,6 +77076,8 @@ definitions:
               username:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                not:
+                  const: default
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -77130,7 +77136,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:4b96f0d909c66d3f5ec60d0387fdc6094b885e8a18903c6bc51fa542d6e814b0
+    x-definitionDigest: sha256:e6fe93a0ff6d4ee4969c456ed45064b25bbd8f3ed29619efa7dea429b1042e4b
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -77306,14 +77312,14 @@ definitions:
       apply:
         fqcn: platform.vault.vault_tls
         variablesPrefix: platform_vault_
+@@END
+@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":64013,"sha256":"949cb61d17183ed91ff72339adfacd00e0f65dbbaa1752413fb4b70d7eb5da42","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":14386}
+
         x-memberListVariable: platform_vault_instances
       verify:
         fqcn: platform.vault.vault_tls
         variablesPrefix: platform_vault_
-        x-me
-@@END
-@@PORTABLE {"path":"examples/catalog/service-catalog.yml","mode":420,"size":63851,"sha256":"d0fe1a7adef32824ebe74922660be0844b240e64768ec9e2e3b31b872d1cd986","index":1,"count":2,"newline":"lf","encoding":"utf-8","payloadBytes":14224}
-mberListVariable: platform_vault_instances
+        x-memberListVariable: platform_vault_instances
     artifacts: []
     runtimeRequirements:
     - id: vault-runtime
@@ -77787,7 +77793,7 @@ mberListVariable: platform_vault_instances
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
 
 @@END
 @@PORTABLE {"path":"examples/invalid/invalid-placement/expected.yml","mode":420,"size":119,"sha256":"b9ebce3a64d448933d1e167792b4c808b03174d6037ccee12db52f53850d82bd","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":119}
@@ -77828,7 +77834,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"10de82306edf68f24849f172700b530c1a9a3d2ff3a3d03289cee1115db18c34","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
+@@PORTABLE {"path":"examples/invalid/invalid-placement/project.yml","mode":420,"size":645,"sha256":"8e441e8c77174ab2d4c4a220c3a5cd431a8dd013d4c3538d8b235974034ce31e","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":645}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -77840,7 +77846,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -77883,7 +77889,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"88d8dc8306988bb24111b25e4f2a92f0a3794cae93222723e88b26663d720713","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
+@@PORTABLE {"path":"examples/invalid/missing-host-reference/project.yml","mode":420,"size":651,"sha256":"898160094655d5ad678b68c6ed630d1df273a1da8918b64b43104a20431948f5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":651}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -77895,7 +77901,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
@@ -77938,7 +77944,7 @@ all:
         redos-node1: {}
 
 @@END
-@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"b6d65c4c5518686fdd35e90192ca60324439be4f0f8d311b42bea906054974d1","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
+@@PORTABLE {"path":"examples/invalid/unknown-mode/project.yml","mode":420,"size":641,"sha256":"7428ab820b97a5bfc020f62f8f4a40e5a8ee4b5fda4ebe282d4a798d11cbb9e5","index":0,"count":1,"newline":"lf","encoding":"utf-8","payloadBytes":641}
 apiVersion: platform.installer/v2alpha1
 kind: PlatformProject
 metadata:
@@ -77950,7 +77956,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3
