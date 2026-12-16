@@ -2,9 +2,12 @@ name: Sync to GitVerse
 
 on:
   push:
-    branches: ['*']
-    tags: ['*']
+    branches: ['**']
+    tags: ['**']
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   sync:
@@ -17,23 +20,39 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.GITVERSE_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          ssh-keyscan -t rsa gitverse.ru > ~/.ssh/known_hosts
+
+          ssh-keygen -lf ~/.ssh/known_hosts | \
+            grep -F 'SHA256:IL4khwaSrT4uHCu9LTUW7dRJyMB5XkOJnFrP0nmdMXU'
+
+          chmod 600 ~/.ssh/known_hosts
+
       - name: Push to GitVerse
         env:
           GV_USER: ${{ secrets.GITVERSE_USER }}
-          GV_TOKEN: ${{ secrets.GITVERSE_TOKEN }}
           GV_REPO: ${{ secrets.GITVERSE_REPO }}
-          GIT_TERMINAL_PROMPT: 0
+          GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes"
         run: |
-          git config http.version HTTP/1.1
-          git config http.postBuffer 524288000
-
-          git remote add gitverse "https://${GV_USER}:${GV_TOKEN}@gitverse.ru/${GV_USER}/${GV_REPO}.git"
+          git remote add gitverse "git@gitverse.ru:${GV_USER}/${GV_REPO}.git"
 
           echo "Checking GitVerse access..."
           git ls-remote gitverse > /dev/null
 
           echo "Pushing branches..."
-          git push gitverse --all --force
+          for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin/); do
+            [ "$ref" = "refs/remotes/origin/HEAD" ] && continue
+            git push gitverse "+${ref}:refs/heads/${ref#refs/remotes/origin/}"
+          done
 
           echo "Pushing tags..."
           git push gitverse --tags --force
