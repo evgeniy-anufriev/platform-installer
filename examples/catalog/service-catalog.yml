@@ -301,6 +301,8 @@ definitions:
               username:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                not:
+                  const: default
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -349,7 +351,7 @@ definitions:
       digest: sha256:796874f358d73b96ff8bf04c5aabbf474ea020303eb7d113f1009961739e41c7
       requiredOffline: true
     compatibilityRef: ../../services/clickhouse/compatibility.yml
-    x-definitionDigest: sha256:17d7454c623351fa3ae6b56f24e93aef5316fdac27c90c5f70c428f25a2768fb
+    x-definitionDigest: sha256:72d6565e98ac7cea152580cf67ce3efda430f2c19a6815086e51a84d0e36f20a
     x-sourceManifest: services/clickhouse/service.yml
   docker:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1369,6 +1371,8 @@ definitions:
               username:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                not:
+                  const: default
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -1397,6 +1401,8 @@ definitions:
               username:
                 type: string
                 pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                not:
+                  const: default
               passwordSecretRef:
                 type: string
                 minLength: 1
@@ -1455,7 +1461,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:4b96f0d909c66d3f5ec60d0387fdc6094b885e8a18903c6bc51fa542d6e814b0
+    x-definitionDigest: sha256:e6fe93a0ff6d4ee4969c456ed45064b25bbd8f3ed29619efa7dea429b1042e4b
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2109,4 +2115,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:a7c1dea29fb1cd0063b73876a9779349cc16da9fa8cb0ce56c2da10e7863d1ee
+digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329

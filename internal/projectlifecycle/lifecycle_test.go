@@ -259,6 +259,17 @@ func TestRuntimeSecretReferenceObjectProjectionRequiresExactTrustedShape(t *test
 		optional.Schema[key] = value
 	}
 	optional.Schema["required"] = []any{"passwordSecretRef"}
+	properties := optional.Schema["properties"].(map[string]any)
+	optional.Schema["properties"] = map[string]any{
+		"passwordSecretRef": properties["passwordSecretRef"],
+		"username": map[string]any{
+			"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$",
+			"not": map[string]any{"const": "default"},
+		},
+	}
+	if projectCatalogSetting("adminCredential", optional).RuntimeSecretUsernameExcluded != "default" {
+		t.Fatal("reserved username was not projected")
+	}
 	projectedOptional := projectCatalogSetting("adminCredential", optional)
 	if !projectedOptional.RuntimeSecretUsernameOptional || projectedOptional.RuntimeSecretUsernameRequired {
 		t.Fatalf("optional username descriptor=%#v", projectedOptional)

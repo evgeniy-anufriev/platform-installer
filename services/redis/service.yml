@@ -57,7 +57,7 @@ configuration:
         additionalProperties: false
         required: [passwordSecretRef]
         properties:
-          username: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$'}
+          username: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$', not: {const: default}}
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Redis password, section: Credentials, order: 40, x-runtimeSecretRequirement: {requirementRef: redis-password, purpose: SERVICE_PASSWORD}}
     sentinelCredential:
@@ -71,7 +71,7 @@ configuration:
         additionalProperties: false
         required: [passwordSecretRef]
         properties:
-          username: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$'}
+          username: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$', not: {const: default}}
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Sentinel password, section: Credentials, order: 41, x-runtimeSecretRequirement: {requirementRef: redis-sentinel-password, purpose: SERVICE_PASSWORD}}
     advancedConfig: {kind: ADVANCED, roleVariable: platform_redis_advanced_config, type: object, scopes: [deployment], validation: {additionalProperties: true}, ui: {label: Advanced Redis settings, section: Advanced, order: 90}}

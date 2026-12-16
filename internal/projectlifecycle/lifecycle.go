@@ -141,6 +141,7 @@ type ProjectCatalogSetting struct {
 	RuntimeSecretRequirementRef   string   `json:"runtimeSecretRequirementRef,omitempty"`
 	RuntimeSecretUsernameRequired bool     `json:"runtimeSecretUsernameRequired,omitempty"`
 	RuntimeSecretUsernameOptional bool     `json:"runtimeSecretUsernameOptional,omitempty"`
+	RuntimeSecretUsernameExcluded string   `json:"runtimeSecretUsernameExcluded,omitempty"`
 	RuntimeSecretDeploymentBound  bool     `json:"runtimeSecretDeploymentBound,omitempty"`
 	Minimum                       *float64 `json:"minimum,omitempty"`
 	Maximum                       *float64 `json:"maximum,omitempty"`
@@ -947,7 +948,9 @@ func projectCatalogSetting(id string, source catalogSetting) ProjectCatalogSetti
 			result.RuntimeSecretRequirementRef = requirement
 			result.RuntimeSecretUsernameRequired = usernameRequired
 			properties := source.Schema["properties"].(map[string]any)
-			_, hasUsername := properties["username"]
+			username, hasUsername := properties["username"].(map[string]any)
+			exclusion, _ := username["not"].(map[string]any)
+			result.RuntimeSecretUsernameExcluded, _ = exclusion["const"].(string)
 			result.RuntimeSecretUsernameOptional = hasUsername && !usernameRequired
 			result.RuntimeSecretDeploymentBound = source.XRuntimeSecretDeploymentBound
 		}
@@ -1034,8 +1037,15 @@ func runtimeSecretReferenceObject(source catalogSetting) (string, bool, bool) {
 	usernameRequired := requiredField(schema["required"], "username")
 	if hasUsername {
 		value, ok := username.(map[string]any)
-		if !ok || len(value) != 2 || value["type"] != "string" || value["pattern"] != "^[A-Za-z_][A-Za-z0-9_]{0,62}$" {
+		if !ok || value["type"] != "string" || value["pattern"] != "^[A-Za-z_][A-Za-z0-9_]{0,62}$" {
 			return "", false, false
+		}
+		if len(value) != 2 {
+			exclusion, ok := value["not"].(map[string]any)
+			excluded, stringOK := exclusion["const"].(string)
+			if len(value) != 3 || !ok || len(exclusion) != 1 || !stringOK || !catalogIdentifierPattern.MatchString(excluded) {
+				return "", false, false
+			}
 		}
 	} else if usernameRequired {
 		return "", false, false

@@ -3252,6 +3252,8 @@ describe("UI-01H2 services navigation and safe settings", () => {
                 scopes: ["deployment"],
                 editorShape: "RUNTIME_SECRET_REFERENCE_OBJECT",
                 runtimeSecretRequirementRef: "redis-password",
+                runtimeSecretUsernameOptional: true,
+                runtimeSecretUsernameExcluded: "default",
               },
               { id: "dataDirectory", label: "Каталог данных", kind: "MANAGED", scopes: ["deployment"],
                 editorShape: "BOUNDED_STRING", minLength: 1, maxLength: 255, staticDefaultState: "DEFERRED" },
@@ -3310,6 +3312,13 @@ describe("UI-01H2 services navigation and safe settings", () => {
       screen.getByLabelText("Redis password"),
       "not-persisted",
     );
+    const username = screen.getByRole("textbox", { name: "Имя пользователя" });
+    await userEvent.type(username, "default");
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить в сессии" }));
+    expect(await screen.findByText(/Имя «default» зарезервировано/)).toBeTruthy();
+    expect(value.appendEditCommand).not.toHaveBeenCalled();
+    expect(setPendingDeploymentRuntimeSecretValues).not.toHaveBeenCalled();
+    await userEvent.clear(username);
     await userEvent.click(
       screen.getByRole("button", { name: "Сохранить в сессии" }),
     );

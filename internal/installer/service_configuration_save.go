@@ -95,7 +95,10 @@ func validateConfigurationValue(setting *projectlifecycle.ProjectCatalogSetting,
 		if !ok || !safeRuntimeSecretReferenceObject(object) || object["passwordSecretRef"] != "runtime:"+setting.RuntimeSecretRequirementRef {
 			return invalidConfigurationValue()
 		}
-		_, usernamePresent := object["username"]
+		username, usernamePresent := object["username"]
+		if usernamePresent && username == setting.RuntimeSecretUsernameExcluded {
+			return blocked("INVALID_VALUE", "This username is reserved by the service", "command.value.username")
+		}
 		if (setting.RuntimeSecretUsernameRequired && !usernamePresent) ||
 			(usernamePresent && !setting.RuntimeSecretUsernameRequired && !setting.RuntimeSecretUsernameOptional) {
 			return invalidConfigurationValue()

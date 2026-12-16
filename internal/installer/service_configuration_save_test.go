@@ -48,6 +48,29 @@ func TestRuntimeSecretReferenceObjectRequiresExactCatalogDescriptor(t *testing.T
 	}
 }
 
+func TestServiceAdministratorRejectsReservedUsername(t *testing.T) {
+	for _, requirement := range []string{"redis-password", "redis-sentinel-password", "clickhouse-default-password"} {
+		t.Run(requirement, func(t *testing.T) {
+			setting := &projectlifecycle.ProjectCatalogSetting{
+				EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: requirement,
+				RuntimeSecretUsernameOptional: true, RuntimeSecretUsernameExcluded: "default",
+			}
+			value := map[string]any{"username": "default", "passwordSecretRef": "runtime:" + requirement}
+			if err := validateConfigurationValue(setting, value); err == nil {
+				t.Fatal("reserved username accepted")
+			}
+			value["username"] = "platform_admin"
+			if err := validateConfigurationValue(setting, value); err != nil {
+				t.Fatalf("named administrator rejected: %v", err)
+			}
+			delete(value, "username")
+			if err := validateConfigurationValue(setting, value); err != nil {
+				t.Fatalf("existing configuration without an explicit username rejected: %v", err)
+			}
+		})
+	}
+}
+
 func TestClosedRuntimeSecretReferenceObjectDoesNotUseSettingNameAsSecretValue(t *testing.T) {
 	command := EditCommand{APIVersion: EditCommandAPIVersionV9, Kind: "EditCommand", BaseProjectRevision: "sha256:" + strings.Repeat("a", 64), Operation: "SetServiceConfigurationValue", DeploymentID: "postgres-ha", Scope: "DEPLOYMENT", Setting: "monitorCredential", Value: map[string]any{"passwordSecretRef": "runtime:postgresql-monitor-password"}}
 	if err := validateCommand(command); err != nil {

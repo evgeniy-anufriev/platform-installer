@@ -3752,6 +3752,7 @@ export namespace projectlifecycle {
     runtimeSecretRequirementRef?: string;
     runtimeSecretUsernameRequired?: boolean;
     runtimeSecretUsernameOptional?: boolean;
+    runtimeSecretUsernameExcluded?: string;
     runtimeSecretDeploymentBound?: boolean;
     minimum?: number;
     maximum?: number;
@@ -3781,6 +3782,8 @@ export namespace projectlifecycle {
         source["runtimeSecretUsernameRequired"];
       this.runtimeSecretUsernameOptional =
         source["runtimeSecretUsernameOptional"];
+      this.runtimeSecretUsernameExcluded =
+        source["runtimeSecretUsernameExcluded"];
       this.runtimeSecretDeploymentBound =
         source["runtimeSecretDeploymentBound"];
       this.minimum = source["minimum"];

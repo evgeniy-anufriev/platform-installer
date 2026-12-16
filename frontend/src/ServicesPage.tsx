@@ -635,6 +635,14 @@ export function ServicesPage({
       closeSecrets();
       return;
     }
+    for (const descriptor of descriptors) {
+      const excluded = settings.find((setting) => setting.id === descriptor.setting)
+        ?.runtimeSecretUsernameExcluded;
+      if (excluded && secretUsernames[descriptor.requirementRef] === excluded) {
+        setSecretError(`Имя «${excluded}» зарезервировано. Укажите другое имя пользователя.`);
+        return;
+      }
+    }
     const values: Record<string, string> = {};
     for (const descriptor of descriptors)
       values[descriptor.requirementRef] =
