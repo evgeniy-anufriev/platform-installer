@@ -285,20 +285,41 @@ def routed_references(config):
     return {ref for route in config['providers'].values() for ref in route['references']}
 
 
+def _provider_ca(journal, manifest, candidate):
+    path = Path(journal.root, 'pki', manifest['projectIdentity'], 'authorities',
+                candidate['authorityId'], 'ca.crt')
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o022 or not 1 <= info.st_size <= 32768):
+            raise ValueError('VAULT_APPLY_TRUST_UNAVAILABLE')
+        return stream.read(32769).decode('ascii')
+
+
+def preview_health_targets(journal, manifest):
+    """Return only the current project's resolved endpoints and public CA certificates."""
+    routes = manifest["vaultApply"]["providers"]
+    if len(routes) > 16 or sum(len(route["trust"]) for route in routes.values()) > 16:
+        return {}
+    providers = {}
+    for provider, route in routes.items():
+        targets = []
+        for candidate in route["trust"]:
+            try:
+                targets.append(dict(endpoint=candidate["endpoint"], caPem=_provider_ca(journal, manifest, candidate)))
+            except (OSError, ValueError):
+                continue
+        providers[provider] = targets
+    return providers
+
+
 def verified_provider_trust(journal, manifest, provider):
     """Probe only exact manifest endpoints with an existing managed CA and no token."""
     route = manifest['vaultApply']['providers'][provider]
     for candidate in route['trust']:
         try:
-            path = Path(journal.root, 'pki', manifest['projectIdentity'], 'authorities',
-                        candidate['authorityId'], 'ca.crt')
-            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-            with os.fdopen(descriptor, 'rb') as stream:
-                info = os.fstat(stream.fileno())
-                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
-                        or info.st_mode & 0o022 or not 1 <= info.st_size <= 32768):
-                    continue
-                ca = stream.read(32769).decode('ascii')
+            ca = _provider_ca(journal, manifest, candidate)
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.load_verify_locations(cadata=ca)

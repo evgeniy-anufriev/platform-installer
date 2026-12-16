@@ -471,6 +471,7 @@ export type RuntimeSecretDescriptorOperation = {
   error?: { code: string; message: string };
 };
 export type ServiceConfigurationPreview = {
+  vaultStatus?: "CONNECTED" | "UNKNOWN" | "ERROR";
   diagnostic?: { Code: string; SafeMessage: string };
   apiVersion: string;
   kind: string;

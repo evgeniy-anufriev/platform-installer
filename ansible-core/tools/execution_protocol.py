@@ -1005,7 +1005,9 @@ def _core_operation(value, state_root, runtime_release, operation, runtime_ident
         extra.update(platform_project_resolution_directory=os.path.join(state_root, 'project-resolutions'),
                      platform_project_resolution_local_path=os.path.join(journal.directory, '.project-resolution.json'),
                      platform_project_resolution_runtime=runtime_identity)
-    elif runtime_identity is not None and operation == 'BuildServiceConfigurationPreview':
+    if operation == "BuildServiceConfigurationPreview" and value.get("probeVault") is True:
+        extra["platform_preview_vault_health"] = True
+    if runtime_identity is not None and operation == 'BuildServiceConfigurationPreview':
         extra.update(platform_project_resolution_directory=os.path.join(state_root, 'project-resolutions'),
                      platform_project_resolution_runtime=runtime_identity)
     diagnostic_path = os.path.join(journal.directory, "core-diagnostic.json")
@@ -1065,7 +1067,11 @@ def _core_operation(value, state_root, runtime_release, operation, runtime_ident
                 raise LifecycleError("SERVICE_CONFIGURATION_PREVIEW_RESPONSE_INVALID")
             if runtime_identity is None:
                 raise LifecycleError("EXECUTION_RUNTIME_RELEASE_INVALID")
-            return {"serviceConfigurationPreview": snapshot, "runtimeEvidence": runtime_identity}
+            vault_health = snapshot.pop("_vaultHealth", None)
+            result = {"serviceConfigurationPreview": snapshot, "runtimeEvidence": runtime_identity}
+            if value.get("probeVault") is True and vault_health:
+                result["vaultHealthTargets"] = execution_vault_inputs.preview_health_targets(journal, vault_health)
+            return result
         request_value = value.get("snapshotRequest")
         if request_value is not None and snapshot.get("projectRevision") != request_value.get("candidateProjectRevision"):
             raise LifecycleError("PROJECT_SNAPSHOT_REVISION_MISMATCH")

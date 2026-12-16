@@ -508,6 +508,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     serviceConfigurationPreview.safeLabel === executionNode.safeLabel
       ? serviceConfigurationPreview.value
       : undefined;
+  const projectDeployments = managed?.deployments ??
+    (snapshot?.serviceDeployments as Record<string, { serviceType?: string }> | undefined);
+  const showVaultStatus = projectOpen &&
+    Object.values(projectDeployments ?? {}).some((deployment) => deployment?.serviceType === "vault");
+  const vaultStatus = savedServiceConfigurationPreview?.vaultStatus;
   const coreProjectionReady = !!savedServiceConfigurationPreview;
   const coreProjectKey = projectOpen && result.root
     ? JSON.stringify([result.root, result.project?.id]) : "";
@@ -2265,8 +2270,8 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           }
         : current,
     );
-    if (readiness.status === "READY" && (!coreProjectionReady || serviceConfigurationPreviewError)) {
-      if (serviceConfigurationPreviewError)
+    if (readiness.status === "READY" && (showVaultStatus || !coreProjectionReady || serviceConfigurationPreviewError)) {
+      if (showVaultStatus || serviceConfigurationPreviewError)
         servicePreviewRequests.current.clear();
       setServicePreviewAttempt((value) => value + 1);
     }
@@ -2497,6 +2502,15 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             </span>
           </div>
           <div className="app-header-statuses">
+            {showVaultStatus && (
+              <span
+                role="status"
+                className={`status-chip status-chip--${vaultStatus === "CONNECTED" ? "success" : vaultStatus === "ERROR" ? "danger" : "neutral"}`}
+                title="Доступность Vault с машины Installer"
+              >
+                Vault · {vaultStatus === "CONNECTED" ? "Подключен" : vaultStatus === "ERROR" ? "Ошибка" : "Не известно"}
+              </span>
+            )}
             {projectOpen && (
               <div className={sessionId ? "unsaved" : "readonly"}>
                 {sessionId ? "Есть несохранённые изменения" : "Сохранено"}

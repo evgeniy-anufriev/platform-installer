@@ -80,10 +80,9 @@ func NewVaultRunInputs(endpoint string, caPEM []byte, mount, projectID, runID st
 	if len(inputs) == 0 || len(inputs) > 512 {
 		return nil, errors.New("VAULT_INPUT_SCOPE_INVALID")
 	}
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
-		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
-		return nil, errors.New("VAULT_INPUT_ENDPOINT_INVALID")
+	u, err := vaultHTTPSOrigin(endpoint)
+	if err != nil {
+		return nil, err
 	}
 	for _, value := range []string{mount, projectID, runID} {
 		if !vaultRunSegment.MatchString(value) {
@@ -105,23 +104,40 @@ func NewVaultRunInputs(endpoint string, caPEM []byte, mount, projectID, runID st
 		}
 		scope[input.Reference] = input.Purpose
 	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(caPEM) {
-		return nil, errors.New("VAULT_INPUT_CA_INVALID")
+	client, err := vaultHTTPClient(caPEM, 15*time.Second)
+	if err != nil {
+		return nil, err
 	}
 	return &VaultRunInputs{
-		client: &http.Client{
-			Timeout: 15 * time.Second,
-			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-				IdleConnTimeout: 30 * time.Second,
-			},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		client:   client,
 		endpoint: strings.TrimSuffix(u.String(), "/"),
 		mount:    mount,
 		prefix:   "platform-installer/inputs/" + projectID + "/" + runID + "/",
 		inputs:   scope,
+	}, nil
+}
+
+func vaultHTTPSOrigin(endpoint string) (*url.URL, error) {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
+		return nil, errors.New("VAULT_INPUT_ENDPOINT_INVALID")
+	}
+	return u, nil
+}
+
+func vaultHTTPClient(caPEM []byte, timeout time.Duration) (*http.Client, error) {
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(caPEM) {
+		return nil, errors.New("VAULT_INPUT_CA_INVALID")
+	}
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+			IdleConnTimeout: 30 * time.Second,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, nil
 }
 

@@ -421,6 +421,7 @@ type ServiceConfigurationPreview struct {
 	Services        map[string]ServiceConfigurationScope `json:"services"`
 	// Populated only from attested runtime evidence after decoding the closed
 	// Core response; this is Wails presentation metadata, not a Core field.
+	VaultStatus   string          `json:"vaultStatus,omitempty"`
 	RuntimeDigest string          `json:"runtimeDigest,omitempty"`
 	Runtime       RuntimeEvidence `json:"-"`
 	// Wails/browser-only safe failure metadata; not accepted from Core JSON.
@@ -457,7 +458,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	if err != nil {
 		return ServiceConfigurationPreview{}, err
 	}
-	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildServiceConfigurationPreview", "runId": runID, "runtimeRelease": runtimeRelease})
+	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildServiceConfigurationPreview", "runId": runID, "runtimeRelease": runtimeRelease, "probeVault": true})
 	if err != nil {
 		return ServiceConfigurationPreview{}, err
 	}
@@ -468,7 +469,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	var result ServiceConfigurationPreview
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || result.RuntimeDigest != "" || result.Diagnostic != nil || result.APIVersion != "platform.installer/service-configuration-preview/v1alpha1" || result.Kind != "ServiceConfigurationPreview" || !validSHA256(result.ProjectRevision) || result.Services == nil || len(result.Services) > 512 {
+	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || result.RuntimeDigest != "" || result.VaultStatus != "" || result.Diagnostic != nil || result.APIVersion != "platform.installer/service-configuration-preview/v1alpha1" || result.Kind != "ServiceConfigurationPreview" || !validSHA256(result.ProjectRevision) || result.Services == nil || len(result.Services) > 512 {
 		return ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_RESPONSE_INVALID")
 	}
 	for deploymentID, service := range result.Services {
@@ -493,6 +494,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	}
 	result.Runtime = runtime
 	result.RuntimeDigest = runtime.BundleDigest
+	result.VaultStatus = checkProjectVaultHealth(ctx, response["vaultHealthTargets"])
 	return result, nil
 }
 
