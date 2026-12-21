@@ -39,14 +39,16 @@ library_path=$(dirname "$instance_path")
 compose_project="$project_id-$library_id-$instance_id-$host_id"
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
-secret_input=$(jq -ce 'select(.bootstrap_client_secret | type == "string" and length > 0) |
-  select(.admin_password | type == "string" and length > 0)') || fail APPLICATION_KEYCLOAK_ADMIN_SECRET_INPUT_INVALID
-work=$(mktemp -d /dev/shm/keycloak-admin.XXXXXXXX)
+: "${PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE:?}"
+: "${PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE:?}"
+work="$instance_path/.scripts/.admin-work"
 wrapper="$instance_path/.scripts/keycloak-create-admin-wrapper.sh"
 trace_wrapper="$instance_path/.scripts/keycloak-admin-trace.sh"
 diagnostic_directory="$instance_path/.scripts/diagnostics"
 mkdir -p "$diagnostic_directory"
 diagnostic_log="$diagnostic_directory/create-admin-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
+rm -rf "$work"
+mkdir -m 700 "$work"
 trap 'rm -f "$wrapper" "$trace_wrapper"; rm -rf "$work"' EXIT HUP INT TERM
 cat > "$trace_wrapper" <<'TRACE'
 #!/bin/sh
@@ -54,22 +56,18 @@ set -eu
 umask 077
 fifo=/run/platform-admin-work/trace-pipe
 mkfifo "$fifo"
-# Redact CLI output in memory before forwarding it to the diagnostic log.
-secret_input=$(cat)
-{ printf '%s\n' "$secret_input"; cat "$fifo"; } | jq -Rrs '
+# Raw xtrace exists only in this pipe. Never persist it before redaction.
+jq -Rrs --rawfile admin /run/platform-admin-password \
+  --rawfile bootstrap /run/platform-bootstrap-secret '
   def variants: ., @sh, (@json | .[1:-1]), @uri;
-  (index("\n")) as $offset
-  | (.[0:$offset] | fromjson) as $inputs
-  | .[$offset + 1:]
-  | ([$inputs.admin_password, $inputs.bootstrap_client_secret]
-    | map(., split("\n")[]) | map(select(length > 0) | variants)
+  ([ $admin, $bootstrap ] | map(., split("\n")[]) | map(select(length > 0) | variants)
     | unique | sort_by(length) | reverse) as $secrets
   | reduce $secrets[] as $secret (. ; split($secret) | join("[REDACTED]"))
   | gsub("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"; "[REDACTED_JWT]")
-' >&2 &
+' < "$fifo" >&2 &
 redactor=$!
 set +e
-printf '%s' "$secret_input" | /bin/sh /run/platform-admin-wrapper "$@" > "$fifo" 2>&1
+PS4='+ keycloak-admin trace: ' /bin/sh -x /run/platform-admin-wrapper "$@" > "$fifo" 2>&1
 result=$?
 wait "$redactor"
 redaction_result=$?
@@ -86,9 +84,8 @@ fail() { printf '%s' "${1:-10}" > /run/platform-admin-work/failure-step; exit 1;
 kc=/usr/lib/keycloak/bin/kcadm.sh
 config=/run/platform-admin-work/kcadm.config
 url=$1
-secret_input=$(cat)
-password=$(printf '%s' "$secret_input" | jq -er .admin_password) || fail
-bootstrap_secret=$(printf '%s' "$secret_input" | jq -er .bootstrap_client_secret) || fail
+password=$(cat /run/platform-admin-password)
+[ -s /run/platform-bootstrap-secret ] && [ -n "$password" ] || fail
 
 printf '%s\n' '{"username":"admin","enabled":true,"firstName":"admin","lastName":"admin","email":"admin@admin.ru","attributes":{"middleName":["admin"],"platform.installer.bootstrap":["szi"]}}' \
   > /run/platform-admin-work/admin.json
@@ -124,7 +121,7 @@ keytool -importcert -noprompt -alias platform-ca -file /opt/application/pki/ca-c
 # Give each login its own config; only the initial truststore settings are shared.
 cp "$config" /run/platform-admin-work/permanent.config || fail 30
 
-if ! KC_CLI_CLIENT_SECRET="$bootstrap_secret" \
+if ! KC_CLI_CLIENT_SECRET="$(cat /run/platform-bootstrap-secret)" \
   "$kc" config credentials --server "$url" --realm master --client temp-admin \
   --config "$config"; then
   KC_CLI_PASSWORD=$password "$kc" config credentials --server "$url" --realm master \
@@ -198,10 +195,12 @@ WRAPPER
 chmod 0600 "$wrapper"
 printf 'create-admin start=%s endpoint=%s host=%s\n' "$(date -u +%FT%TZ)" "$4" "$host_id" > "$diagnostic_log"
 compose_result=0
-printf '%s' "$secret_input" | compose run --interactive --rm --no-deps --pull never -T --user 0:0 \
+compose run --rm --no-deps --pull never -T --user 0:0 \
   --entrypoint /bin/sh \
   -v "$wrapper:/run/platform-admin-wrapper:ro" \
   -v "$trace_wrapper:/run/platform-trace-wrapper:ro" \
+  -v "$PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE:/run/platform-bootstrap-secret:ro" \
+  -v "$PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE:/run/platform-admin-password:ro" \
   -v "$work:/run/platform-admin-work" \
   "$instance_id" /run/platform-trace-wrapper "$4" \
   >> "$diagnostic_log" 2>&1 || compose_result=$?

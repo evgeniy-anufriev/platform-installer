@@ -28,7 +28,6 @@
   "$id": "https://platform-installer.local/contracts/execution-manifest/v1alpha9/schema.json",
   "additionalProperties": false,
   "properties": {
-    "vaultApply": {"type": "object"},
     "applicationPkiBindings": {
       "type": "array",
       "maxItems": 4096,

@@ -18,8 +18,7 @@ import json, os, pathlib, sys, urllib.parse
 p = pathlib.Path(os.environ['STUB_STATE']); state = json.loads(p.read_text())
 a = sys.argv[1:]; url = urllib.parse.urlsplit(a[-1]); q = urllib.parse.parse_qs(url.query)
 method = a[a.index('--request')+1] if '--request' in a else 'POST'
-source = a[a.index('--data-binary')+1] if '--data-binary' in a else ''
-raw = sys.stdin.read() if source == '@-' else pathlib.Path(source[1:]).read_text() if source else ''
+raw = pathlib.Path(a[a.index('--data-binary')+1][1:]).read_text() if '--data-binary' in a else ''
 status = 200; result = {}
 if 'openid-connect/token' in url.path:
     state['tokens'] += 1; result = {'access_token': 'stub-token'}
@@ -78,6 +77,7 @@ class SziHookBatchNativeTests(unittest.TestCase):
                 invocations[1][2] = 'other-realm'
             (root / 'batch.json').write_text(json.dumps(invocations))
             env = dict(os.environ, PATH=str(root) + ':' + os.environ['PATH'], STUB_STATE=str(root / 'state'),
+                       PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE=str(root / 'admin'),
                        PLATFORM_SCRIPT_BATCH_FILE=str(root / 'batch.json'))
             if ansible:
                 play = root / 'probe.yml'
@@ -91,12 +91,12 @@ class SziHookBatchNativeTests(unittest.TestCase):
                 command = ['ansible-playbook', '-i', 'localhost,', str(play)]
                 # Role environment supplies its own private batch path.
                 env.pop('PLATFORM_SCRIPT_BATCH_FILE')
-                env['ANSIBLE_PIPELINING'] = 'true'
+                env.pop('PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE')
                 env['ANSIBLE_COLLECTIONS_PATH'] = str(ROOT / 'ansible-core/collections')
             else:
                 command = ['/bin/sh', str(SCRIPT)]
             for iteration in range(1 if mismatch else (3 if fail else 2)):
-                result = subprocess.run(command, cwd=root, env=env, input=None if ansible else json.dumps(dict(admin_password=(root / 'admin').read_text())), capture_output=True, text=True, timeout=90)
+                result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=90)
                 state = json.loads((root / 'state').read_text())
                 expected_success = not mismatch and (not fail or iteration > 0)
                 self.assertEqual(expected_success, result.returncode == 0, (result.stdout + result.stderr)[-2000:])

@@ -99,7 +99,6 @@ type installationStartContext struct {
 	planID     string
 	nodeID     string
 	runtime    InstallationRuntimeBinding
-	vault      *installationVaultApply
 }
 
 type installationRunSubscription struct {
@@ -443,7 +442,7 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 		return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{Code: projectErrorCode(planErr), Message: projectErrorMessage(projectErrorCode(planErr))}}
 	}
 	outputRequired := a.secretOutputEncryptionRequiredLocked()
-	if outputRequired || len(planRecord.Plan.VaultApplyProviders()) != 0 {
+	if outputRequired {
 		credentialBinding, bindingErr := a.credentialBindingLocked()
 		if bindingErr != nil || !a.secrets.HasOutputEncryptionPassword(credentialBinding) {
 			a.editMu.Unlock()
@@ -520,29 +519,7 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 		a.editMu.Unlock()
 		return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{Code: "INSTALLATION_RUN_ACTIVE", Message: "Предыдущий запуск не подтверждён как завершённый"}}
 	}
-	vault, vaultErr := a.captureVaultApply(credentialBinding, planRecord.Plan)
-	if vaultErr != nil {
-		a.editMu.Unlock()
-		if vaultErr.Error() == "VAULT_APPLY_EXISTING_ADMIN_REQUIRED" {
-			return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{
-				Code: "VAULT_APPLY_EXISTING_ADMIN_REQUIRED", Message: "Импортируйте токен администратора уже установленного Vault перед запуском плана."}}
-		}
-		return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{Code: "VAULT_APPLY_INPUTS_INVALID", Message: "Для передачи через Vault отсутствуют секреты одобренного плана."}}
-	}
-	if vault != nil {
-		if _, ok := binding.reader.transport.(executionnode.VaultApplyClient); !ok {
-			vault.clear()
-			a.editMu.Unlock()
-			return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{Code: "VAULT_APPLY_UNSUPPORTED", Message: "Узел выполнения не поддерживает доставку секретов через Vault."}}
-		}
-	}
-	monitorOwnsVault := false
-	defer func() {
-		if !monitorOwnsVault {
-			vault.clear()
-		}
-	}()
-	captured := installationStartContext{generation: a.installationGeneration, root: a.current.Root, projectID: a.current.Project.ID, revision: revision, planID: planID, nodeID: binding.node.ID, runtime: runtimeBinding, vault: vault}
+	captured := installationStartContext{generation: a.installationGeneration, root: a.current.Root, projectID: a.current.Project.ID, revision: revision, planID: planID, nodeID: binding.node.ID, runtime: runtimeBinding}
 	a.startInFlight = true
 	a.editMu.Unlock()
 	defer func() {
@@ -593,33 +570,6 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 		return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{Code: "DEPLOYMENT_PLAN_RESPONSE_INVALID", Message: projectErrorMessage("DEPLOYMENT_PLAN_RESPONSE_INVALID")}}
 	}
 	record := localRunRecord{Version: localRunRecordVersion, ProjectRoot: canonicalRoot, ProjectID: captured.projectID, ProjectRevision: captured.revision, PlanID: captured.planID, NodeID: binding.node.ID, NodeAddress: binding.node.Address, NodePort: binding.node.Port, NodeUser: binding.node.User, HostKeyFingerprint: binding.node.HostKey.Fingerprint, State: "PENDING", Plan: &planView}
-	if vault != nil {
-		if retryingUnknown {
-			record = *previousRecord
-		} else {
-			record.Vault, err = a.encryptVaultRecovery(credentialBinding, record, vault)
-			if err != nil {
-				a.editMu.Unlock()
-				return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{Code: "VAULT_APPLY_RECOVERY_COPY_FAILED", Message: "Не удалось создать зашифрованную копию для восстановления установки."}}
-			}
-		}
-		ctx = executionnode.WithStartDispatchCheckpoint(ctx, func(attempt executionnode.ExecutionStartV2Request) error {
-			a.editMu.Lock()
-			defer a.editMu.Unlock()
-			if a.installationGeneration != captured.generation || a.installationPlanID != captured.planID || record.Vault == nil {
-				return errors.New("PLAN_STALE")
-			}
-			nextVault := *record.Vault
-			nextVault.Attempt = &attempt
-			nextRecord := record
-			nextRecord.Vault = &nextVault
-			if err := compareAndWriteLocalRunRecord(a.localRunRecordRoot, nextRecord, &record); err != nil {
-				return err
-			}
-			record = nextRecord
-			return nil
-		})
-	}
 	if holdRunIdentity && !retryingUnknown {
 		if err := a.secrets.ReserveExecutionIdentityForStart(credentialBinding, planID, runIdentity); err != nil {
 			a.editMu.Unlock()
@@ -627,7 +577,7 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 		}
 	}
 	if !retryingUnknown {
-		if err := compareAndWriteLocalRunRecord(a.localRunRecordRoot, record, previousRecord); err != nil {
+		if err := writeLocalRunRecord(a.localRunRecordRoot, record); err != nil {
 			if holdRunIdentity {
 				a.secrets.ReleaseStartingExecutionIdentity(credentialBinding, planID)
 			}
@@ -643,9 +593,7 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 		if errors.As(err, &dispatchStatus) && dispatchStatus.StartWasNotDispatched() {
 			if !retryingUnknown {
 				a.editMu.Lock()
-				restoreErr := withLocalRunRecordLock(a.localRunRecordRoot, record.ProjectRoot, record.ProjectID, func(*localRunRecord) error {
-					return restoreLocalRunRecordAfterUnsentStart(a.localRunRecordRoot, record, previousRecord)
-				})
+				restoreErr := restoreLocalRunRecordAfterUnsentStart(a.localRunRecordRoot, record, previousRecord)
 				if holdRunIdentity {
 					a.secrets.ReleaseStartingExecutionIdentity(credentialBinding, planID)
 				}
@@ -653,7 +601,7 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 					// Restore the fail-closed marker if the rollback failed after
 					// removing it (for example, a directory sync error).
 					if current, readErr := readLocalRunRecord(a.localRunRecordRoot, captured.root, captured.projectID); readErr == nil && current == nil {
-						_ = compareAndWriteLocalRunRecord(a.localRunRecordRoot, record, nil)
+						_ = writeLocalRunRecord(a.localRunRecordRoot, record)
 					}
 				}
 				if restoreErr == nil && a.installationGeneration == captured.generation && a.current.Root == captured.root {
@@ -678,9 +626,8 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 			return InstallationRunOperation{Status: "BLOCKED", Run: ptrInstallationRun(installationRunView(run)), Error: &ProjectOpenError{Code: "EXECUTION_RUN_CREDENTIAL_HOLD_FAILED", Message: "Узел принял запуск, но локальное удержание SSH-доступа не удалось. Не запускайте план повторно; проверьте этот идентификатор запуска."}}
 		}
 	}
-	pendingRecord := record
 	record.State, record.RunID = "RUNNING", run.RunID
-	localRecordErr := compareAndWriteLocalRunRecord(a.localRunRecordRoot, record, &pendingRecord)
+	localRecordErr := writeLocalRunRecord(a.localRunRecordRoot, record)
 	a.startOutcomeUnknown = false
 	currentRevision, currentRevisionErr := installer.ProjectRevision(a.current.Root)
 	currentBinding, currentBindingErr := a.resolveSelectedExecutionNodeBindingLocked(sshpassword.Scope{RunID: run.RunID})
@@ -703,7 +650,6 @@ func (a *App) StartApprovedInstallation(planID string) InstallationRunOperation 
 	monitorCtx, monitorStarted := a.installationRuns.startMonitor(run.RunID)
 	a.editMu.Unlock()
 	if monitorStarted {
-		monitorOwnsVault = true
 		go a.monitorInstallationRun(monitorCtx, binding, captured, run.RunID)
 	}
 	if localRecordErr != nil {
@@ -758,16 +704,9 @@ func (a *App) GetInstallationRun(runID string) InstallationRunOperation {
 // and releases the credential hold only after the trusted observer has drained
 // through the terminal status and GetExecution confirms the same run.
 func (a *App) monitorInstallationRun(ctx context.Context, binding *executionNodeBinding, captured installationStartContext, runID string) {
-	defer captured.vault.clear()
 	client, ok := binding.reader.transport.(executionnode.ExecutionClient)
 	if !ok || ctx == nil {
 		return
-	}
-	var vaultTick <-chan time.Time
-	if captured.vault != nil {
-		ticker := time.NewTicker(2 * time.Second)
-		defer ticker.Stop()
-		vaultTick = ticker.C
 	}
 	observerKey := binding.node.ID + "\x00" + runID
 	var observer *executionnode.RunObserver
@@ -795,14 +734,9 @@ func (a *App) monitorInstallationRun(ctx context.Context, binding *executionNode
 						events = nil
 						continue
 					}
-					captured.vault.observe(event)
 					if event.Sequence > after {
 						after = event.Sequence
 					}
-				case <-vaultTick:
-					attempt, cancel := context.WithTimeout(sshpassword.WithScope(ctx, sshpassword.Scope{RunID: runID}), 30*time.Second)
-					captured.vault.advance(attempt, a, binding, captured, runID)
-					cancel()
 				case _, open := <-observerErrors:
 					if !open {
 						observerErrors = nil
@@ -821,15 +755,6 @@ func (a *App) monitorInstallationRun(ctx context.Context, binding *executionNode
 		run, checkErr := client.GetExecution(checkCtx, binding.node, runID)
 		cancel()
 		if checkErr == nil && run.RunID == runID && run.ProjectIdentity == captured.projectID && rebindTerminalRun(run.State) && after == run.Sequence {
-			cleanup, cancel := context.WithTimeout(sshpassword.WithScope(ctx, sshpassword.Scope{RunID: runID}), 30*time.Second)
-			cleaned := captured.vault.finalize(cleanup, a, binding, captured, runID)
-			cancel()
-			if !cleaned {
-				if !waitInstallationRunMonitor(ctx, 2*time.Second) {
-					return
-				}
-				continue
-			}
 			a.editMu.Lock()
 			if a.recoveredCancelUnconfirmed && a.recoveredRun != nil && a.recoveredRun.RunID == runID {
 				a.editMu.Unlock()
@@ -844,12 +769,8 @@ func (a *App) monitorInstallationRun(ctx context.Context, binding *executionNode
 				if record, readErr := readLocalRunRecord(a.localRunRecordRoot, captured.root, captured.projectID); readErr == nil && record != nil &&
 					((record.RunID == runID && record.ProjectID == captured.projectID) ||
 						(record.State == "PENDING" && record.RunID == "" && record.PlanID == captured.planID && record.ProjectID == captured.projectID && record.NodeID == captured.nodeID)) {
-					prior := *record
 					record.State, record.RunID, record.TerminalState = "TERMINAL", runID, run.State
-					if captured.vault != nil && record.Vault != nil && record.Vault.Binding == captured.vault.binding && len(record.Vault.Cleanup) == 0 {
-						record.Vault = nil
-					}
-					terminalSaved = compareAndWriteLocalRunRecord(a.localRunRecordRoot, *record, &prior) == nil
+					terminalSaved = writeLocalRunRecord(a.localRunRecordRoot, *record) == nil
 				}
 			}
 			if contextCurrent && terminalSaved {

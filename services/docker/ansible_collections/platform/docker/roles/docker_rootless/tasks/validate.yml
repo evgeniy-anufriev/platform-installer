@@ -66,7 +66,7 @@
           - platform_docker_account_credential is mapping
           - platform_docker_account_credential.passwordSecretRef | default('') is match('^runtime:[a-z][a-z0-9-]{0,127}$')
           - platform_docker_secret_files is mapping
-          - platform_docker_account_credential.passwordSecretRef in (_platform_docker_vault_values | default(platform_docker_secret_files, true))
+          - platform_docker_account_credential.passwordSecretRef in platform_docker_secret_files
         fail_msg: DOCKER_ACCOUNT_PASSWORD_REQUIRED
       no_log: true
 
@@ -80,7 +80,6 @@
       delegate_to: localhost
       become: false
       register: _platform_docker_password_file
-      when: not _platform_docker_vault_values
       no_log: true
 
     - name: Проверка типа, размера и защиты runtime-файла пароля
@@ -91,5 +90,4 @@
           - _platform_docker_password_file.stat.size >= 1
           - _platform_docker_password_file.stat.size <= 4096
         fail_msg: DOCKER_ACCOUNT_PASSWORD_INVALID
-      when: not _platform_docker_vault_values
       no_log: true

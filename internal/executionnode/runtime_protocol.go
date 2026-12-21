@@ -391,11 +391,6 @@ func bindExecutionManifest(plan *DeploymentPlan, response map[string]any, stagin
 	if !ok || !validSHA256(manifestDigest) {
 		return errors.New("DEPLOYMENT_PLAN_RESPONSE_INVALID")
 	}
-	if providers, exists := response["vaultApply"]; exists {
-		if err := plan.bindVaultApply(providers); err != nil {
-			return err
-		}
-	}
 	plan.stagingID = stagingID
 	plan.executionManifestDigest = manifestDigest
 	return nil
@@ -421,7 +416,6 @@ type ServiceConfigurationPreview struct {
 	Services        map[string]ServiceConfigurationScope `json:"services"`
 	// Populated only from attested runtime evidence after decoding the closed
 	// Core response; this is Wails presentation metadata, not a Core field.
-	VaultStatus   string          `json:"vaultStatus,omitempty"`
 	RuntimeDigest string          `json:"runtimeDigest,omitempty"`
 	Runtime       RuntimeEvidence `json:"-"`
 	// Wails/browser-only safe failure metadata; not accepted from Core JSON.
@@ -458,7 +452,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	if err != nil {
 		return ServiceConfigurationPreview{}, err
 	}
-	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildServiceConfigurationPreview", "runId": runID, "runtimeRelease": runtimeRelease, "probeVault": true})
+	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildServiceConfigurationPreview", "runId": runID, "runtimeRelease": runtimeRelease})
 	if err != nil {
 		return ServiceConfigurationPreview{}, err
 	}
@@ -469,7 +463,7 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	var result ServiceConfigurationPreview
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || result.RuntimeDigest != "" || result.VaultStatus != "" || result.Diagnostic != nil || result.APIVersion != "platform.installer/service-configuration-preview/v1alpha1" || result.Kind != "ServiceConfigurationPreview" || !validSHA256(result.ProjectRevision) || result.Services == nil || len(result.Services) > 512 {
+	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || result.RuntimeDigest != "" || result.Diagnostic != nil || result.APIVersion != "platform.installer/service-configuration-preview/v1alpha1" || result.Kind != "ServiceConfigurationPreview" || !validSHA256(result.ProjectRevision) || result.Services == nil || len(result.Services) > 512 {
 		return ServiceConfigurationPreview{}, errors.New("SERVICE_CONFIGURATION_PREVIEW_RESPONSE_INVALID")
 	}
 	for deploymentID, service := range result.Services {
@@ -494,7 +488,6 @@ func (t OpenSSHTransport) BuildServiceConfigurationPreview(ctx context.Context, 
 	}
 	result.Runtime = runtime
 	result.RuntimeDigest = runtime.BundleDigest
-	result.VaultStatus = checkProjectVaultHealth(ctx, response["vaultHealthTargets"])
 	return result, nil
 }
 
@@ -1539,7 +1532,6 @@ func (t OpenSSHTransport) runtimeProtocolWithPrivateFlag(ctx context.Context, no
 	if err != nil {
 		return nil, err
 	}
-	defer clear(payload)
 	args := []string{"-n", "python3", "-c", "'" + strings.ReplaceAll(t.fixedPaths(runtimeProtocolLauncher), "'", "'\\''") + "'"}
 	if flag != "" {
 		if flag != "--stage-target-host-trust" || len(payload) > 65536 {

@@ -14,16 +14,10 @@ import json, pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parents[1]
 state = json.loads((root / 'state.json').read_text())
 args, kind = sys.argv[1:], pathlib.Path(__file__).name
-assert args[args.index('--command-config') + 1] == '/dev/stdin'
-content = sys.stdin.read()
-assert 'security.protocol=SASL_SSL' in content
 with (root / 'calls.jsonl').open('a') as stream:
     stream.write(json.dumps([kind, args]) + '\n')
 if kind in ('kafka-configs.sh', 'kafka-configs'):
     if '--alter' in args:
-        scram = pathlib.Path(args[args.index('--add-config-file') + 1])
-        assert str(scram).startswith('/proc/self/fd/')
-        assert 'SCRAM-SHA-512=iterations=8192,password=qa-good' in scram.read_text()
         name = args[args.index('--entity-name') + 1]
         state['users'][name] = ['SCRAM-SHA-512', 'qa-good']
         (root / 'state.json').write_text(json.dumps(state))
@@ -38,6 +32,7 @@ if kind in ('kafka-configs.sh', 'kafka-configs'):
 elif kind in ('kafka-broker-api-versions.sh', 'kafka-broker-api-versions'):
     if state.get('login_transport_fail'):
         sys.exit(1)
+    content = pathlib.Path(args[args.index('--command-config') + 1]).read_text()
     # Dummy identities/passwords contain no properties escapes. Avoid interpreting
     # escaped key separators or mistaking the administrative JAAS line for the
     # application's later SASL override.
@@ -132,11 +127,11 @@ class KafkaApplicationAccountsTests(unittest.TestCase):
                            acl_names=['qaXone'], success=False)
         self.assertFalse(any('--add' in args for _, args in calls))
 
-    def test_new_managed_user_is_created_before_grants_without_extra_readback(self):
+    def test_new_managed_user_is_created_authenticated_and_granted(self):
         calls = self.probe({}, ['qa.one'], mode='managed', acl_names=[])
-        self.assertEqual(4, len(calls))
-        self.assertIn('--alter', calls[2][1])
-        self.assertIn('--add', calls[3][1])
+        self.assertEqual(5, len(calls))
+        self.assertEqual(1, sum('--alter' in args for _, args in calls))
+        self.assertEqual(1, sum('--add' in args for _, args in calls))
 
     def test_managed_application_password_is_reconciled_before_grants(self):
         calls = self.probe({'qa.one': ['SCRAM-SHA-512', 'qa-wrong']}, ['qa.one'],

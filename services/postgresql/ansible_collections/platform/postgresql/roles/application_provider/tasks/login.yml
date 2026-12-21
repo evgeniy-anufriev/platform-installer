@@ -9,7 +9,7 @@
     PGPORT: "{{ application_provider_target.port | string }}"
     PGDATABASE: "{{ 'postgres' if application_provider_probe_scope == 'existing' and item.mode == 'managed' else item.database }}"
     PGUSER: "{{ item.name }}"
-    PGPASSWORD: "{{ (platform_postgresql_application_credential_files | platform.core.application_secret_values([item.passwordRef], _platform_vault_secret_values | default({})))[item.passwordRef] }}"
+    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_application_credential_files[item.passwordRef], rstrip=False) }}"
     PGSSLMODE: verify-full
     PGSSLROOTCERT: "{{ application_provider_target.pkiPlans[0].targetDirectory }}/ca-chain.pem"
     PGCONNECT_TIMEOUT: '10'

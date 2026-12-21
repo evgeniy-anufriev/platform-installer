@@ -25,10 +25,7 @@ class RedisACLRuntimeTests(unittest.TestCase):
     def test_named_administrators_and_disabled_default_on_redis_and_sentinel(self):
         self.run_acl_runtime(True)
 
-    def test_redis_and_sentinel_named_administrators_consume_operation_values(self):
-        self.run_acl_runtime(True, operation_values=True)
-
-    def run_acl_runtime(self, named, operation_values=False):
+    def run_acl_runtime(self, named):
         if not all(shutil.which(name) for name in ['redis-server', 'redis-cli', 'ansible-playbook', 'openssl']):
             self.skipTest('Redis and Ansible runtime required')
         with tempfile.TemporaryDirectory(prefix='platform-redis-acl-') as directory:
@@ -52,8 +49,6 @@ class RedisACLRuntimeTests(unittest.TestCase):
             secrets = {}
             passwords = {kind: 'fixture-' + kind + '-password' for kind in ['redis', 'sentinel']}
             for kind in ['redis', 'sentinel']:
-                if operation_values:
-                    continue
                 path = root / (kind + '.secret')
                 path.write_text(passwords[kind], encoding='utf-8')
                 path.chmod(0o600)
@@ -68,8 +63,6 @@ class RedisACLRuntimeTests(unittest.TestCase):
                          '_platform_redis_has_persistent_state': False,
                          '_platform_redis_acl_overwrite_allowed': False,
                          'platform_redis_verify_only': False}
-            if operation_values:
-                variables['_platform_redis_vault_values'] = passwords
             usernames = {kind: kind + '_admin' if named else 'default' for kind in ('redis', 'sentinel')}
             if named:
                 variables['platform_redis_credential']['username'] = usernames['redis']

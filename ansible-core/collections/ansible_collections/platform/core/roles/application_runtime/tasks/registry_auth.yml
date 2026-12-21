@@ -7,20 +7,15 @@
 
 - name: Подготовка только явно назначенных входных данных реестра среды выполнения
   when: application_runtime_job.registryCredentials | default({}) | length > 0
-  vars:
-    _registry_vault_values: "{{ hostvars['localhost']._platform_vault_secret_values | default({}) }}"
-    _registry_input_refs:
-      - "{{ application_runtime_job.registryCredentials.username.source.ref }}"
-      - "{{ application_runtime_job.registryCredentials.password.source.ref }}"
   block:
     - name: Проверка защиты входных файлов аутентификации реестра
       ansible.builtin.assert:
         that: >-
           {{ platform_application_secret_files | platform.core.application_protected_secret_files(
-            _registry_input_refs, platform_application_secret_root) }}
+            [application_runtime_job.registryCredentials.username.source.ref,
+             application_runtime_job.registryCredentials.password.source.ref], platform_application_secret_root) }}
         fail_msg: APPLICATION_REGISTRY_RUNTIME_SECRET_REQUIRED
       no_log: true
-      when: not _registry_vault_values
     - name: Сохранение пути временных настроек реестра для штатной очистки и восстановления после сбоя
       ansible.builtin.set_fact:
         application_registry_auth_stage:
@@ -44,10 +39,8 @@
       ansible.builtin.copy:
         content: >-
           {{ {'auths': {(application_runtime_job.authority.repository.reference | platform.core.application_registry_request).registry:
-            {'auth': ((lookup('platform.core.runtime_credential', _registry_input_refs[0],
-                             platform_application_secret_files | default({}), _registry_vault_values, rstrip=false)
-              ~ ':' ~ lookup('platform.core.runtime_credential', _registry_input_refs[1],
-                             platform_application_secret_files | default({}), _registry_vault_values, rstrip=false)) | b64encode)}}} | to_json }}
+            {'auth': ((lookup('ansible.builtin.file', platform_application_secret_files[application_runtime_job.registryCredentials.username.source.ref], rstrip=false)
+              ~ ':' ~ lookup('ansible.builtin.file', platform_application_secret_files[application_runtime_job.registryCredentials.password.source.ref], rstrip=false)) | b64encode)}}} | to_json }}
         dest: "{{ application_registry_auth_stage.path }}/config.json"
         owner: "{{ application_runtime_job.account }}"
         mode: '0600'

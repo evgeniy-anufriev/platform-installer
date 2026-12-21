@@ -1,6 +1,4 @@
 ---
-- import_playbook: tasks/read-vault-apply-inputs.yml
-
 - name: Проверка исходных материалов утверждённого плана PKI
   hosts: localhost
   connection: local
@@ -14,9 +12,7 @@
         group: "{{ platform_pki_group | default(platform_execution_technical_group | default(platform_execution_technical_user | default('root', true), true)) }}"
         source_root: "{{ platform_pki_state_root | default((platform_execution_state_root | default('/var/lib/platform-installer/execution')) ~ '/pki') }}/{{ platform_project_id }}"
         secret_files: "{{ platform_pki_secret_files | default({}) }}"
-        secret_values: "{{ _platform_vault_secret_values | default({}) }}"
       register: _platform_pki_source_probe
-      when: not (platform_pki_pem_stage | default(false) | bool)
       no_log: true
       tags: [never, platform_pki_reuse]
 
@@ -35,7 +31,6 @@
         expected: "{{ hostvars.localhost._platform_pki_source_probe.expected }}"
       register: _platform_pki_target_probe
       when:
-        - not (platform_pki_pem_stage | default(false) | bool)
         - hostvars.localhost._platform_pki_source_probe.ready
         - inventory_hostname in (platform_pki_materialization_plans | map(attribute='hostId') | list)
       no_log: true

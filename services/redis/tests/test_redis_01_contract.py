@@ -164,7 +164,7 @@ class RedisContractTests(unittest.TestCase):
         self.assertIn("when: not _platform_redis_has_persistent_state", member)
         self.assertIn("sentinel monitor {{ (_platform_redis_instances | first).id }}", sentinel_template)
         self.assertIn("sentinel sentinel-user {{ platform_redis_sentinel_credential.username | default('default') }}", sentinel_template)
-        self.assertIn("sentinel sentinel-pass {{ lookup('platform.core.runtime_credential', platform_redis_sentinel_credential.passwordSecretRef,", sentinel_template)
+        self.assertIn("sentinel sentinel-pass {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) | to_json }}", sentinel_template)
         member_tasks = yaml.safe_load(member)
         masterauth = next(task for task in member_tasks if task.get("register") == "_platform_redis_masterauth")
         self.assertTrue(masterauth["no_log"])

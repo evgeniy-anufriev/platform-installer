@@ -55,8 +55,9 @@ runtime_uid=$(id -u) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_RUNTIME_USER_INVALID
 export XDG_RUNTIME_DIR="/run/user/$runtime_uid"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
 step=30
-secret_input=$(jq -ce 'select(.bootstrap_client_secret | type == "string" and length > 0) |
-  select(.db_password | type == "string" and length > 0)') || fail APPLICATION_KEYCLOAK_BOOTSTRAP_SECRET_INPUT_INVALID
+[ -n "${PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE-}" ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_CLIENT_SECRET_FILE_MISSING
+step=31
+[ -n "${PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE-}" ] || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DB_PASSWORD_FILE_MISSING
 
 step=40
 if owner=$(docker container inspect --format "$owner_format" "$container_name" 2>/dev/null); then
@@ -76,10 +77,11 @@ fi
 step=60
 wrapper="$instance_path/.scripts/keycloak-bootstrap-wrapper.sh"
 trace_wrapper="$instance_path/.scripts/keycloak-bootstrap-trace.sh"
+work="$instance_path/.scripts/.bootstrap-work"
 diagnostic_directory="$instance_path/.scripts/diagnostics"
 mkdir -p "$diagnostic_directory" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIAGNOSTIC_DIRECTORY_FAILED
 diagnostic_log="$diagnostic_directory/bootstrap-admin-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
-work=$(mktemp -d /dev/shm/keycloak-bootstrap.XXXXXXXX) || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WORK_DIRECTORY_FAILED
+mkdir -p "$work" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WORK_DIRECTORY_FAILED
 cleanup_armed=true
 step=70
 cat > "$trace_wrapper" <<'TRACE' || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WRAPPER_WRITE_FAILED
@@ -88,22 +90,18 @@ set -eu
 umask 077
 fifo=/run/platform-admin-work/trace-pipe
 mkfifo "$fifo"
-# Redact CLI output in memory before forwarding it to the diagnostic log.
-secret_input=$(cat)
-{ printf '%s\n' "$secret_input"; cat "$fifo"; } | jq -Rrs '
+# Raw xtrace exists only in this pipe. Never persist it before redaction.
+jq -Rrs --rawfile admin /run/platform-db-password \
+  --rawfile bootstrap /run/platform-bootstrap-secret '
   def variants: ., @sh, (@json | .[1:-1]), @uri;
-  (index("\n")) as $offset
-  | (.[0:$offset] | fromjson) as $inputs
-  | .[$offset + 1:]
-  | ([$inputs.db_password, $inputs.bootstrap_client_secret]
-    | map(., split("\n")[]) | map(select(length > 0) | variants)
+  ([ $admin, $bootstrap ] | map(., split("\n")[]) | map(select(length > 0) | variants)
     | unique | sort_by(length) | reverse) as $secrets
   | reduce $secrets[] as $secret (. ; split($secret) | join("[REDACTED]"))
   | gsub("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"; "[REDACTED_JWT]")
-' >&2 &
+' < "$fifo" >&2 &
 redactor=$!
 set +e
-printf '%s' "$secret_input" | /bin/sh /run/platform-bootstrap-wrapper "$@" > "$fifo" 2>&1
+PS4='+ keycloak-bootstrap trace: ' /bin/sh -x /run/platform-bootstrap-wrapper "$@" > "$fifo" 2>&1
 result=$?
 wait "$redactor"
 redaction_result=$?
@@ -115,7 +113,6 @@ TRACE
 cat > "$wrapper" <<'WRAPPER' || fail APPLICATION_KEYCLOAK_BOOTSTRAP_WRAPPER_WRITE_FAILED
 #!/bin/sh
 set -eu
-secret_input=$(cat)
 case "${PLATFORM_BOOTSTRAP_DB_USER-}" in
   *[!a-zA-Z0-9_]*|'')
     printf '%s\n' APPLICATION_KEYCLOAK_BOOTSTRAP_DB_USER_INVALID >&2
@@ -123,8 +120,8 @@ case "${PLATFORM_BOOTSTRAP_DB_USER-}" in
     ;;
 esac
 export KC_DB_USERNAME="$PLATFORM_BOOTSTRAP_DB_USER"
-export KC_DB_PASSWORD="$(printf '%s' "$secret_input" | jq -er .db_password)"
-export PLATFORM_BOOTSTRAP_SECRET="$(printf '%s' "$secret_input" | jq -er .bootstrap_client_secret)"
+export KC_DB_PASSWORD="$(cat /run/platform-db-password)"
+export PLATFORM_BOOTSTRAP_SECRET="$(cat /run/platform-bootstrap-secret)"
 # This offline CLI has no published ports and does not run the Vault Agent.
 # Keep its management interface on HTTP; production TLS is configured by Agent.
 unset KC_HTTPS_KEY_STORE_FILE KC_HTTPS_KEY_STORE_TYPE
@@ -140,11 +137,13 @@ step=80
 printf 'bootstrap-admin start=%s host=%s\n' "$(date -u +%FT%TZ)" "$host_id" > "$diagnostic_log" || fail APPLICATION_KEYCLOAK_BOOTSTRAP_DIAGNOSTIC_WRITE_FAILED
 step=90
 compose_result=0
-printf '%s' "$secret_input" | compose run --interactive --rm --no-deps --pull never -T --name "$temporary_name" \
+compose run --rm --no-deps --pull never -T --name "$temporary_name" \
   --user 0:0 --entrypoint /bin/sh \
   -v "$wrapper:/run/platform-bootstrap-wrapper:ro" \
   -v "$trace_wrapper:/run/platform-trace-wrapper:ro" \
   -v "$work:/run/platform-admin-work" \
+  -v "$PLATFORM_SCRIPT_SECRET_BOOTSTRAP_CLIENT_SECRET_FILE:/run/platform-bootstrap-secret:ro" \
+  -v "$PLATFORM_SCRIPT_SECRET_DB_PASSWORD_FILE:/run/platform-db-password:ro" \
   "$instance_id" /run/platform-trace-wrapper \
   >> "$diagnostic_log" 2>&1 || compose_result=$?
 printf 'bootstrap-admin finish=%s compose_rc=%s\n' "$(date -u +%FT%TZ)" "$compose_result" >> "$diagnostic_log"

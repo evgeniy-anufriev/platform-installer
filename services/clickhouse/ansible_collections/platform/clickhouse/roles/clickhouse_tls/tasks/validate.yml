@@ -15,7 +15,7 @@
       - platform_clickhouse_default_credential.username | default('default') != 'default' or platform_clickhouse_default_credential.username is not defined
       - platform_clickhouse_default_credential.passwordSecretRef | default('') is match('^runtime:[a-z][a-z0-9-]{0,127}$')
       - platform_clickhouse_secret_files is mapping
-      - platform_clickhouse_default_credential.passwordSecretRef in (_platform_clickhouse_vault_values | default(platform_clickhouse_secret_files, true))
+      - platform_clickhouse_default_credential.passwordSecretRef in platform_clickhouse_secret_files
     fail_msg: CLICKHOUSE_INPUT_INVALID
   no_log: true
 
@@ -54,7 +54,6 @@
   become: false
   register: _platform_clickhouse_password_file
   no_log: true
-  when: not (_platform_clickhouse_vault_values | default({}))
 
 - name: Отклонение отсутствующего или подменённого файла пароля по умолчанию
   ansible.builtin.assert:
@@ -66,14 +65,10 @@
       - _platform_clickhouse_password_file.stat.size <= 4096
     fail_msg: CLICKHOUSE_PASSWORD_INPUT_INVALID
   no_log: true
-  when: not (_platform_clickhouse_vault_values | default({}))
 
 - name: Чтение точных байтов пароля во время выполнения без обрезки
   ansible.builtin.set_fact:
-    _platform_clickhouse_default_password: >-
-      {{ lookup('platform.core.runtime_credential', platform_clickhouse_default_credential.passwordSecretRef,
-                platform_clickhouse_secret_files, _platform_clickhouse_vault_values | default({}),
-                lstrip=false, rstrip=false) }}
+    _platform_clickhouse_default_password: "{{ lookup('ansible.builtin.file', platform_clickhouse_secret_files[platform_clickhouse_default_credential.passwordSecretRef], lstrip=False, rstrip=False) }}"
   no_log: true
 
 - name: "Проверка непустого пароля UTF-8 без изменения его содержимого"

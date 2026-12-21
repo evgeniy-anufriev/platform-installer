@@ -115,8 +115,9 @@ class PemTlsQA(unittest.TestCase):
             if 'ansible.builtin.include_tasks' in task:
                 task['ansible.builtin.include_tasks'] = str(ROLE / 'tasks' / task['ansible.builtin.include_tasks'])
             if 'ansible.builtin.template' in task:
-                options = task['ansible.builtin.template']
-                options['src'] = str(ROLE / 'templates' / options['src'])
+                # Keep the production template and inputs; only make its lookup root explicit.
+                for entry in task['loop']:
+                    entry['source'] = str(ROLE / 'templates' / entry['source'])
             if 'ansible.builtin.assert' in task:
                 task['ansible.builtin.assert']['that'] = [value.replace("'schema-registry.properties.j2'",
                     repr(str(ROLE / 'templates/schema-registry.properties.j2')))
@@ -149,20 +150,14 @@ class PemTlsQA(unittest.TestCase):
         before = self.source_hashes()
         tasks = self.apply_tasks()
         self.play(tasks)
-        for path in (self.root / 'broker/server.properties', self.root / 'registry/schema-registry.properties'):
+        for path in (self.root / 'broker/server.properties', self.root / 'registry/schema-registry.properties', self.root / 'registry/kafka-client.properties'):
             text = path.read_text()
             self.assertNotIn('.password=', text)
             self.assertNotIn('BEGIN PRIVATE KEY', text)
             self.assertNotIn('PKCS12', text)
         self.native('broker', self.root / 'broker/server.properties')
         self.native('registry', self.root / 'registry/schema-registry.properties')
-        self.assertFalse((self.root / 'registry/kafka-client.properties').exists())
-        registry_cli = {'ansible.builtin.command': {
-            'argv': ['java', '-cp', self.classpath, self.probe, '--command-config', '/dev/stdin'],
-            'stdin': "{{ lookup('ansible.builtin.template', '" +
-                     str(ROLE / 'templates/schema-registry-client.properties.j2') + "') }}",
-        }, 'changed_when': False, 'no_log': True}
-        self.play(self.registry_prefix() + [registry_cli], unchanged=True)
+        self.native('--command-config', self.root / 'registry/kafka-client.properties')
         self.play(tasks, unchanged=True)
         verify = copy.deepcopy(self.values)
         verify['platform_kafka_verify_only'] = True
@@ -182,15 +177,16 @@ class PemTlsQA(unittest.TestCase):
         self.play([self.include('pem_identity.yml', **pem_vars)], verify, expected='KAFKA_PEM_CONSUMER_DRIFT')
         self.assertEqual(0o644, (self.root / 'broker/pki/identity.pem').stat().st_mode & 0o777)
 
-        # Real generic CLI task loads its stdin config with the shipped engine.
+        # Real generic CLI task loads its ephemeral rendered config with the shipped engine.
         (self.root / 'broker/pki/identity.pem').chmod(0o600)
         cli = copy.deepcopy(self.values)
         cli.update(kafka_cli_connection=dict(securityProtocol='SSL', tls=dict(
             truststoreType='PEM', truststorePath=str(self.root / 'broker/pki/ca-chain.pem'),
             keystorePath=str(self.root / 'broker/pki/identity.pem'), storePasswordSecretRef=None)),
             kafka_cli_command_prefix=['java', '-cp', self.classpath, self.probe], kafka_cli_command_suffix=[])
-        check = {'ansible.builtin.assert': {'that': ['platform_kafka_cli_command_result.rc == 0']}}
-        self.play([self.include('run_cli_command.yml'), check], cli, unchanged=True)
+        cleanup = [dict(**{'ansible.builtin.stat': dict(path='{{ _platform_kafka_cli_command_config.path }}')}, register='cli_after'),
+                   dict(**{'ansible.builtin.assert': dict(that=['not cli_after.stat.exists'])})]
+        self.play([self.include('run_cli_command.yml')] + cleanup, cli, unchanged=True)
 
     def test_store_selection_requires_explicit_valid_inputs_and_verify_never_repairs(self):
         for store, code in [('INVALID', 'exact PKI-01'), ('PKCS12', 'explicit PKCS12')]:

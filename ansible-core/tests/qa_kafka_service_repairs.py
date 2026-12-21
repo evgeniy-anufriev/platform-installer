@@ -120,17 +120,14 @@ class KafkaServiceRepairTests(unittest.TestCase):
                 {'ansible.builtin.set_fact': dict(_platform_kafka_cli_connection=dict(
                     securityProtocol='PLAINTEXT', bootstrapHost='127.0.0.1', bootstrapPort=9096))}]))
             shutil.copy(ROLE / 'tasks/run_cli_command.yml', root)
-            shutil.copy(ROLE / 'tasks/prepare_cli_config.yml', root)
             (root / 'bin').mkdir()
             probe = root / 'bin/kafka-metadata-quorum.sh'
             probe.write_text('''#!/usr/bin/python3
 import os, sys
 expected='--bootstrap-server' if os.environ['QA_SCRAM']=='True' else '--bootstrap-controller'
 assert expected in sys.argv
-assert sys.argv[sys.argv.index('--command-config') + 1] == '/dev/stdin'
-assert 'security.protocol=PLAINTEXT' in sys.stdin.read()
 print('LeaderId: 1')
-print('CurrentVoters: [{"id": 1}, {"id": 2}, {"id": 3}]')
+print('CurrentVoters: [{"id": 1,}, {"id": 2,}, {"id": 3,}]')
 ''')
             probe.chmod(0o700)
             for scram in [True, False]:
@@ -141,7 +138,7 @@ print('CurrentVoters: [{"id": 1}, {"id": 2}, {"id": 3}]')
                     platform_kafka_startup_readiness_delay=0,
                     _platform_kafka_controller_instances=[dict(id='m'+str(i), node_id=i) for i in [1, 2, 3]]))
 
-    def test_sasl_cli_uses_stdin_on_success_and_failure(self):
+    def test_sasl_cli_uses_private_runtime_file_and_always_cleans_it(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             secret = root / 'runtime-password'
@@ -151,12 +148,13 @@ print('CurrentVoters: [{"id": 1}, {"id": 2}, {"id": 3}]')
             probe.write_text('''#!/usr/bin/python3
 import pathlib, sys
 p=pathlib.Path(sys.argv[sys.argv.index('--command-config')+1])
-assert str(p) == '/dev/stdin'
 s=p.read_text()
+assert p.stat().st_mode & 0o777 == 0o600
 assert 'security.protocol=SASL_SSL' in s and 'sasl.mechanism=SCRAM-SHA-512' in s
 assert '"admin"' in s and 'qa-only-scram' in s
 assert 'ssl.keystore.' not in s and 'ssl.truststore.password' not in s
-sys.exit(int(sys.argv[1]))
+pathlib.Path(sys.argv[1]).write_text(str(p))
+sys.exit(int(sys.argv[2]))
 ''')
             probe.chmod(0o700)
             for rc in [0, 1]:
@@ -164,11 +162,12 @@ sys.exit(int(sys.argv[1]))
                     platform_kafka_startup_readiness_delay=0, platform_kafka_secret_files={'runtime:admin': str(secret)},
                     kafka_cli_connection=dict(securityProtocol='SASL_SSL', adminPasswordRef='runtime:admin',
                         tls=dict(truststorePath='/qa/ca.pem', truststoreType='PEM')),
-                    kafka_cli_command_prefix=[str(probe), str(rc)], kafka_cli_command_suffix=[])
+                    kafka_cli_command_prefix=[str(probe), str(root / 'config-path'), str(rc)], kafka_cli_command_suffix=[])
                 output = self.run_play(root, [
                     {'ansible.builtin.include_tasks': str(ROLE / 'tasks/run_cli_command.yml')},
                     {'ansible.builtin.assert': dict(that=['platform_kafka_cli_command_result.rc == ' + str(rc)])}], variables)
                 self.assertNotIn('qa-only-scram', output)
+                self.assertFalse(Path((root / 'config-path').read_text()).exists())
 
 
 if __name__ == '__main__':

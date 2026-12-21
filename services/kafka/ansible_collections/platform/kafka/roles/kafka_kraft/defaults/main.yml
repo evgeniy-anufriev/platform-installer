@@ -59,7 +59,6 @@ platform_kafka_verify_only: false
 platform_kafka_admin_credential:
   passwordSecretRef: ''
 platform_kafka_secret_files: {}
-_platform_kafka_vault_values: "{{ hostvars['localhost']._platform_vault_secret_values | default({}) }}"
 platform_kafka_startup_readiness_retries: 30
 platform_kafka_startup_readiness_delay: 2
 platform_kafka_instances: []

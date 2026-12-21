@@ -12,8 +12,10 @@
       ansible.builtin.include_tasks: application_client_tls.yml
       when: platform_kafka_store_type == 'PEM'
     - name: "Формирование административной конфигурации SASL"
-      ansible.builtin.set_fact:
-        application_kafka_admin_cli_config: "{{ lookup('ansible.builtin.template', 'application-topics-client.properties.j2') }}"
+      ansible.builtin.template:
+        src: application-topics-client.properties.j2
+        dest: "{{ application_kafka_private.path }}/admin.properties"
+        mode: '0600'
       no_log: true
       changed_when: false
     - name: Однократное чтение метаданных SCRAM и списка ACL перед обработкой учётных записей

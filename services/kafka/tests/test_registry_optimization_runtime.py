@@ -24,12 +24,15 @@ settings = json.loads((root/'settings.json').read_text())
 if args[0] in ['prepare', 'start', 'ready']:
     kind, identity, config, host, dep = args
     with (root/'events.jsonl').open('a') as f: f.write(json.dumps([kind, identity])+'\n')
+    if kind == 'prepare':
+        path = pathlib.Path(config)/'kafka-client.properties'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dict(id=identity, host=host, deployment_id=dep)))
     sys.exit(1 if identity == settings.get('fail_'+kind) else 0)
-if args[args.index('--command-config')+1] != '/dev/stdin': sys.exit(51)
-settings_line = sys.stdin.read()
-if not settings_line.startswith('fixture.cli='): sys.exit(54)
-context = json.loads(settings_line.removeprefix('fixture.cli='))
-if settings['expected_clients'].get(context['config_directory']) != context: sys.exit(52)
+client = pathlib.Path(args[args.index('--command-config')+1])
+if not client.is_file(): sys.exit(51)
+context = json.loads(client.read_text())
+if settings['expected_clients'].get(str(client)) != context: sys.exit(52)
 if pathlib.Path(sys.argv[0]).parents[2].name != context['host']: sys.exit(53)
 dep = context['deployment_id']
 kind = 'create' if '--create' in args else 'describe'
@@ -67,9 +70,7 @@ class RegistryOptimizationRuntimeTests(unittest.TestCase):
                 return {'ansible.builtin.command': {'argv': [str(recorder), kind, '{{ registry_instance.id }}',
                     '{{ registry_instance.config_directory }}', '{{ registry_instance.host }}', '{{ registry_instance.deployment_id }}']}, 'changed_when': False}
             prepare = [command('prepare'), {'ansible.builtin.set_fact': {'_platform_kafka_registry_activation':
-                "{{ _platform_kafka_registry_activation + [{'key': [registry_instance.deployment_id, registry_instance.id] | to_json,"
-                " 'cliConfig': 'fixture.cli=' ~ (registry_instance | dict2items | selectattr('key', 'in', ['id', 'host', 'deployment_id', 'config_directory']) | list | items2dict | to_json),"
-                " 'new': registry_instance.id not in existing, 'restart': true, 'reload': false}] }}"}}]
+                "{{ _platform_kafka_registry_activation + [{'key': [registry_instance.deployment_id, registry_instance.id] | to_json, 'new': registry_instance.id not in existing, 'restart': true, 'reload': false}] }}"}}]
             if invalid_prepared == 'missing':
                 prepare = prepare[:1]
             elif invalid_prepared == 'duplicate':
@@ -97,8 +98,8 @@ class RegistryOptimizationRuntimeTests(unittest.TestCase):
                     instance['config_directory'] = str(root/host/'config'/instance['deployment_id']/('registry-'+host+'-'+instance['id']))
                     instance['unit_name'] = 'registry-'+host+'-'+instance['id']
                     if instance['host'] == host:
-                        clients[instance['config_directory']] = {
-                            key: instance[key] for key in ['id', 'host', 'deployment_id', 'config_directory']}
+                        clients[str(Path(instance['config_directory'])/'kafka-client.properties')] = {
+                            key: instance[key] for key in ['id', 'host', 'deployment_id']}
                 hostvars[host] = dict(ansible_connection='local', ansible_python_interpreter='/usr/bin/python3',
                     platform_kafka_install_directory=str(cli), _platform_kafka_registry_projection=dict(instances=projected))
             (root/'settings.json').write_text(json.dumps(dict(settings or {}, expected_clients=clients)))

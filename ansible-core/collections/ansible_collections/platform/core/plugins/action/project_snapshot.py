@@ -354,34 +354,6 @@ class ActionModule(ActionBase):
         result['_ansible_no_log'] = True
         return result
 
-    def _configuration_preview(self, configuration, catalog, revision, hostvars, snapshot=None, pki=None):
-        preview = _safe_configuration_preview(configuration, catalog, revision, hostvars, self._templar)
-        if self._task.args.get("resolve_vault_health") and snapshot:
-            from ansible_collections.platform.core.plugins.module_utils.vault_apply_routing import _trusted_candidates
-            project_id = snapshot.get("project", {}).get("id", "")
-            providers = {}
-            for provider, deployment in snapshot.get("serviceDeployments", {}).items():
-                if deployment.get("serviceType") != "vault":
-                    continue
-                try:
-                    providers[provider] = {"trust": _trusted_candidates(provider, snapshot, configuration, pki)}
-                except (KeyError, TypeError, ValueError):
-                    providers[provider] = {"trust": []}
-            if providers and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", project_id):
-                preview["_vaultHealth"] = {"projectIdentity": project_id, "vaultApply": {"providers": providers}}
-        return self._public_result({"changed": False, "snapshot": preview})
-
-    def _resolve_pki(self, project_id, materialized, host_addresses, endpoints, inventory_deployments, bindings=None):
-        defaults_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-            "roles", "pki_materialize", "defaults", "main.yml",
-        )
-        defaults = self._load(defaults_path).get("platform_pki_policy_defaults", {})
-        return resolve_certificate_requests(
-            project_id, materialized, host_addresses, defaults, endpoints, inventory_deployments,
-            application_bindings=bindings,
-        )
-
     def _load(self, path, required=True):
         if not os.path.isfile(path):
             if required:
@@ -557,10 +529,8 @@ class ActionModule(ActionBase):
                 cached = reuse.read(os.path.join(task_vars['platform_project_resolution_directory'],
                                                 reuse.scope_name(project_root, runtime)), expected)
                 if cached is not None:
-                    return self._configuration_preview(
-                        cached['execution_configuration'], catalog, expected['revision'],
-                        task_vars.get('hostvars', {}), cached['snapshot'], cached['pki_materialization'],
-                    )
+                    return self._public_result(dict(changed=False, snapshot=_safe_configuration_preview(
+                        cached['execution_configuration'], catalog, expected['revision'], task_vars.get('hostvars', {}), self._templar)))
             repo_root = self._repo_root(catalog_path, catalog)
             stage = 'чтение desired state и библиотек приложений'
             desired_state = task_vars.get("platform_desired_state", {})
@@ -651,14 +621,7 @@ class ActionModule(ActionBase):
             )
             if self._task.args.get("configuration_only") is True:
                 _, revision = project_documents(project_root, [])
-                snapshot, pki = None, None
-                if self._task.args.get("resolve_vault_health") and "vault" in service_types:
-                    project_id = manifest.get("metadata", {}).get("id", os.path.basename(project_root))
-                    endpoints = resolve_service_endpoints(materialized, catalog, configuration, inventory_deployments)
-                    pki = self._resolve_pki(project_id, materialized, host_addresses, endpoints, inventory_deployments)
-                    snapshot = {"project": {"id": project_id or ""}, "hosts": hosts,
-                                "serviceDeployments": materialized["serviceDeployments"], "topology": {"resolved": topology["resolvedTopology"]}}
-                return self._configuration_preview(configuration, catalog, revision, hostvars, snapshot, pki)
+                return self._public_result({"changed": False, "snapshot": _safe_configuration_preview(configuration, catalog, revision, hostvars, self._templar)})
             _resolve_docker_role_defaults(configuration, catalog, self._templar, ("accountName",))
             deployments = materialized.get("serviceDeployments", {}) if isinstance(materialized, dict) else {}
             definitions = catalog.get("definitions", {}) if isinstance(catalog, dict) else {}
@@ -681,11 +644,16 @@ class ActionModule(ActionBase):
             stage = 'разрешение endpoints, DNS, PKI и HAProxy'
             endpoints = resolve_service_endpoints(materialized, catalog, configuration, inventory_deployments)
             dns = resolve_dns_zones(materialized, catalog, host_addresses, inventory_deployments)
+            pki_defaults_path = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+                "roles", "pki_materialize", "defaults", "main.yml"
+            )
+            pki_defaults = self._load(pki_defaults_path).get("platform_pki_policy_defaults", {})
             pki_bindings = application_pki_bindings(task_vars.get("platform_application_rows", ()), materialized)
-            pki = self._resolve_pki(
+            pki = resolve_certificate_requests(
                 manifest.get("metadata", {}).get("id", os.path.basename(project_root)),
-                materialized, host_addresses, endpoints, inventory_deployments,
-                pki_bindings,
+                materialized, host_addresses, pki_defaults, endpoints, inventory_deployments,
+                application_bindings=pki_bindings,
             )
             haproxy = resolve_haproxy_backends(
                 materialized, catalog, host_addresses, inventory_deployments, endpoints, {}, configuration,

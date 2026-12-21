@@ -23,7 +23,7 @@ class ScriptDispatchRuntimeTests(unittest.TestCase):
         play.write_text(yaml.safe_dump([dict(hosts=hosts, connection='local', gather_facts=False,
             vars=variables or {}, tasks=tasks)], sort_keys=False))
         result = subprocess.run(['ansible-playbook', '-i', inventory, str(play)],
-            env=dict(os.environ, ANSIBLE_PIPELINING='true', ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections'),
+            env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(ROOT / 'ansible-core/collections'),
                      **({'ANSIBLE_ROLES_PATH': str(role_path)} if role_path else {})),
             capture_output=True, text=True, timeout=120)
         self.assertEqual(success, result.returncode == 0, (result.stdout + result.stderr)[-3500:])
@@ -347,7 +347,7 @@ elif op!='up':sys.exit(1)
             script = root / 'routes.sh'
             script.write_text(
                 '#!/bin/sh\nset -eu\n'
-                'test "$(jq -er .token)" = "private-$1"\n'
+                'test "$(cat "$PLATFORM_SCRIPT_SECRET_TOKEN_FILE")" = "private-$1"\n'
                 'printf "%s\\n" "$1" >> seen\n'
                 'printf \'{"status":"ok","changed":false}\\n\'\n')
             jobs, paths = {}, {}
@@ -492,7 +492,9 @@ elif op!='up':sys.exit(1)
             two.write_text('second-synthetic-value')
             script = root / 'probe.sh'
             script.write_text('#!/bin/sh\nset -eu\n'
-                'jq -e \'.first == "private-probe-value" and .second == "second-synthetic-value"\' >/dev/null\n'
+                '[ "$(cat "$PLATFORM_SCRIPT_SECRET_FIRST_FILE")" = private-probe-value ]\n'
+                '[ "$(cat "$PLATFORM_SCRIPT_SECRET_SECOND_FILE")" = second-synthetic-value ]\n'
+                '[ "$(stat -c %a "$PLATFORM_SCRIPT_SECRET_FIRST_FILE")" = 600 ]\n'
                 '[ "$(stat -c %a "$PLATFORM_SCRIPT_BATCH_FILE")" = 600 ]\n'
                 '[ "$(stat -c %a "$1")" = 600 ]\n'
                 '[ "$(wc -c < "$1")" -eq 300000 ]\n'

@@ -64,8 +64,9 @@
             sys.exit(2)
     stdin: >-
       {{ {'username': platform_docker_account_name,
-          'password': lookup('platform.core.runtime_credential', platform_docker_account_credential.passwordSecretRef,
-              platform_docker_secret_files, _platform_docker_vault_values, lstrip=false, rstrip=false)} | to_json }}
+          'password': lookup('ansible.builtin.file',
+              platform_docker_secret_files[platform_docker_account_credential.passwordSecretRef],
+              lstrip=False, rstrip=False)} | to_json }}
     stdin_add_newline: false
   register: _platform_docker_account_password_check
   changed_when: false
@@ -83,8 +84,9 @@
   ansible.builtin.command:
     argv: [openssl, passwd, -6, -stdin]
     stdin: >-
-      {{ lookup('platform.core.runtime_credential', platform_docker_account_credential.passwordSecretRef,
-          platform_docker_secret_files, _platform_docker_vault_values, lstrip=false, rstrip=false) }}
+      {{ lookup('ansible.builtin.file',
+          platform_docker_secret_files[platform_docker_account_credential.passwordSecretRef],
+          lstrip=False, rstrip=False) }}
     stdin_add_newline: false
   delegate_to: localhost
   become: false

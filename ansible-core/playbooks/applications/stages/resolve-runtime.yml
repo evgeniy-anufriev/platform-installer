@@ -1,6 +1,4 @@
 ---
-- import_playbook: ../../tasks/read-vault-apply-inputs.yml
-
 - import_playbook: ../images/execution.yml
   when: platform_application_image_intents is defined
 - import_playbook: credential-root.yml

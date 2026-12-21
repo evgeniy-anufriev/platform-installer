@@ -298,7 +298,7 @@
   ansible.builtin.command:
     argv: [psql, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -v, ON_ERROR_STOP=1, -f, -]
     stdin: |
-      \set platform_password '{{ lookup('platform.core.runtime_credential', platform_postgresql_monitor_credential.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}'
+      \set platform_password '{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_monitor_credential.passwordSecretRef]) | trim }}'
       ALTER ROLE {{ platform_postgresql_monitor_credential.username }} PASSWORD :'platform_password';
   become_user: "{{ platform_postgresql_user }}"
   no_log: true
@@ -357,7 +357,7 @@
   ansible.builtin.command:
     argv: [psql, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -v, ON_ERROR_STOP=1, -f, -]
     stdin: |
-      \set platform_password '{{ lookup('platform.core.runtime_credential', platform_postgresql_replication_credential.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}'
+      \set platform_password '{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_replication_credential.passwordSecretRef]) | trim }}'
       DO $$ BEGIN
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ platform_postgresql_replication_credential.username }}') THEN
           CREATE ROLE {{ platform_postgresql_replication_credential.username }} LOGIN REPLICATION;
@@ -453,7 +453,7 @@
   ansible.builtin.command:
     argv: [psql, -h, 127.0.0.1, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_admin_superuser.username }}", -d, postgres, -Atqc, 'SELECT 1']
   environment:
-    PGPASSWORD: "{{ lookup('platform.core.runtime_credential', platform_postgresql_admin_superuser.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}"
+    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef]) | trim }}"
   register: platform_postgresql_admin_login
   changed_when: false
   failed_when: false
@@ -473,7 +473,7 @@
   ansible.builtin.command:
     argv: [psql, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -v, ON_ERROR_STOP=1, -f, -]
     stdin: |
-      \set platform_password '{{ lookup('platform.core.runtime_credential', platform_postgresql_admin_superuser.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}'
+      \set platform_password '{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef]) | trim }}'
       ALTER ROLE {{ platform_postgresql_admin_superuser.username }} PASSWORD :'platform_password';
   become_user: "{{ platform_postgresql_user }}"
   when:
@@ -485,7 +485,7 @@
   ansible.builtin.command:
     argv: [psql, -h, 127.0.0.1, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_admin_superuser.username }}", -d, postgres, -Atqc, 'SELECT version()']
   environment:
-    PGPASSWORD: "{{ lookup('platform.core.runtime_credential', platform_postgresql_admin_superuser.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}"
+    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef]) | trim }}"
   changed_when: false
   no_log: true
   when: platform_postgresql_verify_only | bool

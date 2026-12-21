@@ -1,6 +1,4 @@
 ---
-- import_playbook: tasks/read-vault-apply-inputs.yml
-
 - name: Явный повторный выпуск выбранных управляемых запросов PKI на узле выполнения
   hosts: localhost
   connection: local

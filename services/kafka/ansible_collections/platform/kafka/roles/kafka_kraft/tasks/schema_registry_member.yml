@@ -64,9 +64,8 @@
 - name: Загрузка пароля хранилища только во время выполнения без регистрации
   ansible.builtin.set_fact:
     _platform_kafka_registry_password: >-
-      {{ lookup('platform.core.runtime_credential', _platform_kafka_tls_runtime.storePasswordSecretRef,
-                platform_pki_secret_files | default(hostvars['localhost'].platform_pki_secret_files | default({}), true),
-                _platform_kafka_vault_values | default({})) | trim }}
+      {{ lookup('ansible.builtin.file',
+          (platform_pki_secret_files | default(hostvars['localhost'].platform_pki_secret_files | default({}), true))[_platform_kafka_tls_runtime.storePasswordSecretRef]) | trim }}
   no_log: true
   when: _platform_kafka_tls_runtime.storeType == 'PKCS12'
 
@@ -78,13 +77,16 @@
   no_log: true
   when: _platform_kafka_tls_runtime.storeType == 'PKCS12'
 
-- name: Формирование защищённой конфигурации службы Schema Registry
+- name: Формирование защищённых файлов настроек Schema Registry и Kafka CLI
   ansible.builtin.template:
-    src: schema-registry.properties.j2
-    dest: "{{ registry_instance.config_directory }}/schema-registry.properties"
+    src: "{{ item.source }}"
+    dest: "{{ registry_instance.config_directory }}/{{ item.destination }}"
     owner: "{{ platform_kafka_schema_registry_user }}"
     group: "{{ platform_kafka_schema_registry_group }}"
     mode: '0600'
+  loop:
+    - {source: schema-registry.properties.j2, destination: schema-registry.properties}
+    - {source: schema-registry-client.properties.j2, destination: kafka-client.properties}
   register: _platform_kafka_registry_properties
   no_log: true
   diff: false
@@ -152,7 +154,6 @@
     _platform_kafka_registry_activation: >-
       {{ (_platform_kafka_registry_activation | rejectattr('key', 'equalto', [registry_instance.deployment_id, registry_instance.id] | to_json) | list) + [{
         'key': [registry_instance.deployment_id, registry_instance.id] | to_json,
-        'cliConfig': lookup('ansible.builtin.template', 'schema-registry-client.properties.j2'),
         'new': not _platform_kafka_registry_unit_before.stat.exists
           and 'LoadState=not-found' in _platform_kafka_registry_service_before.stdout_lines
           and 'ActiveState=inactive' in _platform_kafka_registry_service_before.stdout_lines,
@@ -163,7 +164,6 @@
           or (_platform_kafka_registry_pem_changed | bool)
       }] }}
   changed_when: false
-  no_log: true
 
 - name: "Сброс временной переменной пароля"
   ansible.builtin.set_fact:

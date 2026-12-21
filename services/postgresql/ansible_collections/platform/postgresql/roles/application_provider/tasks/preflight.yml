@@ -8,7 +8,7 @@
   ansible.builtin.assert:
     that:
       - platform_postgresql_application_job.mode in ['standalone', 'pg_auto_failover']
-      - platform_postgresql_application_credential_files | platform.core.application_protected_secret_sources(platform_postgresql_application_job.accounts | map(attribute='passwordRef') | list, _platform_vault_secret_values | default({}), platform_application_secret_root | default(platform_postgresql_application_secret_root, true))
+      - platform_postgresql_application_credential_files | platform.postgresql.application_protected_secret_files(platform_postgresql_application_job.accounts | map(attribute='passwordRef') | list, platform_application_secret_root | default(platform_postgresql_application_secret_root, true))
     fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
   when: platform_postgresql_application_job.accounts | length > 0
   no_log: true
@@ -73,7 +73,7 @@
     host: "{{ application_provider_target.address }}"
     port: "{{ application_provider_target.port }}"
     username: "{{ item.name }}"
-    password: "{{ (platform_postgresql_application_credential_files | platform.core.application_secret_values([item.passwordRef], _platform_vault_secret_values | default({})))[item.passwordRef] }}"
+    password: "{{ lookup('ansible.builtin.file', platform_postgresql_application_credential_files[item.passwordRef], rstrip=False) }}"
     ca_file: "{{ application_provider_target.pkiPlans[0].targetDirectory }}/ca-chain.pem"
   vars:
     application_provider_target: "{{ platform_application_provider_runtime[platform_postgresql_application_job.providerId].candidate }}"

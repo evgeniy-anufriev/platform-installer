@@ -28,8 +28,8 @@
 - name: Установка файла пароля времени выполнения pg_auto_failover
   ansible.builtin.copy:
     content: |
-      {{ _platform_postgresql_monitor.address }}:{{ _platform_postgresql_monitor_port }}:pg_auto_failover:{{ platform_postgresql_monitor_credential.username }}:{{ lookup('platform.core.runtime_credential', platform_postgresql_monitor_credential.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}
-      {% for member in platform_postgresql_instances | selectattr('roles', 'contains', 'database') %}{{ member.address }}:{{ member.port | default(platform_postgresql_port) }}:*:{{ platform_postgresql_replication_credential.username }}:{{ lookup('platform.core.runtime_credential', platform_postgresql_replication_credential.passwordSecretRef, platform_postgresql_secret_files, _platform_postgresql_vault_values) | trim }}
+      {{ _platform_postgresql_monitor.address }}:{{ _platform_postgresql_monitor_port }}:pg_auto_failover:{{ platform_postgresql_monitor_credential.username }}:{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_monitor_credential.passwordSecretRef]) | trim }}
+      {% for member in platform_postgresql_instances | selectattr('roles', 'contains', 'database') %}{{ member.address }}:{{ member.port | default(platform_postgresql_port) }}:*:{{ platform_postgresql_replication_credential.username }}:{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_replication_credential.passwordSecretRef]) | trim }}
       {% endfor %}
     dest: "{{ platform_postgresql_pgpass_file }}"
     owner: "{{ platform_postgresql_user }}"

@@ -15,7 +15,7 @@ class PkiKeytoolProbeRuntimeTests(unittest.TestCase):
     def test_existing_keytool_skips_second_probe_and_install_still_requires_readiness(self):
         if not shutil.which("ansible-playbook"):
             self.skipTest("Ansible runtime required")
-        original = yaml.safe_load((ROLE / "tasks/keytool.yml").read_text())
+        original = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
         selected = [t for t in original if t.get("register") in {
             "_platform_pki_keytool_probe", "_platform_pki_keytool_install", "_platform_pki_keytool_ready"}
             or t.get("ansible.builtin.assert", {}).get("fail_msg") == "PKI_KEYTOOL_UNAVAILABLE"]

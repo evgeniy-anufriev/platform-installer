@@ -1,5 +1,6 @@
 """Stage one placement invocation with the standard Ansible copy action."""
 from ansible.plugins.action import ActionBase
+from ansible_collections.platform.core.plugins.module_utils.application_credentials import protected_secret_files
 
 
 class ActionModule(ActionBase):
@@ -8,6 +9,7 @@ class ActionModule(ActionBase):
     def run(self, tmp=None, task_vars=None):
         args = self._task.args
         try:
+            protected_secret_files(args['files'], args['refs'])
             changed = False
             for path, state in ((args['directory'], 'directory'), (args['private'], 'absent'),
                                 (args['inputs'], 'directory')):

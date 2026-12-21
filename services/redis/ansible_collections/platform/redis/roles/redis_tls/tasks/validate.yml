@@ -23,8 +23,8 @@
       - platform_redis_credential.username | default('default') is match('^[A-Za-z_][A-Za-z0-9_]{0,62}$')
       - platform_redis_credential.username is not defined or platform_redis_credential.username != 'default'
       - platform_redis_credential.passwordSecretRef | default('') | length > 0
-      - platform_redis_credential.passwordSecretRef in (_platform_redis_vault_values | default(platform_redis_secret_files, true))
-      - (_platform_redis_vault_values | default(platform_redis_secret_files, true))[platform_redis_credential.passwordSecretRef] | length > 0
+      - platform_redis_credential.passwordSecretRef in platform_redis_secret_files
+      - platform_redis_secret_files[platform_redis_credential.passwordSecretRef] | length > 0
     fail_msg: REDIS_CONFIGURATION_INVALID
 
 - name: Проверка каждого экземпляра службы Redis
@@ -84,7 +84,7 @@
       - platform_redis_sentinel_credential.username | default('default') is match('^[A-Za-z_][A-Za-z0-9_]{0,62}$')
       - platform_redis_sentinel_credential.username is not defined or platform_redis_sentinel_credential.username != 'default'
       - platform_redis_sentinel_credential.passwordSecretRef | default('') | length > 0
-      - platform_redis_sentinel_credential.passwordSecretRef in (_platform_redis_vault_values | default(platform_redis_secret_files, true))
-      - (_platform_redis_vault_values | default(platform_redis_secret_files, true))[platform_redis_sentinel_credential.passwordSecretRef] | length > 0
+      - platform_redis_sentinel_credential.passwordSecretRef in platform_redis_secret_files
+      - platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef] | length > 0
     fail_msg: REDIS_SENTINEL_CREDENTIAL_INVALID
   when: platform_redis_mode == 'sentinel-ha'

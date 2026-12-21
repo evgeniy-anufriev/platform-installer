@@ -9,9 +9,7 @@
 
 - name: Согласование сертификатов проекта CA в системном доверии
   ansible.builtin.include_tasks: trust_anchors.yml
-  when:
-    - not (platform_pki_stores_only | default(false) | bool)
-    - _platform_pki_local_plans | length > 0
+  when: _platform_pki_local_plans | length > 0
   tags: platform_installer_pki_materialization
 
 - name: Атомарное развёртывание PKI-файлов целевого узла
@@ -29,14 +27,3 @@
     loop_var: platform_pki_plan
     label: "{{ platform_pki_plan.id }}"
   when: "'platform_installer_pki_materialization' in ansible_skip_tags"
-  vars:
-    _platform_pki_integrity_pem_only: "{{ platform_pki_pem_stage | default(false) | bool }}"
-    _platform_pki_integrity_pem_files:
-      - {name: ca-chain.pem, mode: '0644', source: "authorities/{{ platform_pki_plan.authorityId }}/ca.crt"}
-      - {name: certificate.pem, mode: '0644', source: "requests/{{ platform_pki_plan.requestId }}/leaf.crt"}
-      - {name: private-key.pem, mode: '0600', source: "requests/{{ platform_pki_plan.requestId }}/leaf.key"}
-    _platform_pki_integrity_store_files:
-      - {name: keystore.p12, mode: '0600', source: "requests/{{ platform_pki_plan.requestId }}/keystore.p12"}
-      - {name: truststore.p12, mode: '0600', source: "requests/{{ platform_pki_plan.requestId }}/truststore.p12"}
-    _platform_pki_integrity_material: "{{ _platform_pki_integrity_pem_files + ([] if _platform_pki_integrity_pem_only else _platform_pki_integrity_store_files) }}"
-    _platform_pki_integrity_targets_expected: "{{ _platform_pki_integrity_material + ([] if _platform_pki_integrity_pem_only else [{'name': 'materialization-fingerprint', 'mode': '0644'}]) }}"

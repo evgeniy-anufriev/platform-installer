@@ -83,7 +83,7 @@
   ansible.builtin.lineinfile:
     path: "{{ redis_member.config_directory }}/redis.conf"
     regexp: '^\s*masterauth\s+'
-    line: "masterauth {{ lookup('platform.core.runtime_credential', platform_redis_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) | to_json }}"
+    line: "masterauth {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) | to_json }}"
   register: _platform_redis_masterauth
   when:
     - platform_redis_mode == 'sentinel-ha'
@@ -167,7 +167,7 @@
           | selectattr('item', 'equalto', 'sentinel') | map(attribute='content', default='')
           | first | default('')) | b64decode }}
     _platform_sentinel_peer_password_value: >-
-      {{ lookup('platform.core.runtime_credential', platform_redis_sentinel_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) }}
+      {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) }}
     _platform_sentinel_peer_password_forms: >-
       {{ [_platform_sentinel_peer_password_value | to_json] +
          ([_platform_sentinel_peer_password_value]
@@ -179,7 +179,7 @@
   ansible.builtin.lineinfile:
     path: "{{ redis_member.config_directory }}/sentinel.conf"
     regexp: '^sentinel sentinel-pass\s+'
-    line: "sentinel sentinel-pass {{ lookup('platform.core.runtime_credential', platform_redis_sentinel_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) | to_json }}"
+    line: "sentinel sentinel-pass {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) | to_json }}"
   register: _platform_sentinel_peer_password
   when:
     - "'sentinel' in redis_member.roles"

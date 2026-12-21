@@ -160,16 +160,15 @@ class VerifyHealthRuntimeTests(unittest.TestCase):
         values['platform_kafka_secret_files'] = {'runtime:qa-admin': str(secret)}
         self.script('kafka-metadata-quorum.sh',
             'while [ "$1" != --command-config ]; do shift; done\n'
-            'test "$2" = /dev/stdin || exit 9\n'
-            'config=$(cat "$2")\n'
-            'printf "%s" "$config" | grep -q "security.protocol=SASL_SSL" || exit 9\n'
-            'printf "%s" "$config" | grep -q "synthetic-test-password" || exit 10\n'
+            'grep -q "security.protocol=SASL_SSL" "$2" || exit 9\n'
+            'grep -q "synthetic-test-password" "$2" || exit 10\n'
             'printf \'LeaderId: 1\\nCurrentVoters: [{"id":1}]\\n\'')
         result = self.run_verify(values)
         self.assertEqual(0, result.returncode, result.stdout[-3500:] + result.stderr[-800:])
         self.assertIn('changed=0', result.stdout)
         self.assertNotIn('synthetic-test-password', result.stdout + result.stderr)
-        self.assertEqual(1, result.stdout.count(' : Формирование конфигурации Kafka CLI в памяти]'))
+        self.assertEqual(1, result.stdout.count(' : Создание временной конфигурации Kafka CLI]'))
+        self.assertEqual(1, result.stdout.count(' : Удаление общей временной конфигурации Kafka CLI]'))
 
     def test_local_member_and_listener_includes_align_across_hosts(self):
         values = copy.deepcopy(self.values)
@@ -200,25 +199,26 @@ class VerifyHealthRuntimeTests(unittest.TestCase):
         for host in ('node1', 'node2', 'node3'):
             self.assertRegex(result.stdout, host + r'\s+: ok=.*changed=0.*failed=0')
 
-    def test_shared_cli_configuration_is_sent_to_each_command_including_failure(self):
+    def test_shared_cli_configuration_reused_and_removed_after_failure(self):
         values = copy.deepcopy(self.values)
         values['platform_kafka_instances'][0]['listeners']['CLIENT']['securityProtocol'] = 'SASL_SSL'
         values['platform_kafka_schema_registry_kafka_listener'] = 'INTERNAL'
+        secret = self.root / 'synthetic-password'
+        secret.write_text('synthetic-test-password')
         values['platform_kafka_admin_credential'] = {'passwordSecretRef': 'runtime:qa-admin'}
-        values['_platform_kafka_vault_values'] = {'runtime:qa-admin': 'synthetic-test-password'}
-        digests = self.root / 'config-digests'
+        values['platform_kafka_secret_files'] = {'runtime:qa-admin': str(secret)}
+        paths = self.root / 'config-paths'
         record = ('while [ "$1" != --command-config ]; do shift; done\n'
-                  'test "$2" = /dev/stdin || exit 9\n'
-                  'config=$(cat "$2")\n'
-                  'printf "%s" "$config" | grep -q synthetic-test-password || exit 9\n'
-                  'printf "%s" "$config" | sha256sum >> ' + str(digests) + '\n')
+                  'test "$(stat -c %a "$2")" = 600 || exit 9\n'
+                  'printf "%s\\n" "$2" >> ' + str(paths) + '\n')
         self.script('kafka-metadata-quorum.sh', record + 'printf \'LeaderId: 1\\nCurrentVoters: [{"id":1}]\\n\'')
         self.script('kafka-broker-api-versions.sh', record + 'exit 7')
         result = self.run_verify(values)
         self.assertNotEqual(0, result.returncode)
-        observed = digests.read_text().splitlines()
+        observed = paths.read_text().splitlines()
         self.assertEqual(2, len(observed))
         self.assertEqual(observed[0], observed[1])
+        self.assertFalse(Path(observed[0]).exists())
         self.assertNotIn('synthetic-test-password', result.stdout + result.stderr)
 
     def test_untrusted_tls_fails(self):

@@ -203,7 +203,7 @@ class ApplicationPlanTests(unittest.TestCase):
         self.assertEqual([], validator.validate(result, str(REPO / 'contracts/runtime-secret-descriptors/v1alpha3/schema.json')))
         library['sharedSecretRequirements'] = {
             'secret-%s' % i: {'source': {'kind': 'runtime_secret_ref', 'ref': 'secret-%s' % i}}
-            for i in range(1200)}
+            for i in range(600)}
         with self.assertRaisesRegex(ValueError, 'RUNTIME_SECRET_DESCRIPTORS_BLOCKED'):
             build_runtime_secret_descriptors(value, catalog())
 
@@ -300,30 +300,6 @@ class ApplicationPlanTests(unittest.TestCase):
             self.assertEqual(paths[0], paths[1])
             journal.cleanup_runtime_secret_inputs()
             self.assertFalse(paths[0].exists())
-
-    def test_application_projection_keeps_equal_vault_service_refs_deployment_scoped(self):
-        import hashlib
-        model = application_execution_model(application_snapshot(), image_lock())
-        operations = [application_operation(action, model) for action in model['actions']]
-        requirements = [
-            dict(purpose='SERVICE_PASSWORD', serviceDeployment=deployment,
-                 requirementRef=deployment + '-admin', runtimeReference='runtime:shared-admin')
-            for deployment in ('cache', 'analytics')
-        ]
-        manifest = dict(operations=operations, runtimeSecretRequirements=requirements,
-                        applicationSecretRequirements=[])
-        with tempfile.TemporaryDirectory() as root:
-            journal = Journal(root, 'run-1')
-            os.makedirs(journal.directory, mode=0o700)
-            (Path(journal.directory) / 'runtime-projection.json').write_text('{"platform_pki_secret_files":{}}')
-            with patch.object(LEASE, 'application_secret_values_for_operation', return_value={}):
-                CONTROLLER._materialize_application_projection(journal, manifest, {'cache-admin', 'analytics-admin'})
-            operation_id = hashlib.sha256(operations[0]['operationId'].encode()).hexdigest()
-            projection = json.loads((Path(journal.directory) / ('.runtime-projection-' + operation_id + '.json')).read_text())
-            self.assertEqual({'cache': {'runtime:shared-admin': 'runtime:cache-admin'},
-                              'analytics': {'runtime:shared-admin': 'runtime:analytics-admin'}},
-                             projection['platform_application_vault_service_password_refs'])
-            self.assertEqual({}, projection['platform_application_secret_files'])
 
 
 if __name__ == '__main__':

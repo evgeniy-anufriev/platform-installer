@@ -332,7 +332,11 @@ func (t OpenSSHTransport) StartExecutionV2(ctx context.Context, node Node, reque
 	if !validExecutionStartV2Request(request) {
 		return ExecutionStartV2Response{}, errors.New("EXECUTION_START_INPUT_INVALID")
 	}
-	response, err := t.runtimeProtocol(ctx, node, startRequestBody(request))
+	body := map[string]any{"apiVersion": "platform.installer/execution-start/v1alpha2", "kind": "StartExecutionRequest", "startAttemptId": request.StartAttemptID, "projectIdentity": request.ProjectIdentity, "projectRevision": request.ProjectRevision, "planFingerprint": request.PlanFingerprint, "executionManifestDigest": request.ExecutionManifestDigest, "runtimeRelease": request.RuntimeRelease}
+	if request.LeaseID != "" {
+		body["leaseId"] = request.LeaseID
+	}
+	response, err := t.runtimeProtocol(ctx, node, body)
 	if err != nil {
 		return ExecutionStartV2Response{}, err
 	}
@@ -347,14 +351,6 @@ func (t OpenSSHTransport) StartExecutionV2(ctx context.Context, node Node, reque
 		return ExecutionStartV2Response{}, errors.New("EXECUTION_START_RESPONSE_INVALID")
 	}
 	return result, nil
-}
-
-func startRequestBody(request ExecutionStartV2Request) map[string]any {
-	body := map[string]any{"apiVersion": "platform.installer/execution-start/v1alpha2", "kind": "StartExecutionRequest", "startAttemptId": request.StartAttemptID, "projectIdentity": request.ProjectIdentity, "projectRevision": request.ProjectRevision, "planFingerprint": request.PlanFingerprint, "executionManifestDigest": request.ExecutionManifestDigest, "runtimeRelease": request.RuntimeRelease}
-	if request.LeaseID != "" {
-		body["leaseId"] = request.LeaseID
-	}
-	return body
 }
 
 func validCredentialLeaseRequest(r CredentialLeaseRequest) bool {

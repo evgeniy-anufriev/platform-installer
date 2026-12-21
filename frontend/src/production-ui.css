@@ -189,7 +189,6 @@ button.primary {
 .app-header-statuses {
   grid-area: statuses;
   display: flex;
-  flex-wrap: wrap;
   gap: 5px;
   justify-content: flex-end;
 }

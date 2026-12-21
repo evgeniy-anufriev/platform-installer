@@ -28,7 +28,6 @@ platform_postgresql_failover_auth: scram-sha-256
 platform_postgresql_advanced_config: {}
 platform_postgresql_instances: []
 platform_postgresql_secret_files: {}
-_platform_postgresql_vault_values: "{{ hostvars['localhost']._platform_vault_secret_values | default({}) }}"
 platform_postgresql_pki_materialization_plans: []
 platform_postgresql_verify_only: false
 platform_postgresql_install_from_system_repo: true

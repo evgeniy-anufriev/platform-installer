@@ -1,6 +1,5 @@
 """Registry reachability at Plan; image identity and invocation-local reuse at Apply."""
 import copy
-import getpass
 import hashlib
 import http.server
 import importlib.util
@@ -30,8 +29,6 @@ from schema_validation import SchemaValidator
 from test_application_plan import application_snapshot
 from test_deployment_plan import catalog, runtime, sources
 from execution_controller import validate_application_manifest
-from execution_lifecycle import LifecycleError
-from execution_memory_file import memory_file
 import execution_protocol as protocol
 import execution_image_preparation as preparation
 import execution_secret_lease as lease
@@ -40,113 +37,6 @@ INTENTS = 'platform.installer/application-image-intents/v1alpha1'
 
 
 class RegistryAvailabilityTests(unittest.TestCase):
-    @unittest.skipUnless(shutil.which('ansible-playbook'), 'native Ansible required')
-    def test_runtime_registry_role_reads_operation_values_or_native_files(self):
-        core = ROOT / 'ansible-core'
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            playbook = root / 'registry.json'
-            credentials = {'registry-user': 'test-login', 'registry-password': 'test-password'}
-            inputs = {}
-            for ref, value in credentials.items():
-                path = root / ref
-                path.write_text(value, encoding='utf-8')
-                path.chmod(0o600)
-                inputs[ref] = str(path)
-            job = dict(projectId='fixture', libraryId='sdku', account=getpass.getuser(),
-                       dockerEnvironment={'XDG_RUNTIME_DIR': folder},
-                       authority={'repository': {'reference': 'registry.example/fixture:qa'}},
-                       registryCredentials={'username': {'source': {'ref': 'registry-user'}},
-                                            'password': {'source': {'ref': 'registry-password'}}})
-            tasks = [
-                {'ansible.builtin.include_role': {'name': 'platform.core.application_runtime', 'tasks_from': 'registry_auth'}},
-                {'ansible.builtin.assert': {'that': [
-                    "(lookup('ansible.builtin.file', application_registry_auth_stage.path ~ '/config.json') | from_json)"
-                    ".auths['registry.example'].auth | b64decode == 'test-login:test-password'",
-                    "application_registry_environment.DOCKER_CONFIG == application_registry_auth_stage.path",
-                ]}, 'no_log': True},
-            ]
-            env = dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(core / 'collections'))
-            for mode in ('vault', 'files'):
-                with self.subTest(mode=mode):
-                    variables = dict(application_runtime_job=job, platform_application_secret_root=folder)
-                    operation_tasks = list(tasks)
-                    if mode == 'vault':
-                        operation_tasks.insert(0, {'ansible.builtin.set_fact': {
-                            '_platform_vault_secret_values': credentials}, 'no_log': True})
-                    else:
-                        variables['platform_application_secret_files'] = inputs
-                    playbook.write_text(json.dumps([dict(hosts='localhost', connection='local', gather_facts=False,
-                        tasks=operation_tasks, vars=variables)]), encoding='utf-8')
-                    result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(playbook)],
-                                            cwd=root, env=env, capture_output=True, text=True, timeout=30)
-                    output = result.stdout + result.stderr
-                    self.assertEqual(0, result.returncode, output)
-                    self.assertNotIn(credentials['registry-password'], output)
-
-    @unittest.skipUnless(sys.platform == 'linux' and shutil.which('ansible-playbook'),
-                         'native Ansible on Linux required')
-    def test_native_ansible_loads_extra_vars_from_memory(self):
-        with tempfile.TemporaryDirectory() as folder:
-            playbook = Path(folder) / 'probe.json'
-            playbook.write_text(json.dumps([dict(hosts='localhost', connection='local',
-                gather_facts=False, tasks=[{'ansible.builtin.assert': {
-                    'that': ["ansible_become_password == 'test-memory-input'"]},
-                    'no_log': True}])]), encoding='utf-8')
-            with memory_file(b'{"ansible_become_password":"test-memory-input"}') as variables:
-                result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(playbook),
-                    '-e', '@' + variables], cwd=folder, capture_output=True, text=True, timeout=30)
-                self.assertEqual(0, result.returncode, (result.stdout + result.stderr)[-1600:])
-            self.assertFalse(Path(variables).exists())
-
-    @unittest.skipUnless(sys.platform == 'linux', 'Linux tmpfs required')
-    def test_vault_plan_does_not_materialize_ssh_or_sudo_inputs_on_disk(self):
-        for ssh in ({'password': 'test-ssh-password'}, {'privateKey': 'test-private-key'}):
-            with self.subTest(mode=next(iter(ssh))), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
-                ready = dict(apiVersion=INTENTS, placements={})
-                inputs = dict(runtimeRelease={}, placements=[dict(hostId='node1')], ready=ready,
-                              availabilityOnly=True, credentialsInMemory=True, expiresAt=2**31, requirements=[])
-                lease._write(str(root / 'application-image-inputs.json'), inputs)
-                payload = dict(username='probe-user', password=None, sudoPassword='test-sudo-password')
-                payload.update(ssh)
-                paths = []
-
-                def start(command, **options):
-                    self.assertEqual('ansible-playbook', command[0])
-                    variables = Path(command[-1][1:])
-                    self.assertEqual(0o600, variables.stat().st_mode & 0o777)
-                    self.assertEqual(Path('/dev/shm'), variables.parent.parent)
-                    values = json.loads(variables.read_text())
-                    self.assertEqual(payload['sudoPassword'], values['ansible_become_password'])
-                    paths.append(variables)
-                    if 'privateKey' in ssh:
-                        key = Path(options['env']['ANSIBLE_PRIVATE_KEY_FILE'])
-                        self.assertEqual(Path('/dev/shm'), key.parent.parent)
-                        self.assertEqual(ssh['privateKey'], key.read_text())
-                        self.assertNotIn('privateKey', values)
-                        paths.append(key)
-                    else:
-                        self.assertEqual(ssh['password'], values['ansible_password'])
-                    scratch, = root.glob('.runtime-image-preparation-*')
-                    self.assertEqual(['known_hosts', 'vars.json'], sorted(path.name for path in scratch.iterdir()))
-                    self.assertNotIn('test-sudo-password', (scratch / 'vars.json').read_text())
-                    return SimpleNamespace(wait=lambda timeout: 0)
-
-                with patch.object(preparation, 'preparation_payload', return_value=(payload, b'test-host-key', {})), \
-                        patch.object(preparation.subprocess, 'Popen', side_effect=start):
-                    result = preparation.prepare(SimpleNamespace(directory=folder), dict(inputsDigest=protocol.digest(inputs)), '/unused', {})
-                self.assertEqual('READY', result['status'])
-                self.assertTrue(all(not path.exists() for path in paths))
-
-    def test_vault_plan_rejects_registry_secrets_before_preparation(self):
-        with tempfile.TemporaryDirectory() as folder:
-            inputs = dict(runtimeRelease={}, placements=[{}], credentialsInMemory=True, requirements=[{}])
-            lease._write(str(Path(folder) / 'application-image-inputs.json'), inputs)
-            with patch.object(preparation, 'preparation_payload', side_effect=AssertionError('secret payload requested')):
-                with self.assertRaisesRegex(LifecycleError, 'APPLICATION_IMAGE_VAULT_REQUIRES_DEFERRED_RESOLUTION'):
-                    preparation.prepare(SimpleNamespace(directory=folder), dict(inputsDigest=protocol.digest(inputs)), '/unused', {})
-
     def test_offline_plan_never_launches_an_ansible_image_child(self):
         with tempfile.TemporaryDirectory() as folder:
             ready = dict(apiVersion=INTENTS, placements={'sdku:gateway:node1': dict(reference='probe:qa', registry=False)})
@@ -228,21 +118,14 @@ class RegistryAvailabilityTests(unittest.TestCase):
             action._task = SimpleNamespace(args=dict(project_root=folder, bundle_root='must-not-read',
                 snapshot=snapshot, application_rows=rows, connections={h: {'address': '192.0.2.1', 'port': 22} for h in ('node1', 'node2')}))
             action._loader = SimpleNamespace(load_from_file=lambda _: self.fail('Plan read image metadata'))
-            task_vars = dict(platform_application_image_availability_only=True,
-                hostvars={h: {'platform_application_approved_registries': [] if h == 'offline' else ['registry.example']} for h in ('node1', 'node2', 'offline')})
-            result = action.run(task_vars=task_vars)
+            result = action.run(task_vars=dict(platform_application_image_availability_only=True,
+                hostvars={h: {'platform_application_approved_registries': [] if h == 'offline' else ['registry.example']} for h in ('node1', 'node2', 'offline')}))
             self.assertFalse(result.get('failed'), result)
             inputs = result['inputs']
-            self.assertNotIn('credentialsInMemory', inputs)
             self.assertEqual(2, len(inputs['placements']))
             self.assertEqual([], inputs['requirements'])
             self.assertEqual(9, len(inputs['ready']['placements']))
             self.assertFalse(inputs['ready']['placements']['sdku:image0:offline']['registry'])
-            snapshot['serviceDeployments']['vault-one'] = {'serviceType': 'vault'}
-            secured = action.run(task_vars=task_vars)
-            self.assertFalse(secured.get('failed'), secured)
-            self.assertIs(secured['inputs']['credentialsInMemory'], True)
-            self.assertEqual([], secured['inputs']['requirements'])
 
     def test_deferred_model_has_no_fabricated_identity_and_binds_declared_reference(self):
         snapshot = application_snapshot()

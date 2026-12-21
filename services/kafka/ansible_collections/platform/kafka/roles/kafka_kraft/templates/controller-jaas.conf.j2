@@ -1,4 +1,4 @@
-{% set password = lookup('platform.core.runtime_credential', platform_kafka_admin_credential.passwordSecretRef, platform_kafka_secret_files, _platform_kafka_vault_values | default({}), rstrip=false) | to_json(ensure_ascii=false) %}
+{% set password = lookup('ansible.builtin.file', platform_kafka_secret_files[platform_kafka_admin_credential.passwordSecretRef], rstrip=false) | to_json(ensure_ascii=false) %}
 {% set username = platform_kafka_admin_credential.username | default('admin') %}
 {% for listener in _platform_kafka_member_named_listeners | selectattr('purpose', 'equalto', 'controller') | selectattr('securityProtocol', 'equalto', 'SASL_SSL') %}
 {{ listener.name | lower }}.KafkaServer {

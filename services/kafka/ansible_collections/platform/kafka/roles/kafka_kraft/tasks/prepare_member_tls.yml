@@ -26,12 +26,11 @@
     group: "{{ platform_kafka_group }}"
     mode: '0700'
 
-- name: Чтение пароля хранилища PKI только во время выполнения
+- name: Определение файла пароля хранилища PKI только во время выполнения
   ansible.builtin.set_fact:
-    _platform_kafka_ssl_store_password: >-
-      {{ lookup('platform.core.runtime_credential', _platform_kafka_tls_runtime.storePasswordSecretRef,
-                platform_pki_secret_files | default(hostvars['localhost'].platform_pki_secret_files | default({}), true),
-                _platform_kafka_vault_values | default({})) | trim }}
+    _platform_kafka_ssl_password_file: >-
+      {{ (platform_pki_secret_files
+          | default(hostvars['localhost'].platform_pki_secret_files | default({}, true), true))[_platform_kafka_tls_runtime.storePasswordSecretRef] }}
   no_log: true
   when: _platform_kafka_tls_runtime.storeType == 'PKCS12'
 

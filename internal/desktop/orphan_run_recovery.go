@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -20,13 +19,12 @@ type orphanRunRecovery struct {
 }
 
 type OrphanRunRecoveryResult struct {
-	Status                        string            `json:"status"`
-	RecoveryID                    string            `json:"recoveryId,omitempty"`
-	RunID                         string            `json:"runId,omitempty"`
-	RunState                      string            `json:"runState,omitempty"`
-	ProjectRevision               string            `json:"projectRevision,omitempty"`
-	VaultRecoveryPasswordRequired bool              `json:"vaultRecoveryPasswordRequired,omitempty"`
-	Error                         *ProjectOpenError `json:"error,omitempty"`
+	Status          string            `json:"status"`
+	RecoveryID      string            `json:"recoveryId,omitempty"`
+	RunID           string            `json:"runId,omitempty"`
+	RunState        string            `json:"runState,omitempty"`
+	ProjectRevision string            `json:"projectRevision,omitempty"`
+	Error           *ProjectOpenError `json:"error,omitempty"`
 }
 
 func orphanRecoveryError(code string) OrphanRunRecoveryResult {
@@ -46,10 +44,10 @@ func (a *App) InspectOrphanRun() OrphanRunRecoveryResult {
 	if err != nil {
 		return orphanRecoveryError("LOCAL_RUN_RECORD_INVALID")
 	}
-	if record == nil || record.State == "TERMINAL" && record.Vault == nil {
+	if record == nil || record.State == "TERMINAL" {
 		return OrphanRunRecoveryResult{Status: "NONE"}
 	}
-	if record.RunID == "" && (record.Vault == nil || record.Vault.Attempt == nil) {
+	if record.State != "RUNNING" || record.RunID == "" {
 		return OrphanRunRecoveryResult{Status: "UNKNOWN"}
 	}
 	if a.installationRuns.knowsRun(record.RunID) {
@@ -65,39 +63,18 @@ func (a *App) InspectOrphanRun() OrphanRunRecoveryResult {
 	}
 	ctx, cancel := a.operationContext(30 * time.Second)
 	defer cancel()
-	if record.RunID == "" {
-		resolver, ok := binding.reader.transport.(interface {
-			ResolveVaultApplyStart(context.Context, executionnode.Node, executionnode.ExecutionStartV2Request) (string, error)
-		})
-		if !ok {
-			return OrphanRunRecoveryResult{Status: "UNAVAILABLE"}
-		}
-		id, err := resolver.ResolveVaultApplyStart(ctx, binding.node, *record.Vault.Attempt)
-		if err != nil {
-			return OrphanRunRecoveryResult{Status: "UNAVAILABLE"}
-		}
-		if id == "" {
-			return OrphanRunRecoveryResult{Status: "UNKNOWN"}
-		}
-		prior := *record
-		record.RunID, record.State = id, "RUNNING"
-		if err := compareAndWriteLocalRunRecord(a.localRunRecordRoot, *record, &prior); err != nil {
-			return orphanRecoveryError("LOCAL_RUN_RECORD_UNAVAILABLE")
-		}
-		a.startOutcomeUnknown = false
-	}
 	run, err := client.GetExecution(ctx, binding.node, record.RunID)
 	if err != nil || run.ProjectIdentity != record.ProjectID {
 		return OrphanRunRecoveryResult{Status: "UNAVAILABLE"}
 	}
-	if rebindTerminalRun(run.State) && record.Vault == nil && !a.recoveredStopUnconfirmedLocked(record.RunID) {
+	if rebindTerminalRun(run.State) && !a.recoveredStopUnconfirmedLocked(record.RunID) {
 		record.State, record.TerminalState = "TERMINAL", run.State
 		if err := writeLocalRunRecord(a.localRunRecordRoot, *record); err != nil {
 			return orphanRecoveryError("LOCAL_RUN_RECORD_UNAVAILABLE")
 		}
 		return OrphanRunRecoveryResult{Status: "RESOLVED", RunID: record.RunID, RunState: run.State}
 	}
-	if !orphanRunCancellable(run.State) && !rebindTerminalRun(run.State) && !a.recoveredStopUnconfirmedLocked(record.RunID) {
+	if !orphanRunCancellable(run.State) && !a.recoveredStopUnconfirmedLocked(record.RunID) {
 		return OrphanRunRecoveryResult{Status: "UNAVAILABLE"}
 	}
 	var nonce [16]byte
@@ -107,8 +84,6 @@ func (a *App) InspectOrphanRun() OrphanRunRecoveryResult {
 	id := hex.EncodeToString(nonce[:])
 	a.orphanRecovery = &orphanRunRecovery{id: id, projectRoot: a.current.Root, projectID: record.ProjectID, runID: record.RunID, expires: time.Now().Add(2 * time.Minute)}
 	result := OrphanRunRecoveryResult{Status: "FOUND", RecoveryID: id, RunID: record.RunID, RunState: run.State, ProjectRevision: record.ProjectRevision}
-	result.VaultRecoveryPasswordRequired = record.Vault != nil && len(record.Vault.Ciphertext) != 0 &&
-		(!rebindTerminalRun(run.State) || len(record.Vault.Cleanup) > 0) && !a.secretOutputEncryptionPasswordPresentLocked()
 	if a.recoveredStopUnconfirmedLocked(record.RunID) {
 		result.Error = &ProjectOpenError{Code: "ORPHAN_RUN_CANCEL_UNCONFIRMED", Message: "Остановка не подтверждена. Подключитесь и повторите отмену."}
 	}
@@ -128,8 +103,7 @@ func (a *App) AttachOrphanRun(recoveryID string) InstallationRunOperation {
 		return fail("ORPHAN_RUN_RECOVERY_STALE")
 	}
 	record, err := readLocalRunRecord(a.localRunRecordRoot, p.projectRoot, p.projectID)
-	if err != nil || record == nil || record.RunID != p.runID ||
-		(record.State != "RUNNING" && !(record.State == "TERMINAL" && record.Vault != nil)) {
+	if err != nil || record == nil || record.State != "RUNNING" || record.RunID != p.runID {
 		return fail("ORPHAN_RUN_RECOVERY_STALE")
 	}
 	binding, err := a.resolveTrustedExecutionConnectionLocked()
@@ -149,72 +123,30 @@ func (a *App) AttachOrphanRun(recoveryID string) InstallationRunOperation {
 	if !orphanRunCancellable(run.State) && !rebindTerminalRun(run.State) {
 		return fail("ORPHAN_RUN_STATE_UNKNOWN")
 	}
-	var vault *installationVaultApply
-	captured := installationStartContext{generation: a.installationGeneration, root: a.current.Root,
-		projectID: record.ProjectID, revision: record.ProjectRevision, planID: record.PlanID, nodeID: record.NodeID}
-	if record.Vault != nil {
-		credentials, err := a.credentialBindingLocked()
-		if err != nil {
-			return fail("ORPHAN_RUN_IDENTITY_UNVERIFIED")
-		}
-		var ok bool
-		captured.runtime, ok = installationRuntimeBinding(binding.reader.runtimeRelease)
-		if !ok {
-			return fail("EXECUTION_NODE_BINDING_REQUIRED")
-		}
-		recoveryRecord := *record
-		if rebindTerminalRun(run.State) && len(record.Vault.Cleanup) == 0 {
-			recovery := *record.Vault
-			recovery.Ciphertext = nil
-			recoveryRecord.Vault = &recovery
-		}
-		vault, err = a.decryptVaultRecovery(recoveryRecord, credentials)
-		if err != nil {
-			a.orphanRecovery = p
-			return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{
-				Code: "VAULT_APPLY_RECOVERY_PASSWORD_REQUIRED", Message: "Введите исходный пароль шифрования этого запуска."}}
-		}
-		captured.vault = vault
-		for _, provider := range record.Vault.Providers {
-			item := vault.inputs[provider.ProviderDeployment]
-			if item.cleanup && !item.resolveCleanupAdmin(ctx, a, binding, captured, run.RunID) {
-				vault.clear()
-				a.orphanRecovery = p
-				return InstallationRunOperation{Status: "BLOCKED", Error: &ProjectOpenError{
-					Code: "VAULT_APPLY_CLEANUP_ADMIN_REQUIRED",
-					Message: "Для завершения очистки импортируйте токен администратора в настройках Vault «" +
-						provider.ProviderDeployment + "», затем снова нажмите «Подключиться».",
-				}}
-			}
-		}
-	}
 	if binding.plans == nil {
-		vault.clear()
 		return fail("EXECUTION_NODE_BINDING_REQUIRED")
 	}
 	reconnected, _, err := binding.plans.Reconnect(ctx, binding.node, record.RunID)
 	if err != nil || reconnected.RunID != record.RunID || reconnected.ProjectIdentity != record.ProjectID || a.revalidateTrustedConnectionLocked(binding) != nil {
-		vault.clear()
 		return fail("ORPHAN_RUN_IDENTITY_UNVERIFIED")
 	}
 	run = reconnected
 	if !orphanRunCancellable(run.State) && !rebindTerminalRun(run.State) {
-		vault.clear()
 		return fail("ORPHAN_RUN_STATE_UNKNOWN")
 	}
 	a.pauseRecoveredObservationLocked()
 	a.recoveredRun = record
 	a.installationRuns.rememberRun(run.RunID)
-	if vault == nil && rebindTerminalRun(run.State) && !a.recoveredStopUnconfirmedLocked(run.RunID) {
+	if rebindTerminalRun(run.State) && !a.recoveredStopUnconfirmedLocked(run.RunID) {
 		record.State, record.TerminalState = "TERMINAL", run.State
 		if err := writeLocalRunRecord(a.localRunRecordRoot, *record); err != nil {
 			return fail("LOCAL_RUN_RECORD_UNAVAILABLE")
 		}
 		a.installationRuns.finishMonitor(run.RunID, &run)
 	} else {
+		captured := installationStartContext{generation: a.installationGeneration, root: a.current.Root, projectID: record.ProjectID, revision: record.ProjectRevision, planID: record.PlanID, nodeID: record.NodeID}
 		monitorCtx, started := a.installationRuns.startMonitor(run.RunID)
 		if !started {
-			vault.clear()
 			return fail("INSTALLATION_OPERATION_IN_PROGRESS")
 		}
 		go a.monitorInstallationRun(monitorCtx, binding, captured, run.RunID)
@@ -344,9 +276,8 @@ func (a *App) CancelOrphanRun(recoveryID string) OrphanRunRecoveryResult {
 			}
 		}
 	}
-	prior := *record
 	record.State, record.TerminalState = "TERMINAL", run.State
-	if err := compareAndWriteLocalRunRecord(a.localRunRecordRoot, *record, &prior); err != nil {
+	if err := writeLocalRunRecord(a.localRunRecordRoot, *record); err != nil {
 		return orphanRecoveryError("LOCAL_RUN_RECORD_UNAVAILABLE")
 	}
 	if a.recoveredStopUnconfirmedLocked(record.RunID) {

@@ -14,9 +14,9 @@ sentinel announce-hostnames no
 sentinel announce-ip {{ redis_member.address }}
 sentinel announce-port {{ redis_member.sentinel_port }}
 sentinel monitor {{ (_platform_redis_instances | first).id }} {{ (_platform_redis_instances | first).address }} {{ (_platform_redis_instances | first).redis_port }} 2
-sentinel auth-pass {{ (_platform_redis_instances | first).id }} {{ lookup('platform.core.runtime_credential', platform_redis_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) | to_json }}
+sentinel auth-pass {{ (_platform_redis_instances | first).id }} {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) | to_json }}
 {% if platform_redis_credential.username is defined %}
 sentinel auth-user {{ (_platform_redis_instances | first).id }} {{ platform_redis_credential.username }}
 {% endif %}
 sentinel sentinel-user {{ platform_redis_sentinel_credential.username | default('default') }}
-sentinel sentinel-pass {{ lookup('platform.core.runtime_credential', platform_redis_sentinel_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) | to_json }}
+sentinel sentinel-pass {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) | to_json }}

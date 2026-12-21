@@ -58,24 +58,6 @@ class ApplicationProviderTest(unittest.TestCase):
                 else:
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_document_uses_resolved_vault_value_without_a_file(self):
-        with tempfile.TemporaryDirectory() as root:
-            action = object.__new__(document_action.ActionModule)
-            action._task = SimpleNamespace(no_log=True, args=dict(
-                document=dict(mount='secret', fields={
-                    'password': {'source': {'kind': 'runtime_secret_ref', 'ref': 'qa-password'}},
-                }),
-                provider={'mounts': {'secret/': {'type': 'kv', 'options': {'version': '2'}}}},
-                secret_root=root, secret_files={},
-            ))
-            result = action.run(task_vars={'_platform_vault_secret_values': {'qa-password': 'fixture-value\n'}})
-            self.assertEqual({'password': 'fixture-value\n'}, result['fields'])
-            self.assertEqual([], list(Path(root).iterdir()))
-            self.assertTrue(action.run()['failed'])
-            action._task.no_log = False
-            result = action.run(task_vars={'_platform_vault_secret_values': {'qa-password': 'fixture-value'}})
-            self.assertEqual('APPLICATION_VAULT_REQUIRES_NO_LOG', result['msg'])
-
     def test_shared_client_secret_profile_creates_once_reuses_and_rejects_unknown(self):
         with tempfile.TemporaryDirectory() as root:
             ref = 'pla-generated-' + 'b' * 40

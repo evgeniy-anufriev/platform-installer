@@ -38,8 +38,10 @@ p.write_text(json.dumps(s));pathlib.Path(a[a.index('--output')+1]).write_text(''
 ''')
             curl.chmod(0o755)
             (work / 'admin').write_text('fixture-admin')
-            (work / 'secret').write_text('fixture-client-secret\n')
-            env = dict(os.environ, PATH=str(work)+':'+os.environ['PATH'], STUB_STATE=str(work/'state'))
+            (work / 'secret').write_text('fixture-client-secret')
+            env = dict(os.environ, PATH=str(work)+':'+os.environ['PATH'], STUB_STATE=str(work/'state'),
+                       PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE=str(work/'admin'),
+                       PLATFORM_SCRIPT_SECRET_CLIENT_SECRET_FILE=str(work/'secret'))
             for phase, changed in [('create', True), ('repair', True), ('repeat', False)]:
                 if phase == 'repair':
                     state = json.loads((work/'state').read_text())
@@ -48,8 +50,7 @@ p.write_text(json.dumps(s));pathlib.Path(a[a.index('--output')+1]).write_text(''
                     (work/'state').write_text(json.dumps(state))
                 result = subprocess.run(['/bin/sh', str(SCRIPT), 'client', 'https://stub.invalid', 'master', 'admin',
                     'grant-access', 'http://grant.internal', 'https://nginx.internal',
-                    '{"publicClient":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":true}'], env=env, input=json.dumps(dict(admin_password=(work/'admin').read_text(),
-                        client_secret=(work/'secret').read_text())), capture_output=True, text=True, timeout=30)
+                    '{"publicClient":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":true}'], env=env, capture_output=True, text=True, timeout=30)
                 self.assertEqual(0, result.returncode, phase)
                 self.assertEqual({'status':'ok','changed':changed}, json.loads(result.stdout))
                 self.assertNotIn('fixture-client-secret', result.stdout+result.stderr)
@@ -57,7 +58,7 @@ p.write_text(json.dumps(s));pathlib.Path(a[a.index('--output')+1]).write_text(''
                 self.assertEqual('grant-access', state['client']['name'])
                 self.assertTrue(state['client']['serviceAccountsEnabled'])
                 self.assertEqual('stable-client-uuid', state['client']['id'])
-                self.assertEqual('fixture-client-secret\n', state['client']['secret'])
+                self.assertEqual('fixture-client-secret', state['client']['secret'])
             self.assertEqual(2, state['writes'])
 
     def test_two_new_accounts_receive_passwords(self):
@@ -80,8 +81,7 @@ p=pathlib.Path(os.environ['STUB_STATE']); state=json.loads(p.read_text()) if p.e
 a=sys.argv[1:]; url=a[-1]; path=urllib.parse.urlsplit(url); body=None; status=200; result={}
 method=a[a.index('--request')+1] if '--request' in a else 'POST'
 if '--data-binary' in a:
- source=a[a.index('--data-binary')+1]
- raw=sys.stdin.read() if source=='@-' else pathlib.Path(source[1:]).read_text()
+ raw=pathlib.Path(a[a.index('--data-binary')+1][1:]).read_text()
  body=urllib.parse.parse_qs(raw) if 'openid-connect/token' in path.path else json.loads(raw)
 if 'openid-connect/token' in path.path:
  user=body['username'][0]
@@ -108,11 +108,13 @@ print(status,end='')
             curl.chmod(0o755)
             (work/'admin').write_text('stub-admin')
             (work/'batch').write_text(json.dumps({'accounts':[dict(id=k,username=k,mode='managed',parameters={}) for k in ['audit','access']], 'passwords':{'audit':'stub-audit','access':'stub-access'}}))
-            env=dict(os.environ, PATH=str(work)+':'+os.environ['PATH'], STUB_STATE=str(work/'state'), STUB_INVALID_LOGIN_LOG=str(work/'invalid-login'), STUB_REJECT_RESET='1' if reject_reset else '0')
+            env=dict(os.environ, PATH=str(work)+':'+os.environ['PATH'], STUB_STATE=str(work/'state'), STUB_INVALID_LOGIN_LOG=str(work/'invalid-login'), STUB_REJECT_RESET='1' if reject_reset else '0',
+                     PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE=str(work/'admin'),
+                     PLATFORM_SCRIPT_SECRET_ACCOUNT_BATCH_FILE=str(work/'batch'))
             if via_ansible:
                 self.generated_ansible(work, env)
                 return
-            result=subprocess.run(['/bin/sh',str(SCRIPT),'accounts','https://stub.invalid','master','admin','keycloak','','','{}'],env=env,input=json.dumps(dict(admin_password=(work/'admin').read_text(), account_batch=json.loads((work/'batch').read_text()))),capture_output=True,text=True,timeout=30)
+            result=subprocess.run(['/bin/sh',str(SCRIPT),'accounts','https://stub.invalid','master','admin','keycloak','','','{}'],env=env,capture_output=True,text=True,timeout=30)
             self.assertFalse((work/'invalid-login').exists(), 'Do not probe an account before its initial password is set')
             if reject_reset:
                 self.assertEqual(1,result.returncode)
@@ -122,7 +124,7 @@ print(status,end='')
             self.assertEqual({'status':'ok','changed':True},json.loads(result.stdout))
             self.assertEqual({'audit','access'},set(json.loads((work/'state').read_text())))
 
-            repeat=subprocess.run(['/bin/sh',str(SCRIPT),'accounts','https://stub.invalid','master','admin','keycloak','','','{}'],env=env,input=json.dumps(dict(admin_password=(work/'admin').read_text(), account_batch=json.loads((work/'batch').read_text()))),capture_output=True,text=True,timeout=30)
+            repeat=subprocess.run(['/bin/sh',str(SCRIPT),'accounts','https://stub.invalid','master','admin','keycloak','','','{}'],env=env,capture_output=True,text=True,timeout=30)
             self.assertEqual(0,repeat.returncode,repeat.stdout+repeat.stderr)
             self.assertEqual({'status':'ok','changed':False},json.loads(repeat.stdout))
             self.assertFalse((work/'invalid-login').exists())
@@ -141,8 +143,8 @@ print(status,end='')
         (secrets/'admin').chmod(0o600)
         callback = dict(id='accounts',phase='account_apply',source='assets/integration.sh',run_on='execution_node',
             argv=['accounts','https://stub.invalid','master','admin','keycloak','','','{}'],secretInputs={
-                'admin_password':{'valueFrom':'provided_connection','name':'sso','credential':'password'},
-                'account_batch':{'valueFrom':'account_batch'}})
+                'ADMIN_PASSWORD':{'valueFrom':'provided_connection','name':'sso','credential':'password'},
+                'ACCOUNT_BATCH':{'valueFrom':'account_batch'}})
         provider=dict(scripts=[callback])
         connection=dict(serviceType='application',libraryId='szi',applicationId='keycloak',name='sso',accountProvisioner={'apply_script':'accounts'})
         instances={'keycloak':provider}
@@ -172,7 +174,7 @@ print(status,end='')
             ])]
         (work/'play.yml').write_text(yaml.safe_dump(play,allow_unicode=True))
         (work/'inventory.yml').write_text(yaml.safe_dump({'all':{'hosts':{'localhost':dict(variables,ansible_connection='local')}}}))
-        environment=dict(os.environ,ANSIBLE_PIPELINING='true', ANSIBLE_COLLECTIONS_PATH=str(ROOT/'ansible-core/collections'))
+        environment=dict(os.environ,ANSIBLE_COLLECTIONS_PATH=str(ROOT/'ansible-core/collections'))
         result=subprocess.run(['ansible-playbook','-i',str(work/'inventory.yml'),str(work/'play.yml')],env=environment,capture_output=True,text=True,timeout=120)
         self.assertEqual(0,result.returncode,result.stdout[-2500:]+result.stderr[-800:])
         self.assertEqual({'audit','access'},set(json.loads((work/'state').read_text())))

@@ -81,10 +81,10 @@ apply() {
   if docker exec "$name" test -s /run/identity-accounts; then
     docker exec "$name" cat /run/identity-accounts > "$work/accounts"
   fi
-  jq -nc --rawfile admin_password "$work/admin-password" \
-    --rawfile client_secret "$work/client-secret" --slurpfile batch "$work/accounts" \
-    '{admin_password: $admin_password, client_secret: $client_secret, account_batch: $batch[0]}' |
   CURL_CA_BUNDLE="$work/ca-chain.pem" \
+  PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE="$work/admin-password" \
+  PLATFORM_SCRIPT_SECRET_CLIENT_SECRET_FILE="$work/client-secret" \
+  PLATFORM_SCRIPT_SECRET_ACCOUNT_BATCH_FILE="$work/accounts" \
   /bin/sh "$work/integration.sh" "$1" "https://localhost:$port" master admin \
     qa-client https://qa-client.example.test https://proxy.example.test "$2" >"$diagnostic" 2>&1 || {
       jq -c 'select(.status=="error") | {status,step,http_status,curl_exit}' "$diagnostic" >&2 || true

@@ -12,7 +12,6 @@ platform_clickhouse_keeper_raft_port: 9444
 platform_clickhouse_default_credential:
   passwordSecretRef: ''
 platform_clickhouse_secret_files: {}
-_platform_clickhouse_vault_values: "{{ hostvars['localhost']._platform_vault_secret_values | default({}) }}"
 platform_clickhouse_rpm_paths: {}
 platform_clickhouse_verify_only: false
 platform_clickhouse_name: "{{ (platform_name_prefix | default('') ~ '-') if (platform_name_prefix | default('')) else '' }}clickhouse"

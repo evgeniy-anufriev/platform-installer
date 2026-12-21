@@ -16,15 +16,6 @@
       - platform_pki_request.authorityCommonName is match('^[^\\r\\n]+$')
     fail_msg: PKI_REQUEST_RUNTIME_INVALID
 
-- name: Выбор пароля PKCS12 из значений операции Vault
-  ansible.builtin.set_fact:
-    _platform_pki_vault_store_password: >-
-      {{ (_platform_vault_secret_values | default({})).get(
-           _platform_pki_request_plans[0].storePasswordSecretRef | default(''),
-           '') if (_platform_pki_request_plans | length > 0) else '' }}
-  no_log: true
-  when: not (platform_pki_pem_stage | default(false) | bool)
-
 - name: Проверка наличия runtime-файла пароля по ссылке SecretRef
   ansible.builtin.assert:
     that:
@@ -33,17 +24,11 @@
       - platform_pki_secret_files[_platform_pki_request_plans[0].storePasswordSecretRef] | length > 0
     fail_msg: PKI_STORE_PASSWORD_RUNTIME_SECRET_REQUIRED
   no_log: true
-  when:
-    - not (platform_pki_pem_stage | default(false) | bool)
-    - not (_platform_pki_vault_store_password | default(''))
 
 - name: Установка выбранного файла пароля хранилища PKI
   ansible.builtin.set_fact:
     _platform_pki_password_file: "{{ platform_pki_secret_files[_platform_pki_request_plans[0].storePasswordSecretRef] }}"
   no_log: true
-  when:
-    - not (platform_pki_pem_stage | default(false) | bool)
-    - not (_platform_pki_vault_store_password | default(''))
 
 - name: Проверка файла паролей хранилища PKI, доступного только во время выполнения
   ansible.builtin.stat:
@@ -51,9 +36,6 @@
     follow: false
   register: platform_pki_password_file_stat
   no_log: true
-  when:
-    - not (platform_pki_pem_stage | default(false) | bool)
-    - not (_platform_pki_vault_store_password | default(''))
 
 - name: Проверка защиты временного файла пароля хранилища PKI
   ansible.builtin.assert:
@@ -65,9 +47,6 @@
       - platform_pki_password_file_stat.stat.mode == '0600'
     fail_msg: PKI_STORE_PASSWORD_RUNTIME_SECRET_REQUIRED
   no_log: true
-  when:
-    - not (platform_pki_pem_stage | default(false) | bool)
-    - not (_platform_pki_vault_store_password | default(''))
 
 - name: Проверка существующего маркера отпечатка запроса PKI
   ansible.builtin.stat:
@@ -471,6 +450,4 @@
   ansible.builtin.file:
     path: "{{ _platform_pki_reissue_marker }}"
     state: absent
-  when:
-    - not (platform_pki_pem_stage | default(false) | bool)
-    - _platform_pki_reissue_active or _platform_pki_reissue_materialized
+  when: _platform_pki_reissue_active or _platform_pki_reissue_materialized

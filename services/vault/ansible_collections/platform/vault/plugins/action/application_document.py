@@ -109,14 +109,9 @@ def document_fields(args):
         if source['kind'] == 'literal':
             value = source['value']
         elif source['kind'] == 'runtime_secret_ref':
-            ref = source['ref']
-            secret_values = args.get('secret_values', {})
-            if ref in secret_values:
-                value = secret_values[ref]
-            else:
-                protected_secret_files(args['secret_files'], [ref], args['secret_root'])
-                with open(args['secret_files'][ref], encoding='utf-8') as stream:
-                    value = stream.read(4097)
+            protected_secret_files(args['secret_files'], [source['ref']], args['secret_root'])
+            with open(args['secret_files'][source['ref']], encoding='utf-8') as stream:
+                value = stream.read(4097)
         elif source['kind'] == 'generated':
             ref = descriptor['passwordRef']
             profile = source.get('profile', 'password')
@@ -170,8 +165,7 @@ def prepare_job_documents(job, args, request, states, values, generated, reuse=F
                 raise VaultOperationError('APPLICATION_VAULT_DOCUMENT_READ_FAILED', state['status'])
         delta(state, {}, document['owner'])
         resolved = document_fields(dict(document=document, current=state, provider=provider,
-                                        secret_root=args['secret_root'], secret_files=args['secret_files'],
-                                        secret_values=args.get('secret_values', {})))
+                                        secret_root=args['secret_root'], secret_files=args['secret_files']))
         if not reuse:
             delta(state, resolved['fields'], document['owner'])
         states[key], values[key] = state, resolved['fields']
@@ -227,10 +221,7 @@ class ActionModule(ActionBase):
 
     def run(self, tmp=None, task_vars=None):
         values = task_vars or {}
-        secret_values = values.get('_platform_vault_secret_values', {})
-        if secret_values and not self._task.no_log:
-            return dict(failed=True, msg='APPLICATION_VAULT_REQUIRES_NO_LOG')
-        args = dict(self._task.args, secret_values=secret_values)
+        args = self._task.args
         try:
             if args.get('operation') in ('documents', 'identity', 'ready_instances', 'preflight_documents'):
                 if getattr(self._task, 'check_mode', False):

@@ -4,10 +4,9 @@
     that:
       - platform_clickhouse_application_phase in ['preflight', 'resources', 'accounts', 'verify']
       - >-
-        platform_clickhouse_application_credential_files | platform.core.application_protected_secret_sources(
+        platform_clickhouse_application_credential_files | platform.core.application_protected_secret_files(
         (platform_clickhouse_application_job.accounts | map(attribute='passwordRef') | list)
-        + [platform_clickhouse_application_job.adminPasswordRef],
-        _platform_vault_secret_values | default({}), platform_application_secret_root)
+        + [platform_clickhouse_application_job.adminPasswordRef], platform_application_secret_root)
     fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
   no_log: true
 
@@ -24,15 +23,16 @@
     job: "{{ platform_clickhouse_application_job }}"
     tables: "{{ clickhouse_application_prepared_tables.tables }}"
     directory: "{{ hostvars[clickhouse_application_target.hostId].platform_clickhouse_config_root | default(platform_clickhouse_config_root) }}/{{ platform_clickhouse_application_job.providerId }}/{{ clickhouse_application_target.memberId }}"
-    admin_password: "{{ (platform_clickhouse_application_credential_files | platform.core.application_secret_values([platform_clickhouse_application_job.adminPasswordRef], _platform_vault_secret_values | default({})))[platform_clickhouse_application_job.adminPasswordRef] }}"
+    admin_password: "{{ lookup('ansible.builtin.file', platform_clickhouse_application_credential_files[platform_clickhouse_application_job.adminPasswordRef], rstrip=false) }}"
     admin_username: "{{ platform_clickhouse_application_job.adminUsername | default('default') }}"
-    passwords: "{{ platform_clickhouse_application_credential_files | platform.core.application_secret_values(clickhouse_application_password_refs, _platform_vault_secret_values | default({})) }}"
+    passwords: "{{ dict(clickhouse_application_password_refs | zip(query('ansible.builtin.file', *clickhouse_application_password_paths, rstrip=false))) }}"
     phase: "{{ platform_clickhouse_application_phase }}"
     lock_timeout: "{{ platform_clickhouse_application_lock_timeout }}"
     query_timeout: "{{ platform_clickhouse_application_query_timeout }}"
   vars:
     clickhouse_application_target: "{{ platform_clickhouse_application_job.candidates | sort(attribute='memberId') | sort(attribute='hostId') | first }}"
     clickhouse_application_password_refs: "{{ platform_clickhouse_application_job.accounts | map(attribute='passwordRef') | list }}"
+    clickhouse_application_password_paths: "{{ clickhouse_application_password_refs | map('extract', platform_clickhouse_application_credential_files) | list }}"
   delegate_to: "{{ clickhouse_application_target.hostId }}"
   connection: ssh
   become: true

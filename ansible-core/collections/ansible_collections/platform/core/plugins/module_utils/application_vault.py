@@ -46,7 +46,6 @@ def project_vault(rows, prepared):
     plans = prepared['pki_materialization']['materializationPlans']
     project = segment(snapshot['project']['id'])
     providers, library_jobs, instance_jobs, source_jobs = {}, [], [], []
-    account_file_refs = set()
     selected_libraries = snapshot.get('applicationExecutionScope', {}).get('installLibraries', list(libraries))
     script_sources = used_script_sources(libraries, selected_libraries, snapshot.get('applicationExecutionScope', {}).get('providerLibraries', []))
     for library_id, library in sorted(libraries.items()):
@@ -56,19 +55,8 @@ def project_vault(rows, prepared):
             raise ValueError('APPLICATION_VAULT_HOST_CONFLICT')
         installing = library_id in selected_libraries
         active = [i for i in library['instances'].values() if i['agentRequired']] if installing else []
-        sources = []
-        if installing:
-            for instance in library['instances'].values():
-                for alias, account in instance['credentialRequirements'].items():
-                    connection = instance['connections'].get(alias, {})
-                    for credential in account['credentials'].values():
-                        source = credential['source']
-                        if source['kind'] != 'vault_ref':
-                            continue
-                        sources.append(source)
-                        if connection.get('serviceType') != 'application':
-                            account_file_refs.add('pla-vault-' + hashlib.sha256(
-                                repr(sorted(source.items())).encode()).hexdigest()[:32])
+        sources = [c['source'] for i in library['instances'].values() for a in i['credentialRequirements'].values()
+                   for c in a['credentials'].values() if c['source']['kind'] == 'vault_ref'] if installing else []
         sources += [source for source in script_sources.get(library_id, []) if source['kind'] == 'vault_ref']
         if installing and any(c['source']['kind'] == 'generated' and
                (field != 'password' or a.get('mode') != 'managed' or not i['agentRequired'])
@@ -232,8 +220,4 @@ def project_vault(rows, prepared):
     for job in library_jobs+instance_jobs:
         for doc in job['documents']:
             doc['owner'] = 'platform.application/v1:'+':'.join((project, job['libraryId'], doc['document']))
-    for entry in source_jobs:
-        ref = entry.get('passwordRef', '')
-        if ref.startswith('pla-vault-') and ref not in account_file_refs:
-            entry['scriptOnly'] = True
     return dict(providers=[providers[k] for k in sorted(providers)], libraryJobs=library_jobs, instanceJobs=instance_jobs, sourceJobs=source_jobs)

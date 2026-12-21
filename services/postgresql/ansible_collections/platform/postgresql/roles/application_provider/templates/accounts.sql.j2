@@ -15,7 +15,7 @@ SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname = {{ account.name | platfo
 BEGIN;
 SELECT format('CREATE ROLE %I LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
  {{ account.name | platform.postgresql.application_sql_literal }},
- {{ (platform_postgresql_application_credential_files | platform.core.application_secret_values([account.passwordRef], _platform_vault_secret_values | default({})))[account.passwordRef] | platform.postgresql.application_sql_literal }})
+ {{ lookup('ansible.builtin.file', platform_postgresql_application_credential_files[account.passwordRef], rstrip=False) | platform.postgresql.application_sql_literal }})
 \gexec
 COMMENT ON ROLE {{ account.name | platform.postgresql.application_sql_identifier }} IS {{ account.marker | platform.postgresql.application_sql_literal }};
 COMMIT;
@@ -24,7 +24,7 @@ SELECT 'APPLICATION_PROVIDER_CHANGED';
 {% if account.name in (platform_application_password_updates | default({})).get(platform_postgresql_application_job.providerId, []) %}
 SELECT format('ALTER ROLE %I PASSWORD %L',
  {{ account.name | platform.postgresql.application_sql_literal }},
- {{ (platform_postgresql_application_credential_files | platform.core.application_secret_values([account.passwordRef], _platform_vault_secret_values | default({})))[account.passwordRef] | platform.postgresql.application_sql_literal }})
+ {{ lookup('ansible.builtin.file', platform_postgresql_application_credential_files[account.passwordRef], rstrip=False) | platform.postgresql.application_sql_literal }})
 \gexec
 SELECT 'APPLICATION_PROVIDER_CHANGED';
 {% endif %}

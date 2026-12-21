@@ -9,16 +9,6 @@ on loopback and preserves the existing plan, approval and execution lifecycle.
 The Go importer recognizes the manifest version and the UI uses its existing
 scenario control. See the [project contract](project-contract.md).
 
-If the approved Apply installs Vault before PKCS#12 consumers, the first PKI
-operation issues and delivers PEM. After the approved Vault Verify, the
-bounded stores operation checks the produced and delivered PEM against the
-frozen plan, derives PKCS#12 once per request and delivers only the stores
-and their completion fingerprint. It reads the password through the existing
-Ansible Vault scope. PKI resolution, issuance and system trust reconciliation
-remain in the first operation. Service Apply between the two PKI operations
-checks only delivered PEM. The controller restores the full file and
-fingerprint check once the stores operation succeeds.
-
 ## ADR-049: Recover damaged managed leaf material inside current PKI Apply
 
 Status: Owner authorized implementation, 2026-11-03.
@@ -1008,18 +998,6 @@ selection branches. Core scopes installation artifacts, inputs/outputs and PKI.
 The all-unchecked UI reuses APPLICATION_LIBRARIES_ONLY + skipInfrastructureVerify.
 React edits selection only; Go transports and retains it without resolving service
 semantics. Existing bootstrap custody requires an actual Vault Apply in the plan.
-
-### Local recovery of a Vault Apply (2026-12-14)
-
-The Installer may keep routed inputs in its per-user operational run record
-until the running Core acknowledges their Vault references. The only persisted
-copy of the values is encrypted with the existing password-based age format.
-The passphrase remains session-scoped. The encrypted values bind to the plan,
-manifest, project revision and approved Execution Node host key. Core exposes
-read-only evidence of a committed Start attempt and of accepted references.
-Recovering uses the same run and the previous-run UI, without a new Start.
-After delivery the Installer retains only run and cleanup metadata. Bootstrap
-output custody and the no-Vault route retain their existing contracts.
 
 ## ADR-049: Normalize authored artifact refs, compile bundle-local metadata
 
