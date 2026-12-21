@@ -287,7 +287,7 @@ def resolve_service_configuration(
                 "catalog.definitions.%s.%s" % (service_type, issue["path"]),
                 issue["message"],
             ))
-        if not isinstance(mapping, dict) or not mapping:
+        if not mapping and contract_form != "canonical":
             findings.append(_finding(
                 "SERVICE_CONFIGURATION_MAPPING_REQUIRED",
                 "catalog.definitions.%s.configurationMapping" % service_type,

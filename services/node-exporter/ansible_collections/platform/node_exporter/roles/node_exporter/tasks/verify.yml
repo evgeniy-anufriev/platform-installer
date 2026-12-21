@@ -1,0 +1,6 @@
+- name: Read exporter metrics
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9100/metrics
+    return_content: true
+  register: exporter_metrics
+  failed_when: exporter_metrics.status != 200 or 'node_cpu_seconds_total' not in exporter_metrics.content

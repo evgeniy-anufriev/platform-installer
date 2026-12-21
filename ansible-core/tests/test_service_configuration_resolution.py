@@ -95,6 +95,22 @@ def resolved(topology_value):
 
 
 class ServiceConfigurationResolutionTests(unittest.TestCase):
+    def test_explicit_empty_settings_are_valid_and_remain_closed(self):
+        desired = {"serviceDeployments": {"monitor": {"serviceType": "prometheus"}}}
+        definition = {"configuration": {"settings": {}, "additionalProperties": False}}
+        def codes():
+            result = CONFIGURATION.resolve_service_configuration(
+                {"status": "PASS", "resolvedTopology": desired}, desired,
+                {"definitions": {"prometheus": definition}}, {},
+                configuration_schemas={"prometheus": {"type": "object", "additionalProperties": False}})
+            return {finding["code"] for finding in result["findings"]}
+
+        self.assertEqual(set(), codes())
+        desired["serviceDeployments"]["monitor"]["configuration"] = {"unknown": 1}
+        self.assertIn("SERVICE_CONFIGURATION_PROPERTY_UNKNOWN", codes())
+        definition.clear()
+        self.assertIn("SERVICE_CONFIGURATION_MAPPING_REQUIRED", codes())
+
     def test_dns_client_reference_and_bind_ttl_use_core_defaults(self):
         definition = {'definitions': {
             'bind': {'configuration': {'settings': {'defaultTtl': {'kind': 'MANAGED', 'type': 'integer',

@@ -39,8 +39,21 @@ func TestLoadValidApplicationConfig(t *testing.T) {
 
 func TestRepositoryApplicationConfigLoads(t *testing.T) {
 	config, err := Load(filepath.Join("..", "..", "config", "application.yml"))
-	if err != nil || config.SchemaVersion != 3 || len(config.ServerTypes) != 3 || len(config.ServiceExecutionPriorities) != 11 || !config.HasServerType("infra") || !config.HasServerType("app") || !config.HasServerType("db") {
+	if err != nil || config.SchemaVersion != 3 || len(config.ServerTypes) != 3 || !config.HasServerType("infra") || !config.HasServerType("app") || !config.HasServerType("db") {
 		t.Fatalf("config=%#v err=%v", config, err)
+	}
+	priorities := make(map[string]bool)
+	for _, row := range config.ServiceExecutionPriorities {
+		priorities[row.ServiceType] = true
+	}
+	manifests, err := filepath.Glob(filepath.Join("..", "..", "services", "*", "service.yml"))
+	if err != nil || len(manifests) == 0 {
+		t.Fatalf("service manifests: %v", err)
+	}
+	for _, manifest := range manifests {
+		if !priorities[filepath.Base(filepath.Dir(manifest))] {
+			t.Errorf("missing execution priority for %s", manifest)
+		}
 	}
 }
 

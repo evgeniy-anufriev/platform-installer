@@ -1,0 +1,66 @@
+- name: Validate rootless account and TLS API port
+  ansible.builtin.assert:
+    that:
+      - platform_podman_account is match('^[a-z][a-z0-9_-]{0,30}$')
+      - platform_podman_account != 'root'
+      - 1024 <= platform_podman_port | int <= 65535
+- name: Select PKI materialization for the host and deployment
+  ansible.builtin.include_role:
+    name: platform.core.pki_materialize
+    tasks_from: select_consumer_plan.yml
+  vars:
+    platform_pki_consumer_tls_profile_id: "{{ platform_podman_tls_profile }}"
+- name: Create the rootless runtime account
+  ansible.builtin.user:
+    name: "{{ platform_podman_account }}"
+    create_home: true
+    state: present
+- name: Look up the runtime UID
+  ansible.builtin.command:
+    argv: [id, -u, "{{ platform_podman_account }}"]
+  register: podman_uid
+  changed_when: false
+- name: Require an unprivileged user
+  ansible.builtin.assert:
+    that: podman_uid.stdout | int >= 1000
+- name: Enable the persistent user manager
+  ansible.builtin.command:
+    argv: [loginctl, enable-linger, "{{ platform_podman_account }}"]
+    creates: "/var/lib/systemd/linger/{{ platform_podman_account }}"
+- name: Start the user manager
+  ansible.builtin.systemd_service:
+    name: "user@{{ podman_uid.stdout }}.service"
+    state: started
+- name: Enable the user's Podman socket
+  become_user: "{{ platform_podman_account }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ podman_uid.stdout }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ podman_uid.stdout }}/bus"
+  ansible.builtin.systemd_service:
+    scope: user
+    name: podman.socket
+    enabled: true
+    state: started
+- name: Read public certificate identity for TLS reloads
+  ansible.builtin.stat:
+    path: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/certificate.pem"
+    checksum_algorithm: sha256
+  register: podman_certificate
+- name: Write Podman TLS listener settings
+  ansible.builtin.template:
+    src: stunnel.conf.j2
+    dest: /etc/stunnel/platform-podman.conf
+    mode: '0644'
+  register: podman_tls_config
+- name: Install unprivileged TLS listener unit
+  ansible.builtin.template:
+    src: platform-podman-api.service.j2
+    dest: /etc/systemd/system/platform-podman-api.service
+    mode: '0644'
+  register: podman_tls_unit
+- name: Start TLS listener
+  ansible.builtin.systemd_service:
+    name: platform-podman-api
+    enabled: true
+    daemon_reload: "{{ podman_tls_unit.changed }}"
+    state: "{{ 'restarted' if podman_tls_unit.changed or podman_tls_config.changed else 'started' }}"

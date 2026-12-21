@@ -1,0 +1,11 @@
+foreground = yes
+pid =
+[podman]
+accept = {{ ansible_host | default(inventory_hostname) }}:{{ platform_podman_port }}
+connect = /run/user/{{ podman_uid.stdout }}/podman/podman.sock
+cert = /run/credentials/platform-podman-api.service/cert
+key = /run/credentials/platform-podman-api.service/key
+CAfile = /run/credentials/platform-podman-api.service/ca
+verifyChain = yes
+requireCert = yes
+sslVersionMin = TLSv1.2

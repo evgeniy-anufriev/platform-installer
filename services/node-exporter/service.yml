@@ -1,0 +1,23 @@
+apiVersion: platform.installer/service-manifest/v1alpha2
+kind: ServiceManifest
+metadata: {id: node-exporter, version: "1.0.0", displayName: node-exporter}
+modes:
+  standalone:
+    displayName: Standalone
+    memberRoles: []
+    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+listeners:
+  client: {protocol: http, defaultPort: 9100, tlsCapable: false, scope: deployment}
+capabilities: [service.node-exporter]
+dependencies: []
+configurationSchema: {$ref: configuration.schema.json}
+configuration:
+  additionalProperties: false
+  settings: {}
+roleEntrypoints:
+  apply: {fqcn: platform.node_exporter.node_exporter, variablesPrefix: platform_node_exporter_}
+  verify: {fqcn: platform.node_exporter.node_exporter, variablesPrefix: platform_node_exporter_}
+artifacts: []
+runtimeRequirements:
+  - {id: node-exporter, name: golang-github-prometheus-node-exporter, version: "", os: redos, architecture: x86_64, requiredOffline: false}
+compatibilityRef: compatibility.yml

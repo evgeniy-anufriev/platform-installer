@@ -1,0 +1,34 @@
+- name: Install validated scrape configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/platform-installer.yml
+    mode: '0644'
+    validate: /usr/bin/promtool check config %s
+  register: prometheus_config
+- name: Create systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus.service.d
+    state: directory
+    mode: '0755'
+- name: Select managed configuration
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus.service.d/platform-installer.conf
+    mode: '0644'
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/prometheus --config.file=/etc/prometheus/platform-installer.yml --storage.tsdb.path=/var/lib/prometheus
+  register: prometheus_unit
+- name: Start Prometheus with current scrape targets
+  ansible.builtin.systemd_service:
+    name: prometheus
+    enabled: true
+    daemon_reload: "{{ prometheus_unit.changed }}"
+    state: "{{ 'restarted' if prometheus_unit.changed or prometheus_config.changed else 'started' }}"
+- name: Wait for readiness before publishing
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/ready
+  register: prometheus_ready
+  until: prometheus_ready.status == 200
+  retries: 15
+  delay: 2

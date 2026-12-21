@@ -1,0 +1,22 @@
+- name: Resolve credentials used by the TLS API
+  ansible.builtin.include_role:
+    name: platform.core.pki_materialize
+    tasks_from: select_consumer_plan.yml
+  vars:
+    platform_pki_consumer_tls_profile_id: "{{ platform_podman_tls_profile }}"
+- name: Verify the rootless engine over the client-authenticated API
+  ansible.builtin.uri:
+    url: "https://{{ ansible_host | default(inventory_hostname) }}:{{ platform_podman_port }}/v4.0.0/libpod/info"
+    ca_path: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem"
+    client_cert: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/certificate.pem"
+    client_key: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/private-key.pem"
+    use_proxy: false
+  register: podman_info
+  failed_when: podman_info.status != 200 or not (podman_info.json.host.security.rootless | default(false))
+- name: Require client authentication on the same endpoint
+  ansible.builtin.uri:
+    url: "https://{{ ansible_host | default(inventory_hostname) }}:{{ platform_podman_port }}/_ping"
+    ca_path: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem"
+    use_proxy: false
+  register: podman_anonymous
+  failed_when: podman_anonymous.status != -1

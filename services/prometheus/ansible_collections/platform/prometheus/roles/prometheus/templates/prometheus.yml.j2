@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+{% for service, port in [('node-exporter', 9100), ('cadvisor', 8080)] %}
+  - job_name: {{ service }}
+    static_configs:
+      - targets: [
+{% for host in groups['platform_targets'] | sort %}
+{% set deployments = hostvars[host].platform_deployments | default({}) %}
+{% if deployments.keys() | list | intersect(platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', service) | map(attribute='key') | list) %}
+          {{ ((hostvars[host].ansible_host | default(host)) ~ ':' ~ port) | to_json }},
+{% endif %}
+{% endfor %}
+        ]
+{% endfor %}

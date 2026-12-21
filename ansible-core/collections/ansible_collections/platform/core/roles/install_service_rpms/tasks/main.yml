@@ -1,0 +1,19 @@
+- name: Resolve approved package sources
+  ansible.builtin.include_role:
+    name: platform.core.artifact_source_gate
+  vars:
+    platform_artifact_requirements: "{{ platform_service_rpms }}"
+
+- name: Deliver approved offline packages
+  ansible.builtin.include_role:
+    name: platform.core.artifact_delivery
+  vars:
+    platform_artifact_delivery_requirements: "{{ platform_service_rpms }}"
+  when: platform_service_rpms | map(attribute='id') | map('extract', platform_resolved_artifact_sources) | selectattr('source', 'equalto', 'OFFLINE_BUNDLE') | list | length > 0
+
+- name: Install packages selected from the configured repository
+  ansible.builtin.dnf:
+    name: "{{ item.name }}"
+    state: present
+  loop: "{{ platform_service_rpms }}"
+  when: platform_resolved_artifact_sources[item.id].source == 'REPOSITORY'

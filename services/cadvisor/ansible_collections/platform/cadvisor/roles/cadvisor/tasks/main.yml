@@ -1,0 +1,12 @@
+---
+- name: Install approved service RPMs
+  ansible.builtin.include_role:
+    name: platform.core.install_service_rpms
+  vars:
+    platform_service_rpms: "{{ platform_cadvisor_packages }}"
+
+- name: Enable the exporter
+  ansible.builtin.systemd_service:
+    name: cadvisor
+    enabled: true
+    state: started

@@ -1,0 +1,6 @@
+---
+- name: Install approved service RPMs
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configure podman
+  ansible.builtin.include_tasks: configure.yml

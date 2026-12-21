@@ -1,0 +1,22 @@
+---
+- name: Read current service state
+  ansible.builtin.service_facts:
+
+- name: Identify an existing Installer-managed Prometheus override
+  ansible.builtin.stat:
+    path: /etc/systemd/system/prometheus.service.d/platform-installer.conf
+  register: prometheus_override
+
+- name: Preserve an existing running Prometheus installation
+  ansible.builtin.assert:
+    that: prometheus_override.stat.exists or (ansible_facts.services.get('prometheus.service', {}).get('state') != 'running')
+    fail_msg: PROMETHEUS_EXISTING_SERVICE_REQUIRES_MIGRATION
+
+- name: Install approved service RPMs
+  ansible.builtin.include_role:
+    name: platform.core.install_service_rpms
+  vars:
+    platform_service_rpms: "{{ platform_prometheus_packages }}"
+
+- name: Configure prometheus
+  ansible.builtin.include_tasks: configure.yml

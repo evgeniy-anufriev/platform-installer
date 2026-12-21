@@ -1,0 +1,23 @@
+apiVersion: platform.installer/service-manifest/v1alpha2
+kind: ServiceManifest
+metadata: {id: cadvisor, version: "1.0.0", displayName: cadvisor}
+modes:
+  standalone:
+    displayName: Standalone
+    memberRoles: []
+    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+listeners:
+  client: {protocol: http, defaultPort: 8080, tlsCapable: false, scope: deployment}
+capabilities: [service.cadvisor]
+dependencies: []
+configurationSchema: {$ref: configuration.schema.json}
+configuration:
+  additionalProperties: false
+  settings: {}
+roleEntrypoints:
+  apply: {fqcn: platform.cadvisor.cadvisor, variablesPrefix: platform_cadvisor_}
+  verify: {fqcn: platform.cadvisor.cadvisor, variablesPrefix: platform_cadvisor_}
+artifacts: []
+runtimeRequirements:
+  - {id: cadvisor, name: cadvisor, version: "", os: redos, architecture: x86_64, requiredOffline: false}
+compatibilityRef: compatibility.yml

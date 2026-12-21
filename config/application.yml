@@ -22,6 +22,10 @@ serviceExecutionPriorities:
   - {serviceType: postgresql, priority: 7}
   - {serviceType: redis, priority: 4}
   - {serviceType: vault, priority: 5}
+  - {serviceType: podman, priority: 8}
+  - {serviceType: node-exporter, priority: 9}
+  - {serviceType: cadvisor, priority: 9}
+  - {serviceType: prometheus, priority: 10}
 libraryExecutionPriorities:
   - {libraryName: szi, priority: 0}
   - {libraryName: sdku, priority: 1}

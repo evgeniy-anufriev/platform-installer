@@ -1,0 +1,15 @@
+platform_desired_state:
+  certificateAuthorities:
+    podman-ca: {mode: MANAGED, commonName: Podman API CA}
+  certificateProfiles:
+    engine:
+      authorityRef: podman-ca
+      usages: [serverAuth, clientAuth]
+      sanPolicy: {}
+  tlsProfiles:
+    engine-tls: {certificateProfileRef: engine, scope: HOST, storePasswordSecretRef: "runtime:pki-store-password"}
+  serviceDeployments:
+    engine: {serviceType: podman, mode: standalone, configuration: {tlsProfile: engine-tls, port: 2377}}
+    nodes: {serviceType: node-exporter, mode: standalone}
+    containers: {serviceType: cadvisor, mode: standalone}
+    monitoring: {serviceType: prometheus, mode: standalone}

@@ -1,0 +1,17 @@
+- name: Verify readiness
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/ready
+- name: Check expected and healthy exporter targets
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/api/v1/targets?state=active
+  register: prometheus_targets
+  vars:
+    expected_jobs: "{{ (lookup('ansible.builtin.template', 'prometheus.yml.j2') | from_yaml).scrape_configs }}"
+    expected_addresses: "{{ expected_jobs | map(attribute='static_configs') | flatten | map(attribute='targets') | flatten | sort }}"
+    observed: "{{ prometheus_targets.json.data.activeTargets | default([]) }}"
+  until: >-
+    prometheus_targets.status == 200 and
+    observed | map(attribute='labels.instance') | sort == expected_addresses and
+    observed | rejectattr('health', 'equalto', 'up') | list | length == 0
+  retries: 12
+  delay: 5

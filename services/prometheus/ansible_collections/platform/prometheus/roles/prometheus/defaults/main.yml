@@ -1,0 +1,1 @@
+platform_prometheus_packages: [{"id":"prometheus","name":"golang-github-prometheus"}]

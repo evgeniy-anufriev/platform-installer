@@ -1,0 +1,16 @@
+[Unit]
+Description=Rootless Podman TLS API
+After=network-online.target user@{{ podman_uid.stdout }}.service
+Wants=network-online.target
+Requires=user@{{ podman_uid.stdout }}.service
+[Service]
+User={{ platform_podman_account }}
+# Reload credentials on certificate rotation: {{ podman_certificate.stat.checksum }}
+LoadCredential=cert:{{ platform_pki_selected_consumer_plan.targetDirectory }}/certificate.pem
+LoadCredential=key:{{ platform_pki_selected_consumer_plan.targetDirectory }}/private-key.pem
+LoadCredential=ca:{{ platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem
+ExecStart=/usr/bin/stunnel /etc/stunnel/platform-podman.conf
+NoNewPrivileges=yes
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

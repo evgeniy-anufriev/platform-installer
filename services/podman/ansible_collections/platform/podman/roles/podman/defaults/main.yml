@@ -1,0 +1,4 @@
+platform_podman_packages: [{"id":"podman","name":"podman"},{"id":"podman-stunnel","name":"stunnel"}]
+platform_podman_tls_profile: ""
+platform_podman_account: platform-podman
+platform_podman_port: 2377

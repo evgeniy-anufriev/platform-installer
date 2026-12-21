@@ -1,0 +1,5 @@
+- name: Install approved Podman service RPMs
+  ansible.builtin.include_role:
+    name: platform.core.install_service_rpms
+  vars:
+    platform_service_rpms: "{{ platform_podman_packages }}"

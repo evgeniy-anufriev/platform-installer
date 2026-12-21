@@ -1,0 +1,19 @@
+---
+- import_playbook: ../../../ansible-core/playbooks/check-service-placement.yml
+  vars:
+    platform_placement_service_type: prometheus
+
+- name: verify prometheus
+  hosts: platform_targets
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Load execution settings
+      ansible.builtin.include_role:
+        name: platform.core.runtime_role_variables
+      when: platform_execution_role_variables_by_host is defined
+  tasks:
+    - name: verify prometheus
+      ansible.builtin.include_role:
+        name: platform.prometheus.prometheus
+        tasks_from: verify

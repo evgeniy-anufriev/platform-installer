@@ -1,0 +1,25 @@
+- name: Check the service deployment and exact inventory limit before applying changes
+  hosts: all:localhost
+  gather_facts: false
+  any_errors_fatal: true
+  tags: [always, platform_check_placement]
+  tasks:
+    - name: Require localhost and precisely the hosts selected for this deployment
+      ansible.builtin.assert:
+        that:
+          - deployment | length > 0
+          - platform_desired_state.serviceDeployments.get(deployment, {}).get('serviceType') == platform_placement_service_type
+          - placed | length > 0
+          - ansible_play_hosts_all | sort == (placed + ['localhost']) | sort
+        fail_msg: "SERVICE_PLACEMENT_LIMIT_INVALID — specify the deployment ID and --limit localhost:<placed hosts>"
+      run_once: true
+      vars:
+        deployment: "{{ platform_execution_service_deployment | default('') }}"
+        placed: >-
+          {%- set hosts = [] -%}
+          {%- for host in groups.platform_targets | default([]) -%}
+          {%- if deployment in hostvars[host].platform_deployments | default({}) -%}
+          {%- set _ = hosts.append(host) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ hosts }}

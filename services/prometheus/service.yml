@@ -1,0 +1,25 @@
+apiVersion: platform.installer/service-manifest/v1alpha2
+kind: ServiceManifest
+metadata: {id: prometheus, version: "1.0.0", displayName: prometheus}
+modes:
+  standalone:
+    displayName: Standalone
+    memberRoles: []
+    placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
+listeners:
+  client: {protocol: http, defaultPort: 9090, tlsCapable: false, scope: deployment}
+endpoint: {}
+x-haproxyBackendDefaults: {balance: roundrobin, check: true, fall: 3, rise: 2, ssl: false}
+capabilities: [service.prometheus]
+dependencies: []
+configurationSchema: {$ref: configuration.schema.json}
+configuration:
+  additionalProperties: false
+  settings: {}
+roleEntrypoints:
+  apply: {fqcn: platform.prometheus.prometheus, variablesPrefix: platform_prometheus_}
+  verify: {fqcn: platform.prometheus.prometheus, variablesPrefix: platform_prometheus_}
+artifacts: []
+runtimeRequirements:
+  - {id: prometheus, name: golang-github-prometheus, version: "", os: redos, architecture: x86_64, requiredOffline: false}
+compatibilityRef: compatibility.yml
