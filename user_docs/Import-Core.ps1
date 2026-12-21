@@ -1,0 +1,421 @@
+﻿# Подготовка страниц и безопасное продолжение импорта. Windows PowerShell 5.1 / PowerShell 7.
+function Get-DocumentHash {
+    param([Parameter(Mandatory=$true)]$Value)
+    if ($Value -is [string]) { $Value = [Text.Encoding]::UTF8.GetBytes($Value) }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([byte[]]$Value)).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+
+function Read-ImportSettings {
+    param([string]$Folder)
+    try { $cfg = [IO.File]::ReadAllText((Join-Path $Folder 'settings.json')) | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'Проверьте settings.json. Сохраните настройки в формате JSON в UTF-8.' }
+    $git = ([string]$cfg.gitLabProject).Trim().TrimEnd('/')
+    if ($git -and ($git -notmatch '^https://[a-zA-Z0-9.\-]+(:[0-9]+)?/[a-zA-Z0-9._/\-]+/[a-zA-Z0-9._\-]+$' -or $git.Contains('/-/'))) {
+        throw 'В gitLabProject нужен адрес проекта HTTPS без ветки, логина и пароля.'
+    }
+    if ($git.EndsWith('.git')) { $git = $git.Substring(0,$git.Length-4) }
+    return [pscustomobject]@{
+        GitLabProject=$git
+        BaseUrl=([string]$cfg.baseUrl).Trim()
+        ParentId=([string]$cfg.parentId).Trim()
+        PreviewRoot=([string]$cfg.previewRoot).Trim()
+    }
+}
+
+function Read-ImportFragment {
+    param([string]$Value)
+    $document = New-Object System.Xml.XmlDocument
+    $document.XmlResolver = $null
+    if ($Value -match '<!DOCTYPE') { throw 'Неожиданное объявление типа документа в XML.' }
+
+    # Confluence может записать «·» как &middot;. Декодируем только отдельные
+    # HTML-сущности за пределами CDATA. XML-сущности обработает сам парсер.
+    $entity = '&(?!(?:amp|lt|gt|apos|quot);)[A-Za-z][A-Za-z0-9]{1,39};'
+    if ([regex]::IsMatch($Value,$entity)) {
+        $Value = [regex]::Replace($Value, '(?s)<!\[CDATA\[.*?\]\]>|<!--.*?-->|<\?.*?\?>|'+$entity, {
+            param($part)
+            if ($part.Value[0] -ne '&') { return $part.Value }
+            $decoded = [Net.WebUtility]::HtmlDecode($part.Value)
+            if ($decoded -ceq $part.Value) { throw "Неизвестная HTML-сущность $($part.Value) в разметке страницы." }
+            return [Security.SecurityElement]::Escape($decoded)
+        })
+    }
+    $document.LoadXml('<root xmlns:ac="urn:ac" xmlns:ri="urn:ri">'+$Value+'</root>')
+    return ,$document
+}
+
+function Get-ImportStorageKey {
+    param([string]$Value)
+    # Только для оборванной записи. Сравниваем разметку и ссылки, игнорируя
+    # идентификаторы макросов, порядок их параметров и оформление таблиц.
+    $doc = Read-ImportFragment $Value
+    foreach ($macro in $doc.GetElementsByTagName('ac:structured-macro')) {
+        $macro.RemoveAttribute('ac:macro-id')
+        $macro.RemoveAttribute('ac:local-id')
+        $params = @($macro.ChildNodes | Where-Object { $_.get_Name() -ceq 'ac:parameter' } |
+            Sort-Object { $_.GetAttribute('ac:name') })
+        foreach ($param in $params) { [void]$macro.AppendChild($param) }
+    }
+    foreach ($node in $doc.SelectNodes('//*')) {
+        if ($node.get_Name() -in @('table','tbody','tr','th','td')) {
+            foreach ($attr in 'class','style','data-layout') { $node.RemoveAttribute($attr) }
+        }
+        if ($node.Attributes.Count -gt 1) {
+            $attrs = @($node.Attributes | Sort-Object { $_.get_Name() })
+            foreach ($attr in $attrs) { [void]$node.Attributes.Append($attr) }
+        }
+    }
+    return Get-DocumentHash $doc.OuterXml
+}
+
+function Get-ImportBundle {
+    param($Folder,$PreviewRoot,[bool]$Pilot,$GitLabProject)
+    $m = [IO.File]::ReadAllText((Join-Path $Folder 'manifest.json')) | ConvertFrom-Json
+    $sheets = @{}
+    $titles = @{}
+    $ids = @{}
+    $links = New-Object 'System.Collections.Generic.List[string]'
+    $pages = New-Object 'System.Collections.Generic.List[object]'
+    $signature = New-Object Text.StringBuilder
+    $sourceCount = 0
+    $fileCount = 0
+    $drawCount = 0
+    if (!$GitLabProject) { $GitLabProject = 'https://gitlab.example.invalid/group/platform-installer' }
+    foreach ($row in $m.pages) {
+        $code = [string]$row.code
+        if ($code -notmatch '^(root|[0-9]{2}(-[0-9]{2})?)$' -or $ids[$code] -or $titles[$row.title]) {
+            throw "Неверное имя или повтор страницы $code."
+        }
+        if (($code -eq 'root' -and $row.parent) -or ($code -ne 'root' -and !$ids[$row.parent])) {
+            throw "У страницы $code не найден родитель."
+        }
+        $ids[$code]=$true
+        $titles[$row.title]=$true
+        $source = [IO.File]::ReadAllText((Join-Path $Folder "pages/$code.xml"))
+        if ((Get-DocumentHash $source) -ne $row.bodyHash) { throw "Изменено содержимое страницы $code." }
+        $body = $source.Replace('{{gitLabProject}}',$GitLabProject)
+        $document = Read-ImportFragment $body
+        foreach ($link in $document.GetElementsByTagName('ri:page')) { $links.Add($link.GetAttribute('ri:content-title')) }
+        $sourceCount += [regex]::Matches($body,[regex]::Escape($GitLabProject+'/-/blob/master/')).Count
+        $drawNames = @([regex]::Matches($body,'<!--DRAWIO:([0-9]{2}/[0-9]{2}-[0-9]{2}[a-z]?\.drawio)-->') | ForEach-Object { $_.Groups[1].Value })
+        if (($drawNames -join '|') -cne ($row.sheets -join '|')) { throw "Проверьте порядок схем на странице $code." }
+        $files = New-Object 'System.Collections.Generic.List[object]'
+        $assets = @($drawNames)
+        if ($row.att) {
+            if ($row.att -notin @('Summary-Page.patch','Disk-Stats.zip')) { throw "Неизвестный тип вложения на странице $code." }
+            $assets += $row.att
+        }
+        foreach ($asset in $assets) {
+            $name = [IO.Path]::GetFileName($asset)
+            $data = [IO.File]::ReadAllBytes((Join-Path $Folder "files/$asset"))
+            $digest = Get-DocumentHash $data
+            if ($digest -ne $m.hashes.$asset) { throw "Изменилось вложение $asset." }
+            $isDiagram = $asset.EndsWith('.drawio')
+            $mime = 'application/octet-stream'
+            if ($name.EndsWith('.zip')) { $mime = 'application/zip' }
+            if ($isDiagram) {
+                $mime = 'application/vnd.jgraph.mxfile'
+                $mx = Read-ImportFragment ([Text.Encoding]::UTF8.GetString($data))
+                if ($sheets[$name] -or $mx.GetElementsByTagName('mxGraphModel').Count -ne 1) { throw "Ошибка в схеме $asset." }
+                $sheets[$name]=$true
+            }
+            $files.Add([pscustomobject]@{Name=$name;Mime=$mime;Bytes=$data;Hash=$digest;Diagram=$isDiagram;Path=$asset})
+            if ($isDiagram -and $PreviewRoot -and (!$Pilot -or $code -eq '01-06')) {
+                $other=Join-Path $PreviewRoot $asset
+                $png=[IO.Path]::ChangeExtension($other,'.png')
+                if (![IO.File]::Exists($other) -or ![IO.File]::Exists($png) -or (Get-DocumentHash ([IO.File]::ReadAllBytes($other))) -ne $digest) {
+                    throw "В каталоге предпросмотра нет совпадающей схемы с изображением для $asset."
+                }
+                $image=[IO.File]::ReadAllBytes($png)
+                if ($image.Length -lt 8 -or [BitConverter]::ToString($image,0,8) -ne '89-50-4E-47-0D-0A-1A-0A') { throw "Неверное изображение для $asset." }
+                $files.Add([pscustomobject]@{Name=($name+'.png');Mime='image/png';Bytes=$image;Hash=(Get-DocumentHash $image);Diagram=$false;Path=$png})
+            }
+        }
+        if ($Pilot -and $code -ne '01-06') { continue }
+        $title=$row.title
+        $parent=$row.parent
+        if ($Pilot) {
+            $title='Проба импорта Platform Installer · UML'
+            if ($PreviewRoot) { $title+=' · с предпросмотром' }
+            $parent=$null
+            $body='<p><strong>Проверка двух редактируемых схем. Пробная страница не входит в основное дерево.</strong></p>'+
+                [regex]::Replace($body,'<ac:link><ri:page[^>]*/><ac:plain-text-link-body><!\[CDATA\[(.*?)\]\]></ac:plain-text-link-body></ac:link>',{
+                    param($match)
+                    [Security.SecurityElement]::Escape($match.Groups[1].Value)
+                })
+        }
+        [void]$signature.AppendLine("$code|$parent|$title|$(Get-DocumentHash $body)")
+        foreach ($f in $files) { [void]$signature.AppendLine($f.Name+'|'+$f.Hash) }
+        $drawCount += $drawNames.Count
+        $fileCount += $files.Count
+        $pages.Add([pscustomobject]@{Code=$code;Parent=$parent;Title=$title;Body=$body;Files=$files.ToArray();DrawCount=$drawNames.Count;Example=$row.att})
+    }
+    foreach ($target in $links) { if (!$titles[$target]) { throw "Ссылка на отсутствующую страницу $target." } }
+    if ($ids.Count -ne 116 -or $sheets.Count -ne 100 -or $sourceCount -ne 1116 -or $links.Count -ne 898) {
+        throw 'В комплекте не хватает страниц, схем или ссылок. Распакуйте исходный архив ещё раз.'
+    }
+    return [pscustomobject]@{Pages=$pages.ToArray();FileCount=$fileCount;DrawCount=$drawCount;Signature=(Get-DocumentHash $signature.ToString())}
+}
+
+function New-ImportDiagram {
+    param([string]$Name,[string]$Revision)
+    if ($Revision -notmatch '^[1-9][0-9]*$') { throw "Не удалось выяснить версию вложения $Name." }
+    $macro='<ac:structured-macro ac:name="drawio" ac:schema-version="1" ac:macro-id="'+[guid]::NewGuid().ToString()+'">'
+    $options=[ordered]@{diagramName=$Name;revision=$Revision;border='true';viewerToolbar='true';fitWindow='false'}
+    foreach ($key in $options.Keys) { $macro+='<ac:parameter ac:name="'+$key+'">'+$options[$key]+'</ac:parameter>' }
+    return $macro+'</ac:structured-macro>'
+}
+
+function Save-ImportState {
+    param($Journal,$State)
+    $temp=$Journal+'.tmp'
+    $json=$State | ConvertTo-Json -Depth 9 -Compress
+    [IO.File]::WriteAllText($temp,$json,[Text.UTF8Encoding]::new($false))
+    if ([IO.File]::Exists($Journal)) { [IO.File]::Replace($temp,$Journal,($Journal+'.bak')) }
+    else { [IO.File]::Move($temp,$Journal) }
+}
+
+
+function Confirm-ImportedLocation {
+    param($Row,$Page,$ExpectedParent,$Space)
+    if ($Row.type -ne 'page' -or ($Row.status -and $Row.status -ne 'current') -or
+        $Row.title -cne $Page.Title -or $Row.space.key -cne $Space -or
+        ([string]$Row.id) -notmatch '^[1-9]\d*$' -or !$ExpectedParent -or
+        !$Row.ancestors -or ([string]$Row.ancestors[-1].id) -ne ([string]$ExpectedParent)) {
+        throw "Проверьте название, пространство и родителя страницы $($Page.Title)."
+    }
+}
+
+function Confirm-ImportedBody {
+    param($Page,[string]$Value,$Versions)
+    if (!$Value -or $Value.Contains('PI-IMPORT-') -or $Value.Contains('<!--DRAWIO:')) { throw "Незавершённая страница $($Page.Code)." }
+    $doc=Read-ImportFragment $Value
+    $macros=@($doc.GetElementsByTagName('ac:structured-macro') | Where-Object { $_.GetAttribute('ac:name') -eq 'drawio' })
+    if ($macros.Count -ne $Page.DrawCount) { throw "Число макросов draw.io не совпало на странице $($Page.Code)." }
+    $seen=@{}
+    foreach ($macro in $macros) {
+        $params=@{}
+        foreach ($node in $macro.GetElementsByTagName('ac:parameter')) {
+            $params[$node.GetAttribute('ac:name')]=[string]$node.InnerText
+        }
+        $file = [string]$params['diagramName']
+        if (!$file -or $seen[$file] -or !$Versions[$file] -or $params['revision'] -ne ([string]$Versions[$file])) {
+            throw "Имя схемы или номер версии не совпали на странице $($Page.Code)."
+        }
+        $seen[$file]=$true
+    }
+    foreach ($f in $Page.Files) {
+        if ($f.Diagram -and !$seen[$f.Name]) { throw "Нет макроса для $($f.Name)." }
+    }
+    if ($Page.Example -and !$Value.Contains('ri:filename="'+$Page.Example+'"')) { throw "Нет ссылки на вложение $($Page.Example)." }
+    foreach ($pattern in @('<ri:page\b','ac:name="code"','<table\b','/-/blob/master/')) {
+        if ([regex]::Matches($Value,$pattern).Count -ne [regex]::Matches($Page.Body,$pattern).Count) {
+            throw "После записи изменилось число ссылок или блоков на странице $($Page.Code)."
+        }
+    }
+}
+
+function Invoke-DocumentationImport {
+    param(
+        [ValidateSet('plan','check','pilot','publish','verify')][string]$Mode,
+        [string]$Folder, [string]$WorkDir, [string]$Server, [string]$ParentId, [string]$PreviewRoot,
+        $Client, [scriptblock]$Request, [scriptblock]$ConfirmAction, [scriptblock]$Logger
+    )
+    $ErrorActionPreference='Stop'
+    $pilot=($Mode -eq 'pilot')
+    $writeMode=($Mode -in @('pilot','publish'))
+    $settings=Read-ImportSettings $Folder
+    $bundle=Get-ImportBundle $Folder $PreviewRoot $pilot $settings.GitLabProject
+    $pages=$bundle.Pages
+    & $Logger ("Страниц — {0}, схем — {1}, вложений — {2}." -f $pages.Count,$bundle.DrawCount,$bundle.FileCount)
+    if (!$pilot) { & $Logger 'Внутренних ссылок — 898, ссылок на GitLab — 1116.' }
+    if ($Mode -eq 'plan') { & $Logger 'Комплект проверен. Сетевых запросов не было.'; return }
+    $systemInfo=& $Request $Client 'GET' 'settings/systemInfo' $null
+    if ($systemInfo.cloudId -or $systemInfo.deploymentType -match 'cloud') { throw 'Обнаружен Confluence Cloud. Перенос остановлен.' }
+    $parentPage=& $Request $Client 'GET' ("content/"+$ParentId+'?expand=space,version') $null
+    if ($parentPage.type -ne 'page' -or $parentPage.id -ne $ParentId -or !$parentPage.space.key -or
+        ($parentPage.status -and $parentPage.status -ne 'current')) { throw 'Родитель не найден или недоступен.' }
+    if ($parentPage._links.base -match '\.atlassian\.net\b') { throw 'Найден адрес Confluence Cloud. Перенос остановлен.' }
+    $space=[string]$parentPage.space.key
+    $version=([string]$systemInfo.version)
+    if (!$version) { $version='версия не сообщена, уточните тип установки до публикации' }
+    & $Logger ("Confluence {0} · {1} · {2} (ID {3})" -f $version,$space,$parentPage.title,$ParentId)
+    $scope='main'
+    if ($pilot) { $scope='pilot'; if ($PreviewRoot) { $scope='pilot-preview' } }
+    $target=(Get-DocumentHash "$Server|$space|$ParentId|$scope").Substring(0,20)
+    $journal=Join-Path $WorkDir "state-$target.json"
+    $state=@{target=$target;signature=$bundle.Signature;nonce=[guid]::NewGuid().ToString('N');pages=@{}}
+    if ([IO.File]::Exists($journal)) {
+        $saved=[IO.File]::ReadAllText($journal)|ConvertFrom-Json
+        if ($saved.target -ne $target -or $saved.signature -ne $bundle.Signature -or !$saved.nonce) {
+            throw 'Изменился комплект или параметры переноса. Сверьте настройки и сохранённый журнал.'
+        }
+        $state.nonce=$saved.nonce
+        foreach ($entry in $saved.pages.PSObject.Properties) {
+            $rec=$entry.Value
+            $state.pages[$entry.Name]=@{id=[string]$rec.id;phase=$rec.phase;version=$rec.version;hash=$rec.hash;sent=$rec.sent}
+        }
+    }
+    $expand='space,ancestors,version,body.storage'
+    $pageMap=$state.pages
+    $blocked=@()
+    $missing=@()
+    $newCount=0
+    $doneCount=0
+    $pending=@{}
+    foreach ($page in $pages) {
+        $code=$page.Code
+        $path='content?spaceKey='+[uri]::EscapeDataString($space)+'&title='+[uri]::EscapeDataString($page.Title)+'&type=page&status=current&expand='+$expand+'&limit=2'
+        $list=& $Request $Client 'GET' $path $null
+        if ($null -eq $list.results) { throw 'Сервер не вернул список страниц.' }
+        $rec=$pageMap[$code]
+        if ($list.results.Count -eq 0) {
+            if ($rec -or $Mode -eq 'verify') { $missing+=$page.Title }
+            $newCount++
+            continue
+        }
+        $row=$list.results[0]
+        $body=[string]$row.body.storage.value
+        $marker='PI-IMPORT-'+$state.nonce+'-'+$code
+        $ownEmpty=($row.version.number -eq 1 -and $body.Contains($marker))
+        if ($list.results.Count -ne 1 -or (!$rec -and !$ownEmpty) -or ($rec -and $rec.id -ne $row.id)) {
+            $blocked+=$page.Title
+            continue
+        }
+        $ancestor=$ParentId
+        if ($page.Parent) { $ancestor=$pageMap[$page.Parent].id }
+        Confirm-ImportedLocation $row $page $ancestor $space
+        if (!$rec) {
+            $rec=@{id=[string]$row.id;phase='empty'}
+            $pageMap[$code]=$rec
+        }
+        if ($rec.phase -eq 'done') {
+            if ($rec.version -ne $row.version.number -or (Get-DocumentHash $body) -ne $rec.hash) {
+                throw "Страница изменена после переноса. Автоматическая замена отключена. $($page.Title)"
+            }
+            $doneCount++
+        } elseif (!$ownEmpty) {
+            if ($rec.phase -ne 'sending' -or $row.version.number -ne 2 -or $rec.sent -notmatch '^[0-9a-f]{64}$') {
+                throw "Не удалось однозначно определить результат записи $code. Текущая версия не перезаписана."
+            }
+            # PUT уже принят сервером. До проверки вложений и разметки оставляем запись в журнале без изменений.
+            $pending[$code]=Get-DocumentHash $body
+            if ($Mode -ne 'check') { & $Logger "Страница $code уже записана. Проверяю её и вложения без повторной отправки." }
+        }
+    }
+    if ($blocked.Count) { throw ('В пространстве заняты названия. Запись отменена. '+(($blocked|Select-Object -First 8) -join ' / ')) }
+    if ($missing.Count) { throw ('Не найдены ожидаемые страницы. '+(($missing|Select-Object -First 8) -join ' / ')) }
+    & $Logger ("Новых страниц — {0}, незавершённых — {1}, готовых — {2}." -f $newCount,($pages.Count-$newCount-$doneCount),$doneCount)
+    if ($Mode -eq 'check') { & $Logger 'Родитель и названия проверены без записи. Права записи и макросы проверяются в пробном режиме.'; return }
+    if ($writeMode -and ($doneCount+$pending.Count) -lt $pages.Count) {
+        & $Logger "Назначение — $Server · $space · $($parentPage.title)"
+        if ($PreviewRoot) { & $Logger 'Будут загружены и изображения предпросмотра.' }
+        else { & $Logger 'Будут загружены редактируемые схемы без отдельных изображений.' }
+        if (!(& $ConfirmAction $Mode)) { & $Logger 'Отменено до записи.'; return }
+        Save-ImportState $journal $state
+        foreach ($page in $pages) {
+            $code=$page.Code
+            if ($pageMap[$code]) { continue }
+            $ancestor=$ParentId
+            if ($page.Parent) { $ancestor=$pageMap[$page.Parent].id }
+            if ($ancestor -notmatch '^[1-9][0-9]*$') { throw "Не определён родитель $code." }
+            $placeholder='<p>Подготовка документации. PI-IMPORT-'+$state.nonce+'-'+$code+'</p>'
+            $create=@{type='page';title=$page.Title;space=@{key=$space};ancestors=@(@{id=[string]$ancestor})
+                body=@{storage=@{representation='storage';value=$placeholder}}}
+            $result=& $Request $Client 'POST' 'content' $create
+            if ($result.id -notmatch '^[1-9][0-9]*$') { throw "Не получен ID созданной страницы $code." }
+            $pageMap[$code]=@{id=[string]$result.id;phase='empty'}
+            Save-ImportState $journal $state
+            & $Logger "Создана страница $code · ID $($result.id)"
+        }
+    }
+
+
+    $uploaded=0
+    $checkedFiles=0
+    $completed=0
+    foreach ($page in $pages) {
+        $code=$page.Code
+        $rec=$pageMap[$code]
+        if (!$rec -or $rec.id -notmatch '^[1-9][0-9]*$') { throw "Нет журнала для страницы $code." }
+        $ancestor=$ParentId
+        if ($page.Parent) { $ancestor=$pageMap[$page.Parent].id }
+        $recover=$pending.ContainsKey($code)
+        $canWrite=($writeMode -and $rec.phase -ne 'done' -and !$recover)
+        $prefix='content/'+$rec.id
+        if ($canWrite) {
+            $current=& $Request $Client 'GET' ($prefix+'?expand='+$expand) $null
+            Confirm-ImportedLocation $current $page $ancestor $space
+            if ($current.version.number -ne 1 -or !([string]$current.body.storage.value).Contains('PI-IMPORT-'+$state.nonce+'-'+$code)) {
+                throw "Страница $code изменена до загрузки вложений. Запись остановлена."
+            }
+        }
+        $versions=@{}
+        $value=$page.Body
+        if ($page.Files.Count) {
+            $attPath=$prefix+'/child/attachment'
+            $attList=$attPath+'?expand=version&limit=100'
+            $attached=& $Request $Client 'GET' $attList $null
+            foreach ($file in $page.Files) {
+                if ($null -eq $attached.results -or $attached._links.next) {throw "Сервер не вернул полный список вложений $code."}
+                $items=@($attached.results|Where-Object { $_.title -ceq $file.Name })
+                if (!$items.Count -and $canWrite) {
+                    $null=& $Request $Client 'UPLOAD' $attPath $file
+                    $uploaded++
+                    $attached=& $Request $Client 'GET' $attList $null
+                    $items=@($attached.results|Where-Object { $_.title -ceq $file.Name })
+                }
+                if ($items.Count -ne 1 -or $items[0].version.number -notmatch '^[1-9][0-9]*$' -or !$items[0]._links.download) {
+                    throw "Не получена версия вложения $code / $($file.Name)."
+                }
+                $item=$items[0]
+                $downloaded=& $Request $Client 'DOWNLOAD' $rec.id $item._links.download
+                if ($downloaded -isnot [byte[]] -or (Get-DocumentHash $downloaded) -ne $file.Hash) {
+                    throw "Вложение отличается от исходного. Перезапись запрещена. $code / $($file.Name)"
+                }
+                $checkedFiles++
+                if ($file.Diagram) {
+                    $revision=[string]$item.version.number
+                    $versions[$file.Name]=$revision
+                    $value=$value.Replace(('<!--DRAWIO:'+$file.Path+'-->'),(New-ImportDiagram $file.Name $revision))
+                }
+            }
+        }
+        if ($canWrite) {
+            Confirm-ImportedBody $page $value $versions
+            $rec.sent=Get-DocumentHash $value
+            $rec.phase='sending'
+            Save-ImportState $journal $state
+            $update=@{id=$rec.id;type='page';title=$page.Title;version=@{number=2;minorEdit=$true}
+                body=@{storage=@{representation='storage';value=$value}}}
+            $null=& $Request $Client 'PUT' $prefix $update
+        }
+        $actual=& $Request $Client 'GET' ($prefix+'?expand='+$expand) $null
+        Confirm-ImportedLocation $actual $page $ancestor $space
+        $wanted=if ($canWrite -or $recover) { 2 } else { $rec.version }
+        if ($actual.version.number -ne $wanted) { throw "При переносе изменилась версия страницы $code." }
+        $actualBody=[string]$actual.body.storage.value
+        Confirm-ImportedBody $page $actualBody $versions
+        $hash=Get-DocumentHash $actualBody
+        if ($recover) {
+            if ($actual.id -ne $rec.id -or $hash -ne $pending[$code] -or
+                ($hash -ne $rec.sent -and (Get-ImportStorageKey $actualBody) -ne (Get-ImportStorageKey $value))) {
+                throw "Содержимое страницы $code отличается от отправленного. Страница и журнал не перезаписаны."
+            }
+            if (!$writeMode) { & $Logger "Журнал для страницы $code не изменён. Чтобы завершить перенос, повторите режим 4." }
+        }
+        if ($canWrite -or ($recover -and $writeMode)) {
+            $rec.phase='done'
+            $rec.version=$actual.version.number
+            $rec.hash=$hash
+            Save-ImportState $journal $state
+        } elseif (!$recover -and ($rec.phase -ne 'done' -or $rec.hash -ne $hash)) { throw "Страница $code изменилась или не перенесена полностью." }
+        $completed++
+        if ($completed % 10 -eq 0 -or $completed -eq $pages.Count) { & $Logger "Проверено страниц $completed из $($pages.Count)." }
+    }
+    & $Logger "Загружено новых вложений — $uploaded, сверено по содержимому — $checkedFiles."
+    & $Logger ('Открыть — '+$Server+'/pages/viewpage.action?pageId='+$pageMap[$pages[0].Code].id)
+    if ($pilot) { & $Logger 'Проверьте отображение обеих схем и возможность правки отдельных блоков. Выйдите без сохранения.' }
+}
