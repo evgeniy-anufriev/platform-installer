@@ -34,7 +34,9 @@ class KafkaCLIReadinessRetryTests(unittest.TestCase):
             with open(command, "w", encoding="utf-8") as handle:
                 handle.write(textwrap.dedent("""\
                     #!/usr/bin/env python3
-                    import os
+                    import os, sys
+                    assert sys.argv[1:] == ['--command-config', '/dev/stdin']
+                    assert sys.stdin.read().strip() == 'security.protocol=PLAINTEXT'
                     path = os.environ["KAFKA_RETRY_COUNTER"]
                     attempt = int(open(path).read()) + 1 if os.path.exists(path) else 1
                     open(path, "w").write(str(attempt))

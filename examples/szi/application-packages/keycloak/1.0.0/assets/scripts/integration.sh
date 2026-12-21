@@ -1,5 +1,5 @@
 #!/bin/sh
-# Provider-owned REST client. Core supplies argv and private input files only.
+# Provider-owned REST client. Core supplies arguments and a private JSON object on stdin.
 set -eu
 umask 077
 exec 3>&1
@@ -59,37 +59,46 @@ batch_url=$url; batch_realm=$realm; batch_admin=$admin_user
 command -v curl >/dev/null || fail
 command -v jq >/dev/null || fail
 case "$url" in https://*) ;; *) fail;; esac
-work=$(mktemp -d)
-admin_password=${PLATFORM_SCRIPT_SECRET_ADMIN_PASSWORD_FILE:?}
-client_secret=${PLATFORM_SCRIPT_SECRET_CLIENT_SECRET_FILE:-$work/no-input}
-accounts=${PLATFORM_SCRIPT_SECRET_ACCOUNT_BATCH_FILE:-$work/no-input}
+secret_input=$(jq -ce 'select(.admin_password | type == "string" and length > 0)') || fail
+admin_password=$(printf '%s' "$secret_input" | jq -c .admin_password)
+client_secret=$(printf '%s' "$secret_input" | jq -c .client_secret)
+accounts=$(printf '%s' "$secret_input" | jq -c '.account_batch // empty')
+work=$(mktemp -d /dev/shm/keycloak-integration.XXXXXXXX)
 diagnostic_directory="$PWD/.scripts/diagnostics"
 mkdir -p "$diagnostic_directory"
 diagnostic_log="$diagnostic_directory/integration-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
-trace_client=$client_secret; [ -f "$trace_client" ] || trace_client=/dev/null
-trace_accounts=$accounts; [ -f "$trace_accounts" ] || trace_accounts=/dev/null
 mkfifo "$work/trace-pipe"
 exec 4>&2
-# Retain full shell/curl diagnostics; redact in memory before writing the log.
-jq -Rrs --rawfile admin "$admin_password" --rawfile client "$trace_client" \
-  --rawfile batch "$trace_accounts" '
+# Retain curl diagnostics only after redaction in memory.
+{ printf '%s\n' "$secret_input"; cat "$work/trace-pipe"; } | jq -Rrs '
   def variants: ., @sh, (@json | .[1:-1]), @uri;
-  ([$admin, $client, ($batch | fromjson? | .passwords? // {} | .. | strings)]
+  (index("\n")) as $offset
+  | (.[0:$offset] | fromjson) as $inputs
+  | .[$offset + 1:]
+  | ([$inputs.admin_password, ($inputs.client_secret // ""), ($inputs.account_batch.passwords? // {} | .. | strings)]
     | map(., split("\n")[]) | map(select(length > 0) | variants)
     | unique | sort_by(length) | reverse) as $secrets
   | reduce $secrets[] as $secret (. ; split($secret) | join("[REDACTED]"))
   | gsub("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"; "[REDACTED_JWT]")
-' < "$work/trace-pipe" > "$diagnostic_log" &
+' > "$diagnostic_log" &
 trace_pid=$!
 exec 2> "$work/trace-pipe"
-PS4='+ szi-integration trace: '
-set -x
 printf 'integration start=%s operation=%s endpoint=%s realm=%s\n' "$(date -u +%FT%TZ)" "$operation" "$url" "$realm" >&2
 changed=false
 # curl uses the installed system CA trust; an explicit CA may be supplied by the caller.
+request() {
+  curl --silent --show-error --connect-timeout 10 --max-time 60 "$@"
+}
 transport() {
   curl_exit=0
-  http_status=$(curl --silent --show-error --connect-timeout 10 --max-time 60 "$@") || curl_exit=$?
+  if [ "$1" = --token-form ]; then
+    shift
+    http_status=$(printf '%s' "$token_password" | jq -jr --arg user "$token_user" \
+      '"client_id=admin-cli&grant_type=password&username="+($user|@uri)+"&password="+(.|@uri)' |
+      request "$@") || curl_exit=$?
+  else
+    http_status=$(request "$@") || curl_exit=$?
+  fi
   case "$http_status" in [0-9][0-9][0-9]) http_status=$((1$http_status-1000));; *) http_status=0;; esac
   printf '%s %s\n' "$http_status" "$curl_exit" > "$work/http-status"
   [ "$curl_exit" -eq 0 ] || fail
@@ -97,10 +106,8 @@ transport() {
 token() {
   token_realm=$1; token_user=$2; token_password=$3
   token_realm_path=$(printf '%s' "$token_realm" | jq -sRr @uri)
-  jq -njr --arg user "$token_user" --rawfile password "$token_password" \
-    '"client_id=admin-cli&grant_type=password&username="+($user|@uri)+"&password="+($password|@uri)' > "$work/form"
-  transport --output "$work/token.json" --write-out '%{http_code}' \
-    --header 'Content-Type: application/x-www-form-urlencoded' --data-binary @"$work/form" \
+  transport --token-form --output "$work/token.json" --write-out '%{http_code}' \
+    --header 'Content-Type: application/x-www-form-urlencoded' --data-binary @- \
     "$url/realms/$token_realm_path/protocol/openid-connect/token"
   [ "$http_status" -eq 200 ] && jq -e '.access_token | type == "string" and length > 0' "$work/token.json" >/dev/null
 }
@@ -288,8 +295,8 @@ case "$operation" in
         try matches(($a|fromjson);($d|fromjson)) catch ($a==$d)
       else $a==$d end;
       matches(.;$desired[0])'
-    if [ "$(jq -r '.publicClient' "$work/client.json")" = false ] && [ -s "$client_secret" ]; then
-      jq --rawfile secret "$client_secret" '.secret=$secret' "$work/client.json" > "$work/next.json"
+    if [ "$(jq -r '.publicClient' "$work/client.json")" = false ] && [ "$client_secret" != null ]; then
+      printf '%s' "$client_secret" | jq --slurpfile client "$work/client.json" '. as $secret | $client[0] | .secret=$secret' > "$work/next.json"
       mv "$work/next.json" "$work/client.json"
     fi
     new_authorization=false
@@ -309,7 +316,7 @@ case "$operation" in
       jq --slurpfile current "$work/current.json" '.attributes=($current[0].attributes + .attributes)' "$work/client.json" > "$work/next.json"
       mv "$work/next.json" "$work/client.json"
       # The secret endpoint is private and never a script output.
-      if [ "$(jq -r '.publicClient' "$work/client.json")" = false ] && [ -s "$client_secret" ]; then
+      if [ "$(jq -r '.publicClient' "$work/client.json")" = false ] && [ "$client_secret" != null ]; then
         kc get "clients/$id/client-secret" -r "$realm" > "$work/secret.json" || fail
         jq --slurpfile secret "$work/secret.json" '.secret=$secret[0].value' "$work/current.json" > "$work/next.json"
         mv "$work/next.json" "$work/current.json"
@@ -404,19 +411,19 @@ case "$operation" in
         kc create "clients/$id/client-secret" -r "$realm" > "$work/secret.json" || fail
         changed=true
       fi
-      if [ -s "$client_secret" ]; then
-        jq -e --rawfile expected "$client_secret" '.value == $expected' "$work/secret.json" >/dev/null || fail
+      if [ "$client_secret" != null ]; then
+        printf '%s' "$client_secret" | jq -e --slurpfile response "$work/secret.json" '$response[0].value == .' >/dev/null || fail
       fi
     fi
     ;;
   accounts)
-    [ -s "$accounts" ] || fail
-    jq -e '.accounts | type == "array"' "$accounts" >/dev/null || fail
+    [ -n "$accounts" ] || fail
+    printf '%s' "$accounts" | jq -e '.accounts | type == "array"' >/dev/null || fail
     identity_step=30
-    count=$(jq '.accounts | length' "$accounts")
+    count=$(printf '%s' "$accounts" | jq '.accounts | length')
     index=0
     while [ "$index" -lt "$count" ]; do
-      jq --argjson index "$index" '.accounts[$index] as $a | $a + {password:.passwords[$a.id]}' "$accounts" > "$work/account.json"
+      printf '%s' "$accounts" | jq --argjson index "$index" '.accounts[$index] as $a | $a + {password:.passwords[$a.id]}' > "$work/account.json"
       username=$(jq -r '.username' "$work/account.json")
       mode=$(jq -r '.mode' "$work/account.json")
       new_account=false
@@ -434,13 +441,13 @@ case "$operation" in
         kc get "users/$id" -r "$realm" > "$work/user.json" || fail
       fi
       # Set the initial password before the first login; probe existing accounts for idempotency.
-      jq -jr .password "$work/account.json" > "$work/user-password"
-      if [ "$new_account" = true ] || ! token "$realm" "$username" "$work/user-password"; then
+      user_password=$(jq -c .password "$work/account.json")
+      if [ "$new_account" = true ] || ! token "$realm" "$username" "$user_password"; then
         [ "$mode" = managed ] || fail
         jq '{type:"password",value:.password,temporary:false}' "$work/account.json" > "$work/credential.json"
         kc update "users/$id/reset-password" -r "$realm" -f "$work/credential.json" >/dev/null || fail
         changed=true
-        token "$realm" "$username" "$work/user-password" || fail
+        token "$realm" "$username" "$user_password" || fail
       fi
       if [ "$mode" = managed ]; then
         jq -r '.parameters.groups[]? ' "$work/account.json" > "$work/groups"

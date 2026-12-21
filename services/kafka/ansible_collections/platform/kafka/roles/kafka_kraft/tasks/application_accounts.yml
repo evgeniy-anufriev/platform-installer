@@ -9,7 +9,8 @@
       - >-
         (platform_application_secret_files | default({}) | combine(platform_application_credential_files | default({})))
         | platform.core.application_protected_secret_files(
-          (platform_kafka_application_job.accounts | map(attribute='passwordRef') | list) + ([platform_kafka_application_job.adminPasswordRef] if platform_kafka_application_job.adminPasswordRef is defined else []),
+          ((platform_kafka_application_job.accounts | map(attribute='passwordRef') | list) + [platform_kafka_application_job.adminPasswordRef])
+          | difference((_platform_kafka_vault_values | default({})).keys() | list),
           platform_application_secret_root)
     fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
   no_log: true

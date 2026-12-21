@@ -831,6 +831,57 @@ class ExecutionLifecycleTests(unittest.TestCase):
             finally:
                 os.close(descriptor)
 
+    def test_late_pki_command_selects_stores_playbook_without_full_reuse(self):
+        with tempfile.TemporaryDirectory() as root:
+            journal = Journal(root, "run-1")
+            journal.initialize(metadata())
+            (Path(journal.directory) / "runtime-projection.json").write_text("{}", encoding="utf-8")
+            operation = {"operationId": "pki:stores", "operation": "PKI_APPLY"}
+            command = execution_controller._command(root, journal, operation)
+            self.assertEqual("pki-stores-apply.yml", Path(command[3]).name)
+            self.assertNotIn("--tags", command)
+            with self.assertRaisesRegex(LifecycleError, "EXECUTION_MANIFEST_INVALID"):
+                execution_controller._dispatch(root, journal, {"operations": [operation]}, [False])
+
+    def test_service_apply_uses_pem_integrity_only_until_stores_succeed(self):
+        operations = [
+            {"operationId": "pki:apply", "operation": "PKI_APPLY"},
+            {"operationId": "apply:vault", "operation": "SERVICE_APPLY", "serviceDeployment": "vault"},
+            {"operationId": "verify:vault", "operation": "SERVICE_VERIFY", "serviceDeployment": "vault"},
+            {"operationId": "pki:stores", "operation": "PKI_APPLY"},
+            {"operationId": "apply:docker", "operation": "SERVICE_APPLY", "serviceDeployment": "docker", "serviceType": "docker"},
+        ]
+        manifest = {"operations": operations, "vaultApply": {"pemOnly": True},
+                    "runtimeSecretRequirements": [{"requirementRef": "pki-store-password",
+                        "runtimeReference": "runtime:pki-store-password", "purpose": "PKI_STORE_PASSWORD"},
+                        {"requirementRef": "docker-account-password", "serviceDeployment": "docker",
+                         "runtimeReference": "runtime:docker-account-password", "purpose": "SERVICE_PASSWORD"}]}
+        scopes = mock.Mock()
+        scope_requirements = {"pki:stores": ["pki-store-password"], "apply:docker": ["docker-account-password"]}
+        scopes.prepare.side_effect = lambda operation_id: (
+            [{"requirements": scope_requirements[operation_id]}] if operation_id in scope_requirements else [])
+        with tempfile.TemporaryDirectory() as root:
+            journal = Journal(root, "run-1")
+            journal.initialize(metadata())
+            with mock.patch.object(execution_controller, "_command",
+                                   side_effect=lambda _root, _journal, operation: ["ansible-playbook", operation["operationId"]]), \
+                 mock.patch.object(execution_controller, "validate_application_manifest"), \
+                 mock.patch.object(execution_controller.execution_target_trust, "verify"), \
+                 mock.patch.object(execution_controller.execution_secret_lease, "ansible_connection_credentials_for_run", return_value=None), \
+                 mock.patch.object(execution_controller, "_environment", side_effect=lambda *_args, **_kwargs: {}), \
+                 mock.patch.object(execution_controller.subprocess, "Popen", return_value=object()) as launch, \
+                 mock.patch.object(execution_controller, "_wait_for_operation", return_value=(0, "", None)):
+                self.assertEqual("SUCCEEDED",
+                                 execution_controller._dispatch(root, journal, manifest, [False], vault_barriers=scopes))
+        commands = {args[0][1]: args[0] for args, _ in launch.call_args_list}
+        flag = '{"platform_pki_pem_stage":true}'
+        self.assertIn(flag, commands["pki:apply"])
+        self.assertIn(flag, commands["apply:vault"])
+        self.assertNotIn(flag, commands["pki:stores"])
+        self.assertNotIn(flag, commands["apply:docker"])
+        for operation_id in ("apply:vault", "apply:docker"):
+            self.assertIn("platform_installer_pki_materialization", commands[operation_id])
+
     def test_reissue_command_selects_only_manifest_bound_request_ids(self):
         with tempfile.TemporaryDirectory() as root:
             journal = Journal(root, "run-1")
@@ -1188,6 +1239,37 @@ class ExecutionLifecycleTests(unittest.TestCase):
             path = projection["platform_postgresql_secret_files"]["runtime:postgresql-admin-password"]
             self.assertEqual("test-only-value", Path(path).read_text(encoding="utf-8"))
             self.assertNotIn("postgresql-admin-password", projection["platform_postgresql_secret_files"])
+
+    def test_runtime_projection_does_not_read_or_write_vault_routed_passwords(self):
+        with tempfile.TemporaryDirectory() as root:
+            journal = Journal(root, 'run-1')
+            manifest = dict(operations=[dict(operation='SERVICE_APPLY', operationId='apply:pg',
+                serviceType='postgresql', serviceDeployment='pg', roleVariablesPrefix='platform_postgresql_')],
+                artifactRequirements=[], artifactSourceAuthorities=[], pkiMaterializationPlans=[],
+                runtimeSecretRequirements=[
+                    dict(requirementRef='pki-store-password', purpose='PKI_STORE_PASSWORD',
+                         hosts=['node1'], runtimeReference='runtime:pki-store-password'),
+                    dict(requirementRef='db-password', purpose='SERVICE_PASSWORD',
+                         hosts=['node1'], runtimeReference='runtime:db-password', serviceDeployment='pg'),
+                ])
+            current = metadata()
+            current['manifestDigest'] = digest(manifest)
+            journal.initialize(current)
+            lease = execution_controller.execution_secret_lease
+            with (mock.patch.object(lease, 'target_username_for_run', return_value='qa'),
+                  mock.patch.object(lease, 'runtime_secret_values_for_run') as password,
+                  mock.patch.object(lease, 'pki_store_password_for_run') as pki):
+                execution_controller._materialize_runtime_projection(
+                    journal, current, manifest, {'db-password', 'pki-store-password'})
+            password.assert_not_called()
+            pki.assert_not_called()
+            root = Path(journal.directory)
+            self.assertFalse((root / '.pki-store-password').exists())
+            self.assertEqual([], list(root.glob('.runtime-secret-*')))
+            projection_name = '.runtime-projection-' + hashlib.sha256(b'apply:pg').hexdigest() + '.json'
+            projection = json.loads((root / projection_name).read_text(encoding='utf-8'))
+            self.assertEqual({}, projection['platform_pki_secret_files'])
+            self.assertEqual({}, projection['platform_postgresql_secret_files'])
 
     def test_runtime_projection_keeps_two_deployment_admin_files_separate(self):
         with tempfile.TemporaryDirectory() as root:

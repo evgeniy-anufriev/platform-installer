@@ -1,5 +1,11 @@
 # V2 roadmap and milestone gates
 
+Owner-approved same-run Vault Apply recovery reuses the local operational
+record and the existing password-based age encryption. Verify committed Start
+recovery, wrong-password retry, continuation reply loss, cancellation and
+cleanup against the same approved run. Wails acceptance is deferred at the
+owner's request. See ADR-048.
+
 Owner-requested execution journal output (2026-11-03): publish bounded original
 Ansible module results for tasks without effective `no_log` in a separate
 «Вывод Ansible» column. Preserve all role no_log settings, lifecycle/approval

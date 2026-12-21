@@ -22,7 +22,7 @@
     username: "{{ (platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).username | default('default') }}"
     address: "{{ redis_member.address }}"
     port: "{{ redis_member.redis_port if item == 'redis' else redis_member.sentinel_port }}"
-    password: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[(platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef], rstrip=false) }}"
+    password: "{{ lookup('platform.core.runtime_credential', (platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({}), rstrip=false) }}"
   become: true
   become_user: "{{ platform_redis_user }}"
   loop: "{{ ['redis'] + (['sentinel'] if 'sentinel' in redis_member.roles else []) }}"

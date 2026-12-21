@@ -14,8 +14,8 @@
       - platform_postgresql_admin_superuser is mapping
       - platform_postgresql_admin_superuser.username is match('^[A-Za-z_][A-Za-z0-9_]{0,62}$')
       - platform_postgresql_admin_superuser.passwordSecretRef | length > 0
-      - platform_postgresql_admin_superuser.passwordSecretRef in platform_postgresql_secret_files
-      - platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef] | length > 0
+      - platform_postgresql_admin_superuser.passwordSecretRef in (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)
+      - (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)[platform_postgresql_admin_superuser.passwordSecretRef] | length > 0
     fail_msg: POSTGRES_CONFIGURATION_INVALID
 
 - name: Проверка отдельного секрета встроенной роли postgres
@@ -23,7 +23,7 @@
     that:
       - platform_postgresql_admin_superuser.username | lower != 'postgres'
       - platform_postgresql_postgres_credential.passwordSecretRef | default('') is match('^runtime:[a-z][a-z0-9-]{0,127}$')
-      - platform_postgresql_postgres_credential.passwordSecretRef in platform_postgresql_secret_files
+      - platform_postgresql_postgres_credential.passwordSecretRef in (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)
     fail_msg: POSTGRES_BUILTIN_CREDENTIAL_INVALID
   when: platform_postgresql_postgres_credential | length > 0
   no_log: true
@@ -128,11 +128,11 @@
       - platform_postgresql_failover_auth in ['scram-sha-256', 'md5']
       - platform_postgresql_monitor_credential.username == 'autoctl_node'
       - platform_postgresql_monitor_credential.passwordSecretRef | length > 0
-      - platform_postgresql_monitor_credential.passwordSecretRef in platform_postgresql_secret_files
-      - platform_postgresql_secret_files[platform_postgresql_monitor_credential.passwordSecretRef] | length > 0
+      - platform_postgresql_monitor_credential.passwordSecretRef in (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)
+      - (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)[platform_postgresql_monitor_credential.passwordSecretRef] | length > 0
       - platform_postgresql_replication_credential.username == 'pgautofailover_replicator'
       - platform_postgresql_replication_credential.passwordSecretRef | length > 0
-      - platform_postgresql_replication_credential.passwordSecretRef in platform_postgresql_secret_files
-      - platform_postgresql_secret_files[platform_postgresql_replication_credential.passwordSecretRef] | length > 0
+      - platform_postgresql_replication_credential.passwordSecretRef in (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)
+      - (_platform_postgresql_vault_values if (_platform_postgresql_vault_values | default({})) else platform_postgresql_secret_files)[platform_postgresql_replication_credential.passwordSecretRef] | length > 0
     fail_msg: POSTGRES_AUTO_FAILOVER_AUTH_INVALID
   when: platform_postgresql_mode == 'pg_auto_failover'

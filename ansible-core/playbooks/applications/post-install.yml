@@ -15,6 +15,7 @@
         application_post_install_references: "{{ application_runtime_inputs.postInstallScripts | map(attribute='secretInputs') | map('dict2items') | flatten | map(attribute='value') | unique | list }}"
         platform_application_vault_runtime: {}
         platform_application_credential_files: {}
+        platform_application_vault_source_values: {}
       no_log: true
     - name: Привязка опубликованных полей для сценариев post_install
       ansible.builtin.set_fact:
@@ -35,6 +36,8 @@
           ansible.builtin.include_role:
             name: platform.vault.application_provider
             tasks_from: sources
+          vars:
+            application_vault_sources_memory_only: true
           loop: "{{ application_post_install_sources | platform.vault.application_vault_group_sources }}"
           loop_control:
             loop_var: application_vault_source
@@ -45,10 +48,7 @@
             loop_var: application_post_install_script
             label: "{{ application_post_install_script.libraryId }}/{{ application_post_install_script.id }}"
       always:
-        - name: Удаление временных исходных файлов завершающего этапа установки приложений
-          ansible.builtin.file:
-            path: "{{ platform_application_secret_root }}/{{ item.passwordRef }}"
-            state: absent
-          loop: "{{ application_post_install_sources }}"
-          changed_when: false
+        - name: Сброс значений сценариев завершающего этапа в памяти
+          ansible.builtin.set_fact:
+            platform_application_vault_source_values: {}
           no_log: true

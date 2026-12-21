@@ -468,7 +468,7 @@ while [ "$#" -gt 0 ]; do
  --describe|--create) action=$1; shift;;
  --partitions) partitions=$2; shift 2;;
  --topic) topic=$2; shift 2;;
- --command-config) test "$(stat -c %a "$2")" = 600; shift 2;;
+ --command-config) test "$2" = /dev/stdin || exit 9; cat "$2" >/dev/null; shift 2;;
  --bootstrap-server|--replication-factor|--config|--entity-type|--entity-name) shift 2;;
  *) shift;;
  esac

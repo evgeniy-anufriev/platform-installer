@@ -54,6 +54,16 @@ class ApplyTlsOnceRuntimeTests(unittest.TestCase):
                 output.count('Чтение идентификатора PKCS8 и цепочки сертификатов без ведения журнала'))
             self.assertNotIn('synthetic-store-password', output)
             fixture.play(sequence, values, unchanged=True)
+            if store == 'PKCS12':
+                password.unlink()
+                memory_values = dict(values, platform_pki_secret_files={},
+                                     _platform_kafka_vault_values={'runtime:qa-store': 'synthetic-store-password'})
+                check_password = {'ansible.builtin.assert': {'that': [
+                    "kafka_effective_config['listener.name.client.ssl.keystore.password'] == 'synthetic-store-password'",
+                    "kafka_effective_config['listener.name.controller.ssl.truststore.password'] == 'synthetic-store-password'",
+                ]}, 'no_log': True}
+                output = fixture.play(sequence + [check_password], memory_values, unchanged=True)
+                self.assertNotIn('synthetic-store-password', output)
             if store == 'PEM':
                 # KAS-N01: changed bytes at the same authoritative PKI paths
                 # must retain the restart signal, then become idempotent again.

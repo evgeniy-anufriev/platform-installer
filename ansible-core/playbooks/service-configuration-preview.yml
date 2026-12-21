@@ -9,6 +9,7 @@
         project_root: "{{ platform_project_root }}"
         service_catalog_path: "{{ platform_service_catalog_path }}"
         configuration_only: true
+        resolve_vault_health: "{{ platform_preview_vault_health | default(false) | bool }}"
       register: platform_service_configuration_preview
       run_once: true
       become: false

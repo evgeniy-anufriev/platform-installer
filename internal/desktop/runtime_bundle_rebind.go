@@ -192,6 +192,9 @@ func (a *App) knownRunsTerminalLocked() bool {
 	if record == nil {
 		return len(a.installationRuns.runIDs()) == 0
 	}
+	if record.Vault != nil {
+		return false
+	}
 	if record.State == "TERMINAL" {
 		return true
 	}

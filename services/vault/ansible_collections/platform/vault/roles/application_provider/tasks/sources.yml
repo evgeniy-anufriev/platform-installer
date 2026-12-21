@@ -36,6 +36,17 @@
     loop_var: vault_source_field
   no_log: true
 
+- name: Сохранение значений Vault в памяти Ansible для пакетных сценариев
+  ansible.builtin.set_fact:
+    platform_application_vault_source_values: >-
+      {{ platform_application_vault_source_values | default({}) |
+         combine({vault_source_field.passwordRef: application_vault_source_value.json.data.data[vault_source_field.field]}) }}
+  loop: "{{ application_vault_source.fields | default([application_vault_source]) }}"
+  loop_control:
+    loop_var: vault_source_field
+  when: vault_source_field.passwordRef is defined
+  no_log: true
+
 - name: Подготовка входных данных провайдера только в защищенной среде выполнения
   ansible.builtin.copy:
     content: "{{ application_vault_source_value.json.data.data[vault_source_field.field] }}"
@@ -45,7 +56,10 @@
   loop_control:
     loop_var: vault_source_field
   changed_when: false
-  when: vault_source_field.passwordRef is defined
+  when:
+    - vault_source_field.passwordRef is defined
+    - not (application_vault_sources_memory_only | default(false) | bool)
+    - not (vault_source_field.scriptOnly | default(false) | bool)
   no_log: true
 
 - name: Привязка защищённых производных входных данных без замены желаемого источника
@@ -54,5 +68,8 @@
   loop: "{{ application_vault_source.fields | default([application_vault_source]) }}"
   loop_control:
     loop_var: vault_source_field
-  when: vault_source_field.passwordRef is defined
+  when:
+    - vault_source_field.passwordRef is defined
+    - not (application_vault_sources_memory_only | default(false) | bool)
+    - not (vault_source_field.scriptOnly | default(false) | bool)
   no_log: true

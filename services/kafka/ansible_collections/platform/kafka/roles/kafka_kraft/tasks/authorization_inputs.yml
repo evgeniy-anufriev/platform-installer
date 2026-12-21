@@ -4,7 +4,7 @@
     that:
       - platform_kafka_admin_credential.username | default('admin') is match('^[A-Za-z_][A-Za-z0-9_]{0,62}$')
       - platform_kafka_admin_credential.passwordSecretRef | default('') is match('^runtime:[a-z][a-z0-9-]{0,127}$')
-      - platform_kafka_admin_credential.passwordSecretRef in platform_kafka_secret_files
+      - platform_kafka_admin_credential.passwordSecretRef in (_platform_kafka_vault_values | default(platform_kafka_secret_files, true))
     fail_msg: KAFKA_ADMIN_RUNTIME_SECRET_REQUIRED
 
 - name: Проверка существующего защищенного секретного файла администратора, не переходя по символическим ссылкам
@@ -18,6 +18,7 @@
   become: false
   register: kafka_admin_secret_stat
   no_log: true
+  when: not (_platform_kafka_vault_values | default({}))
 
 - name: Отклонение отсутствующих, небезопасных или слишком больших файлов секретов администратора
   ansible.builtin.assert:
@@ -30,6 +31,7 @@
       - kafka_admin_secret_stat.stat.mode in ['0600', '0400']
     fail_msg: KAFKA_ADMIN_RUNTIME_SECRET_INVALID
   no_log: true
+  when: not (_platform_kafka_vault_values | default({}))
 
 - name: Проверка наличия существующих метаданных Kafka перед изменением администратора
   ansible.builtin.stat:

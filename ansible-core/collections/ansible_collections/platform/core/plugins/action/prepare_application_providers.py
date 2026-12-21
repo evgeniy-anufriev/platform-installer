@@ -39,11 +39,13 @@ class ActionModule(ActionBase):
                         database['restorePath'] = path
                 for job in result['jobs'] + result['libraryJobs'] + result['instanceJobs']:
                     settings = configuration['services'][job['providerId']]['configuration']
+                    password_refs = values.get('platform_application_vault_service_password_refs', {}).get(job['providerId'], {})
                     if job['serviceType'] == 'clickhouse':
                         credential = settings.get('defaultCredential', {})
                         if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                             raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
-                        job['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                        reference = credential['value']['passwordSecretRef']
+                        job['adminPasswordRef'] = password_refs.get(reference, reference)
                         job['adminUsername'] = credential['value'].get('username', 'default')
                     if job['serviceType'] in {'redis', 'clickhouse'}:
                         for account in job['accounts']:
@@ -51,7 +53,8 @@ class ActionModule(ActionBase):
                             credential = settings.get(setting, {})
                             if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                                 raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
-                            account['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                            reference = credential['value']['passwordSecretRef']
+                            account['adminPasswordRef'] = password_refs.get(reference, reference)
                             account['adminUsername'] = credential['value'].get('username', 'default')
                     for candidate in job['candidates'] + job.get('adminCandidates', []):
                         plans = [p for p in prepared['pki_materialization'].get('materializationPlans', [])

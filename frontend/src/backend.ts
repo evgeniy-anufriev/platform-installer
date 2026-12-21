@@ -176,7 +176,7 @@ export type RuntimeBundleUpdate = desktop.RuntimeBundleUpdateResult;
 export type OrphanRunRecovery = Omit<
   desktop.OrphanRunRecoveryResult,
   "convertValues"
->;
+> & { vaultRecoveryPasswordRequired?: boolean };
 export type EditResult = Omit<
   desktop.EditOperationResult,
   "plan" | "commit"
@@ -432,6 +432,7 @@ export type RuntimeSecretStatuses = {
   applications?: Record<string, Record<string, boolean>>;
 };
 export type RuntimeSecretDescriptor = {
+  optional?: boolean;
   requirementRef: string;
   purpose:
     | "PKI_STORE_PASSWORD"
@@ -444,7 +445,6 @@ export type RuntimeSecretDescriptor = {
   requiredWhen?: string;
   operations?: string[];
   referenceConfigured?: boolean;
-  optional?: boolean;
   hosts: string[];
 };
 export type RuntimeSecretDescriptorOperation = {
@@ -471,6 +471,7 @@ export type RuntimeSecretDescriptorOperation = {
   error?: { code: string; message: string };
 };
 export type ServiceConfigurationPreview = {
+  vaultStatus?: "CONNECTED" | "UNKNOWN" | "ERROR";
   diagnostic?: { Code: string; SafeMessage: string };
   apiVersion: string;
   kind: string;

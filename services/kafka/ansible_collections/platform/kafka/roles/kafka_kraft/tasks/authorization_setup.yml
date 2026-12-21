@@ -54,10 +54,8 @@
       ansible.builtin.include_tasks: application_client_tls.yml
       when: platform_kafka_store_type == 'PEM'
     - name: "Формирование временного подключения администратора SCRAM"
-      ansible.builtin.template:
-        src: application-topics-client.properties.j2
-        dest: "{{ application_kafka_private.path }}/admin.properties"
-        mode: '0600'
+      ansible.builtin.set_fact:
+        application_kafka_admin_cli_config: "{{ lookup('ansible.builtin.template', 'application-topics-client.properties.j2') }}"
       no_log: true
       changed_when: false
     - name: Чтение свежих метаданных SCRAM для начальной загрузки или окончательного администратора
@@ -69,11 +67,8 @@
     - name: Проверка или создание точных учетных данных администратора, объявленных в плане
       ansible.builtin.include_tasks: application_account.yml
     - name: Использование успешно аутентифицированного администратора для всех изменений безопасности
-      ansible.builtin.copy:
-        src: "{{ application_kafka_private.path }}/account.properties"
-        dest: "{{ application_kafka_private.path }}/admin.properties"
-        remote_src: true
-        mode: '0600'
+      ansible.builtin.set_fact:
+        application_kafka_admin_cli_config: "{{ application_kafka_account_cli_config }}"
       changed_when: false
       no_log: true
     - name: Использование конечной точки SASL администратора с аутентифицированной конфигурацией

@@ -29,7 +29,7 @@
       - "{{ platform_redis_credential.username | default('default') }}"
       - PING
   environment:
-    REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) }}"
+    REDISCLI_AUTH: "{{ lookup('platform.core.runtime_credential', platform_redis_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) }}"
   changed_when: false
   register: _platform_redis_ping
   retries: 24
@@ -74,7 +74,7 @@
       - INFO
       - replication
   environment:
-    REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) }}"
+    REDISCLI_AUTH: "{{ lookup('platform.core.runtime_credential', platform_redis_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) }}"
   changed_when: false
   register: _platform_redis_replication_info
   retries: 24
@@ -143,7 +143,7 @@
       - CKQUORUM
       - "{{ (_platform_redis_instances | first).id }}"
   environment:
-    REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) }}"
+    REDISCLI_AUTH: "{{ lookup('platform.core.runtime_credential', platform_redis_sentinel_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) }}"
   changed_when: false
   register: _platform_sentinel_quorum
   retries: 24
@@ -174,7 +174,7 @@
       - GET-MASTER-ADDR-BY-NAME
       - "{{ (_platform_redis_instances | first).id }}"
   environment:
-    REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) }}"
+    REDISCLI_AUTH: "{{ lookup('platform.core.runtime_credential', platform_redis_sentinel_credential.passwordSecretRef, platform_redis_secret_files, _platform_redis_vault_values | default({})) }}"
   changed_when: false
   register: _platform_sentinel_master_address
   retries: 24

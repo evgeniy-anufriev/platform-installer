@@ -3,6 +3,7 @@
 from __future__ import print_function
 
 import argparse
+from contextlib import ExitStack
 import errno
 import fcntl
 import hashlib
@@ -23,6 +24,8 @@ import execution_secret_output
 import execution_target_trust
 import infrastructure_verification as infra
 import execution_ssh
+from execution_vault_inputs import (ApplyBarriers, ansible_inputs, bootstrap_inputs, routed_references,
+                                    validated_routing, verified_provider_trust)
 
 
 SERVICE_TYPES = frozenset(("kafka", "keepalived", "postgresql", "bind", "haproxy", "dns-client", "redis", "vault", "clickhouse", "docker", "chrony"))
@@ -478,8 +481,15 @@ def _command(release, journal, operation):
         projection = os.path.join(journal.directory, "runtime-projection.json")
         if not os.path.isfile(projection) or os.path.islink(projection):
             raise LifecycleError("EXECUTION_RUNTIME_PROJECTION_MISSING")
-        command = ["ansible-playbook", "-i", os.path.join(journal.directory, "project", "inventory", "hosts.yml"), os.path.join(release, "ansible-core", "playbooks", "pki-reissue.yml" if kind == "PKI_REISSUE" else "pki-apply.yml"), "-e", "@" + projection]
-        if kind == "PKI_APPLY":
+        stores_only = operation.get("operationId") == "pki:stores"
+        if stores_only and kind != "PKI_APPLY":
+            raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+        playbook = {"PKI_APPLY": "pki-apply.yml", "PKI_REISSUE": "pki-reissue.yml"}[kind]
+        if stores_only:
+            playbook = "pki-stores-apply.yml"
+        command = ["ansible-playbook", "-i", os.path.join(journal.directory, "project", "inventory", "hosts.yml"),
+                   os.path.join(release, "ansible-core", "playbooks", playbook), "-e", "@" + projection]
+        if kind == "PKI_APPLY" and not stores_only:
             command.extend(["--tags", "all,platform_pki_reuse"])
         if kind == "PKI_REISSUE":
             selected = operation.get("reissueRequests")
@@ -525,6 +535,7 @@ def _environment(release, journal=None, operation=None, leased_private_key=False
     environment = dict(os.environ)
     environment.pop('PLATFORM_EXECUTION_VERIFY_EVIDENCE', None)
     environment.pop("ANSIBLE_PRIVATE_KEY_FILE", None)
+    environment.pop("PLATFORM_VAULT_APPLY_INPUTS_FD", None)
     for inherited in ("ANSIBLE_SSH_ARGS", "ANSIBLE_SSH_COMMON_ARGS", "ANSIBLE_SSH_EXTRA_ARGS",
                       "ANSIBLE_SSH_EXECUTABLE", "ANSIBLE_HOST_KEY_CHECKING", "ANSIBLE_SSH_HOST_KEY_CHECKING"):
         environment.pop(inherited, None)
@@ -674,7 +685,7 @@ def _finish_run_with_outputs(journal, state, code, summary, manifest, runtime_re
     return result
 
 
-def _materialize_runtime_projection(journal, metadata, manifest):
+def _materialize_runtime_projection(journal, metadata, manifest, routed_references=frozenset()):
     """Derive the controller-only projection from one digest-bound manifest."""
     operations = manifest.get("operations")
     requirements = manifest.get("artifactRequirements")
@@ -719,17 +730,18 @@ def _materialize_runtime_projection(journal, metadata, manifest):
                 requirement.get("runtimeReference") != "runtime:pki-store-password" or
                 not isinstance(requirement.get("hosts"), list)):
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
-        password = execution_secret_lease.pki_store_password_for_run(journal.root, journal.run_id)
-        path = os.path.join(journal.directory, ".pki-store-password")
-        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        try:
-            os.write(descriptor, password.encode("utf-8")); os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-        secret_files["runtime:pki-store-password"] = path
+        if requirement["requirementRef"] not in routed_references:
+            password = execution_secret_lease.pki_store_password_for_run(journal.root, journal.run_id)
+            path = os.path.join(journal.directory, ".pki-store-password")
+            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            try:
+                os.write(descriptor, password.encode("utf-8")); os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            secret_files["runtime:pki-store-password"] = path
     service_requirements = [item for item in secret_requirements if isinstance(item, dict) and item.get("purpose") == "SERVICE_PASSWORD"]
     if service_requirements:
-        values = execution_secret_lease.runtime_secret_values_for_run(journal.root, journal.run_id)
+        values = None
         for requirement in service_requirements:
             if set(requirement) != {"requirementRef", "purpose", "hosts", "runtimeReference", "serviceDeployment"}:
                 raise LifecycleError("EXECUTION_MANIFEST_INVALID")
@@ -738,7 +750,13 @@ def _materialize_runtime_projection(journal, metadata, manifest):
             # reference. The runtime reference is a separate private-manifest
             # identity consumed by the role projection, never a payload key.
             if (not isinstance(deployment, str) or not isinstance(reference, str) or
-                    not isinstance(requirement_ref, str) or requirement_ref not in values):
+                    not isinstance(requirement_ref, str)):
+                raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+            if requirement_ref in routed_references:
+                continue
+            if values is None:
+                values = execution_secret_lease.runtime_secret_values_for_run(journal.root, journal.run_id)
+            if requirement_ref not in values:
                 raise LifecycleError("EXECUTION_MANIFEST_INVALID")
             path = os.path.join(journal.directory, ".runtime-secret-" + hashlib.sha256((deployment + "\0" + reference).encode("utf-8")).hexdigest())
             descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -814,6 +832,8 @@ def _materialize_runtime_projection(journal, metadata, manifest):
 
 def validate_application_manifest(manifest, external_service_ids=()):
     """Closed mixed manifest admission, used by Build, Start and the controller."""
+    if 'vaultApply' in manifest and manifest.get('apiVersion') != 'platform.installer/execution-manifest/v1alpha9':
+        raise LifecycleError('VAULT_APPLY_SCOPE_INVALID')
     if manifest.get('apiVersion') == 'platform.installer/execution-manifest/v1alpha9':
         module_utils = os.path.abspath(os.path.join(os.path.dirname(__file__), '../collections/ansible_collections/platform/core/plugins/module_utils'))
         if module_utils not in sys.path:
@@ -825,6 +845,8 @@ def validate_application_manifest(manifest, external_service_ids=()):
         prefix = dict(manifest)
         del prefix['applicationImageIntentsDigest']
         prefix.pop('applicationPkiBindings', None)
+        validated_routing(manifest)
+        prefix.pop('vaultApply', None)
         version = 'v1alpha7' if any(item['operation'] == 'APPLICATION_LIBRARIES_POST_INSTALL' for item in prefix['operations']) else 'v1alpha6'
         prefix['apiVersion'] = 'platform.installer/execution-manifest/' + ('v1alpha8' if 'serviceExecutionScope' in prefix else version)
         prefix['artifactRequirements'] = [item for item in prefix['artifactRequirements'] if item.get('artifactType') != 'container-image']
@@ -972,11 +994,12 @@ def _validate_application_barrier(manifest):
             raise LifecycleError('APPLICATION_INFRASTRUCTURE_BARRIER_INVALID')
 
 
-def _materialize_application_projection(journal, manifest):
+def _materialize_application_projection(journal, manifest, routed_references=frozenset()):
     """Reuse run custody after all infrastructure has succeeded; token-only handoff."""
     with open(os.path.join(journal.directory, 'runtime-projection.json'), encoding='utf-8') as stream:
         payload = json.load(stream)
-    requirements = manifest.get('applicationSecretRequirements', [])
+    requirements = [item for item in manifest.get('applicationSecretRequirements', [])
+                    if item['requirementRef'] not in routed_references]
     operations = [item for item in manifest['operations'] if item['operation'].startswith('APPLICATION_LIBRARIES_')]
     values = {}
     for operation in operations:
@@ -996,8 +1019,14 @@ def _materialize_application_projection(journal, manifest):
     files = dict(payload['platform_pki_secret_files'])
     service_references = [item['runtimeReference'] for item in manifest.get('runtimeSecretRequirements', [])
                           if item.get('purpose') == 'SERVICE_PASSWORD']
+    vault_service_password_refs = {}
     for item in manifest.get('runtimeSecretRequirements', []):
-        if item.get('purpose') == 'SERVICE_PASSWORD':
+        if item.get('purpose') != 'SERVICE_PASSWORD':
+            continue
+        if item['requirementRef'] in routed_references:
+            vault_service_password_refs.setdefault(item['serviceDeployment'], {})[item['runtimeReference']] = (
+                'runtime:' + item['requirementRef'])
+        else:
             path = os.path.join(journal.directory, '.runtime-secret-' +
                 hashlib.sha256((item['serviceDeployment'] + '\0' + item['runtimeReference']).encode()).hexdigest())
             files['runtime:' + item['requirementRef']] = path
@@ -1031,6 +1060,8 @@ def _materialize_application_projection(journal, manifest):
                       platform_application_expected_fingerprint=operation['applicationSemanticFingerprint'],
                       platform_application_library_order=operation['applicationLibraries'],
                       platform_application_expected_library_ids=operation['applicationLibraries'])
+        if vault_service_password_refs:
+            scoped['platform_application_vault_service_password_refs'] = vault_service_password_refs
         if operation.get('applicationExecutionScope'):
             scoped['platform_application_execution_scope'] = operation['applicationExecutionScope']
         prepared_path = os.path.join(journal.directory, 'application-images.json')
@@ -1051,7 +1082,7 @@ def _materialize_application_projection(journal, manifest):
             json.dump(scoped, stream, ensure_ascii=True, sort_keys=True, separators=(',', ':'))
 
 
-def _dispatch(release, journal, manifest, stopped):
+def _dispatch(release, journal, manifest, stopped, *, vault_barriers=None):
     operations = manifest.get("operations")
     if not isinstance(operations, list) or not operations:
         raise LifecycleError("EXECUTION_MANIFEST_NOT_EXECUTABLE")
@@ -1060,16 +1091,67 @@ def _dispatch(release, journal, manifest, stopped):
         if not isinstance(operation, dict) or not isinstance(operation.get("operationId"), str) or operation["operationId"] in identifiers:
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
         identifiers.add(operation["operationId"])
-    capture_raw_failure_output = _claim_raw_ansible_failure_capture(
+    pem_only = manifest.get('vaultApply', {}).get('pemOnly') is True
+    if 'pki:stores' in identifiers and (vault_barriers is None or not pem_only
+                                       or 'pki:apply' not in identifiers
+                                       or any(item['operationId'] == 'pki:stores' and item.get('operation') != 'PKI_APPLY'
+                                              for item in operations)):
+        raise LifecycleError('EXECUTION_MANIFEST_INVALID')
+    capture_raw_failure_output = vault_barriers is None and _claim_raw_ansible_failure_capture(
         release, journal, manifest.get("projectIdentity"))
     commands = [(operation, _command(release, journal, operation)) for operation in operations]
+    if vault_barriers is not None and pem_only:
+        for operation, command in commands:
+            if operation['operationId'] == 'pki:apply':
+                command.extend(['-e', '{"platform_pki_pem_stage":true}'])
     validate_application_manifest(manifest)
     output_deployments = {item["serviceDeployment"] for item in _secret_output_declarations(manifest)}
     pki_applied_in_run = False
+    pki_stores_pending = vault_barriers is not None and pem_only
     infrastructure_started = False
     for operation, command in commands:
         if stopped[0]:
             return "CANCELLED"
+        scopes = vault_barriers.prepare(operation['operationId']) if vault_barriers is not None else []
+        if scopes is None or stopped[0]:
+            return "CANCELLED"
+        if operation['operationId'] == 'pki:stores' and not scopes:
+            raise LifecycleError('VAULT_APPLY_SCOPE_INVALID')
+        groups = []
+        if scopes:
+            kind = operation['operation']
+            requirements = manifest.get('runtimeSecretRequirements', [])
+            if kind in ('PKI_APPLY', 'PKI_REISSUE', 'PKI_STORES_APPLY'):
+                applicable = [item for item in requirements if item['purpose'] == 'PKI_STORE_PASSWORD']
+            elif kind in ('APPLICATION_LIBRARIES_APPLY', 'APPLICATION_LIBRARIES_VERIFY', 'APPLICATION_LIBRARIES_POST_INSTALL'):
+                applicable = [item for item in manifest.get('applicationSecretRequirements', [])
+                              if item['purpose'] in ('APPLICATION_SECRET', 'APPLICATION_REGISTRY_USERNAME', 'APPLICATION_REGISTRY_PASSWORD')
+                              and kind in item['operations']]
+                applicable.extend(item for item in requirements
+                                  if item['purpose'] in ('SERVICE_PASSWORD', 'PKI_STORE_PASSWORD'))
+            elif (kind in ('SERVICE_APPLY', 'SERVICE_VERIFY')
+                  and operation.get('serviceType') in ('postgresql', 'redis', 'clickhouse', 'kafka', 'docker')):
+                applicable = [item for item in requirements if item['purpose'] == 'SERVICE_PASSWORD'
+                              and item['serviceDeployment'] == operation['serviceDeployment']]
+                if operation['serviceType'] == 'kafka':
+                    applicable.extend(item for item in requirements if item['purpose'] == 'PKI_STORE_PASSWORD')
+            else:
+                raise LifecycleError('VAULT_APPLY_ANSIBLE_CONSUMER_UNSUPPORTED')
+            aliases = {
+                item['requirementRef']: ('runtime:' + item['requirementRef']
+                                         if kind.startswith('APPLICATION_LIBRARIES_')
+                                         and item['purpose'] == 'SERVICE_PASSWORD'
+                                         else item['runtimeReference'])
+                for item in applicable
+            }
+            for scope in scopes:
+                if not set(scope['requirements']) <= aliases.keys():
+                    raise LifecycleError('VAULT_APPLY_SCOPE_INVALID')
+                groups.append(dict(scope=scope, aliases={ref: aliases[ref] for ref in scope['requirements']}))
+            if '--tags' in command:
+                command[command.index('--tags') + 1] += ',platform_vault_inputs'
+            else:
+                command.extend(['--tags', 'all,platform_vault_inputs'])
         if not infrastructure_started and (manifest.get('apiVersion') in (infra.MANIFEST_VERSION, infra.SKIP_MANIFEST_VERSION, 'platform.installer/execution-manifest/v1alpha7', 'platform.installer/execution-manifest/v1alpha8', 'platform.installer/execution-manifest/v1alpha9') or
                 (operation['operation'] in ('SERVICE_APPLY', 'PKI_APPLY', 'PKI_REISSUE') and
                  infra.tracked(journal.root, manifest.get('projectIdentity')))):
@@ -1077,7 +1159,10 @@ def _dispatch(release, journal, manifest, stopped):
             infrastructure_started = True
         if operation.get('operation') == 'APPLICATION_LIBRARIES_APPLY':
             try:
-                _materialize_application_projection(journal, manifest)
+                if vault_barriers is None:
+                    _materialize_application_projection(journal, manifest)
+                else:
+                    _materialize_application_projection(journal, manifest, vault_barriers.routed_references())
             except (OSError, ValueError):
                 raise LifecycleError('APPLICATION_RUNTIME_PREPARATION_FAILED') from None
             if stopped[0]:
@@ -1090,6 +1175,8 @@ def _dispatch(release, journal, manifest, stopped):
             command = command + ['--skip-tags', 'platform_installer_pki_materialization']
         if pki_applied_in_run and operation.get("operation") == "SERVICE_APPLY":
             command = command + ["--skip-tags", "platform_installer_pki_materialization"]
+            if pki_stores_pending:
+                command.extend(['-e', '{"platform_pki_pem_stage":true}'])
         pki_lock_descriptor = (_acquire_project_pki_apply_lock(journal)
                                if operation.get("operation") in ("PKI_REISSUE", "PKI_APPLY") else None)
         credentials_path = None
@@ -1107,7 +1194,7 @@ def _dispatch(release, journal, manifest, stopped):
                     raise LifecycleError(str(error)) from None
             journal.event("ACTION_STARTED", "RUNNING", "Trusted operation started", phaseId=operation.get("phaseId"), actionId=operation["operationId"], serviceDeployment=operation.get("serviceDeployment"))
             credentials = execution_secret_lease.ansible_connection_credentials_for_run(journal.root, journal.run_id)
-            if credentials is not None:
+            if credentials is not None and vault_barriers is None:
                 credentials_path = os.path.join(journal.directory, ".ansible-runtime-credentials.json")
                 descriptor = os.open(credentials_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
                 try:
@@ -1142,8 +1229,21 @@ def _dispatch(release, journal, manifest, stopped):
             if manifest.get('apiVersion') in (infra.MANIFEST_VERSION, infra.SKIP_MANIFEST_VERSION, 'platform.installer/execution-manifest/v1alpha7', 'platform.installer/execution-manifest/v1alpha8', 'platform.installer/execution-manifest/v1alpha9') and operation['operation'] == 'SERVICE_VERIFY':
                 infra.verify_pending(journal, operation)
                 environment['PLATFORM_EXECUTION_VERIFY_EVIDENCE'] = '1'
-            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=environment)
-            completed = _wait_for_operation(process, stopped, capture_raw_failure_output)
+            with ExitStack() as stack:
+                descriptors = []
+                if credentials is not None and vault_barriers is not None:
+                    fd = stack.enter_context(bootstrap_inputs(credentials))
+                    descriptors.append(fd)
+                    command = [sys.executable, os.path.join(release, "ansible-core", "tools", "run_with_runtime_credentials.py"),
+                               "--credentials-fd", str(fd), "--runtime-dir", os.path.join(journal.directory, ".ansible-runtime"), "--"] + command
+                if groups:
+                    fd = stack.enter_context(ansible_inputs(groups))
+                    environment['PLATFORM_VAULT_APPLY_INPUTS_FD'] = str(fd)
+                    descriptors.append(fd)
+                process_options = {'pass_fds': tuple(descriptors)} if descriptors else {}
+                process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                           env=environment, **process_options)
+                completed = _wait_for_operation(process, stopped, capture_raw_failure_output)
         finally:
             for temporary_path in (credentials_path, secret_inputs_path):
                 if temporary_path is not None and os.path.lexists(temporary_path):
@@ -1176,6 +1276,10 @@ def _dispatch(release, journal, manifest, stopped):
             infra.verified(journal, operation)
         if operation.get("operation") == "PKI_APPLY":
             pki_applied_in_run = True
+        if operation['operationId'] == 'pki:stores':
+            pki_stores_pending = False
+        if vault_barriers is not None:
+            vault_barriers.complete(operation['operationId'])
     return "SUCCEEDED"
 
 
@@ -1203,7 +1307,11 @@ def main():
         if not os.path.isdir(args.runtime_release) or os.path.islink(args.runtime_release):
             return _terminal(journal, "FAILED", "EXECUTION_RUNTIME_RELEASE_MISMATCH", "Immutable runtime release is unavailable") and 2
         try:
-            _materialize_runtime_projection(journal, metadata, manifest)
+            vault_config = validated_routing(manifest)
+            if vault_config is None:
+                _materialize_runtime_projection(journal, metadata, manifest)
+            else:
+                _materialize_runtime_projection(journal, metadata, manifest, routed_references(vault_config))
             _validate_runtime_projection(journal, metadata, manifest)
             journal.transition("RUNNING", "Fixed Core controller started")
         except (LifecycleError, execution_secret_output.OutputWireError, OSError, ValueError) as error:
@@ -1224,7 +1332,12 @@ def main():
         _terminal(journal, "CANCELLED", "EXECUTION_CANCELLED", "Cancellation requested")
         return 0
     try:
-        terminal = _dispatch(args.runtime_release, journal, manifest, cancelled)
+        if vault_config is None:
+            terminal = _dispatch(args.runtime_release, journal, manifest, cancelled)
+        else:
+            barriers = ApplyBarriers(journal, manifest, vault_config,
+                                     lambda provider: verified_provider_trust(journal, manifest, provider), cancelled)
+            terminal = _dispatch(args.runtime_release, journal, manifest, cancelled, vault_barriers=barriers)
         if terminal == "CANCELLED":
             _finish_run_with_outputs(journal, "CANCELLED", "EXECUTION_CANCELLED", "Cancellation requested", manifest, args.runtime_release)
         else:

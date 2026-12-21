@@ -17,7 +17,7 @@ stdout/stderr and the execution message in the journal's Ansible output,
 subject to the existing journal output size limit. The error also carries
 the process exit code and any valid numeric diagnostics from the JSON.
 Successful scripts keep their output private. On failure the runner masks literal
-values from bound secret files, including individual batch passwords. If a
+values received through stdin, including individual batch passwords. If a
 secret input cannot be read, only structured diagnostics are published.
 Scripts must never print secrets, including encoded or derived credentials.
 
@@ -305,11 +305,17 @@ bounded repeat-Apply check.
 Package manifests may also declare allowlisted executable `scripts` with a
 `before_start` or `after_ready` phase and `each_target` or deterministic `once`
 placement. `argv` contains literals or resolved nonsecret references; runtime
-secrets are declared separately as `secretInputs`. The generic target runner
-receives only the script file, account, working directory, argv and private
-secret files. Source inputs are checked for readable nonempty file availability,
-without size, runtime-root, symlink, owner or mode restrictions. Runtime copies
-remain private, are never logged and are removed after invocation.
+secrets are declared separately as `secretInputs`. The runner reads the bound
+values from Vault or the existing runtime source and supplies one JSON object
+on standard input. Each key is the declared input name. Values are strings
+except the provider account batch, which is an object containing `accounts`
+and `passwords`. Scripts with no secret inputs receive empty stdin. Scripts
+must read the JSON before running a child that also consumes stdin. Remote
+invocations with secret inputs require Ansible pipelining. The runner does not
+write a copy of the input or pass the values as arguments or environment variables.
+Update the Core runtime and the packages together. A package that reads
+`PLATFORM_SCRIPT_SECRET_*_FILE` requires migration to stdin before deployment
+with this runtime. The runner implements a single secret input transport.
 Package-specific behavior belongs inside the package script.
 
 Package manifest `platform.installer/application-package/v1alpha2` adds
@@ -364,8 +370,7 @@ and current endpoint; `provided_connection` references use the provider library.
 The callback joins the same ordered provider batch before accounts. Its source
 and execution target come from the selected provider, without consumer wrapper
 scripts. `secretInputs` may reference a consumer `secret_binding` by `binding`;
-an explicitly optional absent binding supplies no input. Credential values are
-still delivered only through the existing protected files. Verify is unchanged.
+an explicitly optional absent binding supplies no input. Credential values are delivered as the named JSON entries on stdin. Verify is unchanged.
 Package manifest v1alpha4 adds opt-in `batch: true` only for `provider_prepare`
 and `connection_apply`, with `execution: once`. Older schemas remain closed.
 Within one ready provider batch, only adjacent hooks with the same script ID,
@@ -373,7 +378,7 @@ allowlisted source digest, order, target, execution location and exact secret
 references share an invocation. Original argument arrays retain their order in
 a private JSON input at `PLATFORM_SCRIPT_BATCH_FILE`; a batch script receives
 no command-line arguments. Singleton opt-ins receive a one-element array.
-The generic runner supplies only this file and the usual secret-file paths;
+The generic runner supplies this nonsecret file and the usual JSON on stdin;
 product-specific authentication and operation dispatch remain inside the script.
 The timeout is 300 seconds times the original invocation count. Failure stops
 later operations; this is not an atomic transaction. Dependencies are derived

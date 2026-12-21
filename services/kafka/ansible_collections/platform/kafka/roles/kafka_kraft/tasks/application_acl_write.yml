@@ -1,10 +1,11 @@
 ---
 - name: Добавление отсутствующих управляемых списков управления доступом без удаления других разрешений
   ansible.builtin.command:
+    stdin: "{{ application_kafka_admin_cli_config }}"
     argv: >-
       {{ [application_topic_cli_directory ~ '/bin/kafka-acls' ~ platform_kafka_script_extension,
           '--bootstrap-server', application_topic_candidate.address ~ ':' ~ application_topic_candidate.port,
-          '--command-config', application_kafka_private.path ~ '/admin.properties', '--add', '--allow-host', '*']
+          '--command-config', '/dev/stdin', '--add', '--allow-host', '*']
          + (['--allow-principal'] | product(application_kafka_acl_principals |
             default([application_kafka_account.name | default('')]) | map('regex_replace', '^', 'User:') | list) |
             list | flatten)

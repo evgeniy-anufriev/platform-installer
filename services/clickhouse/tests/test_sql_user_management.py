@@ -1,4 +1,9 @@
 import hashlib
+import json
+import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -10,6 +15,48 @@ ROLE = Path(__file__).resolve().parents[1] / "ansible_collections/platform/click
 
 
 class ClickHouseSQLUserManagementTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ansible-playbook"), "native Ansible required")
+    def test_native_validation_reads_operation_values_or_native_file(self):
+        repository = Path(__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "validate.json"
+            password = "  fixture-clickhouse-password "
+            reference = "runtime:clickhouse-password"
+            source = root / "password"
+            source.write_text(password, encoding="utf-8")
+            source.chmod(0o600)
+            common = {
+                "platform_clickhouse_tls_profile": "fixture",
+                "platform_clickhouse_default_credential": {"passwordSecretRef": reference},
+                "platform_clickhouse_instances": [
+                    {"id": "clickhouse-1", "host": "localhost", "address": "127.0.0.1", "roles": ["server"]}
+                ],
+                "expected": password,
+            }
+            play = {"hosts": "localhost", "connection": "local", "gather_facts": False,
+                    "tasks": [
+                {"ansible.builtin.include_role": {
+                    "name": "platform.clickhouse.clickhouse_tls", "tasks_from": "validate"}},
+                {"ansible.builtin.assert": {"that": "_platform_clickhouse_default_password == expected"}, "no_log": True},
+            ]}
+            env = dict(os.environ, ANSIBLE_COLLECTIONS_PATH=os.pathsep.join(str(repository / location) for location in
+                       ("ansible-core/collections", "services/clickhouse/ansible_collections")))
+            cases = (
+                ("vault", {"_platform_clickhouse_vault_values": {reference: password}}, 0),
+                ("native", {"platform_clickhouse_secret_files": {reference: str(source)}}, 0),
+                ("wrong-reference", {"_platform_clickhouse_vault_values": {"runtime:other": "fixture-wrong"},
+                                     "platform_clickhouse_secret_files": {reference: str(source)}}, 2),
+            )
+            for mode, variables, expected in cases:
+                with self.subTest(mode=mode):
+                    path.write_text(json.dumps([dict(play, vars=dict(common, **variables))]), encoding="utf-8")
+                    result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(path)],
+                                            cwd=root, env=env, capture_output=True, text=True, timeout=30)
+                    output = result.stdout + result.stderr
+                    self.assertEqual(expected, result.returncode, output)
+                    self.assertNotIn(password.strip(), output)
+
     def test_default_user_can_manage_sql_accounts_and_uses_private_member_storage(self):
         environment = Environment(autoescape=False)
         environment.filters["hash"] = lambda value, algorithm: hashlib.new(algorithm, value.encode()).hexdigest()

@@ -1,12 +1,13 @@
 ---
 - name: Получение описания топика схемы без изменений
   ansible.builtin.command:
+    stdin: "{{ registry_topic_cli_config }}"
     argv:
       - "{{ registry_topic_cli_directory | default(platform_kafka_install_directory) }}/bin/kafka-topics{{ platform_kafka_script_extension }}"
       - --bootstrap-server
       - "{{ registry_instance.bootstrap_servers | regex_replace('(SSL|PLAINTEXT)://', '') }}"
       - --command-config
-      - "{{ registry_instance.config_directory }}/kafka-client.properties"
+      - /dev/stdin
       - --describe
       - --if-exists
       - --topic
@@ -37,12 +38,13 @@
 
 - name: Создание отсутствующего топика на одном выбранном брокере
   ansible.builtin.command:
+    stdin: "{{ registry_topic_cli_config }}"
     argv:
       - "{{ registry_topic_cli_directory | default(platform_kafka_install_directory) }}/bin/kafka-topics{{ platform_kafka_script_extension }}"
       - --bootstrap-server
       - "{{ registry_instance.bootstrap_servers | regex_replace('(SSL|PLAINTEXT)://', '') }}"
       - --command-config
-      - "{{ registry_instance.config_directory }}/kafka-client.properties"
+      - /dev/stdin
       - --create
       - --if-not-exists
       - --topic
@@ -67,12 +69,13 @@
   block:
     - name: Чтение фактической политики топика схем после создания
       ansible.builtin.command:
+        stdin: "{{ registry_topic_cli_config }}"
         argv:
           - "{{ registry_topic_cli_directory | default(platform_kafka_install_directory) }}/bin/kafka-topics{{ platform_kafka_script_extension }}"
           - --bootstrap-server
           - "{{ registry_instance.bootstrap_servers | regex_replace('(SSL|PLAINTEXT)://', '') }}"
           - --command-config
-          - "{{ registry_instance.config_directory }}/kafka-client.properties"
+          - /dev/stdin
           - --describe
           - --topic
           - _schemas

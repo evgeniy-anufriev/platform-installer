@@ -9,7 +9,7 @@ import subprocess
 
 from ansible.plugins.action import ActionBase
 from ansible_collections.platform.core.plugins.action.package_script_inputs import stage_inputs
-from ansible_collections.platform.core.plugins.module_utils.application_credentials import protected_secret_files, script_failure
+from ansible_collections.platform.core.plugins.module_utils.application_credentials import (script_command_args, script_failure, script_secret_inputs)
 
 
 def component(name):
@@ -27,23 +27,10 @@ def private_directory(path):
         path.chmod(0o700)
 
 
-def prepare_inputs(job, files, directory, account_batch=None):
+def prepare_inputs(job, directory):
     inputs = []
     environment = {}
     argv = list(job['argv'])
-    for name, ref in job['secretInputs'].items():
-        destination = directory / component(name)
-        if account_batch and ref == account_batch['id']:
-            requests = account_batch['requests']
-            protected_secret_files(files, [item['passwordRef'] for item in requests])
-            passwords = {item['id']: Path(files[item['passwordRef']]).read_bytes().decode('utf-8')
-                         for item in requests}
-            source = dict(content=json.dumps(dict(accounts=account_batch['accounts'], passwords=passwords)))
-        else:
-            protected_secret_files(files, [ref])
-            source = dict(src=files[ref])
-        inputs.append(dict(source, dest=str(destination), mode='0600'))
-        environment['PLATFORM_SCRIPT_SECRET_' + name.upper() + '_FILE'] = str(destination)
     for index in job.get('fileArgumentIndexes', []):
         destination = directory / ('.argument-%d.json' % index)
         inputs.append(dict(dest=str(destination), mode='0600', content=argv[index]))
@@ -57,7 +44,7 @@ def prepare_inputs(job, files, directory, account_batch=None):
     return argv, environment
 
 
-def run_job(root, job, files, account_batch, execute):
+def run_job(root, job, files, values, account_batch, execute):
     if job.get('runOn') != 'execution_node' or job.get('assetFiles'):
         raise ValueError()
     scripts = root / '.scripts'
@@ -71,10 +58,11 @@ def run_job(root, job, files, account_batch, execute):
     try:
         subprocess.run(['install', '-C', '-T', '-m', '0700', '--', job['path'], str(executable)],
                        check=True, capture_output=True)
-        argv, environment = prepare_inputs(job, files, directory, account_batch)
+        argv, environment = prepare_inputs(job, directory)
+        secrets = script_secret_inputs(job['secretInputs'], files, values, account_batch)
         timeout = 300 * max(1, len(job.get('invocations', [])))
-        result = execute(['timeout', '--kill-after=2s', str(timeout) + 's', str(executable), *argv], environment)
-        failure = script_failure(result, [directory / key for key in job['secretInputs']])
+        result = execute(['timeout', '--kill-after=2s', str(timeout) + 's', str(executable), *argv], environment, secrets)
+        failure = script_failure(result, secret_values=secrets.values())
         if failure:
             return dict(failed=True, diagnostic=failure, script=name)
         return dict(changed=bool(json.loads(result['stdout'])['changed']))
@@ -96,13 +84,15 @@ class ActionModule(ActionBase):
             root = Path(args['project_root'])
             if not root.is_absolute() or root.resolve() != root:
                 raise ValueError()
-            def execute(argv, environment):
+            def execute(argv, environment, secrets):
+                if secrets and not self._is_pipelining_enabled('new'):
+                    return dict(msg='APPLICATION_SCRIPT_STDIN_PIPELINING_REQUIRED')
                 original = self._task.environment
                 try:
                     self._task.environment = list(original or []) + [environment]
                     return self._execute_module(
                         module_name='ansible.builtin.command',
-                        module_args=dict(argv=argv, chdir=str(root)),
+                        module_args=script_command_args(argv, str(root), secrets),
                         task_vars=task_vars, tmp=tmp)
                 finally:
                     self._task.environment = original
@@ -112,7 +102,7 @@ class ActionModule(ActionBase):
             if account:
                 queue.append((account['script'], dict(account, id=args['batch_id'])))
             for job, batch in queue:
-                result = run_job(root, job, args['files'], batch, execute)
+                result = run_job(root, job, args['files'], args.get('values', {}), batch, execute)
                 if result.get('failed'):
                     return dict(changed=changed, diagnostic=result['diagnostic'], script=result['script'])
                 changed |= result['changed']

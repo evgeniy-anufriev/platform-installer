@@ -15,6 +15,7 @@
     owner: "{{ platform_pki_owner }}"
     group: "{{ platform_pki_group }}"
     mode: '0700'
+  when: not (platform_pki_stores_only | default(false) | bool)
 
 - name: Развертывание неизменяемого материала PEM и Java PKI
   ansible.builtin.copy:
@@ -23,12 +24,15 @@
     owner: "{{ platform_pki_owner }}"
     group: "{{ platform_pki_group }}"
     mode: "{{ item.mode }}"
-  loop:
-    - {source: "authorities/{{ platform_pki_plan.authorityId }}/ca.crt", destination: ca-chain.pem, mode: '0644'}
-    - {source: "requests/{{ platform_pki_plan.requestId }}/leaf.crt", destination: certificate.pem, mode: '0644'}
-    - {source: "requests/{{ platform_pki_plan.requestId }}/leaf.key", destination: private-key.pem, mode: '0600'}
-    - {source: "requests/{{ platform_pki_plan.requestId }}/keystore.p12", destination: keystore.p12, mode: '0600'}
-    - {source: "requests/{{ platform_pki_plan.requestId }}/truststore.p12", destination: truststore.p12, mode: '0600'}
+  loop: "{{ ([] if platform_pki_stores_only | default(false) | bool else _platform_pki_pem_files) + ([] if platform_pki_pem_stage | default(false) | bool else _platform_pki_store_files) }}"
+  vars:
+    _platform_pki_pem_files:
+      - {source: "authorities/{{ platform_pki_plan.authorityId }}/ca.crt", destination: ca-chain.pem, mode: '0644'}
+      - {source: "requests/{{ platform_pki_plan.requestId }}/leaf.crt", destination: certificate.pem, mode: '0644'}
+      - {source: "requests/{{ platform_pki_plan.requestId }}/leaf.key", destination: private-key.pem, mode: '0600'}
+    _platform_pki_store_files:
+      - {source: "requests/{{ platform_pki_plan.requestId }}/keystore.p12", destination: keystore.p12, mode: '0600'}
+      - {source: "requests/{{ platform_pki_plan.requestId }}/truststore.p12", destination: truststore.p12, mode: '0600'}
   register: _platform_pki_deployed_material
   no_log: true
 
@@ -40,6 +44,15 @@
     group: "{{ platform_pki_group }}"
     mode: '0644'
   register: _platform_pki_deployed_fingerprint
+  when: not (platform_pki_pem_stage | default(false) | bool)
+
+- name: Снятие отпечатка полной доставки при изменении PEM до подготовки хранилищ
+  ansible.builtin.file:
+    path: "{{ platform_pki_plan.targetDirectory }}/materialization-fingerprint"
+    state: absent
+  when:
+    - platform_pki_pem_stage | default(false) | bool
+    - _platform_pki_deployed_material.changed
 
 - name: Публикация признака изменения PKI-файлов для активации службы
   ansible.builtin.set_fact:

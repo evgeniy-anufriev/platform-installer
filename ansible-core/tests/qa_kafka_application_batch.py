@@ -55,7 +55,7 @@ class KafkaApplicationBatchTests(unittest.TestCase):
             variables = dict(platform_kafka_script_extension='.sh', platform_execution_skip_infrastructure_verify=skip_infra_verify,
                              application_topic_cli_directory=str(root),
                              application_topic_candidate=dict(address='127.0.0.1', port='9092'),
-                             application_topic_client=dict(path=str(root / 'client.properties')),
+                             application_topic_cli_config='security.protocol=PLAINTEXT\n',
                              platform_kafka_application_job=dict(providerId='qa', topics=topics),
                              platform_kafka_application_phase='apply',
                              platform_kafka_application_timeout_ms=1000,
@@ -68,6 +68,7 @@ class KafkaApplicationBatchTests(unittest.TestCase):
                       'vars': dict(application_topic_must_exist=False)}]
             if acl:
                 variables.update(application_kafka_private=dict(path=str(root)),
+                                 application_kafka_admin_cli_config='security.protocol=PLAINTEXT\n',
                                  application_kafka_account=dict(name='qa_probe', mode='existing'))
                 steps = [{'ansible.builtin.include_tasks': str(TASKS / 'application_acls_read.yml')},
                          {'ansible.builtin.include_tasks': str(TASKS / 'application_acl.yml'),

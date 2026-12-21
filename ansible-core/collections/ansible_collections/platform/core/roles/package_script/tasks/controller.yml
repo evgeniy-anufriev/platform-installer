@@ -1,15 +1,6 @@
 ---
-- name: Запуск сценария пакета с защищёнными входными файлами и последующей очисткой
+- name: Запуск сценария пакета с последующей очисткой временных ресурсов
   block:
-    - name: Проверка защиты входных данных сценария
-      ansible.builtin.assert:
-        that: >-
-          {{ _platform_script.files | platform.core.application_protected_secret_files(
-            _platform_script.refs) }}
-        fail_msg: APPLICATION_SCRIPT_RUNTIME_SECRET_REQUIRED
-      when: _platform_script.refs | length > 0
-      no_log: true
-
     - name: Подготовка исполняемого файла сценария на контроллере
       ansible.builtin.shell: |
         set -eu
@@ -35,7 +26,7 @@
       changed_when: false
       no_log: true
 
-    - name: Пакетная подготовка временных входов сценария на узле исполнения
+    - name: Пакетная подготовка временных ресурсов сценария на узле исполнения
       platform.core.package_script_inputs:
         directory: "{{ _platform_script.private }}"
         files: "{{ _platform_script.delivery | selectattr('temporary') | list }}"

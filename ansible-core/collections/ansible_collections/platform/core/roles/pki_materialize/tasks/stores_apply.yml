@@ -1,0 +1,20 @@
+---
+- name: Подтверждение проверки PEM на всех узлах утверждённого плана
+  ansible.builtin.assert:
+    that: hostvars[item]._platform_pki_target_pem.ready | default(false)
+    fail_msg: PKI_STORES_TARGET_PEM_INVALID
+  loop: "{{ platform_pki_materialization_plans | map(attribute='hostId') | unique | list }}"
+
+- ansible.builtin.import_tasks: keytool.yml
+
+- name: Согласование PKCS12 один раз для каждого запроса PKI
+  ansible.builtin.include_tasks: stores.yml
+  loop: "{{ platform_pki_materialization_plans | groupby('requestId') }}"
+  loop_control:
+    loop_var: _platform_pki_store_request
+    label: "{{ _platform_pki_store_request.0 }}"
+  vars:
+    _platform_pki_request_plans: "{{ _platform_pki_store_request.1 }}"
+    _platform_pki_request_dir: "{{ platform_pki_state_root }}/{{ platform_pki_project_id }}/requests/{{ _platform_pki_store_request.0 }}"
+    _platform_pki_authority_dir: "{{ platform_pki_state_root }}/{{ platform_pki_project_id }}/authorities/{{ _platform_pki_request_plans[0].authorityId }}"
+    _platform_pki_vault_store_password: "{{ _platform_vault_secret_values[_platform_pki_request_plans[0].storePasswordSecretRef] }}"

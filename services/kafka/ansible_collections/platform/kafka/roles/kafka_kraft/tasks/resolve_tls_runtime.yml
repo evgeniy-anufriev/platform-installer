@@ -61,12 +61,16 @@
     fail_msg: 'BLOCKED: Kafka TLS requires exact PKI-01 serverAuth/clientAuth material and PEM or PKCS12 store type'
 
 - name: Проверка наличия PKCS12-хранилищ в плане и runtime-пароля по SecretRef
+  vars:
+    _platform_kafka_store_inputs: >-
+      {{ _platform_kafka_vault_values | default(
+           platform_pki_secret_files | default(hostvars['localhost'].platform_pki_secret_files | default({}), true), true) }}
   ansible.builtin.assert:
     that:
       - "['PKCS12_KEYSTORE', 'PKCS12_TRUSTSTORE'] | difference(_platform_kafka_tls_runtime_plans[0].formats) | length == 0"
       - _platform_kafka_tls_runtime_plans[0].storePasswordSecretRef is defined
-      - _platform_kafka_tls_runtime_plans[0].storePasswordSecretRef in (platform_pki_secret_files | default(hostvars['localhost'].platform_pki_secret_files | default({}), true))
-      - (platform_pki_secret_files | default(hostvars['localhost'].platform_pki_secret_files | default({}), true))[_platform_kafka_tls_runtime_plans[0].storePasswordSecretRef] | length > 0
+      - _platform_kafka_tls_runtime_plans[0].storePasswordSecretRef in _platform_kafka_store_inputs
+      - _platform_kafka_store_inputs[_platform_kafka_tls_runtime_plans[0].storePasswordSecretRef] | length > 0
     fail_msg: 'BLOCKED: explicit PKCS12 requires PKI stores and a runtime store SecretRef'
   when: platform_kafka_store_type == 'PKCS12'
 

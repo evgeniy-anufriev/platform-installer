@@ -508,6 +508,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     serviceConfigurationPreview.safeLabel === executionNode.safeLabel
       ? serviceConfigurationPreview.value
       : undefined;
+  const projectDeployments = managed?.deployments ??
+    (snapshot?.serviceDeployments as Record<string, { serviceType?: string }> | undefined);
+  const showVaultStatus = projectOpen &&
+    Object.values(projectDeployments ?? {}).some((deployment) => deployment?.serviceType === "vault");
+  const vaultStatus = savedServiceConfigurationPreview?.vaultStatus;
   const coreProjectionReady = !!savedServiceConfigurationPreview;
   const coreProjectKey = projectOpen && result.root
     ? JSON.stringify([result.root, result.project?.id]) : "";
@@ -1053,9 +1058,14 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         ? await api.getInstallationRun!(orphanRun.runId!)
         : await api.attachOrphanRun!(orphanRun.recoveryId!);
       if (operation.status !== "READY" || !operation.run) {
+        const needsVaultPassword =
+          operation.error?.code === "VAULT_APPLY_RECOVERY_PASSWORD_REQUIRED";
+        const needsVaultAdmin =
+          operation.error?.code === "VAULT_APPLY_CLEANUP_ADMIN_REQUIRED";
         setOrphanRun({
           ...orphanRun,
-          status: "BLOCKED",
+          status: needsVaultPassword || needsVaultAdmin ? "FOUND" : "BLOCKED",
+          vaultRecoveryPasswordRequired: needsVaultPassword,
           error: operation.error,
         });
         return;
@@ -2260,8 +2270,8 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           }
         : current,
     );
-    if (readiness.status === "READY" && (!coreProjectionReady || serviceConfigurationPreviewError)) {
-      if (serviceConfigurationPreviewError)
+    if (readiness.status === "READY" && (showVaultStatus || !coreProjectionReady || serviceConfigurationPreviewError)) {
+      if (showVaultStatus || serviceConfigurationPreviewError)
         servicePreviewRequests.current.clear();
       setServicePreviewAttempt((value) => value + 1);
     }
@@ -2492,6 +2502,15 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             </span>
           </div>
           <div className="app-header-statuses">
+            {showVaultStatus && (
+              <span
+                role="status"
+                className={`status-chip status-chip--${vaultStatus === "CONNECTED" ? "success" : vaultStatus === "ERROR" ? "danger" : "neutral"}`}
+                title="Доступность Vault с машины Installer"
+              >
+                Vault · {vaultStatus === "CONNECTED" ? "Подключен" : vaultStatus === "ERROR" ? "Ошибка" : "Не известно"}
+              </span>
+            )}
             {projectOpen && (
               <div className={sessionId ? "unsaved" : "readonly"}>
                 {sessionId ? "Есть несохранённые изменения" : "Сохранено"}
@@ -2774,7 +2793,8 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                         <span>Ревизия: {orphanRun.projectRevision}</span>
                       )}
                       <span>{orphanRun.runState}</span>
-                      {["FOUND", "CURRENT"].includes(orphanRun.status) && (
+                      {["FOUND", "CURRENT"].includes(orphanRun.status) &&
+                        !orphanRun.vaultRecoveryPasswordRequired && (
                         <button
                           className="outline"
                           disabled={bundleBusy}
@@ -2786,6 +2806,36 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                         </button>
                       )}
                     </div>
+                  )}
+                  {orphanRun?.vaultRecoveryPasswordRequired && (
+                    <form
+                      onSubmit={async (event) => {
+                        event.preventDefault();
+                        const form = event.currentTarget;
+                        const password = String(new FormData(form).get("recoveryPassword") ?? "");
+                        form.reset();
+                        try {
+                          await setOutputEncryptionPassword(password, password);
+                          await attachOrphanRun();
+                        } catch {
+                          setOrphanRun((current) => current && {
+                            ...current,
+                            error: {
+                              code: "VAULT_APPLY_RECOVERY_PASSWORD_REQUIRED",
+                              message: "Введите исходный пароль шифрования этого запуска.",
+                            },
+                          });
+                        }
+                      }}
+                    >
+                      <label>
+                        Пароль шифрования запуска
+                        <input name="recoveryPassword" type="password" autoComplete="current-password" required />
+                      </label>
+                      <button className="outline" type="submit" disabled={bundleBusy}>
+                        Подключиться
+                      </button>
+                    </form>
                   )}
                   {orphanRun?.status === "CURRENT" && (
                     <p role="status">

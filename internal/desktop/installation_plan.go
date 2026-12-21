@@ -10,6 +10,8 @@ import (
 
 	"platform-installer/internal/executionnode"
 	"platform-installer/internal/installer"
+	"platform-installer/internal/runtimesecret"
+	"platform-installer/internal/secretfiles"
 )
 
 const maxInstallationPlanFindings = 64
@@ -168,7 +170,7 @@ func (a *App) createInstallationPlan(request InstallationPlanRequest) Installati
 		view.InfrastructureObservedAt = observedAt.Format(time.RFC3339Nano)
 		view.InfrastructureCacheWarning = cacheInfrastructurePlan(a.infrastructureVerificationRoot, a.current.Root, binding.node, record.Plan, observedAt) != nil
 	}
-	view.SecretOutputEncryptionRequired = a.secretOutputEncryptionRequiredLocked()
+	view.SecretOutputEncryptionRequired = a.secretOutputEncryptionRequiredLocked() || len(record.Plan.VaultApplyProviders()) != 0
 	view.SecretOutputEncryptionPasswordPresent = a.secretOutputEncryptionPasswordPresentLocked()
 	return InstallationPlanOperation{Status: installationPlanStateFor(record), Plan: &view}
 }
@@ -207,7 +209,7 @@ func (a *App) ApproveInstallationPlan(planID string, acknowledgements []string) 
 	if viewErr != nil {
 		return installationPlanFailure(viewErr)
 	}
-	view.SecretOutputEncryptionRequired = a.secretOutputEncryptionRequiredLocked()
+	view.SecretOutputEncryptionRequired = a.secretOutputEncryptionRequiredLocked() || len(record.Plan.VaultApplyProviders()) != 0
 	view.SecretOutputEncryptionPasswordPresent = a.secretOutputEncryptionPasswordPresentLocked()
 	approvalFailure := func(err *ProjectOpenError) InstallationPlanOperation {
 		return InstallationPlanOperation{Status: installationPlanStateFor(record), Plan: &view, Error: err}
@@ -219,7 +221,7 @@ func (a *App) ApproveInstallationPlan(planID string, acknowledgements []string) 
 			return approvalFailure(&ProjectOpenError{Code: code, Message: projectErrorMessage(code)})
 		}
 	}
-	if a.secretOutputEncryptionRequiredLocked() {
+	if view.SecretOutputEncryptionRequired {
 		credentialBinding, bindingErr := a.credentialBindingLocked()
 		if bindingErr != nil || !a.secrets.HasOutputEncryptionPassword(credentialBinding) {
 			code := "SECRET_OUTPUT_ENCRYPTION_PASSWORD_REQUIRED"
@@ -294,7 +296,27 @@ func (a *App) missingInstallationSecretsLocked(plan executionnode.DeploymentPlan
 			missing[i] = label
 		}
 	}
+	missing = append(missing, a.missingExistingVaultApplyAdmins(binding, plan.VaultApplyProviders(), attest)...)
 	return missing, nil
+}
+
+func (a *App) missingExistingVaultApplyAdmins(binding runtimesecret.Binding, providers []executionnode.VaultApplyProvider, attest bool) []string {
+	var missing []string
+	for _, provider := range providers {
+		if !provider.RequiresExistingAdmin {
+			continue
+		}
+		if provider.AdminReference != "" &&
+			len(a.secrets.MissingRequiredSecrets(binding, []string{provider.AdminReference}, false, !attest)) == 0 {
+			continue
+		}
+		if !a.secrets.ServiceSecretsPresent(binding, []runtimesecret.RuntimeSecretInput{
+			{ServiceDeployment: provider.ProviderDeployment, Purpose: secretfiles.PurposeAdminToken},
+		}) {
+			missing = append(missing, "Vault «"+provider.ProviderDeployment+"»: токен администратора")
+		}
+	}
+	return missing
 }
 
 func (a *App) runtimeSecretEvidenceDescriptorsLocked(revision string) []RuntimeSecretDescriptorView {
@@ -337,7 +359,7 @@ func (a *App) getInstallationPlanLocked(planID string) InstallationPlanOperation
 	if err != nil {
 		return installationPlanFailure(err)
 	}
-	view.SecretOutputEncryptionRequired = a.secretOutputEncryptionRequiredLocked()
+	view.SecretOutputEncryptionRequired = a.secretOutputEncryptionRequiredLocked() || len(record.Plan.VaultApplyProviders()) != 0
 	view.SecretOutputEncryptionPasswordPresent = a.secretOutputEncryptionPasswordPresentLocked()
 	return InstallationPlanOperation{Status: installationPlanStateFor(record), Plan: &view}
 }

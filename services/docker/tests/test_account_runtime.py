@@ -64,6 +64,43 @@ class DockerAccountRuntimeTests(unittest.TestCase):
             finally:
                 subprocess.run(["userdel", "-r", account], capture_output=True)
 
+    def test_vault_password_creates_and_verifies_account_without_file(self):
+        account = "qa-dkr-" + uuid.uuid4().hex[:10]
+        password = "synthetic-" + uuid.uuid4().hex
+        reference = "runtime:docker-account-password"
+        role = {"ansible.builtin.include_role": {
+            "name": "platform.docker.docker_rootless", "tasks_from": "account.yml",
+        }}
+        with tempfile.TemporaryDirectory(prefix="docker-vault-account-") as directory:
+            playbook = Path(directory) / "account.yml"
+            playbook.write_text(yaml.safe_dump([{
+                "hosts": "localhost", "connection": "local", "gather_facts": False,
+                "vars": {
+                    "platform_docker_mode": "auto",
+                    "platform_docker_account_name": account,
+                    "platform_docker_account_credential": {"passwordSecretRef": reference},
+                    "platform_docker_secret_files": {},
+                },
+                "tasks": [
+                    {"ansible.builtin.set_fact": {"_platform_vault_secret_values": {reference: password}},
+                     "no_log": True},
+                    role,
+                    role,
+                ],
+            }]), encoding="utf-8")
+            env = dict(os.environ, ANSIBLE_COLLECTIONS_PATH=os.pathsep.join([
+                str(ROOT / "services/docker/ansible_collections"),
+                str(ROOT / "ansible-core/collections"),
+            ]))
+            try:
+                result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(playbook)],
+                                        cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+                self.assertNotIn(password, result.stdout + result.stderr)
+                self.assertEqual(0, result.returncode, result.stdout[-3000:])
+                self.assertEqual(account, pwd.getpwnam(account).pw_name)
+            finally:
+                subprocess.run(["userdel", "-r", account], capture_output=True)
+
     def test_create_existing_wrong_password_locked_and_repeat(self):
         account = "qa-dkr-" + uuid.uuid4().hex[:10]
         with tempfile.TemporaryDirectory(prefix="docker-account-runtime-") as directory:
