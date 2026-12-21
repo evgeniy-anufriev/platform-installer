@@ -28,6 +28,52 @@ def load(path):
 
 
 class PlacementTests(unittest.TestCase):
+    def test_projected_settings_are_data_only_and_placement_scoped(self):
+        from ansible_collections.platform.core.plugins.module_utils.resolved_services import resolved_services
+        def value(v):
+            return {"state": "RESOLVED", "value": v, "origin": "excluded"}
+        settings = {"password": value("excluded"), "port": value(1234), "nodeId": value(False),
+                    "listeners": value({"client": {"port": 9093, "auth": "excluded"},
+                                        "other": {"port": "{{ excluded }}"}}),
+                    "clusterPort": {"state": "DEFERRED", "expression": "excluded"}}
+        definitions = {"demo": {"capabilities": ["service.demo"],
+                                "x-dataDirectoryProjection": {"deploymentSetting": "dataRoot",
+                                    "rootVariable": "platform_data_root_directory", "appendMemberIdWhenCoLocated": False}}}
+        snapshot = {"serviceDeployments": {"custom": {"serviceType": "demo", "mode": "cluster"}},
+                    "hosts": {"a": {"ansibleHost": "a.example.org", "ansibleUser": "excluded"}, "b": {}},
+                    "topology": {"placementsByHost": {"a": {"custom": {}}, "b": {"custom": {}}}},
+                    "endpoints": {"deployments": {"custom": {"fqdn": "custom.example.org", "key": "excluded"}}}}
+        config = {"services": {"custom": {"configuration": settings, "members": {
+            name: {"variableContext": {"hostId": name}, "configuration": {"port": value(2000 + i)}}
+            for i, name in enumerate(("a", "b"))}}}}
+        roots = {h: {"platform_data_root_directory": "/data/" + h} for h in ("a", "b")}
+        before = copy.deepcopy(config)
+        row = resolved_services(snapshot, definitions, config, roots)["custom"]
+        self.assertEqual(row["configuration"], {"port": 1234, "listeners": {"client": {"port": 9093}}})
+        self.assertEqual(row["members"]["b"], {"host": "b", "configuration": {"port": 2001}})
+        self.assertEqual(row["endpoint"], {"fqdn": "custom.example.org"})
+        self.assertNotIn("excluded", str(row))
+        self.assertEqual(before, config)
+        settings["dataRoot"] = dict(value("/mnt/custom"), source="STATIC_REFERENCE", origin="DEPLOYMENT_OVERRIDE")
+        self.assertEqual(resolved_services(snapshot, definitions, config, roots)["custom"]["configuration"]["dataRoot"],
+                         "/mnt/custom")
+        settings["dataRoot"]["origin"] = "ROLE_DEFAULT"
+        self.assertNotIn("dataRoot", resolved_services(snapshot, definitions, config, roots)["custom"]["configuration"])
+        same = {h: {"platform_data_root_directory": "/base"} for h in roots}
+        self.assertEqual(resolved_services(snapshot, definitions, config, same)["custom"]["configuration"]["dataRoot"],
+                         "/base/custom")
+        del settings["dataRoot"]
+        snapshot["hosts"]["b"]["ansibleHost"] = "[fe80::1%eth0]"
+        self.assertEqual(resolved_services(snapshot, definitions, config, roots)["custom"]["hosts"]["b"]["address"],
+                         "fe80::1%eth0")
+        snapshot["hosts"]["b"]["ansibleHost"] = "{{ excluded }}"
+        with self.assertRaisesRegex(ValueError, "RESOLVED_SERVICE_ADDRESS_INVALID"):
+            resolved_services(snapshot, definitions, config, roots)
+        del snapshot["hosts"]["b"]["ansibleHost"]
+        definitions["demo"]["x-dataDirectoryProjection"]["rootVariable"] = "platform_private_path"
+        private = {h: {"platform_private_path": "/excluded"} for h in roots}
+        self.assertNotIn("dataRoot", resolved_services(snapshot, definitions, config, private)["custom"]["configuration"])
+
     def test_monitoring_resolves_deployment_ports_and_storage(self):
         from ansible_collections.platform.core.plugins.module_utils.deployment_plan import build_deployment_plan
         from ansible_collections.platform.core.plugins.module_utils.service_configuration_resolution import resolve_service_configuration
@@ -40,7 +86,19 @@ class PlacementTests(unittest.TestCase):
             definitions[sid] = dict(load(base / "service.yml"), **{"x-definitionDigest": digest})
             defaults[sid] = load(next(base.glob("ansible_collections/platform/*/roles/*/defaults/main.yml")))
             schemas[sid] = load(base / "configuration.schema.json")
+        # A previously unknown package needs only a public port and the capability.
+        from ansible_collections.platform.core.plugins.module_utils.service_configuration_contract import generated_schema
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp)
+            simple_package(argparse.Namespace(id="disk-stats", port=9201, apply=None, verify=None, rpm=None,
+                                              tls_profile=False, publish_endpoint=False), package)
+            exporter = load(package / "service.yml")
+            exporter["capabilities"] = ["service.metrics.prometheus"]
+            definitions["disk-stats"] = dict(exporter, **{"x-definitionDigest": digest})
+            defaults["disk-stats"] = load(next(package.glob("**/defaults/main.yml")))
+            schemas["disk-stats"] = generated_schema(exporter)
         deployments = {
+            "qa-disk": {"serviceType": "disk-stats", "configuration": {"port": 19201}},
             "qa-node": {"serviceType": "node-exporter", "configuration": {"port": 19100}},
             "qa-cadvisor": {"serviceType": "cadvisor"},
             "other": {"serviceType": "node-exporter"},
@@ -48,11 +106,13 @@ class PlacementTests(unittest.TestCase):
         }
         for item in deployments.values():
             item["mode"] = "standalone"
-        hosts = {"one": {"qa-node": {}, "qa-cadvisor": {}}, "two": {"other": {}}, "three": {"metrics": {}}}
+        hosts = {"one": {"qa-disk": {}, "qa-node": {}, "qa-cadvisor": {}}, "two": {"other": {}}, "three": {"metrics": {}}}
         inventory = {h: {"platform_deployments": entries, "ansible_connection": "local"}
                      for h, entries in hosts.items()}
         inventory["one"]["ansible_host"] = "192.0.2.1"
         inventory["two"]["ansible_host"] = "2001:db8::2"
+        for host, values in inventory.items():
+            values["ansibleHost"] = values.get("ansible_host", host)
         desired = {"serviceDeployments": deployments}
         catalog = {"definitions": definitions, "digest": digest}
         snapshot = dict(desired, project={"id": "test", "identitySource": "PROJECT_MANIFEST"},
@@ -74,17 +134,23 @@ class PlacementTests(unittest.TestCase):
             result = build_deployment_plan(
                 snapshot, catalog, {"bundleDigest": digest, "coreVersion": "0.1.0", "catalogDigest": digest,
                                     "planningProtocol": "v1alpha1"}, deployment_order=list(deployments),
-                execution_configuration=config, skip_service_deployments=["qa-node", "qa-cadvisor", "other"],
+                execution_configuration=config, skip_service_deployments=["qa-node", "qa-cadvisor", "other", "qa-disk"],
+                projection_hostvars={"three": {"platform_data_root_directory": "/data"}},
                 execution_connections={h: {"address": h, "port": 22} for h in hosts})
+            projection = result["executionManifest"]["resolvedServices"]
+            self.assertEqual(projection["metrics"]["configuration"]["dataRoot"], expected)
+            self.assertEqual(projection["qa-cadvisor"]["configuration"]["port"], 18080)
+            self.assertEqual(projection["qa-disk"]["configuration"]["port"], 19201)
+            self.assertNotIn("resolvedServices", result["deploymentPlan"])
             ops = result["executionManifest"]["operations"]
             self.assertEqual(len(ops), 2)
             for op in ops:
                 values = op["roleVariablesByHost"]["three"]
-                self.assertEqual(values["platform_prometheus_exporter_ports"],
-                                 {"qa-node": 19100, "qa-cadvisor": 18080, "other": 9100})
+                self.assertNotIn("platform_prometheus_exporter_ports", values)
+                self.assertNotIn("platform_resolved_services", values)
                 self.assertEqual(values["platform_prometheus_port"], 19090)
                 self.assertEqual(values.get("platform_prometheus_data_root"), override)
-            self.render_monitoring(inventory, desired, defaults["prometheus"], values, expected)
+            self.render_monitoring(inventory, desired, defaults["prometheus"], dict(values, platform_resolved_services=projection), expected)
 
     def render_monitoring(self, inventory, desired, defaults, values, expected):
         template = next((ROOT / "services/prometheus").glob("**/templates/prometheus.yml.j2"))
@@ -95,8 +161,8 @@ class PlacementTests(unittest.TestCase):
             (path / "hosts.yml").write_text(yaml.safe_dump({"all": {"children": {"platform_targets": {"hosts": inventory}}}}))
             tasks = [{"ansible.builtin.assert": {"that": [
                 "platform_prometheus_data_root == '" + expected + "'",
-                "jobs | map(attribute='job_name') | list == ['other', 'qa-cadvisor', 'qa-node']",
-                "jobs | map(attribute='static_configs') | flatten | map(attribute='targets') | flatten == ['[2001:db8::2]:9100', '192.0.2.1:18080', '192.0.2.1:19100']"]},
+                "jobs | map(attribute='job_name') | list == ['other', 'qa-cadvisor', 'qa-disk', 'qa-node']",
+                "jobs | map(attribute='static_configs') | flatten | map(attribute='targets') | flatten == ['[2001:db8::2]:9100', '192.0.2.1:18080', '192.0.2.1:19201', '192.0.2.1:19100']"]},
                       "vars": {"jobs": "{{ (lookup('ansible.builtin.template', '" + str(template) + "') | from_yaml).scrape_configs }}"}}]
             # Render the actual unit directives and Verify predicates without starting any services.
             for sid, port in (("node-exporter", 19100), ("cadvisor", 18080), ("prometheus", 19090)):
@@ -112,7 +178,7 @@ class PlacementTests(unittest.TestCase):
                               "vars": {"unit": unit, "url": verify[0]["ansible.builtin.uri"]["url"]}})
             probe = verify[-1]
             probe["vars"]["expected_jobs"] = probe["vars"]["expected_jobs"].replace("prometheus.yml.j2", str(template))
-            pairs = [("qa-cadvisor", "192.0.2.1:18080"), ("qa-node", "192.0.2.1:19100"),
+            pairs = [("qa-disk", "192.0.2.1:19201"), ("qa-cadvisor", "192.0.2.1:18080"), ("qa-node", "192.0.2.1:19100"),
                      ("other", "[2001:db8::2]:9100")]
             for valid in (True, False):
                 observed = [{"labels": {"job": job, "instance": address}, "health": "up"} for job, address in pairs]
@@ -186,6 +252,8 @@ class ImportTests(unittest.TestCase):
         return result
 
     def test_scaffold_registration_and_options(self):
+        controller = self.root / "ansible-core/tools/execution_controller.py"
+        before = controller.read_bytes()
         for sid, options, expected in (
                 ("minimal", [], {}),
                 ("secure", ["--tls"], {"tlsProfile": ""}),
@@ -231,7 +299,7 @@ class ImportTests(unittest.TestCase):
                         self.assertEqual(plays[-1].get("vars", {}), {"platform_endpoint_verify_only": True}
                                          if action == "verify" else {})
                 self.assertNotIn(sid, load(self.root / "examples/catalog/service-catalog.yml")["definitions"])
-                self.assertIn(f'"{sid}"', (self.root / "ansible-core/tools/execution_controller.py").read_text())
+                self.assertEqual(controller.read_bytes(), before)
                 priorities = load(self.root / "config/application.yml")["serviceExecutionPriorities"]
                 self.assertEqual(sum(row["serviceType"] == sid for row in priorities), 1)
 

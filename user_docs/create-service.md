@@ -133,14 +133,14 @@ compatibilityRef: compatibility.yml
 
 ## 5. Регистрация и генерация файлов
 
-[Генератор сервиса](../ansible-core/tools/import_platform_service.py) создаёт схему, регистрирует тип в контроллере и назначает приоритет в Installer. Если пакет создан вручную, его можно [импортировать целиком](../docs/guides/import-platform-service.md#импорт-готовых-плейбуков-или-пакета) или выполнить эти действия самостоятельно.
+[Генератор сервиса](../ansible-core/tools/import_platform_service.py) создаёт схему и назначает приоритет в Installer. Если пакет создан вручную, его можно [импортировать целиком](../docs/guides/import-platform-service.md#импорт-готовых-плейбуков-или-пакета) или выполнить эти действия самостоятельно.
 
 | Расположение | Необходимое действие |
 |---|---|
 | [Генератор схем конфигурации](../ansible-core/tools/build_service_configuration_schema.py) | Генератор автоматически находит `services/*/service.yml`. Создать `services/<тип>/configuration.schema.json` из настроек манифеста командами ниже. |
-| [Контроллер исполнения](../ansible-core/tools/execution_controller.py) | Добавить идентификатор в `SERVICE_TYPES`. Для операций `SERVICE_APPLY` и `SERVICE_VERIFY` контроллер проверяет тип и вызывает `services/<тип>/playbooks/apply.yml` или `verify.yml`. Возможна ситуация, когда тип уже виден в каталоге, но его запуск ещё отклоняется контроллером. |
+| [Контроллер исполнения](../ansible-core/tools/execution_controller.py) | Изменения не требуются. Для любого типа сервиса из рабочего комплекта контроллер запускает `services/<тип>/playbooks/apply.yml` или `verify.yml` в соответствии с утверждённым планом. |
 | [Конфигурация Installer](../config/application.yml) | Добавить одну запись вида `{serviceType: chrony, priority: 0}` в `serviceExecutionPriorities`, подставив новый тип и требуемый неотрицательный приоритет. Запись должна быть уникальна по типу. Несколько разных типов могут иметь одинаковое число. |
-| [Сборщик рабочего комплекта](../ansible-core/tools/build_execution_runtime_bundle.py) | При сборке рабочий каталог формируется автоматически из `services/*/service.yml`. В него попадут файлы нового пакета и обновлённый контроллер. Каталог примеров генерируется отдельно. |
+| [Сборщик рабочего комплекта](../ansible-core/tools/build_execution_runtime_bundle.py) | При сборке рабочий каталог формируется автоматически из `services/*/service.yml`. В него попадут файлы нового пакета. Каталог примеров генерируется отдельно. |
 
 Команды выполняются из корня актуального дерева исходников на узле исполнения с подготовленной средой Core. Значение `SERVICE_ID` должно совпадать с именем каталога сервиса. Первая команда нужна после изменения описания параметров в `service.yml`. Вторая только проверяет схему.
 
@@ -239,7 +239,7 @@ python3 ansible-core/tools/import_platform_service.py --id prometheus \
 | `services/prometheus/service.yml` | Режим `standalone`, слушатель HTTPS, `endpoint: {}`, `x-haproxyBackendDefaults` с `ssl: true` и `sslVerify: required`, требование к RPM в `runtimeRequirements` |
 | `services/prometheus/playbooks/apply.yml` | Проверка размещения, установка RPM, подготовка PKI, выбор сертификата, вызов роли и публикация endpoint |
 | `services/prometheus/playbooks/verify.yml` | Выбор плана PKI, вызов проверки роли и хука endpoint с `platform_endpoint_verify_only: true` |
-| `ansible-core/tools/execution_controller.py` и `config/application.yml` | Идентификатор `prometheus` появился в `SERVICE_TYPES` и `serviceExecutionPriorities` |
+| `config/application.yml` | Идентификатор `prometheus` появился в `serviceExecutionPriorities` |
 
 Дальше все пути к задачам и шаблонам указаны относительно `services/prometheus/ansible_collections/platform/prometheus/roles/prometheus/`. В созданном `defaults/main.yml` уже есть три переменные.
 
@@ -290,31 +290,34 @@ runtimeRequirements:
 global:
   scrape_interval: 15s
 {% set jobs = [] %}
-{% for id, instance in platform_desired_state.serviceDeployments | dictsort %}
-{% if instance.serviceType in ['node-exporter', 'cadvisor'] %}
-{% set ports = platform_prometheus_exporter_ports | default({}) %}
-{% set port = ports.get(id, (instance.configuration | default({})).get('port')) %}
-{% if port is none %}
-{% set manifest = lookup('ansible.builtin.file', playbook_dir ~ '/../../' ~ instance.serviceType ~ '/service.yml') | from_yaml %}
-{% set port = manifest.listeners.client.defaultPort %}
+{% for id, service in (platform_resolved_services | mandatory) | dictsort %}
+{% if 'service.metrics.prometheus' in service.capabilities and service.hosts %}
+{% set port = service.configuration.port | mandatory('Missing resolved metrics port for ' ~ id) %}
+{% if port is not integer or port < 1 or port > 65535 %}
+{{ undef('Invalid metrics port for ' ~ id) | mandatory }}
 {% endif %}
 {% set targets = [] %}
-{% for host in groups.platform_targets | sort %}
-{% if id in (hostvars[host].platform_deployments | default({})) %}
-{% set address = hostvars[host].ansible_host | default(host) %}
-{% set address = '[' ~ address ~ ']' if ':' in address and not address.startswith('[') else address %}
+{% for host, node in service.hosts | dictsort %}
+{% set address = '[' ~ node.address ~ ']' if ':' in node.address else node.address %}
 {% set _ = targets.append(address ~ ':' ~ port) %}
-{% endif %}
 {% endfor %}
-{% if targets %}
 {% set _ = jobs.append({'job_name': id, 'static_configs': [{'targets': targets}]}) %}
-{% endif %}
 {% endif %}
 {% endfor %}
 scrape_configs: {{ jobs | to_json }}
 ```
 
-Шаблон выбирает типы `node-exporter` и `cadvisor` по полю `serviceType`. Каждому экземпляру соответствует отдельный `job_name`, равный его ID. Из inventory берутся только узлы, где размещён этот экземпляр. Для Apply и Verify Core передаёт в `platform_prometheus_exporter_ports` порты по ID экземпляра, включая значения из управляемых `group_vars`. При прямом запуске без плана укажите эту карту вручную либо используйте `configuration.port` и стандартные порты пакетов.
+Prometheus выбирает все размещённые экземпляры, у которых в `service.yml` объявлена возможность `service.metrics.prometheus`. Каждый такой сервис должен отдавать метрики по HTTP на `/metrics` и иметь целочисленный параметр `port` на уровне экземпляра. Для каждого ID шаблон создаёт отдельную группу целей `job_name`. Если порт не разрешён, формирование конфигурации завершится ошибкой.
+
+Installer передаёт переменную `platform_resolved_services` в Apply и Verify. В ней доступны ID экземпляра, тип, режим, возможности, адреса узлов, участники, разрешённые открытые параметры и FQDN при наличии. Полный перечень полей приведён в [описании Core](../docs/ansible-core.md#shared-service-projection). При прямом запуске Prometheus передайте `-e @/path/to/resolved-services.json` для того же плана или задайте переменную в inventory вручную. Пустая карта `{}` означает отсутствие источников. Отсутствие самой переменной считается ошибкой.
+
+**Пример подключения ещё одного экспортёра.** Для нового типа `disk-stats` создайте каркас с `--id disk-stats --port 9201`. В его `service.yml` сохраните уже объявленные возможности и добавьте возможность сбора метрик.
+
+```yaml
+capabilities: [service.disk-stats, service.metrics.prometheus]
+```
+
+В роли экспортёра передайте службе `platform_disk_stats_port` и проверьте ответ `/metrics`. После выпуска обновлённого комплекта создайте экземпляр `qa-disk` на узле `192.0.2.1`, задайте порт `19201` и примените экспортёр до Prometheus. В списке целей появится группа `qa-disk` с адресом `192.0.2.1:19201`. Изменять Core или шаблон Prometheus для этого не нужно.
 
 Например, разместите `qa-node` на трёх серверах, а `qa-cadvisor` на двух серверах с контейнерами. В «Сервисах» задайте для них порты `19100` и `18080`. На первом сервере с адресом `192.0.2.1` Prometheus будет опрашивать `192.0.2.1:19100` и `192.0.2.1:18080`. После изменения порта примените настройки экспортёра и Prometheus. Для каждого типа пакеты используют одну службу systemd на узел. Размещайте разные экземпляры одного типа на разных серверах.
 

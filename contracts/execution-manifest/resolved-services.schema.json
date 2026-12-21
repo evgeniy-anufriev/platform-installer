@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platform-installer.local/contracts/execution-manifest/resolved-services.schema.json",
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}$"},
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(port|clusterPort|redisPort|sentinelPort|nativePort|httpPort|httpsPort)$": {"$ref": "#/$defs/port"},
+        "^(nodeId|replicationFactor)$": {"type": "integer", "minimum": 0},
+        "^(dataDirectory|dataRoot)$": {"type": "string", "pattern": "^/([A-Za-z0-9][A-Za-z0-9_.-]{0,95}/)*[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$"}
+      },
+      "properties": {
+        "listeners": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object", "required": ["port"], "additionalProperties": false,
+            "properties": {"port": {"$ref": "#/$defs/port"}}
+          }
+        }
+      }
+    }
+  },
+  "type": "object",
+  "propertyNames": {"$ref": "#/$defs/name"},
+  "additionalProperties": {
+    "type": "object",
+    "required": ["serviceType", "capabilities", "configuration", "hosts", "members"],
+    "additionalProperties": false,
+    "properties": {
+      "serviceType": {"$ref": "#/$defs/name"},
+      "mode": {"$ref": "#/$defs/name"},
+      "capabilities": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/name"}},
+      "configuration": {"$ref": "#/$defs/settings"},
+      "hosts": {
+        "type": "object", "propertyNames": {"$ref": "#/$defs/name"},
+        "additionalProperties": {
+          "type": "object", "required": ["address"], "additionalProperties": false,
+          "properties": {"address": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,255}(%[A-Za-z0-9_.-]{1,64})?$"}}
+        }
+      },
+      "members": {
+        "type": "object", "propertyNames": {"$ref": "#/$defs/name"},
+        "additionalProperties": {
+          "type": "object", "required": ["host", "configuration"], "additionalProperties": false,
+          "properties": {"host": {"$ref": "#/$defs/name"}, "configuration": {"$ref": "#/$defs/settings"}}
+        }
+      },
+      "endpoint": {
+        "type": "object", "required": ["fqdn"], "additionalProperties": false,
+        "properties": {"fqdn": {"$ref": "#/$defs/name"}}
+      }
+    }
+  }
+}

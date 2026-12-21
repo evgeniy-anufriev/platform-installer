@@ -15,10 +15,12 @@ except ImportError:
     from artifact_authority import assemble_authority
 
 try:
+    from .resolved_services import resolved_services
     from .project_validation import DIGEST_PATTERN, canonical_digest
     from .service_integration_resolution import haproxy_provider_hosts, integration_hosts
     from .application_plan import application_execution_model, application_operation, PLAN_VERSION as APPLICATION_PLAN_VERSION, MANIFEST_VERSION as APPLICATION_MANIFEST_VERSION
 except ImportError:
+    from resolved_services import resolved_services
     from project_validation import DIGEST_PATTERN, canonical_digest
     from service_integration_resolution import haproxy_provider_hosts, integration_hosts
     from application_plan import application_execution_model, application_operation, PLAN_VERSION as APPLICATION_PLAN_VERSION, MANIFEST_VERSION as APPLICATION_MANIFEST_VERSION
@@ -698,7 +700,7 @@ def _runtime_secret_outputs(manifest_operations, deployments, definitions):
     return result
 
 
-def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at="1970-01-01T00:00:00Z", bundle_artifact_sources=None, pki_materialization=None, execution_configuration=None, execution_connections=None, pki_reissue=None, deployment_order=None, application_image_lock=None, application_vault_sources=None, application_library_order=None, skip_application_libraries=None, skip_service_deployments=None):
+def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at="1970-01-01T00:00:00Z", bundle_artifact_sources=None, pki_materialization=None, execution_configuration=None, execution_connections=None, pki_reissue=None, deployment_order=None, application_image_lock=None, application_vault_sources=None, application_library_order=None, skip_application_libraries=None, skip_service_deployments=None, projection_hostvars=None):
     """Return a public plan and private manifest from already resolved Core data."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     if snapshot.get('apiVersion') not in (None, 'platform.installer/project-snapshot/v1alpha1',
@@ -924,6 +926,10 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
     if application_model:
         semantic['applicationFingerprint'] = application_model['semanticFingerprint']
         semantic['applicationSecretRequirements'] = application_model['runtimeSecretRequirements']
+    shared_services = None
+    if executable and service_actions and isinstance(execution_configuration, dict):
+        shared_services = resolved_services(snapshot, definitions, execution_configuration, projection_hostvars)
+        semantic["resolvedServicesDigest"] = canonical_digest(shared_services)
     plan_fingerprint = canonical_digest(semantic)
     plan = {
         "apiVersion": plan_version,
@@ -946,7 +952,6 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
     manifest = None
     if executable:
         manifest_operations = []
-        exporter_ports = None
         authority_deployments = set(item["requirement"]["serviceDeployment"] for item in source_authorities)
         for phase in phases:
             for action in phase["actions"]:
@@ -976,18 +981,6 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
                             snapshot.get("hosts"), role_entrypoint.get("x-memberListVariable"),
                         )
                         if variables is not None:
-                            if item["serviceType"] == "prometheus":
-                                # Only project resolved ports, including skipped exporters and group_vars.
-                                if exporter_ports is None:
-                                    exporter_ports = {}
-                                    for source_id, source in execution_configuration["services"].items():
-                                        if deployments.get(source_id, {}).get("serviceType") not in ("node-exporter", "cadvisor"):
-                                            continue
-                                        port = source.get("configuration", {}).get("port", {})
-                                        if port.get("state") == "RESOLVED":
-                                            exporter_ports[source_id] = port["value"]
-                                for values in variables.values():
-                                    values[prefix + "exporter_ports"] = exporter_ports
                             item["roleVariablesByHost"] = variables
                 manifest_operations.append(item)
         runtime_secret_outputs = _runtime_secret_outputs(manifest_operations, deployments, definitions)
@@ -1012,6 +1005,8 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
             for item in runtime_secret_outputs
         ]
         manifest = {"apiVersion": MANIFEST_API_VERSION, "kind": "ExecutionManifest", "projectIdentity": identity, "projectRevision": snapshot.get("projectRevision"), "planFingerprint": plan_fingerprint, "runtimeRelease": release, "operations": manifest_operations, "artifactRequirements": artifact_requirements, "artifactSourceAuthorities": source_authorities, "requiredCredentials": required_credentials, "runtimeSecretRequirements": runtime_secret_requirements, "runtimeSecretInputs": service_input_private, "runtimeSecretOutputs": runtime_secret_outputs, "runtimeSecretDescriptorSetFingerprint": canonical_digest(descriptor_set), "pkiMaterializationPlans": materialization_plans}
+        if shared_services is not None:
+            manifest["resolvedServices"] = shared_services
         if application_model:
             manifest['apiVersion'] = APPLICATION_MANIFEST_VERSION
             manifest['applicationSecretRequirements'] = application_model['runtimeSecretRequirements']

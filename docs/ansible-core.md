@@ -426,6 +426,39 @@ Rules:
 - `no_log` and restrictive temporary files for sensitive operations;
 - safe structured failure plus retained sanitized stdout/stderr.
 
+## Shared service projection
+
+Service Apply and Verify receive `platform_resolved_services`, keyed by deployment ID.
+Core computes it once from the same configuration, catalog and placement inputs
+as the plan, including deployments skipped for installation. The private
+`resolvedServices` field is bound to the plan and execution manifest. The
+controller writes one run-local `resolved-services.json` (0600) and passes it
+as an extra variables file to service operations only. Legacy manifests without
+the field do not load a file. A standalone playbook may supply the same variable.
+
+Each entry contains `serviceType`, `mode` when available, `capabilities`,
+`hosts.<hostId>.address`, `configuration`, `members.<memberId>.host`,
+`members.<memberId>.configuration` and optional `endpoint.fqdn`.
+The allowlist covers integer ports (`port`, `clusterPort`, `redisPort`,
+`sentinelPort`, `nativePort`, `httpPort`, `httpsPort`), `nodeId`,
+`replicationFactor`, `listeners.<name>.port`, `dataRoot` and `dataDirectory`.
+Unknown settings, credentials, raw inventory, expressions and unresolved
+values are excluded. Declared directory projections reuse the preview path
+calculation. A shared default requires one consistent root across placements.
+This view does not change role precedence, execution order or SSH scope.
+
+```yaml
+platform_resolved_services:
+  qa-disk:
+    serviceType: disk-stats
+    mode: standalone
+    capabilities: [service.metrics.prometheus]
+    configuration: {port: 19201}
+    hosts:
+      node1: {address: 192.0.2.1}
+    members: {}
+```
+
 ## Project input and resolved projections
 
 The target-free service-configuration preview renders Docker's ordinary

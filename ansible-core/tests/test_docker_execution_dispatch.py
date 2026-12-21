@@ -16,9 +16,11 @@ resolve_artifact_source = source_module.resolve_artifact_source
 
 
 class DockerExecutionDispatchTests(unittest.TestCase):
-    def test_closed_service_dispatch_admits_docker_only(self):
-        self.assertTrue(execution_controller._safe_service("docker"))
-        self.assertFalse(execution_controller._safe_service("docker-extra"))
+    def test_docker_package_entrypoints(self):
+        root = Path(__file__).resolve().parents[2]
+        for verb in ("apply", "verify"):
+            path = execution_controller._service_playbook(str(root), "docker", "SERVICE_" + verb.upper())
+            self.assertEqual(Path(path), root / "services/docker/playbooks" / (verb + ".yml"))
 
     def test_rootless_package_uses_repository_noarch_identity(self):
         manifest = yaml.safe_load((Path(__file__).resolve().parents[2] / "services" / "docker" / "service.yml").read_text(encoding="utf-8"))

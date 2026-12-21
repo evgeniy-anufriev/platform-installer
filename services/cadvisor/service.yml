@@ -8,7 +8,7 @@ modes:
     placement: {explicit: true, hostScoped: true, minMembers: 1, distinctHosts: true}
 listeners:
   client: {protocol: http, defaultPort: 8080, tlsCapable: false, scope: deployment}
-capabilities: [service.cadvisor]
+capabilities: [service.cadvisor, service.metrics.prometheus]
 dependencies: []
 configurationSchema: {$ref: configuration.schema.json}
 configuration:

@@ -196,7 +196,7 @@ class Journal(object):
         application_projections = {'.runtime-projection-' + hashlib.sha256(value.encode()).hexdigest() + '.json'
                                    for value in ('applications:apply', 'applications:verify', 'applications:post-install')}
         for name in os.listdir(self.directory):
-            if (RUNTIME_SECRET_INPUT_FILE.fullmatch(name) is None and name not in application_projections and
+            if (name != "resolved-services.json" and RUNTIME_SECRET_INPUT_FILE.fullmatch(name) is None and name not in application_projections and
                     re.fullmatch(r'\.runtime-application-secret-[0-9a-f]{64}', name) is None and
                     re.fullmatch(r'pla-(?:vault-[0-9a-f]{32}|generated-[0-9a-f]{40})', name) is None):
                 continue

@@ -38,6 +38,7 @@
     "artifactRequirements": {
       "$ref": "../../plan/v1alpha4/schema.json#/properties/artifactRequirements"
     },
+    "resolvedServices": {"$ref": "../resolved-services.schema.json"},
     "targetConnections": {
       "type": "object"
     },

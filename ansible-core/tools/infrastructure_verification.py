@@ -94,6 +94,8 @@ def model(manifest):
                     targetConnections={host: manifest.get('targetConnections', {}).get(host) for host in sorted(hosts)},
                     artifactSourceAuthorities=manifest['artifactSourceAuthorities'],
                     pkiMaterializationPlans=manifest['pkiMaterializationPlans'])
+    if 'resolvedServices' in manifest:
+        semantic['resolvedServices'] = manifest['resolvedServices']
     return dict(fingerprint=digest(semantic), coverage=coverage, hosts=sorted(hosts))
 
 

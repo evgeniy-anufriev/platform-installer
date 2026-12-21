@@ -237,12 +237,11 @@ def install(root, stage, sid, *, update_fixtures=False):
         raise ValueError("invalid service ID")
     destination = root / "services" / sid
     tools = root / "ansible-core/tools"
-    controller = tools / "execution_controller.py"
     new = not destination.exists()
     if destination.is_symlink() or destination.resolve().is_relative_to(stage.resolve()) and stage.resolve() != destination.resolve():
         raise ValueError("invalid source or destination directory")
     app_config = root / "config/application.yml"
-    files = [controller, app_config, destination / "configuration.schema.json"]
+    files = [app_config, destination / "configuration.schema.json"]
     if update_fixtures:
         catalog = tools / "build_fixture_catalog.py"
         fixture_output = root / "examples/catalog/service-catalog.yml"
@@ -280,12 +279,6 @@ def install(root, stage, sid, *, update_fixtures=False):
             app_config.write_text(config_source.replace("serviceExecutionPriorities:\n", "serviceExecutionPriorities:\n" + entry), encoding="utf-8")
         if new:
             shutil.copytree(stage, destination)
-        source = controller.read_text(encoding="utf-8")
-        match = re.search(r'^SERVICE_TYPES = frozenset\(\(([^\n]+)\)\)$', source, re.M)
-        if not match:
-            raise ValueError("unrecognized execution allowlist")
-        if f'"{sid}"' not in match[1]:
-            controller.write_text(source[:match.end(1)] + f', "{sid}"' + source[match.end(1):], encoding="utf-8")
         subprocess.run([sys.executable, tools / "build_service_configuration_schema.py", "--service", sid], check=True)
         if update_fixtures:
             source = catalog.read_text(encoding="utf-8")

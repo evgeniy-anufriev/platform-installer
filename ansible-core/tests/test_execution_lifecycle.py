@@ -106,9 +106,44 @@ class ExecutionLifecycleTests(unittest.TestCase):
             self.assertEqual(str(run / "known_hosts"),
                              execution_target_trust.verify(root, run.name, manifest))
 
-    def test_controller_admits_clickhouse_as_a_closed_service_type(self):
-        self.assertTrue(execution_controller._safe_service("clickhouse"))
-        self.assertFalse(execution_controller._safe_service("clickhouse-extra"))
+    def test_service_dispatch_uses_fixed_package_entrypoints(self):
+        with tempfile.TemporaryDirectory() as root:
+            journal = Journal(root, "run-1")
+            journal.initialize(metadata())
+            sid = "new-service.v2_test"
+            directory = Path(root, "services", sid, "playbooks")
+            directory.mkdir(parents=True)
+            for verb in ("apply", "verify"):
+                operation = dict(operation="SERVICE_" + verb.upper(), operationId=verb + ":sample",
+                                 serviceType=sid, serviceDeployment="sample", targets=["node1"])
+                key = hashlib.sha256(operation["operationId"].encode()).hexdigest()
+                Path(journal.directory, ".runtime-projection-" + key + ".json").write_text("{}")
+                entry = directory / (verb + ".yml")
+                with self.assertRaisesRegex(LifecycleError, "SERVICE_PLAYBOOK_INVALID"):
+                    execution_controller._command(root, journal, operation)
+                entry.mkdir()
+                with self.assertRaisesRegex(LifecycleError, "SERVICE_PLAYBOOK_INVALID"):
+                    execution_controller._command(root, journal, operation)
+                entry.rmdir()
+                entry.write_text("---\n[]\n")
+                cmd = execution_controller._command(root, journal, operation)
+                self.assertEqual(cmd[3], str(entry))
+                self.assertIn("localhost:node1", cmd)
+            for path in (entry, directory, directory.parent, directory.parent.parent):
+                saved = path.with_name(path.name + "-saved")
+                path.rename(saved)
+                try:
+                    path.symlink_to(saved)
+                    with self.assertRaisesRegex(LifecycleError, "SERVICE_PLAYBOOK_INVALID"):
+                        execution_controller._command(root, journal, operation)
+                finally:
+                    path.unlink()
+                    saved.rename(path)
+            for bad in (None, "", "..", "/outside", "a/b", "a\\b", "a..b", "a\n", "a" * 129):
+                with self.subTest(service=bad), self.assertRaisesRegex(LifecycleError, "EXECUTION_MANIFEST_INVALID"):
+                    execution_controller._command(root, journal, dict(operation, serviceType=bad))
+            with self.assertRaisesRegex(LifecycleError, "EXECUTION_OPERATION_UNKNOWN"):
+                execution_controller._command(root, journal, dict(operation, operation="SERVICE_CUSTOM"))
 
     def test_controller_output_preparation_failure_terminates_committed_run(self):
         with tempfile.TemporaryDirectory() as root:
@@ -938,8 +973,8 @@ class ExecutionLifecycleTests(unittest.TestCase):
             operation = {"operationId": "apply:redis-main", "operation": "SERVICE_APPLY", "serviceType": "redis", "serviceDeployment": "redis-main", "targets": ["node1"]}
             projection_id = hashlib.sha256(operation["operationId"].encode("utf-8")).hexdigest()
             Path(journal.directory, ".runtime-projection-" + projection_id + ".json").write_text("{}", encoding="utf-8")
-            command = execution_controller._command("/runtime/release", journal, operation)
-            self.assertEqual("/runtime/release/services/redis/playbooks/apply.yml", command[3])
+            command = execution_controller._command(str(TOOLS.parents[1]), journal, operation)
+            self.assertEqual(str(TOOLS.parents[1] / "services/redis/playbooks/apply.yml"), command[3])
             self.assertIn("platform_execution_service_deployment=redis-main", command)
             self.assertEqual("localhost:node1", command[command.index("--limit") + 1])
             self.assertEqual("SERVICE_APPLY", operation["operation"])
@@ -956,16 +991,16 @@ class ExecutionLifecycleTests(unittest.TestCase):
                     if targets is not None:
                         operation["targets"] = targets
                     with self.assertRaisesRegex(LifecycleError, "EXECUTION_MANIFEST_INVALID"):
-                        execution_controller._command("/runtime/release", journal, operation)
+                        execution_controller._command(str(TOOLS.parents[1]), journal, operation)
             operation = dict(base, targets=["node1"], roleVariablesPrefix="platform_docker_",
                              roleVariablesByHost={"node2": {"platform_docker_mode": "create-user"}})
             with self.assertRaisesRegex(LifecycleError, "EXECUTION_MANIFEST_INVALID"):
-                execution_controller._command("/runtime/release", journal, operation)
+                execution_controller._command(str(TOOLS.parents[1]), journal, operation)
             operation["targets"] = ["node1", "node2", "node3"]
             operation["roleVariablesByHost"] = {
                 host: {"platform_docker_mode": "create-user"} for host in operation["targets"]
             }
-            command = execution_controller._command("/runtime/release", journal, operation)
+            command = execution_controller._command(str(TOOLS.parents[1]), journal, operation)
             self.assertEqual("localhost:node1:node2:node3", command[command.index("--limit") + 1])
 
     def test_generic_source_authority_invocation_does_not_shadow_resolution_fact(self):
@@ -975,7 +1010,7 @@ class ExecutionLifecycleTests(unittest.TestCase):
             operation = {"operationId": "apply:kafka", "operation": "SERVICE_APPLY", "serviceType": "kafka", "serviceDeployment": "kafka", "targets": ["node1"], "requiresArtifactSources": True}
             digest_id = hashlib.sha256(operation["operationId"].encode("utf-8")).hexdigest()
             Path(journal.directory, ".runtime-projection-" + digest_id + ".json").write_text("{}", encoding="utf-8")
-            command = execution_controller._command(root, journal, operation)
+            command = execution_controller._command(str(TOOLS.parents[1]), journal, operation)
             self.assertIn("platform_artifact_source_authority_active=true", command)
             self.assertNotIn("platform_resolved_artifact_sources={}", command)
 
@@ -1149,6 +1184,42 @@ class ExecutionLifecycleTests(unittest.TestCase):
             Path(journal.directory, "runtime-projection.json").write_text(json.dumps(projection), encoding="utf-8")
             with self.assertRaisesRegex(LifecycleError, "RUNTIME_PROJECTION_MISMATCH"):
                 execution_controller._validate_runtime_projection(journal, current, manifest)
+
+    def test_shared_service_projection_file_is_bound_and_scoped(self):
+        with tempfile.TemporaryDirectory() as root:
+            journal = Journal(root, "run-1")
+            ops = [dict(operation=kind, operationId=str(i), serviceType="demo",
+                        serviceDeployment="qa", roleVariablesPrefix="platform_demo_")
+                   for i, kind in enumerate(("SERVICE_APPLY", "SERVICE_VERIFY", "PKI_APPLY", "APPLICATION_LIBRARIES_APPLY"))]
+            shared = {"qa": {"serviceType": "demo", "capabilities": [], "configuration": {"port": 9999},
+                             "hosts": {}, "members": {}}}
+            manifest = dict(operations=ops, artifactRequirements=[], artifactSourceAuthorities=[],
+                            pkiMaterializationPlans=[], resolvedServices=shared)
+            current = dict(metadata(), manifestDigest=digest(manifest))
+            journal.initialize(current)
+            execution_controller._materialize_runtime_projection(journal, current, manifest)
+            path = Path(journal.directory, "resolved-services.json")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(path.read_text()), {"platform_resolved_services": shared})
+            for file in path.parent.glob("*runtime-projection*.json"):
+                self.assertNotIn("platform_resolved_services", json.loads(file.read_text()))
+            with mock.patch.object(execution_controller, "_command", return_value=["ansible-playbook"]):
+                commands = execution_controller._operation_commands(root, journal, manifest)
+                self.assertEqual([cmd.count("@" + str(path)) for op, cmd in commands], [1, 1, 0, 0])
+                legacy = dict(manifest)
+                del legacy["resolvedServices"]
+                self.assertTrue(all(len(cmd) == 1 for op, cmd in
+                                    execution_controller._operation_commands(root, journal, legacy)))
+                path.write_text("{}")
+                with self.assertRaises(LifecycleError):
+                    execution_controller._operation_commands(root, journal, manifest)
+                journal.cleanup_runtime_secret_inputs()
+                self.assertFalse(path.exists())
+                with self.assertRaises(LifecycleError):
+                    execution_controller._operation_commands(root, journal, manifest)
+                path.symlink_to("runtime-projection.json")
+                with self.assertRaises(LifecycleError):
+                    execution_controller._operation_commands(root, journal, manifest)
 
     def test_runtime_projection_rejects_malformed_or_tampered_pki_materialization_plans(self):
         with tempfile.TemporaryDirectory() as root:

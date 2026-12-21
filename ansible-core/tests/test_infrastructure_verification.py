@@ -277,6 +277,21 @@ class InfrastructureVerificationTests(unittest.TestCase):
         path.symlink_to('/etc/passwd')
         self.assertEqual('BLOCKED', self.observation()['status'])
 
+    def test_shared_projection_is_bound_to_infra_evidence_and_mixed_manifest(self):
+        base = copy.deepcopy(self.base)
+        projection = {"qa": {"serviceType": "custom", "capabilities": ["service.metrics.prometheus"],
+                             "configuration": {"port": 9400}, "members": {}, "hosts": {"node1": {"address": "::1"}}}}
+        base["executionManifest"]["resolvedServices"] = projection
+        prior = infra.model(base["executionManifest"])
+        manifest = infra.scope_plan(base, "APPLICATION_LIBRARIES_ONLY", self.root)["executionManifest"]
+        controller.validate_application_manifest(manifest)
+        self.assertEqual(manifest["resolvedServices"], projection)
+        projection["qa"]["configuration"]["port"] = 9401
+        self.assertNotEqual(prior, infra.model(base["executionManifest"]))
+        manifest["resolvedServices"]["qa"]["configuration"]["password"] = "excluded"
+        with self.assertRaises(LifecycleError):
+            controller.validate_application_manifest(manifest)
+
     def test_revision_only_change_preserves_infrastructure_model(self):
         changed = copy.deepcopy(self.base['executionManifest'])
         changed['projectRevision'] = 'sha256:' + 'a' * 64

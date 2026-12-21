@@ -25,7 +25,6 @@ import infrastructure_verification as infra
 import execution_ssh
 
 
-SERVICE_TYPES = frozenset(("kafka", "keepalived", "postgresql", "bind", "haproxy", "dns-client", "redis", "vault", "clickhouse", "docker", "chrony", "podman", "prometheus", "node-exporter", "cadvisor"))
 PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,127}$")
 MAX_GENERATED_STATE_BYTES = 1024 * 1024
 MAX_PKI_MATERIALIZATION_PLANS = 4096
@@ -330,8 +329,24 @@ def _terminal(journal, state, code, summary):
     return result
 
 
-def _safe_service(value):
-    return isinstance(value, str) and value in SERVICE_TYPES
+def _service_playbook(release, service_type, operation):
+    """Select a fixed entrypoint in the immutable release, without a second package registry."""
+    if (not isinstance(service_type, str) or len(service_type) > 128 or
+            re.fullmatch(r"[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*", service_type) is None):
+        raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+    filename = {"SERVICE_APPLY": "apply.yml", "SERVICE_VERIFY": "verify.yml"}[operation]
+    path = release
+    try:
+        for directory in ("services", service_type, "playbooks"):
+            path = os.path.join(path, directory)
+            if not stat.S_ISDIR(os.lstat(path).st_mode):
+                raise LifecycleError("SERVICE_PLAYBOOK_INVALID")
+        path = os.path.join(path, filename)
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            raise LifecycleError("SERVICE_PLAYBOOK_INVALID")
+    except OSError:
+        raise LifecycleError("SERVICE_PLAYBOOK_INVALID") from None
+    return path
 
 
 def _service_targets(operation):
@@ -518,8 +533,7 @@ def _command(release, journal, operation):
                 raise LifecycleError("EXECUTION_MANIFEST_INVALID")
             command.extend(["-e", json.dumps({"platform_pki_reissue_request_ids": [item["requestId"] for item in selected]}, separators=(",", ":"))])
         return command
-    if kind in ("SERVICE_APPLY", "SERVICE_VERIFY") and _safe_service(operation.get("serviceType")):
-        action = "apply" if kind == "SERVICE_APPLY" else "verify"
+    if kind in ("SERVICE_APPLY", "SERVICE_VERIFY"):
         operation_id = operation.get("operationId")
         if not isinstance(operation_id, str) or not operation_id:
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
@@ -529,7 +543,7 @@ def _command(release, journal, operation):
         deployment = operation.get("serviceDeployment")
         if not isinstance(deployment, str) or not deployment or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-" for char in deployment):
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
-        playbook = os.path.join(release, "services", operation["serviceType"], "playbooks", action + ".yml")
+        playbook = _service_playbook(release, operation.get("serviceType"), kind)
         targets = _service_limit(operation, playbook)
         command = ["ansible-playbook", "-i", os.path.join(journal.directory, "project", "inventory", "hosts.yml"), playbook, "-e", "@" + projection]
         command.extend(["--limit", "localhost:" + ":".join(targets)])
@@ -705,6 +719,38 @@ def _finish_run_with_outputs(journal, state, code, summary, manifest, runtime_re
     return result
 
 
+def _service_projection(manifest):
+    if "resolvedServices" not in manifest or not any(
+            op.get("operation") in ("SERVICE_APPLY", "SERVICE_VERIFY") for op in manifest["operations"]):
+        return None
+    if not isinstance(manifest["resolvedServices"], dict):
+        raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+    return {"platform_resolved_services": manifest["resolvedServices"]}
+
+
+def _operation_commands(release, journal, manifest):
+    """Validate the shared file once, before running any operation."""
+    shared = _service_projection(manifest)
+    if shared is not None:
+        path = os.path.join(journal.directory, "resolved-services.json")
+        try:
+            info = os.lstat(path)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise LifecycleError("RUNTIME_PROJECTION_INVALID")
+            with open(path, encoding="utf-8") as stream:
+                if json.load(stream) != shared:
+                    raise LifecycleError("RUNTIME_PROJECTION_INVALID")
+        except (OSError, ValueError):
+            raise LifecycleError("RUNTIME_PROJECTION_INVALID") from None
+    commands = []
+    for operation in manifest["operations"]:
+        command = _command(release, journal, operation)
+        if shared is not None and operation["operation"] in ("SERVICE_APPLY", "SERVICE_VERIFY"):
+            command = command + ["-e", "@" + path]
+        commands.append((operation, command))
+    return commands
+
+
 def _materialize_runtime_projection(journal, metadata, manifest):
     """Derive the controller-only projection from one digest-bound manifest."""
     operations = manifest.get("operations")
@@ -808,6 +854,18 @@ def _materialize_runtime_projection(journal, metadata, manifest):
         payload['platform_execution_service_scope'] = manifest['serviceExecutionScope']
     if target_username is not None:
         payload["ansible_user"] = target_username
+    shared = _service_projection(manifest)
+    if shared is not None:
+        descriptor, temporary = tempfile.mkstemp(prefix=".resolved-services-", dir=journal.directory)
+        try:
+            with os.fdopen(descriptor, "w") as stream:
+                json.dump(shared, stream, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, os.path.join(journal.directory, "resolved-services.json"))
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
     descriptor, temporary = tempfile.mkstemp(prefix=".runtime-projection-", dir=journal.directory)
     try:
         with os.fdopen(descriptor, "w") as stream:
@@ -1095,7 +1153,7 @@ def _dispatch(release, journal, manifest, stopped):
         identifiers.add(operation["operationId"])
     capture_raw_failure_output = _claim_raw_ansible_failure_capture(
         release, journal, manifest.get("projectIdentity"))
-    commands = [(operation, _command(release, journal, operation)) for operation in operations]
+    commands = _operation_commands(release, journal, manifest)
     validate_application_manifest(manifest)
     output_deployments = {item["serviceDeployment"] for item in _secret_output_declarations(manifest)}
     pki_applied_in_run = False
