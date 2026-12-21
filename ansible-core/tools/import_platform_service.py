@@ -84,6 +84,8 @@ def read_play(path):
     if (set(play) - {"name", "hosts", "become", "gather_facts", "tasks"}
             or play.get("hosts") != "platform_targets" or not isinstance(play.get("tasks"), list)):
         raise ValueError("simple playbooks require hosts: platform_targets and self-contained tasks; otherwise use --package")
+    play["hosts"] = "platform_service_targets"
+    play["any_errors_fatal"] = True
     return play
 
 
@@ -116,13 +118,13 @@ def write_playbooks(args, stage, role_path, fqcn, prefix):
         tasks_from = "main" if action == "apply" else "verify"
         task_file = role_path / "tasks" / (tasks_from + ".yml")
         plays = [{"import_playbook": "../../../ansible-core/playbooks/check-service-placement.yml",
-                  "vars": {"platform_placement_service_type": sid}}]
+                  "vars": {"platform_placement_service_type": sid, "platform_placement_verify_only": action == "verify"}}]
         if path:
             play = read_play(path)
             dump(task_file, play["tasks"])
         else:
             plays.append(author_tasks(stage, task_file, action, sid))
-            play = {"name": f"{action} {sid}", "hosts": "platform_targets", "become": True,
+            play = {"name": f"{action} {sid}", "hosts": "platform_service_targets", "become": True,
                     "gather_facts": False, "any_errors_fatal": True}
         play["tasks"] = [{
             "name": "Load execution configuration",
@@ -133,7 +135,7 @@ def write_playbooks(args, stage, role_path, fqcn, prefix):
             install_rpm = {"name": "Install approved RPM", "ansible.builtin.include_role": {"name": "platform.core.install_service_rpms"},
                            "vars": {"platform_service_rpms": [{"id": sid, "name": args.rpm}]}}
             if args.tls_profile:
-                plays.append({"name": "Install service RPM before PKI delivery", "hosts": "platform_targets",
+                plays.append({"name": "Install service RPM before PKI delivery", "hosts": "platform_service_targets",
                               "become": True, "gather_facts": False, "any_errors_fatal": True, "tasks": [install_rpm]})
             else:
                 play["tasks"].append(install_rpm)
@@ -145,7 +147,7 @@ def write_playbooks(args, stage, role_path, fqcn, prefix):
                                   "vars": {"platform_pki_consumer_tls_profile_id": "{{ " + prefix + "tls_profile }}"}})
         play["tasks"].append({"ansible.builtin.include_role": {"name": fqcn, "tasks_from": tasks_from}})
         plays.append(play)
-        if args.publish_endpoint and (action == "apply" or not path):
+        if args.publish_endpoint:
             endpoint = {"import_playbook": "../../integrations/playbooks/apply-endpoint.yml"}
             if action == "verify":
                 endpoint["vars"] = {"platform_endpoint_verify_only": True}

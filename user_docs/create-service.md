@@ -4,6 +4,8 @@
 
 Для добавления собственного типа требуются исходный код Platform Installer, Ansible-коллекция сервиса и выпуск обновлённого комплекта исполнения (runtime bundle). Из этого комплекта Installer читает рабочий каталог сервисов, а узел исполнения получает playbook-файлы. После привязки комплекта к проекту новый тип становится доступен для размещения в «Топологии». Для добавления ещё одного экземпляра уже поставляемого типа достаточно начать с [настройки проекта](#7-создание-экземпляра-в-проекте).
 
+Начать с генератора можно по [пошаговому примеру Prometheus с TLS и точкой входа через HAProxy](#8-как-добавить-prometheus-с-tls-и-endpoint-через-haproxy). Ниже на примере Chrony разобраны устройство пакета и ручная регистрация.
+
 ## 1. Определение режима работы
 
 До создания файлов следует определить, что именно будет устанавливать и проверять роль.
@@ -131,26 +133,24 @@ compatibilityRef: compatibility.yml
 
 ## 5. Регистрация и генерация файлов
 
-После добавления пакета требуется согласовать каталог примеров, контроллер исполнения и конфигурацию Installer.
+[Генератор сервиса](../ansible-core/tools/import_platform_service.py) создаёт схему, регистрирует тип в контроллере и назначает приоритет в Installer. Если пакет создан вручную, его можно [импортировать целиком](../docs/guides/import-platform-service.md#импорт-готовых-плейбуков-или-пакета) или выполнить эти действия самостоятельно.
 
 | Расположение | Необходимое действие |
 |---|---|
 | [Генератор схем конфигурации](../ansible-core/tools/build_service_configuration_schema.py) | Генератор автоматически находит `services/*/service.yml`. Создать `services/<тип>/configuration.schema.json` из настроек манифеста командами ниже. |
-| [Генератор каталога примеров](../ansible-core/tools/build_fixture_catalog.py) | Добавить в `SOURCES` пару вида `("chrony", REPOSITORY / "services" / "chrony" / "service.yml")` с новым идентификатором. Сгенерировать каталог и обновить ссылки на версии и контрольные суммы в проектах-примерах. |
 | [Контроллер исполнения](../ansible-core/tools/execution_controller.py) | Добавить идентификатор в `SERVICE_TYPES`. Для операций `SERVICE_APPLY` и `SERVICE_VERIFY` контроллер проверяет тип и вызывает `services/<тип>/playbooks/apply.yml` или `verify.yml`. Возможна ситуация, когда тип уже виден в каталоге, но его запуск ещё отклоняется контроллером. |
 | [Конфигурация Installer](../config/application.yml) | Добавить одну запись вида `{serviceType: chrony, priority: 0}` в `serviceExecutionPriorities`, подставив новый тип и требуемый неотрицательный приоритет. Запись должна быть уникальна по типу. Несколько разных типов могут иметь одинаковое число. |
 | [Сборщик рабочего комплекта](../ansible-core/tools/build_execution_runtime_bundle.py) | При сборке рабочий каталог формируется автоматически из `services/*/service.yml`. В него попадут файлы нового пакета и обновлённый контроллер. Каталог примеров генерируется отдельно. |
 
-Команды выполняются из корня актуального дерева исходников на узле исполнения с подготовленной средой Core. Значение `SERVICE_ID` должно совпадать с именем нового каталога. Генератор каталога попутно обновляет `catalogLock` у сопровождаемых проектов-примеров.
+Команды выполняются из корня актуального дерева исходников на узле исполнения с подготовленной средой Core. Значение `SERVICE_ID` должно совпадать с именем каталога сервиса. Первая команда нужна после изменения описания параметров в `service.yml`. Вторая только проверяет схему.
 
 ```sh
 SERVICE_ID=chrony
 python3 ansible-core/tools/build_service_configuration_schema.py --service "$SERVICE_ID"
-python3 ansible-core/tools/build_fixture_catalog.py
-
 python3 ansible-core/tools/build_service_configuration_schema.py --service "$SERVICE_ID" --check
-python3 ansible-core/tools/build_fixture_catalog.py --check
 ```
+
+Installer читает рабочий каталог из привязанного комплекта. [Обновление тестового каталога и примеров](../docs/guides/import-platform-service.md#обновление-тестового-каталога-и-примеров) включается отдельно флагом `--update-fixtures`.
 
 ## 6. Проверка роли и выпуск комплекта
 
@@ -207,3 +207,269 @@ platform_deployments:
 ```
 
 Здесь `time-main` связывает определение экземпляра с размещением, `time-client-1` обозначает участника, а `ntpServer` соответствует полю из манифеста. Core передаёт его значение роли в `platform_chrony_ntp_server`. В результате один параметр используется для настройки клиента и для проверки того, с каким сервером он синхронизирован.
+
+## 8. Как добавить Prometheus с TLS и endpoint через HAProxy
+
+Здесь создаётся **тип сервиса** `prometheus`. Затем в проект добавляется **экземпляр** `monitoring`. Его точка входа (endpoint) — общий адрес, по которому клиенты обращаются к Prometheus через HAProxy.
+
+```text
+Клиент → https://monitoring.ops.example.org:443 → VIP группы ops
+       → HAProxy → HTTPS на порту 9090 одного из узлов Prometheus
+```
+
+В примере используются три сервера. На `node1` и `node2` размещены Keepalived и HAProxy одной группы. Для первого запуска на тех же двух узлах размещаем `monitoring`. Каждый процесс Prometheus опрашивает цели самостоятельно и хранит свои данные. HAProxy распределяет запросы, синхронизации хранилищ между процессами нет. Вариант с Prometheus только на `node3` разобран в конце раздела.
+
+### Шаг 1. Создать каркас
+
+Команды выполняются из корня исходников на узле разработки РЕД ОС с подготовленной средой Core. Нужен доступный для целевой ОС пакет `golang-github-prometheus`. Пример рассчитан на чистые узлы с поддержкой `LoadCredential` в systemd. Проверьте, что RPM предоставляет `prometheus.service`, `/usr/bin/prometheus`, `/usr/bin/promtool` и каталоги `/etc/prometheus`, `/var/lib/prometheus`.
+
+**Если в исходниках уже есть [services/prometheus](../services/prometheus/service.yml)**, генератор защитит его от перезаписи. Для упражнения с HTTPS возьмите отдельную рабочую копию с генератором, в которой ещё нет этого пакета. Не удаляйте существующую роль. Для размещения готового типа без изменения протокола переходите к [созданию экземпляра](#7-создание-экземпляра-в-проекте).
+
+В готовом пакете Prometheus слушает HTTP на порту 9090. Его [Apply](../services/prometheus/playbooks/apply.yml) подключает хук публикации, а [Verify](../services/prometheus/playbooks/verify.yml) проверяет Prometheus, цели опроса и провайдеров. Ниже создаётся вариант с HTTPS.
+
+```bash
+python3 ansible-core/tools/import_platform_service.py --id prometheus \
+  --rpm golang-github-prometheus --port 9090 --tls --haproxy
+```
+
+Здесь `--port` задаёт порт самого Prometheus. Внешний порт 443 задаёт HAProxy. Опция `--tls` подключает получение сертификата и ключа, а `--haproxy` добавляет поддержку endpoint и вызовы общего хука. Группа точек входа выбирается позже в проекте.
+
+| Что проверить после запуска | Ожидаемый результат |
+|---|---|
+| `services/prometheus/service.yml` | Режим `standalone`, слушатель HTTPS, `endpoint: {}`, `x-haproxyBackendDefaults` с `ssl: true` и `sslVerify: required`, требование к RPM в `runtimeRequirements` |
+| `services/prometheus/playbooks/apply.yml` | Проверка размещения, установка RPM, подготовка PKI, выбор сертификата, вызов роли и публикация endpoint |
+| `services/prometheus/playbooks/verify.yml` | Выбор плана PKI, вызов проверки роли и хука endpoint с `platform_endpoint_verify_only: true` |
+| `ansible-core/tools/execution_controller.py` и `config/application.yml` | Идентификатор `prometheus` появился в `SERVICE_TYPES` и `serviceExecutionPriorities` |
+
+Дальше все пути к задачам и шаблонам указаны относительно `services/prometheus/ansible_collections/platform/prometheus/roles/prometheus/`. В созданном `defaults/main.yml` уже есть две переменные.
+
+```yaml
+platform_prometheus_port: 9090
+platform_prometheus_tls_profile: ''
+```
+
+Значение TLS-профиля поступит из проекта. В исходниках роли не требуется хранить сертификаты или ключи.
+
+### Шаг 2. Выбрать один способ установки RPM
+
+**С `--rpm`** переходите к шагу 3. Сгенерированный Apply уже вызывает `platform.core.install_service_rpms` до подготовки PKI. Не дублируйте установку в `tasks/main.yml`.
+
+**Без `--rpm`** на шаге 1 вместо основной команды выполните `python3 ansible-core/tools/import_platform_service.py --id prometheus --port 9090 --tls --haproxy`. Генератор оставит `runtimeRequirements: []`. Если пакет нужен, замените эту строку в `services/prometheus/service.yml` следующим блоком.
+
+```yaml
+runtimeRequirements:
+  - id: prometheus
+    name: golang-github-prometheus
+    version: ""
+    os: redos
+    architecture: x86_64
+    requiredOffline: false
+```
+
+В начало `tasks/main.yml` перед настройкой Prometheus добавьте задачу с теми же `id` и `name`. Если установка должна предшествовать PKI, выбирайте вариант с `--rpm` на шаге 1.
+
+```yaml
+- name: Установить Prometheus из выбранного Core источника
+  ansible.builtin.include_role:
+    name: platform.core.install_service_rpms
+  vars:
+    platform_service_rpms:
+      - {id: prometheus, name: golang-github-prometheus}
+```
+
+Оба варианта используют источники конкретного узла. Сначала проверяется совместимый пакет в разрешённом репозитории, затем в комплекте. Отсутствие пакета в обоих источниках блокирует установку. Генератор не скачивает RPM.
+
+### Шаг 3. Настроить сбор метрик и HTTPS
+
+Создайте каталог `templates/` рядом с `tasks/`. В `templates/prometheus.yml.j2` задайте цели опроса. Пример предполагает, что `node-exporter` уже работает на всех трёх серверах, а `cadvisor` — на узлах с контейнерами. Это самостоятельные сервисы. Команда из шага 1 их не устанавливает.
+
+```jinja2
+global:
+  scrape_interval: 15s
+scrape_configs:
+{% for service, port in [('node-exporter', 9100), ('cadvisor', 8080)] %}
+{% set ids = platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', service) | map(attribute='key') | list %}
+  - job_name: {{ service }}
+    static_configs:
+      - targets: [
+{% for host in groups.platform_targets | sort %}
+{% if (hostvars[host].platform_deployments | default({})).keys() | list | intersect(ids) %}
+          {{ ((hostvars[host].ansible_host | default(host)) ~ ':' ~ port) | to_json }},
+{% endif %}
+{% endfor %}
+        ]
+{% endfor %}
+```
+
+Шаблон выбирает узлы по фактическим размещениям экспортёров в inventory. Если экспортёры установлены вне Installer, укажите их адреса в `static_configs` самостоятельно. Для проверки ниже нужен хотя бы один адрес.
+
+В `tasks/main.yml` добавьте задачи ниже. Сохраните перед ними задачу установки, только если выбрали ручной вариант. Веб-интерфейс использует [конфигурацию TLS Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/https/). В этом примере systemd передаёт службе сертификат и ключ через `LoadCredential`. Изменение контрольной суммы открытого сертификата приводит к перезапуску службы с новыми материалами.
+
+```yaml
+- name: Проверить и установить конфигурацию сбора метрик
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/platform-installer.yml
+    mode: '0644'
+    validate: /usr/bin/promtool check config %s
+  register: prometheus_config
+
+- name: Настроить HTTPS в Prometheus
+  ansible.builtin.copy:
+    dest: /etc/prometheus/platform-web.yml
+    mode: '0644'
+    content: |
+      tls_server_config:
+        cert_file: /run/credentials/prometheus.service/cert
+        key_file: /run/credentials/prometheus.service/key
+  register: prometheus_web
+
+- name: Определить версию сертификата
+  ansible.builtin.stat:
+    path: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/certificate.pem"
+    checksum_algorithm: sha256
+  register: prometheus_cert
+
+- name: Подготовить каталог настроек systemd
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus.service.d
+    state: directory
+    mode: '0755'
+
+- name: Передать службе сертификат и параметры запуска
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus.service.d/platform-installer.conf
+    mode: '0644'
+    content: |
+      [Service]
+      # Сертификат {{ prometheus_cert.stat.checksum }}
+      LoadCredential=cert:{{ platform_pki_selected_consumer_plan.targetDirectory }}/certificate.pem
+      LoadCredential=key:{{ platform_pki_selected_consumer_plan.targetDirectory }}/private-key.pem
+      ExecStart=
+      ExecStart=/usr/bin/prometheus --config.file=/etc/prometheus/platform-installer.yml --storage.tsdb.path=/var/lib/prometheus --web.config.file=/etc/prometheus/platform-web.yml --web.listen-address=:{{ platform_prometheus_port }}
+  register: prometheus_unit
+
+- name: Запустить Prometheus с актуальными настройками
+  ansible.builtin.systemd_service:
+    name: prometheus.service
+    enabled: true
+    daemon_reload: "{{ prometheus_unit.changed }}"
+    state: "{{ 'restarted' if prometheus_unit.changed or prometheus_config.changed or prometheus_web.changed else 'started' }}"
+
+- name: Дождаться готовности до публикации endpoint
+  ansible.builtin.include_tasks: ready.yml
+```
+
+### Шаг 4. Реализовать проверку Prometheus
+
+Создайте общий файл `tasks/ready.yml`. Его вызывают Apply после запуска службы и Verify при проверке. В SAN сертификата должен входить IP-адрес или DNS-имя, которое здесь используется как адрес узла.
+
+```yaml
+- name: Проверить готовность Prometheus на самом узле
+  ansible.builtin.uri:
+    url: "https://{{ ansible_host | default(inventory_hostname) }}:{{ platform_prometheus_port }}/-/ready"
+    ca_path: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem"
+    validate_certs: true
+    use_proxy: false
+    status_code: 200
+  register: prometheus_ready
+  until: prometheus_ready.status | default(0) == 200
+  retries: 15
+  delay: 2
+```
+
+В `tasks/verify.yml` добавьте две задачи. В [ответе API Prometheus](https://prometheus.io/docs/prometheus/latest/querying/api/#targets) должны присутствовать все ожидаемые цели, каждая в состоянии `up`. Ожидание учитывает время первого опроса.
+
+```yaml
+- name: Проверить готовность Prometheus
+  ansible.builtin.include_tasks: ready.yml
+
+- name: Сверить адреса и состояние целей опроса
+  ansible.builtin.uri:
+    url: "https://{{ ansible_host | default(inventory_hostname) }}:{{ platform_prometheus_port }}/api/v1/targets?state=active"
+    ca_path: "{{ platform_pki_selected_consumer_plan.targetDirectory }}/ca-chain.pem"
+    validate_certs: true
+    use_proxy: false
+  register: prometheus_targets
+  vars:
+    jobs: "{{ (lookup('ansible.builtin.template', 'prometheus.yml.j2') | from_yaml).scrape_configs }}"
+    expected: "{{ jobs | map(attribute='static_configs') | flatten | map(attribute='targets') | flatten | sort }}"
+    observed: "{{ prometheus_targets.json.data.activeTargets | default([]) }}"
+  until: >-
+    prometheus_targets.status | default(0) == 200 and
+    expected | length > 0 and
+    observed | map(attribute='labels.instance') | sort == expected and
+    observed | rejectattr('health', 'equalto', 'up') | list | length == 0
+  retries: 12
+  delay: 5
+```
+
+### Шаг 5. Проверить пакет и выпустить комплект
+
+Повторный импорт через `--package` после заполнения задач и шаблонов не нужен. При изменении описания параметров обновите схему по [разделу 5](#5-регистрация-и-генерация-файлов). Для проверки схемы и синтаксиса из корня исходников выполните следующие команды. Временный список узлов используется только для разбора плейбуков, подключения к серверам нет.
+
+```bash
+python3 ansible-core/tools/build_service_configuration_schema.py --service prometheus --check
+export ANSIBLE_CONFIG="$PWD/ansible-core/ansible.cfg"
+export ANSIBLE_COLLECTIONS_PATH="$PWD/ansible-core/collections:$PWD/services/prometheus:$PWD/services/haproxy:$PWD/services/bind:$PWD/services/keepalived"
+inventory=$(mktemp)
+printf '%s\n' 'localhost ansible_connection=local' '[platform_targets]' node1 node2 node3 > "$inventory"
+ansible-playbook -i "$inventory" services/prometheus/playbooks/apply.yml --syntax-check
+ansible-playbook -i "$inventory" services/prometheus/playbooks/verify.yml --syntax-check
+rm -f -- "$inventory"
+```
+
+Проверьте роль на выделенных тестовых серверах, затем [соберите и проверьте комплект](#6-проверка-роли-и-выпуск-комплекта). Включите обновлённый `config/application.yml` в поставку Installer. Убедитесь, что в каталоге комплекта есть `prometheus`. Тестовый каталог `examples/catalog/service-catalog.yml` для этого не требуется.
+
+Для существующего проекта поместите проверенный комплект в каталог `bundle/` проекта. Откройте «Проект» → «Набор установки» → «Проверить новый набор». Сверьте версию и контрольную сумму, выберите «Привязать» и подготовьте узел исполнения до состояния `READY`.
+
+### Шаг 6. Назначить адрес и опубликовать endpoint
+
+1. В «Топология» → «Точки входа» выберите существующую группу или нажмите «Добавить группу». Для примера задайте ID `ops` и домен `ops.example.org`. Сохраните изменения.
+2. Разместите Keepalived и HAProxy на `node1` и `node2`. В «Точках входа» настройте для Keepalived группу `ops`, VRID и виртуальный IP с интерфейсом. Для HAProxy выберите ту же группу. Убедитесь, что DNS-имя `monitoring.ops.example.org` будет указывать на VIP. При внешнем DNS создайте запись в своей зоне.
+3. В «Сертификатах» подготовьте TLS-профили. Сертификат HAProxy должен покрывать `monitoring.ops.example.org`. Для Prometheus выберите профиль `prometheus-tls` с адресами узлов в SAN. HAProxy должен доверять центру сертификации Prometheus. В примере оба профиля используют один CA.
+4. В «Топологии» нажмите «Добавить экземпляр». Укажите ID `monitoring`, тип `prometheus`, режим `standalone`. Нажмите «Добавить в черновик» и сохраните проект. Выберите сохранённый экземпляр, нажмите «Добавить размещение», назначьте `node1` и `node2`, примените изменения к черновику.
+5. В «Сервисах» выберите для `monitoring` порт `9090` и TLS-профиль `prometheus-tls`. В «Топология» → «Точки входа» в списке «Назначения consumers» выберите группу `ops` для `monitoring`. Сохраните проект.
+6. Проверьте проект. В разделе «Установка» выберите «Сформировать свежий план». Убедитесь, что выбраны нужные узлы и источники RPM, а экспортёры и провайдеры будут готовы к проверке Prometheus. После проверки плана выберите «Одобрить и начать установку». Проверьте результаты Apply и Verify.
+
+В сохранённом проекте назначение соответствует следующему фрагменту `platform_desired_state`. Здесь показана только часть с группой и потребителем. Размещения и провайдеры задаются отдельно. Вводить фрагмент повторно после настройки в Installer не требуется.
+
+```yaml
+endpointGroups:
+  ops:
+    address: {domain: ops.example.org, wildcard: false}
+serviceDeployments:
+  monitoring:
+    serviceType: prometheus
+    mode: standalone
+    endpointGroup: ops
+    configuration:
+      port: 9090
+      tlsProfile: prometheus-tls
+```
+
+Имя формируется из **ID экземпляра** и домена группы. Для `monitoring` получится `monitoring.ops.example.org`. Для публикации достаточно назначения группы с работающими провайдерами. Параметры `haproxy.backend` нужны только для [переопределения настроек](../docs/guides/import-platform-service.md#haproxy).
+
+### Шаг 7. Проверить результат
+
+- **На узле Prometheus** задачи роли проверяют [готовность](https://prometheus.io/docs/prometheus/latest/management_api/#readiness-check) и цели опроса по HTTPS на порту 9090.
+- **На узлах HAProxy** [общий хук](../services/integrations/playbooks/apply-endpoint.yml) в Apply вызывает подготовку, активацию и перечитывание конфигурации. В Verify [роль провайдера](../services/haproxy/ansible_collections/platform/haproxy/roles/haproxy/tasks/endpoint_verify.yml) выбирает backend, выполняет применимые к нему проверки, проверяет синтаксис активной конфигурации, состояние службы и порты. Дублировать эти задачи в роли Prometheus не требуется.
+- **На узле исполнения** тот же хук запускает [проверку DNS и HTTPS](../services/integrations/tasks/probe-endpoint.yml), если определены провайдеры HAProxy и получен список имён для проверки. При внешнем DNS такой список может отсутствовать.
+- **Со стороны клиента** можно дополнительно проверить DNS, доверие к сертификату HAProxy и ответ Prometheus через VIP. Для команды ниже укажите в `CA_FILE` путь к публичной цепочке CA клиентского подключения. Ожидается HTTP 200.
+
+```bash
+curl --cacert "$CA_FILE" --silent --show-error --output /dev/null \
+  --write-out '%{http_code}\n' https://monitoring.ops.example.org/-/ready
+```
+
+#### Если HAProxy и Prometheus размещены на разных узлах
+
+Если Prometheus размещён только на `node3`, а HAProxy на `node1` и `node2`, Installer выполняет один запуск Ansible на каждую операцию. Для этого примера с внешним DNS и в Apply, и в Verify используется `--limit localhost:node1:node2:node3`.
+
+| Узлы | Что на них выполняется |
+|---|---|
+| `node3` | Роль Prometheus и её проверка. В Apply также выполняются установка RPM и доставка материалов PKI. |
+| `node1`, `node2` | Хук HAProxy для экземпляра `monitoring`. В Apply он обновляет маршрут на обоих серверах, в Verify проверяет его без изменений. |
+| `localhost` | Расчёт размещений и провайдеров, проверка внешнего адреса при наличии данных для проверки. |
+
+При использовании BIND в область Apply также входят первичные узлы соответствующих зон. Для ручного вызова укажите точный состав узлов с учётом провайдеров. [Проверка размещения](../ansible-core/playbooks/check-service-placement.yml) остановит запуск до установки при неполном или избыточном списке. Отдельная полная синхронизация HAProxy для обычной публикации не нужна.

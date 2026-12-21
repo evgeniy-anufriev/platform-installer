@@ -2,9 +2,10 @@
 - import_playbook: ../../../ansible-core/playbooks/check-service-placement.yml
   vars:
     platform_placement_service_type: node-exporter
+    platform_placement_verify_only: true
 
 - name: verify node-exporter
-  hosts: platform_targets
+  hosts: platform_service_targets
   become: true
   gather_facts: false
   pre_tasks:

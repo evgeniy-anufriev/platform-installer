@@ -1,6 +1,12 @@
 ---
+- import_playbook: ../../../ansible-core/playbooks/check-service-placement.yml
+  vars:
+    platform_placement_service_type: clickhouse
+    platform_placement_verify_only: true
+
 - name: Проверка развертывания ClickHouse TLS
-  hosts: platform_targets
+  hosts: platform_service_targets
+  any_errors_fatal: true
   become: true
   gather_facts: false
   pre_tasks:
@@ -11,3 +17,7 @@
   roles:
     - role: platform.clickhouse.clickhouse_tls
       platform_clickhouse_verify_only: true
+
+- import_playbook: ../../integrations/playbooks/apply-endpoint.yml
+  vars:
+    platform_endpoint_verify_only: true

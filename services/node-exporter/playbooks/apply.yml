@@ -4,7 +4,7 @@
     platform_placement_service_type: node-exporter
 
 - name: apply node-exporter
-  hosts: platform_targets
+  hosts: platform_service_targets
   become: true
   gather_facts: false
   pre_tasks:

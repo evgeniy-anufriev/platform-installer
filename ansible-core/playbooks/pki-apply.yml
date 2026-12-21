@@ -17,7 +17,7 @@
       tags: [never, platform_pki_reuse]
 
 - name: Проверка ранее доставленных материалов утверждённого плана PKI
-  hosts: platform_targets
+  hosts: "{{ 'platform_service_targets' if hostvars['localhost']._platform_placement is defined and 'platform_service_targets' in groups else 'platform_targets' }}"
   become: true
   gather_facts: false
   any_errors_fatal: true
@@ -60,7 +60,7 @@
     - role: platform.core.pki_materialize
 
 - name: Развертывание материала PKI в выбранных целевых объектах
-  hosts: platform_targets
+  hosts: "{{ 'platform_service_targets' if hostvars['localhost']._platform_placement is defined and 'platform_service_targets' in groups else 'platform_targets' }}"
   become: true
   gather_facts: false
   pre_tasks:

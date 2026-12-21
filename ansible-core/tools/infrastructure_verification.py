@@ -88,7 +88,7 @@ def model(manifest):
     coverage = {op['serviceDeployment']: digest(op) for op in verifies}
     if not coverage or len(coverage) != len(verifies):
         raise LifecycleError('INFRA_VERIFY_COVERAGE_INCOMPLETE')
-    hosts = {host for op in services for host in op.get('targets', [])}
+    hosts = {host for op in services for host in op.get('targets', []) + op.get('integrationTargets', [])}
     semantic = dict(projectIdentity=manifest['projectIdentity'], runtimeRelease=manifest['runtimeRelease'],
                     services=sorted(services, key=lambda op: op['operationId']),
                     targetConnections={host: manifest.get('targetConnections', {}).get(host) for host in sorted(hosts)},
@@ -351,7 +351,7 @@ def verify_pending(journal, operation):
 def verified(journal, operation):
     try:
         stats = _read(_coverage_path(journal, operation['operationId']))
-        for host in operation['targets']:
+        for host in set(operation['targets']).union(operation.get('integrationTargets', [])):
             counts = stats[host]
             if counts['ok'] < 1 or any(counts[key] for key in ('changed', 'failures', 'unreachable', 'ignored', 'rescued')):
                 return False

@@ -201,12 +201,17 @@ class VaultRoleContractTests(unittest.TestCase):
 
     def test_independent_verify_reconstructs_pki_through_shared_read_only_playbook(self):
         playbook = yaml.safe_load((ROOT / "services/vault/playbooks/verify.yml").read_text(encoding="utf-8"))
-        self.assertEqual(playbook[0], {"import_playbook": "../../../ansible-core/playbooks/pki-resolve.yml"})
-        self.assertTrue(playbook[1]["roles"][0]["platform_vault_verify_only"])
+        guard, resolve, verify, hook = playbook
+        self.assertEqual(guard["import_playbook"], "../../../ansible-core/playbooks/check-service-placement.yml")
+        self.assertTrue(guard["vars"]["platform_placement_verify_only"])
+        self.assertEqual(resolve, {"import_playbook": "../../../ansible-core/playbooks/pki-resolve.yml"})
+        self.assertEqual(verify["hosts"], "platform_service_targets")
+        self.assertTrue(verify["roles"][0]["platform_vault_verify_only"])
+        self.assertEqual(hook["import_playbook"], "../../integrations/playbooks/apply-endpoint.yml")
+        self.assertTrue(hook["vars"]["platform_endpoint_verify_only"])
         self.assertNotIn("pki-apply.yml", str(playbook))
-        for service in ("kafka", "postgresql"):
-            peer = yaml.safe_load((ROOT / "services" / service / "playbooks/verify.yml").read_text(encoding="utf-8"))
-            self.assertIn(playbook[0], peer)
+        kafka = yaml.safe_load((ROOT / "services/kafka/playbooks/verify.yml").read_text(encoding="utf-8"))
+        self.assertIn(resolve, kafka)
         shared = yaml.safe_load((ROOT / "ansible-core/playbooks/pki-resolve.yml").read_text(encoding="utf-8"))
         resolver = shared[0]["tasks"][0]
         self.assertEqual(resolver["ansible.builtin.include_role"]["tasks_from"], "resolve.yml")

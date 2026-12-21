@@ -52,7 +52,9 @@ Apply подключает `pki-apply.yml`, Verify — `pki-resolve.yml`. В о�
 
 ### HAProxy
 
-Опция `--haproxy` (также `--publish-endpoint`) добавляет `endpoint` и `x-haproxyBackendDefaults` в `service.yml`. После успешного Apply вызывается общий плейбук интеграции, после Verify — его режим только для чтения. Для публикации назначьте развёртыванию `endpointGroup` с провайдерами Keepalived и HAProxy. При запуске с `--limit` провайдерские plays выполняются только на узлах, попавших в ограничение. Для провайдеров на отдельных узлах требуется штатная полная синхронизация HAProxy.
+Опция `--haproxy` (также `--publish-endpoint`) добавляет `endpoint` и `x-haproxyBackendDefaults` в `service.yml`. При создании каркаса генератор подключает [общий хук](../../services/integrations/playbooks/apply-endpoint.yml) в Apply и Verify. В Apply роль HAProxy публикует backend, в Verify выполняет проверку без изменений. При импорте через `--apply` и `--verify` генератор подключает тот же хук и переносит задачи сервиса в группу `platform_service_targets`.
+
+Для публикации назначьте экземпляру `endpointGroup` с провайдерами Keepalived и HAProxy. Installer включает в `--limit` серверы источника и провайдеров. Роль источника выполняется только на узлах временной группы `platform_service_targets`. См. [пример раздельного размещения](../../user_docs/create-service.md#если-haproxy-и-prometheus-размещены-на-разных-узлах).
 
 По умолчанию включены `balance: roundrobin`, `check: true`, `fall: 3`, `rise: 2`. С `--tls` соединение HAProxy с сервисом использует `ssl: true` и `sslVerify: required`, иначе `ssl: false`. Таймауты, лимит соединений и HTTP-проверку можно задать при создании через `--haproxy-backend backend.yml`. Пример файла со всеми поддерживаемыми полями для HTTPS:
 
@@ -110,14 +112,14 @@ python3 ansible-core/tools/build_fixture_catalog.py --check
 
 ### Создание нового Prometheus с TLS и HAProxy
 
-В этом репозитории Prometheus уже зарегистрирован и использует HTTP на порту 9090. Для перехода на HTTPS потребуется изменить существующий пакет. Команду ниже выполняют только при создании сервиса с нуля, когда каталога `services/prometheus/` ещё нет.
+В [пошаговом примере Prometheus с нуля](../../user_docs/create-service.md#8-как-добавить-prometheus-с-tls-и-endpoint-через-haproxy) показаны генерация с `--rpm` и без него, задачи Apply и Verify, подключение TLS, выбор группы точек входа и проверка опубликованного адреса.
+
+В этом репозитории уже есть [пакет Prometheus](../../services/prometheus/service.yml) с HTTP на порту 9090. Команду ниже выполняют один раз при создании нового типа в рабочей копии без `services/prometheus/`.
 
 ```bash
 python3 ansible-core/tools/import_platform_service.py --id prometheus \
   --rpm golang-github-prometheus --port 9090 --tls --haproxy
 ```
-
-Для нового пакета генератор подключит установку RPM, выбор TLS-профиля и публикацию через HAProxy. В `tasks/main.yml` настройте сбор метрик, HTTPS и запуск Prometheus. Для веб-интерфейса используйте порт `platform_prometheus_port` и сертификат с ключом из `platform_pki_selected_consumer_plan.targetDirectory`. В `tasks/verify.yml` проверьте по HTTPS готовность `/-/ready` и состояние целей в `/api/v1/targets`. Затем [проверьте плейбуки и соберите bundle](#после-редактирования-роли). В Installer выберите TLS-профиль и группу endpoint с Keepalived и HAProxy.
 
 ### Размещение сервисов из репозитория
 
@@ -135,7 +137,7 @@ python3 ansible-core/tools/place_monitoring.py \
 
 После изменения размещений runtime повторите команду, проверьте diff и сохраните выбранный результат как inventory проекта. Пример использует плоские `all.hosts` и `all.children.platform_targets.hosts`. Команда обновляет размещения экспортёров в новом inventory. Удаление прежних процессов с хостов требует отдельной операции.
 
-При прямом вызове Ansible укажите ID развёртывания и точный список целевых хостов вместе с localhost. Для проекта из примера это `engine → node1:node2`, `nodes → node1:node2:node3`, `containers → node1:node2` и `monitoring → node3`. Например, проверить размещение Podman без установки можно так:
+При прямом вызове Ansible укажите ID развёртывания и точный список узлов экземпляра, его провайдеров и `localhost`. Для проекта из примера это `engine → node1:node2`, `nodes → node1:node2:node3`, `containers → node1:node2` и `monitoring → node3`. Например, проверить размещение Podman без установки можно так:
 
 ```bash
 ansible-playbook -i "$project/inventory/hosts.yml" services/podman/playbooks/apply.yml \

@@ -16,6 +16,7 @@ MONITORING_INVENTORY = Path(__file__).resolve().parent / "fixtures/podman-monito
 sys.path.insert(0, str(ROOT / "ansible-core/tools"))
 from import_platform_service import import_lock, install, plain_tree, simple_package
 from place_monitoring import place
+from execution_controller import _service_limit
 sys.path.insert(0, str(ROOT / "ansible-core/collections"))
 from ansible_collections.platform.core.plugins.module_utils.haproxy_resolution import (
     BACKEND_FIELDS, normalize_backend_settings, resolve_haproxy_backends,
@@ -116,12 +117,18 @@ class ImportTests(unittest.TestCase):
                     plays = load(package / "playbooks" / (action + ".yml"))
                     self.assertTrue(plays[0]["import_playbook"].endswith("check-service-placement.yml"))
                     self.assertIn(f"platform.{role}.{role}", str(plays))
+                    self.assertEqual(plays[0]["vars"]["platform_placement_verify_only"], action == "verify")
+                    self.assertEqual({p["hosts"] for p in plays if "hosts" in p}, {"localhost", "platform_service_targets"})
                     self.assertEqual("install_service_rpms" in str(plays), action == "apply" and "--rpm" in options)
                     self.assertEqual("select_consumer_plan.yml" in str(plays), "--tls" in options)
                     self.assertEqual("pki-apply.yml" in str(plays), action == "apply" and "--tls" in options)
                     self.assertEqual("pki-resolve.yml" in str(plays), action == "verify" and "--tls" in options)
                     self.assertEqual("apply-endpoint.yml" in str(plays), "--haproxy" in options)
                     if "--haproxy" in options:
+                        op = dict(operation="SERVICE_" + action.upper(), serviceType=sid, targets=["node3"],
+                                  integrationTargets=["node1", "node2"])
+                        self.assertEqual(_service_limit(op, package / "playbooks" / (action + ".yml")),
+                                         ["node1", "node2", "node3"])
                         self.assertEqual(plays[-1].get("vars", {}), {"platform_endpoint_verify_only": True}
                                          if action == "verify" else {})
                 self.assertNotIn(sid, load(self.root / "examples/catalog/service-catalog.yml")["definitions"])

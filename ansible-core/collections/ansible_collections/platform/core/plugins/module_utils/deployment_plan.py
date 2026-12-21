@@ -16,11 +16,11 @@ except ImportError:
 
 try:
     from .project_validation import DIGEST_PATTERN, canonical_digest
-    from .service_integration_resolution import haproxy_provider_hosts
+    from .service_integration_resolution import haproxy_provider_hosts, integration_hosts
     from .application_plan import application_execution_model, application_operation, PLAN_VERSION as APPLICATION_PLAN_VERSION, MANIFEST_VERSION as APPLICATION_MANIFEST_VERSION
 except ImportError:
     from project_validation import DIGEST_PATTERN, canonical_digest
-    from service_integration_resolution import haproxy_provider_hosts
+    from service_integration_resolution import haproxy_provider_hosts, integration_hosts
     from application_plan import application_execution_model, application_operation, PLAN_VERSION as APPLICATION_PLAN_VERSION, MANIFEST_VERSION as APPLICATION_MANIFEST_VERSION
 
 
@@ -851,6 +851,12 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
         if reissue:
             actions.append({"id": "pki:reissue", "type": "PKI_REISSUE", "targets": reissue_targets, "dependsOn": [], "mutating": True, "reboot": "NONE", "summary": reissue_summary})
         actions.append({"id": "pki:apply", "type": "PKI_APPLY", "targets": targets, "dependsOn": ["pki:reissue"] if reissue else [], "mutating": True, "reboot": "NONE", "summary": "Materialize approved PKI inputs"})
+    # Reuse the snapshot's resolved provider relationships. Only service plays
+    # consume role variables; the plan and SSH trust cover the entire invocation.
+    placements = (snapshot.get("topology") or {}).get("placementsByHost", {})
+    relations = {row["sourceDeploymentId"]: row for row in
+                 (snapshot.get("integrations") or {}).get("relations", [])}
+    hook_hosts = {}
     service_actions = []
     deployment_positions = {deployment_id: index for index, deployment_id in enumerate(deployment_order)}
     for deployment_id in selection['installServices']:
@@ -869,8 +875,22 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
             prior_dependencies.append("verify:%s" % provider_id)
         if deployment_id in pki_consumers:
             prior_dependencies.append("pki:apply")
-        service_actions.append({"id": "apply:%s" % deployment_id, "type": "SERVICE_APPLY", "serviceDeployment": deployment_id, "targets": deployment_targets.get(deployment_id, []), "dependsOn": sorted(set(prior_dependencies)), "mutating": True, "reboot": "NONE", "summary": "Apply service deployment %s" % deployment_id})
-        service_actions.append({"id": "verify:%s" % deployment_id, "type": "SERVICE_VERIFY", "serviceDeployment": deployment_id, "targets": deployment_targets.get(deployment_id, []), "dependsOn": ["apply:%s" % deployment_id], "mutating": False, "reboot": "NONE", "summary": "Verify service deployment %s" % deployment_id})
+        relation = relations.get(deployment_id, {})
+        service_hosts = deployment_targets.get(deployment_id, [])
+        for verb in ("apply", "verify"):
+            action_id = verb + ":" + deployment_id
+            providers = []
+            if relation and deployment.get("serviceType") != "haproxy" and deployment.get("endpointGroup"):
+                providers = integration_hosts(relation, placements, verify=verb == "verify")
+                if providers:
+                    hook_hosts[action_id] = providers
+            service_actions.append({
+                "id": action_id, "type": "SERVICE_" + verb.upper(), "serviceDeployment": deployment_id,
+                "targets": sorted(set(service_hosts).union(providers)) if providers else service_hosts,
+                "dependsOn": sorted(set(prior_dependencies)) if verb == "apply" else ["apply:" + deployment_id],
+                "mutating": verb == "apply", "reboot": "NONE",
+                "summary": "%s service deployment %s" % (verb.capitalize(), deployment_id),
+            })
     findings = _safe_findings(findings)
     executable = not findings
     phases = []
@@ -941,7 +961,9 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
                 if action["type"] == "PKI_REISSUE":
                     item["reissueRequests"] = [dict(value) for value in reissue]
                 if action["type"] in ("SERVICE_APPLY", "SERVICE_VERIFY"):
-                    item["targets"] = list(action["targets"])
+                    item["targets"] = deployment_targets[action["serviceDeployment"]]
+                    if action["id"] in hook_hosts:
+                        item["integrationTargets"] = hook_hosts[action["id"]]
                     if isinstance(prefix, str) and re.fullmatch(r"platform_[a-z0-9_]{1,96}_", prefix) is not None:
                         item["roleVariablesPrefix"] = prefix
                         topology = snapshot.get("topology", {}) if isinstance(snapshot.get("topology"), dict) else {}
@@ -949,7 +971,7 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
                         resolved_deployments = resolved.get("serviceDeployments", {}) if isinstance(resolved.get("serviceDeployments"), dict) else {}
                         variables = _execution_role_variables(
                             action.get("serviceDeployment"), definition, prefix, execution_configuration,
-                            action.get("targets"), resolved_deployments.get(action.get("serviceDeployment")),
+                            item["targets"], resolved_deployments.get(action.get("serviceDeployment")),
                             snapshot.get("hosts"), role_entrypoint.get("x-memberListVariable"),
                         )
                         if variables is not None:

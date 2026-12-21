@@ -71,6 +71,16 @@ def service_integration_relations(desired_state, source_service_types=None, sour
     return relations
 
 
+def integration_hosts(relation, placements, verify=False):
+    """Only providers participating in this source's endpoint hook."""
+    hosts = {host for group in relation.get("haproxyHostsByDeployment", {}).values() for host in group}
+    if not verify:
+        for deployment in relation.get("dnsDeploymentIds", []):
+            hosts.update(host for host, values in placements.items()
+                         if values.get(deployment, {}).get("roles") == ["primary"])
+    return sorted(hosts)
+
+
 def resolve_service_integrations(desired_state, source_service_types=None, source_deployment_id=None,
                                  inventory_deployments=None, endpoint_sources=None):
     """Resolve provider deployments implied by successful source lifecycles.

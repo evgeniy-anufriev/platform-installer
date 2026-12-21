@@ -119,6 +119,32 @@ and mixed/application partial scopes still resolve application sources. No
 empty marker is published that could suppress a later application fallback.
 Endpoint publication remains after provider readiness and before consumers.
 
+A service action uses one Ansible process. The public action targets cover
+the union of service placements and the selected endpoint providers. In the
+private operation, `targets` and `roleVariablesByHost` remain service-only.
+Optional `integrationTargets` names matching HAProxy hosts and, for Apply,
+primary BIND hosts for the source zone. The controller admits their union to
+`--limit`. The placement preflight checks both sets against inventory before
+mutation and creates the transient `platform_service_targets` group. Service
+plays, RPM installation and per-service PKI delivery use this group. Provider
+hooks retain the full inventory and use their own placement selection.
+Endpoint packages must start with the placement check, use scoped source
+plays and finish with the endpoint hook in both entrypoints. Verify sets
+`platform_endpoint_verify_only` and `platform_placement_verify_only`.
+Legacy packages with broad source plays must migrate before the controller
+can include provider hosts.
+
+For direct Vault or ClickHouse runs, specify the deployment ID and exact
+limit. With Vault on node3, HAProxy on node1 and node2 and no managed DNS,
+the following commands check placement only. Substitute the ClickHouse
+playbook path and deployment ID for ClickHouse. Include matching BIND
+primaries in the Apply limit only.
+
+```bash
+ansible-playbook -i "$inventory" services/vault/playbooks/apply.yml -e platform_execution_service_deployment=vault-main --limit localhost:node1:node2:node3 --tags platform_check_placement
+ansible-playbook -i "$inventory" services/vault/playbooks/verify.yml -e platform_execution_service_deployment=vault-main --limit localhost:node1:node2:node3 --tags platform_check_placement
+```
+
 Artifact source probing batches requirement names in one node-local DNF query;
 each requirement still passes the original exact name/version/architecture/OS
 filter and repository-then-offline policy. A failed batch retains per-name

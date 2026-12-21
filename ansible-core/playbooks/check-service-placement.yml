@@ -1,25 +1,36 @@
-- name: Check the service deployment and exact inventory limit before applying changes
+---
+- name: Проверка размещения сервиса и полного состава провайдеров
   hosts: all:localhost
   gather_facts: false
   any_errors_fatal: true
   tags: [always, platform_check_placement]
+  vars:
+    deployment: "{{ platform_execution_service_deployment | default('') }}"
   tasks:
-    - name: Require localhost and precisely the hosts selected for this deployment
+    - name: Определение размещения по полному inventory до изменения узлов
+      ansible.builtin.set_fact:
+        _platform_placement: >-
+          {{ platform_desired_state | platform.core.service_placement(
+             deployment, groups.platform_targets | default([]), hostvars,
+             platform_placement_verify_only | default(false) | bool) }}
+      run_once: true
+
+    - name: Проверка точного состава узлов сервиса и провайдеров
       ansible.builtin.assert:
         that:
           - deployment | length > 0
           - platform_desired_state.serviceDeployments.get(deployment, {}).get('serviceType') == platform_placement_service_type
-          - placed | length > 0
-          - ansible_play_hosts_all | sort == (placed + ['localhost']) | sort
-        fail_msg: "SERVICE_PLACEMENT_LIMIT_INVALID — specify the deployment ID and --limit localhost:<placed hosts>"
+          - "'platform_service_targets' not in groups"
+          - _platform_placement.source | length > 0
+          - _platform_placement.source == (platform_execution_service_targets | default(_platform_placement.source))
+          - _platform_placement.providers == (platform_execution_integration_targets | default(_platform_placement.providers))
+          - ansible_play_hosts_all | sort == (_platform_placement.source | union(_platform_placement.providers) | union(['localhost']) | sort)
+        fail_msg: SERVICE_PLACEMENT_LIMIT_INVALID — проверьте ID экземпляра и список узлов сервиса и провайдеров
       run_once: true
-      vars:
-        deployment: "{{ platform_execution_service_deployment | default('') }}"
-        placed: >-
-          {%- set hosts = [] -%}
-          {%- for host in groups.platform_targets | default([]) -%}
-          {%- if deployment in hostvars[host].platform_deployments | default({}) -%}
-          {%- set _ = hosts.append(host) -%}
-          {%- endif -%}
-          {%- endfor -%}
-          {{ hosts }}
+
+    - name: Создание временной группы только для роли сервиса
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: platform_service_targets
+      loop: "{{ _platform_placement.source }}"
+      changed_when: false

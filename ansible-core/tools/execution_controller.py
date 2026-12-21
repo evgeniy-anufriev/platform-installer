@@ -349,6 +349,36 @@ def _service_targets(operation):
     return targets
 
 
+def _service_limit(operation, playbook):
+    targets = _service_targets(operation)
+    if "integrationTargets" not in operation:
+        return targets
+    providers = _service_targets({"targets": operation["integrationTargets"]})
+    # Never widen a legacy/imported play that still installs on platform_targets.
+    import yaml
+    try:
+        with open(playbook, encoding="utf-8") as stream:
+            plays = yaml.safe_load(stream)
+    except (OSError, yaml.YAMLError) as exc:
+        raise LifecycleError("SERVICE_ENDPOINT_SCOPE_UNSUPPORTED") from exc
+    verify = operation["operation"] == "SERVICE_VERIFY"
+    guard = "../../../ansible-core/playbooks/check-service-placement.yml"
+    hook = "../../integrations/playbooks/apply-endpoint.yml"
+    imports = {"../../../ansible-core/playbooks/" + name + ".yml"
+               for name in ("validate-infrastructure", "pki-apply", "pki-resolve")}
+    if (not isinstance(plays, list) or len(plays) < 3 or
+            not all(isinstance(play, dict) for play in plays) or
+            plays[0].get("import_playbook") != guard or
+            plays[0].get("vars", {}).get("platform_placement_service_type") != operation["serviceType"] or
+            plays[0].get("vars", {}).get("platform_placement_verify_only", False) is not verify or
+            plays[-1].get("import_playbook") != hook or
+            plays[-1].get("vars", {}).get("platform_endpoint_verify_only", False) is not verify or
+            any(play.get("hosts") not in ("platform_service_targets", "localhost")
+                and play.get("import_playbook") not in imports for play in plays[1:-1])):
+        raise LifecycleError("SERVICE_ENDPOINT_SCOPE_UNSUPPORTED")
+    return _service_targets({"targets": sorted(set(targets).union(providers))})
+
+
 def _role_variables_by_host(operation):
     """Validate the closed Core-derived role-variable projection.
 
@@ -499,8 +529,9 @@ def _command(release, journal, operation):
         deployment = operation.get("serviceDeployment")
         if not isinstance(deployment, str) or not deployment or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-" for char in deployment):
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
-        targets = _service_targets(operation)
-        command = ["ansible-playbook", "-i", os.path.join(journal.directory, "project", "inventory", "hosts.yml"), os.path.join(release, "services", operation["serviceType"], "playbooks", action + ".yml"), "-e", "@" + projection]
+        playbook = os.path.join(release, "services", operation["serviceType"], "playbooks", action + ".yml")
+        targets = _service_limit(operation, playbook)
+        command = ["ansible-playbook", "-i", os.path.join(journal.directory, "project", "inventory", "hosts.yml"), playbook, "-e", "@" + projection]
         command.extend(["--limit", "localhost:" + ":".join(targets)])
         command.extend(["-e", "platform_execution_service_deployment=" + deployment])
         if operation.get("requiresArtifactSources") is True:
@@ -793,6 +824,8 @@ def _materialize_runtime_projection(journal, metadata, manifest):
             if not isinstance(prefix, str) or re.fullmatch(r"platform_[a-z0-9_]{1,96}_", prefix) is None or not isinstance(deployment, str) or not isinstance(operation_id, str):
                 raise LifecycleError("EXECUTION_MANIFEST_INVALID")
             scoped = dict(payload)
+            scoped["platform_execution_service_targets"] = operation.get("targets", [])
+            scoped["platform_execution_integration_targets"] = operation.get("integrationTargets", [])
             scoped[prefix + "secret_files"] = service_secret_files.get(deployment, {})
             if deployment in output_directories:
                 scoped[prefix + "bootstrap_output_dir"] = output_directories[deployment]

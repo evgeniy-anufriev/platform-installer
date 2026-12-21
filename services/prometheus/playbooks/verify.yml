@@ -2,9 +2,11 @@
 - import_playbook: ../../../ansible-core/playbooks/check-service-placement.yml
   vars:
     platform_placement_service_type: prometheus
+    platform_placement_verify_only: true
 
 - name: verify prometheus
-  hosts: platform_targets
+  hosts: platform_service_targets
+  any_errors_fatal: true
   become: true
   gather_facts: false
   pre_tasks:
@@ -17,3 +19,7 @@
       ansible.builtin.include_role:
         name: platform.prometheus.prometheus
         tasks_from: verify
+
+- import_playbook: ../../integrations/playbooks/apply-endpoint.yml
+  vars:
+    platform_endpoint_verify_only: true

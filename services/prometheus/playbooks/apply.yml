@@ -4,7 +4,8 @@
     platform_placement_service_type: prometheus
 
 - name: apply prometheus
-  hosts: platform_targets
+  hosts: platform_service_targets
+  any_errors_fatal: true
   become: true
   gather_facts: false
   pre_tasks:
