@@ -1,6 +1,6 @@
 - name: Read exporter metrics
   ansible.builtin.uri:
-    url: http://127.0.0.1:8080/metrics
+    url: http://127.0.0.1:{{ platform_cadvisor_port }}/metrics
     return_content: true
   register: exporter_metrics
   failed_when: exporter_metrics.status != 200 or 'container_cpu_usage_seconds_total' not in exporter_metrics.content

@@ -183,12 +183,21 @@ def simple_package(args, stage):
         secure = backend["ssl"] if backend else args.tls_profile
         manifest["listeners"] = {"client": {"protocol": "https" if secure else "http",
                                            "defaultPort": args.port, "tlsCapable": secure, "scope": "deployment"}}
-        if not args.apply:
-            settings["port"] = {
-                "kind": "MANAGED", "type": "integer", "scopes": ["deployment"], "roleVariable": prefix + "port",
-                "validation": {"minimum": 1, "maximum": 65535},
-                "ui": {"label": "Порт сервиса", "section": "Network", "order": 20}}
-            defaults[prefix + "port"] = args.port
+        settings["port"] = {
+            "kind": "MANAGED", "type": "integer", "scopes": ["deployment"], "roleVariable": prefix + "port",
+            "validation": {"minimum": 1, "maximum": 65535},
+            "ui": {"label": "Порт сервиса", "section": "Network", "order": 20}}
+        defaults[prefix + "port"] = args.port
+    if getattr(args, "data_directory", False):
+        settings["dataRoot"] = {
+            "kind": "MANAGED", "type": "string", "scopes": ["deployment"], "roleVariable": prefix + "data_root",
+            "validation": {"minLength": 1, "maxLength": 255},
+            "ui": {"label": "Каталог данных", "section": "Хранение", "order": 0,
+                   "description": "По умолчанию <корневой каталог данных сервисов>/<ID развёртывания>. Существующие данные автоматически не переносятся."}}
+        manifest["x-dataDirectoryProjection"] = {
+            "deploymentSetting": "dataRoot", "rootVariable": "platform_data_root_directory",
+            "appendMemberIdWhenCoLocated": False}
+        defaults[prefix + "data_root"] = "{{ platform_data_root_directory | default('/var/lib') | regex_replace('/+$', '') }}/{{ platform_execution_service_deployment }}"
     if backend:
         manifest["endpoint"] = {}
         manifest["x-haproxyBackendDefaults"] = backend
@@ -307,6 +316,7 @@ def main():
     parser.add_argument("--tls-profile", "--tls", action="store_true", help="Require a project TLS profile and select its PKI plan")
     parser.add_argument("--publish-endpoint", "--haproxy", action="store_true", help="Enable endpoint integration (requires --port)")
     parser.add_argument("--haproxy-backend", type=Path, help="YAML mapping of HAProxy backend defaults")
+    parser.add_argument("--data-directory", action="store_true", help="Expose an overridable per-deployment dataRoot")
     parser.add_argument("--port", type=int, help="Default listener port (1–65535)")
     parser.add_argument("--update-fixtures", action="store_true",
                         help="Also register the service in the test catalog and update example project locks")
@@ -314,7 +324,7 @@ def main():
     if not ID.fullmatch(args.id) or len(args.id) > 63:
         parser.error("invalid service ID")
     if args.package and (args.port is not None or args.rpm is not None or any((
-            args.apply, args.verify, args.tls_profile, args.publish_endpoint, args.haproxy_backend))):
+            args.apply, args.verify, args.tls_profile, args.data_directory, args.publish_endpoint, args.haproxy_backend))):
         parser.error("--package accepts only --id and --update-fixtures")
     if (args.apply or args.verify) and not all((args.apply, args.verify, args.rpm)):
         parser.error("importing playbooks requires --apply, --verify and --rpm together")

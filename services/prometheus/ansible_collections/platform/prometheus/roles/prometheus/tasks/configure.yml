@@ -1,3 +1,34 @@
+- name: Validate Prometheus storage path before changing directory ownership
+  ansible.builtin.assert:
+    that:
+      - platform_prometheus_data_root is match('^/([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+$')
+      - "'..' not in platform_prometheus_data_root.split('/')"
+      - "'.' not in platform_prometheus_data_root.split('/')"
+      - platform_prometheus_data_root != (platform_data_root_directory | default('/var/lib') | regex_replace('/+$', ''))
+    fail_msg: PROMETHEUS_DATA_PATH_INVALID
+
+- name: Inspect existing storage directory
+  ansible.builtin.stat:
+    path: "{{ platform_prometheus_data_root }}"
+    get_checksum: false
+  register: prometheus_storage
+
+- name: Protect directories not owned by Prometheus
+  ansible.builtin.assert:
+    that: >-
+      not prometheus_storage.stat.exists or
+      (prometheus_storage.stat.isdir and prometheus_storage.stat.pw_name | default('') == 'prometheus')
+    fail_msg: PROMETHEUS_DATA_DIRECTORY_NOT_OWNED
+
+- name: Create Prometheus storage directory
+  ansible.builtin.file:
+    path: "{{ platform_prometheus_data_root }}"
+    state: directory
+    owner: prometheus
+    group: prometheus
+    mode: '0750'
+  when: not prometheus_storage.stat.exists
+
 - name: Install validated scrape configuration
   ansible.builtin.template:
     src: prometheus.yml.j2
@@ -17,7 +48,7 @@
     content: |
       [Service]
       ExecStart=
-      ExecStart=/usr/bin/prometheus --config.file=/etc/prometheus/platform-installer.yml --storage.tsdb.path=/var/lib/prometheus
+      ExecStart=/usr/bin/prometheus --config.file=/etc/prometheus/platform-installer.yml --storage.tsdb.path={{ platform_prometheus_data_root }} --web.listen-address=:{{ platform_prometheus_port | int }}
   register: prometheus_unit
 - name: Start Prometheus with current scrape targets
   ansible.builtin.systemd_service:
@@ -27,7 +58,7 @@
     state: "{{ 'restarted' if prometheus_unit.changed or prometheus_config.changed else 'started' }}"
 - name: Wait for readiness before publishing
   ansible.builtin.uri:
-    url: http://127.0.0.1:9090/-/ready
+    url: http://127.0.0.1:{{ platform_prometheus_port }}/-/ready
   register: prometheus_ready
   until: prometheus_ready.status == 200
   retries: 15

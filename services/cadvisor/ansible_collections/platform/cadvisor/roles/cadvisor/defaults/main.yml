@@ -1,1 +1,2 @@
+platform_cadvisor_port: 8080
 platform_cadvisor_packages: [{"id":"cadvisor","name":"cadvisor"}]

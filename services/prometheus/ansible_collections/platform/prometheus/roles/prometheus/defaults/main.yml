@@ -1,1 +1,3 @@
+platform_prometheus_port: 9090
+platform_prometheus_data_root: "{{ platform_data_root_directory | default('/var/lib') | regex_replace('/+$', '') }}/{{ platform_execution_service_deployment }}"
 platform_prometheus_packages: [{"id":"prometheus","name":"golang-github-prometheus"}]

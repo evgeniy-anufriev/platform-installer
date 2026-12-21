@@ -13,6 +13,8 @@
 | HTTP через HAProxy | `python3 ansible-core/tools/import_platform_service.py --id sample-service --haproxy --port 8080` |
 | TLS и HAProxy | `python3 ansible-core/tools/import_platform_service.py --id sample-service --tls --haproxy --port 8443` |
 
+Опция `--data-directory` добавляет редактируемый параметр `dataRoot` и проекцию `x-dataDirectoryProjection`. Для `sample-service` роль получает `platform_sample_service_data_root`. По умолчанию путь состоит из общего каталога данных проекта и ID экземпляра. Явное значение заменяет весь путь. Создание каталога, права и передачу пути службе задайте в задачах роли.
+
 Добавьте `--rpm sample-service`, если Apply должен установить этот пакет через штатный механизм выбора источника. По умолчанию список RPM пуст. Опция `--port` задаёт редактируемый порт от 1 до 65535. Для HAProxy он обязателен. Для сервиса без HAProxy порт можно указать отдельно.
 
 Для нового сервиса запустите генератор один раз. Он создаст пакет `services/sample-service/`, сформирует схему и зарегистрирует тип в контроллере выполнения и приоритетах Installer. По умолчанию тестовый каталог и проекты из примеров остаются без изменений. Если пакет с тем же идентификатором уже существует и отличается от создаваемого, генератор остановится и сохранит авторские правки.
@@ -89,7 +91,7 @@ python3 ansible-core/tools/import_platform_service.py --id my-api --rpm my-api \
   --port 8443 --tls-profile --publish-endpoint
 ```
 
-Установка RPM выполняется до переданных Apply-тасков. При выборе TLS роль получает `platform_pki_selected_consumer_plan.targetDirectory`. Настройку самого приложения, проверку сертификата и готовности описывает автор. Опция `--publish-endpoint` подключает штатный хук после Apply. Для локального сервиса опустите этот флаг.
+Установка RPM выполняется до переданных Apply-тасков. Используйте `platform_my_api_port` в обоих плейбуках. Если добавите `--data-directory`, путь к данным будет доступен в `platform_my_api_data_root`. При выборе TLS роль получает `platform_pki_selected_consumer_plan.targetDirectory`. Настройку самого приложения, проверку сертификата и готовности описывает автор. Опция `--publish-endpoint` подключает штатный хук после Apply. Для локального сервиса опустите этот флаг.
 
 Если у вас уже есть готовый пакет вне репозитория, для его первой регистрации укажите каталог с `service.yml`, плейбуками и ролью. Например, для пакета в соседнем каталоге выполните следующую команду.
 
@@ -118,7 +120,7 @@ python3 ansible-core/tools/build_fixture_catalog.py --check
 
 ```bash
 python3 ansible-core/tools/import_platform_service.py --id prometheus \
-  --rpm golang-github-prometheus --port 9090 --tls --haproxy
+  --rpm golang-github-prometheus --port 9090 --tls --haproxy --data-directory
 ```
 
 ### Размещение сервисов из репозитория
@@ -147,7 +149,7 @@ ansible-playbook -i "$project/inventory/hosts.yml" services/podman/playbooks/app
 
 Для полного Apply снимите фильтр тегов и передайте runtime-проекцию Core для выбранного развёртывания через `-e @/path/to/runtime-projection.json`. Для RPM нужен план источников `platform_artifact_source_authorities_by_deployment` или уже разрешённые для конкретного узла `platform_resolved_artifact_sources`. Контроллер Installer передаёт проекцию и ограничение хостов сам.
 
-Prometheus опрашивает node_exporter на 9100 и cAdvisor на 8080. Его Verify ожидает все объявленные адреса в состоянии up. Применяйте экспортёры до этой проверки. Для публикации Prometheus назначьте развёртыванию `monitoring` настроенную группу `endpointGroup` с размещёнными провайдерами. Маршрут ведёт к HTTP backend на 9090. Podman публикует только собственный mTLS listener.
+По умолчанию Prometheus опрашивает node_exporter на 9100 и cAdvisor на 8080. Задайте порт каждого экземпляра через `configuration.port`. Prometheus группирует адреса по ID экземпляра, используя его фактический порт. Verify сверяет пары «ID экземпляра и адрес» и ожидает состояние `up` для каждой цели. Каталог для `monitoring` по умолчанию расположен в `<общий каталог данных>/monitoring`. Параметр `configuration.dataRoot` задаёт полный путь вместо вычисленного. Применяйте экспортёры до этой проверки. Для публикации Prometheus назначьте развёртыванию `monitoring` настроенную группу `endpointGroup` с размещёнными провайдерами. Маршрут ведёт к HTTP backend на выбранном порту Prometheus, по умолчанию 9090. Podman публикует только собственный mTLS listener.
 
 ```bash
 python3 ansible-core/tests/test_service_import_monitoring.py

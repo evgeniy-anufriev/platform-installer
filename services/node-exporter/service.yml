@@ -13,7 +13,8 @@ dependencies: []
 configurationSchema: {$ref: configuration.schema.json}
 configuration:
   additionalProperties: false
-  settings: {}
+  settings:
+    port: {kind: MANAGED, type: integer, scopes: [deployment], roleVariable: platform_node_exporter_port, validation: {minimum: 1, maximum: 65535}, ui: {label: Порт сервиса, section: Network, order: 20}}
 roleEntrypoints:
   apply: {fqcn: platform.node_exporter.node_exporter, variablesPrefix: platform_node_exporter_}
   verify: {fqcn: platform.node_exporter.node_exporter, variablesPrefix: platform_node_exporter_}

@@ -15,7 +15,10 @@ dependencies: []
 configurationSchema: {$ref: configuration.schema.json}
 configuration:
   additionalProperties: false
-  settings: {}
+  settings:
+    port: {kind: MANAGED, type: integer, scopes: [deployment], roleVariable: platform_prometheus_port, validation: {minimum: 1, maximum: 65535}, ui: {label: Порт сервиса, section: Network, order: 20}}
+    dataRoot: {kind: MANAGED, type: string, scopes: [deployment], roleVariable: platform_prometheus_data_root, validation: {minLength: 1, maxLength: 255}, ui: {label: Каталог данных, section: Хранение, order: 0, description: По умолчанию <корневой каталог данных сервисов>/<ID развёртывания>. Существующие данные автоматически не переносятся.}}
+x-dataDirectoryProjection: {deploymentSetting: dataRoot, rootVariable: platform_data_root_directory, appendMemberIdWhenCoLocated: false}
 roleEntrypoints:
   apply: {fqcn: platform.prometheus.prometheus, variablesPrefix: platform_prometheus_}
   verify: {fqcn: platform.prometheus.prometheus, variablesPrefix: platform_prometheus_}

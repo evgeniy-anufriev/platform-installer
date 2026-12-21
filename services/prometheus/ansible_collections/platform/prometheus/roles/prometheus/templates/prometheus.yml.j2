@@ -1,15 +1,25 @@
 global:
   scrape_interval: 15s
-scrape_configs:
-{% for service, port in [('node-exporter', 9100), ('cadvisor', 8080)] %}
-  - job_name: {{ service }}
-    static_configs:
-      - targets: [
-{% for host in groups['platform_targets'] | sort %}
-{% set deployments = hostvars[host].platform_deployments | default({}) %}
-{% if deployments.keys() | list | intersect(platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', service) | map(attribute='key') | list) %}
-          {{ ((hostvars[host].ansible_host | default(host)) ~ ':' ~ port) | to_json }},
+{% set jobs = [] %}
+{% for id, instance in platform_desired_state.serviceDeployments | dictsort %}
+{% if instance.serviceType in ['node-exporter', 'cadvisor'] %}
+{% set ports = platform_prometheus_exporter_ports | default({}) %}
+{% set port = ports.get(id, (instance.configuration | default({})).get('port')) %}
+{% if port is none %}
+{% set manifest = lookup('ansible.builtin.file', playbook_dir ~ '/../../' ~ instance.serviceType ~ '/service.yml') | from_yaml %}
+{% set port = manifest.listeners.client.defaultPort %}
+{% endif %}
+{% set targets = [] %}
+{% for host in groups.platform_targets | sort %}
+{% if id in (hostvars[host].platform_deployments | default({})) %}
+{% set address = hostvars[host].ansible_host | default(host) %}
+{% set address = '[' ~ address ~ ']' if ':' in address and not address.startswith('[') else address %}
+{% set _ = targets.append(address ~ ':' ~ port) %}
 {% endif %}
 {% endfor %}
-        ]
+{% if targets %}
+{% set _ = jobs.append({'job_name': id, 'static_configs': [{'targets': targets}]}) %}
+{% endif %}
+{% endif %}
 {% endfor %}
+scrape_configs: {{ jobs | to_json }}

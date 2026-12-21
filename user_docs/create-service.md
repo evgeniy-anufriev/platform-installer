@@ -221,15 +221,15 @@ platform_deployments:
 
 ### Шаг 1. Создать каркас
 
-Команды выполняются из корня исходников на узле разработки РЕД ОС с подготовленной средой Core. Нужен доступный для целевой ОС пакет `golang-github-prometheus`. Пример рассчитан на чистые узлы с поддержкой `LoadCredential` в systemd. Проверьте, что RPM предоставляет `prometheus.service`, `/usr/bin/prometheus`, `/usr/bin/promtool` и каталоги `/etc/prometheus`, `/var/lib/prometheus`.
+Команды выполняются из корня исходников на узле разработки РЕД ОС с подготовленной средой Core. Нужен доступный для целевой ОС пакет `golang-github-prometheus`. Пример рассчитан на чистые узлы с поддержкой `LoadCredential` в systemd. Проверьте, что RPM предоставляет `prometheus.service`, `/usr/bin/prometheus`, `/usr/bin/promtool` и каталог `/etc/prometheus`. Служба должна работать от пользователя `prometheus` с группой `prometheus`.
 
 **Если в исходниках уже есть [services/prometheus](../services/prometheus/service.yml)**, генератор защитит его от перезаписи. Для упражнения с HTTPS возьмите отдельную рабочую копию с генератором, в которой ещё нет этого пакета. Не удаляйте существующую роль. Для размещения готового типа без изменения протокола переходите к [созданию экземпляра](#7-создание-экземпляра-в-проекте).
 
-В готовом пакете Prometheus слушает HTTP на порту 9090. Его [Apply](../services/prometheus/playbooks/apply.yml) подключает хук публикации, а [Verify](../services/prometheus/playbooks/verify.yml) проверяет Prometheus, цели опроса и провайдеров. Ниже создаётся вариант с HTTPS.
+В готовом пакете Prometheus по умолчанию слушает HTTP на порту 9090. Его [Apply](../services/prometheus/playbooks/apply.yml) подключает хук публикации, а [Verify](../services/prometheus/playbooks/verify.yml) проверяет Prometheus, цели опроса и провайдеров. Ниже создаётся вариант с HTTPS.
 
 ```bash
 python3 ansible-core/tools/import_platform_service.py --id prometheus \
-  --rpm golang-github-prometheus --port 9090 --tls --haproxy
+  --rpm golang-github-prometheus --port 9090 --tls --haproxy --data-directory
 ```
 
 Здесь `--port` задаёт порт самого Prometheus. Внешний порт 443 задаёт HAProxy. Опция `--tls` подключает получение сертификата и ключа, а `--haproxy` добавляет поддержку endpoint и вызовы общего хука. Группа точек входа выбирается позже в проекте.
@@ -241,12 +241,15 @@ python3 ansible-core/tools/import_platform_service.py --id prometheus \
 | `services/prometheus/playbooks/verify.yml` | Выбор плана PKI, вызов проверки роли и хука endpoint с `platform_endpoint_verify_only: true` |
 | `ansible-core/tools/execution_controller.py` и `config/application.yml` | Идентификатор `prometheus` появился в `SERVICE_TYPES` и `serviceExecutionPriorities` |
 
-Дальше все пути к задачам и шаблонам указаны относительно `services/prometheus/ansible_collections/platform/prometheus/roles/prometheus/`. В созданном `defaults/main.yml` уже есть две переменные.
+Дальше все пути к задачам и шаблонам указаны относительно `services/prometheus/ansible_collections/platform/prometheus/roles/prometheus/`. В созданном `defaults/main.yml` уже есть три переменные.
 
 ```yaml
 platform_prometheus_port: 9090
 platform_prometheus_tls_profile: ''
+platform_prometheus_data_root: "{{ platform_data_root_directory | default('/var/lib') | regex_replace('/+$', '') }}/{{ platform_execution_service_deployment }}"
 ```
+
+Опция `--data-directory` регистрирует настройку `dataRoot`. При общем каталоге `platform_data_root_directory: /data/platform` экземпляр `monitoring` получает каталог `/data/platform/monitoring` на каждом узле. Если в «Сервисах» указать для него «Каталог данных» `/mnt/ssd/metrics`, роль использует этот путь целиком. Существующая история автоматически не переносится. До смены пути остановите запись и отдельно перенесите данные, если требуются прежние метрики.
 
 Значение TLS-профиля поступит из проекта. В исходниках роли не требуется хранить сертификаты или ключи.
 
@@ -254,7 +257,7 @@ platform_prometheus_tls_profile: ''
 
 **С `--rpm`** переходите к шагу 3. Сгенерированный Apply уже вызывает `platform.core.install_service_rpms` до подготовки PKI. Не дублируйте установку в `tasks/main.yml`.
 
-**Без `--rpm`** на шаге 1 вместо основной команды выполните `python3 ansible-core/tools/import_platform_service.py --id prometheus --port 9090 --tls --haproxy`. Генератор оставит `runtimeRequirements: []`. Если пакет нужен, замените эту строку в `services/prometheus/service.yml` следующим блоком.
+**Без `--rpm`** на шаге 1 вместо основной команды выполните `python3 ansible-core/tools/import_platform_service.py --id prometheus --port 9090 --tls --haproxy --data-directory`. Генератор оставит `runtimeRequirements: []`. Если пакет нужен, замените эту строку в `services/prometheus/service.yml` следующим блоком.
 
 ```yaml
 runtimeRequirements:
@@ -286,26 +289,71 @@ runtimeRequirements:
 ```jinja2
 global:
   scrape_interval: 15s
-scrape_configs:
-{% for service, port in [('node-exporter', 9100), ('cadvisor', 8080)] %}
-{% set ids = platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', service) | map(attribute='key') | list %}
-  - job_name: {{ service }}
-    static_configs:
-      - targets: [
+{% set jobs = [] %}
+{% for id, instance in platform_desired_state.serviceDeployments | dictsort %}
+{% if instance.serviceType in ['node-exporter', 'cadvisor'] %}
+{% set ports = platform_prometheus_exporter_ports | default({}) %}
+{% set port = ports.get(id, (instance.configuration | default({})).get('port')) %}
+{% if port is none %}
+{% set manifest = lookup('ansible.builtin.file', playbook_dir ~ '/../../' ~ instance.serviceType ~ '/service.yml') | from_yaml %}
+{% set port = manifest.listeners.client.defaultPort %}
+{% endif %}
+{% set targets = [] %}
 {% for host in groups.platform_targets | sort %}
-{% if (hostvars[host].platform_deployments | default({})).keys() | list | intersect(ids) %}
-          {{ ((hostvars[host].ansible_host | default(host)) ~ ':' ~ port) | to_json }},
+{% if id in (hostvars[host].platform_deployments | default({})) %}
+{% set address = hostvars[host].ansible_host | default(host) %}
+{% set address = '[' ~ address ~ ']' if ':' in address and not address.startswith('[') else address %}
+{% set _ = targets.append(address ~ ':' ~ port) %}
 {% endif %}
 {% endfor %}
-        ]
+{% if targets %}
+{% set _ = jobs.append({'job_name': id, 'static_configs': [{'targets': targets}]}) %}
+{% endif %}
+{% endif %}
 {% endfor %}
+scrape_configs: {{ jobs | to_json }}
 ```
 
-Шаблон выбирает узлы по фактическим размещениям экспортёров в inventory. Если экспортёры установлены вне Installer, укажите их адреса в `static_configs` самостоятельно. Для проверки ниже нужен хотя бы один адрес.
+Шаблон выбирает типы `node-exporter` и `cadvisor` по полю `serviceType`. Каждому экземпляру соответствует отдельный `job_name`, равный его ID. Из inventory берутся только узлы, где размещён этот экземпляр. Для Apply и Verify Core передаёт в `platform_prometheus_exporter_ports` порты по ID экземпляра, включая значения из управляемых `group_vars`. При прямом запуске без плана укажите эту карту вручную либо используйте `configuration.port` и стандартные порты пакетов.
+
+Например, разместите `qa-node` на трёх серверах, а `qa-cadvisor` на двух серверах с контейнерами. В «Сервисах» задайте для них порты `19100` и `18080`. На первом сервере с адресом `192.0.2.1` Prometheus будет опрашивать `192.0.2.1:19100` и `192.0.2.1:18080`. После изменения порта примените настройки экспортёра и Prometheus. Для каждого типа пакеты используют одну службу systemd на узел. Размещайте разные экземпляры одного типа на разных серверах.
+
+Если экспортёры установлены вне Installer, укажите их адреса в `static_configs` самостоятельно. Для проверки ниже нужен хотя бы один адрес.
 
 В `tasks/main.yml` добавьте задачи ниже. Сохраните перед ними задачу установки, только если выбрали ручной вариант. Веб-интерфейс использует [конфигурацию TLS Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/https/). В этом примере systemd передаёт службе сертификат и ключ через `LoadCredential`. Изменение контрольной суммы открытого сертификата приводит к перезапуску службы с новыми материалами.
 
 ```yaml
+- name: Проверить путь к данным Prometheus
+  ansible.builtin.assert:
+    that:
+      - platform_prometheus_data_root is match('^/([A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+$')
+      - "'..' not in platform_prometheus_data_root.split('/')"
+      - "'.' not in platform_prometheus_data_root.split('/')"
+      - platform_prometheus_data_root != (platform_data_root_directory | default('/var/lib') | regex_replace('/+$', ''))
+    fail_msg: PROMETHEUS_DATA_PATH_INVALID
+
+- name: Проверить существующий каталог
+  ansible.builtin.stat:
+    path: "{{ platform_prometheus_data_root }}"
+    get_checksum: false
+  register: prometheus_storage
+
+- name: Проверить владельца каталога
+  ansible.builtin.assert:
+    that: >-
+      not prometheus_storage.stat.exists or
+      (prometheus_storage.stat.isdir and prometheus_storage.stat.pw_name | default('') == 'prometheus')
+    fail_msg: PROMETHEUS_DATA_DIRECTORY_NOT_OWNED
+
+- name: Создать каталог данных Prometheus
+  ansible.builtin.file:
+    path: "{{ platform_prometheus_data_root }}"
+    state: directory
+    owner: prometheus
+    group: prometheus
+    mode: '0750'
+  when: not prometheus_storage.stat.exists
+
 - name: Проверить и установить конфигурацию сбора метрик
   ansible.builtin.template:
     src: prometheus.yml.j2
@@ -346,7 +394,7 @@ scrape_configs:
       LoadCredential=cert:{{ platform_pki_selected_consumer_plan.targetDirectory }}/certificate.pem
       LoadCredential=key:{{ platform_pki_selected_consumer_plan.targetDirectory }}/private-key.pem
       ExecStart=
-      ExecStart=/usr/bin/prometheus --config.file=/etc/prometheus/platform-installer.yml --storage.tsdb.path=/var/lib/prometheus --web.config.file=/etc/prometheus/platform-web.yml --web.listen-address=:{{ platform_prometheus_port }}
+      ExecStart=/usr/bin/prometheus --config.file=/etc/prometheus/platform-installer.yml --storage.tsdb.path={{ platform_prometheus_data_root }} --web.config.file=/etc/prometheus/platform-web.yml --web.listen-address=:{{ platform_prometheus_port }}
   register: prometheus_unit
 
 - name: Запустить Prometheus с актуальными настройками
@@ -393,12 +441,20 @@ scrape_configs:
   register: prometheus_targets
   vars:
     jobs: "{{ (lookup('ansible.builtin.template', 'prometheus.yml.j2') | from_yaml).scrape_configs }}"
-    expected: "{{ jobs | map(attribute='static_configs') | flatten | map(attribute='targets') | flatten | sort }}"
+    expected_pairs: >-
+      {%- set pairs = [] -%}
+      {%- for job in jobs -%}
+      {%- for address in job.static_configs | map(attribute='targets') | flatten -%}
+      {%- set _ = pairs.append([job.job_name, address]) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ pairs | sort }}
+    observed_pairs: "{{ observed | map(attribute='labels.job') | zip(observed | map(attribute='labels.instance')) | map('list') | sort }}"
     observed: "{{ prometheus_targets.json.data.activeTargets | default([]) }}"
   until: >-
     prometheus_targets.status | default(0) == 200 and
-    expected | length > 0 and
-    observed | map(attribute='labels.instance') | sort == expected and
+    expected_pairs | length > 0 and
+    observed_pairs == expected_pairs and
     observed | rejectattr('health', 'equalto', 'up') | list | length == 0
   retries: 12
   delay: 5
@@ -432,13 +488,21 @@ rm -f -- "$inventory"
 5. В «Сервисах» выберите для `monitoring` порт `9090` и TLS-профиль `prometheus-tls`. В «Топология» → «Точки входа» в списке «Назначения consumers» выберите группу `ops` для `monitoring`. Сохраните проект.
 6. Проверьте проект. В разделе «Установка» выберите «Сформировать свежий план». Убедитесь, что выбраны нужные узлы и источники RPM, а экспортёры и провайдеры будут готовы к проверке Prometheus. После проверки плана выберите «Одобрить и начать установку». Проверьте результаты Apply и Verify.
 
-В сохранённом проекте назначение соответствует следующему фрагменту `platform_desired_state`. Здесь показана только часть с группой и потребителем. Размещения и провайдеры задаются отдельно. Вводить фрагмент повторно после настройки в Installer не требуется.
+В сохранённом проекте назначение соответствует следующему фрагменту `platform_desired_state`. Здесь показаны группа, потребитель и экспортёры с переопределёнными портами. Размещения и провайдеры задаются отдельно. Вводить фрагмент повторно после настройки в Installer не требуется.
 
 ```yaml
 endpointGroups:
   ops:
     address: {domain: ops.example.org, wildcard: false}
 serviceDeployments:
+  qa-node:
+    serviceType: node-exporter
+    mode: standalone
+    configuration: {port: 19100}
+  qa-cadvisor:
+    serviceType: cadvisor
+    mode: standalone
+    configuration: {port: 18080}
   monitoring:
     serviceType: prometheus
     mode: standalone

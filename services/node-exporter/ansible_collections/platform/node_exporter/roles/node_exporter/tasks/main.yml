@@ -5,8 +5,25 @@
   vars:
     platform_service_rpms: "{{ platform_node_exporter_packages }}"
 
+- name: Create systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/node_exporter.service.d
+    state: directory
+    mode: '0755'
+
+- name: Configure exporter listener
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/node_exporter.service.d/platform-installer.conf
+    mode: '0644'
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/sbin/node_exporter --web.listen-address=:{{ platform_node_exporter_port | int }}
+  register: exporter_unit
+
 - name: Enable the exporter
   ansible.builtin.systemd_service:
     name: node_exporter
     enabled: true
-    state: started
+    daemon_reload: "{{ exporter_unit.changed }}"
+    state: "{{ 'restarted' if exporter_unit.changed else 'started' }}"

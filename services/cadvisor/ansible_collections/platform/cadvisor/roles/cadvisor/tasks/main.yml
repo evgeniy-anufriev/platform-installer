@@ -5,8 +5,25 @@
   vars:
     platform_service_rpms: "{{ platform_cadvisor_packages }}"
 
+- name: Create systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/cadvisor.service.d
+    state: directory
+    mode: '0755'
+
+- name: Configure exporter listener
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/cadvisor.service.d/platform-installer.conf
+    mode: '0644'
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/cadvisor -port={{ platform_cadvisor_port | int }}
+  register: exporter_unit
+
 - name: Enable the exporter
   ansible.builtin.systemd_service:
     name: cadvisor
     enabled: true
-    state: started
+    daemon_reload: "{{ exporter_unit.changed }}"
+    state: "{{ 'restarted' if exporter_unit.changed else 'started' }}"

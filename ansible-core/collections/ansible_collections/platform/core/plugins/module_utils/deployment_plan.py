@@ -946,6 +946,7 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
     manifest = None
     if executable:
         manifest_operations = []
+        exporter_ports = None
         authority_deployments = set(item["requirement"]["serviceDeployment"] for item in source_authorities)
         for phase in phases:
             for action in phase["actions"]:
@@ -975,6 +976,18 @@ def build_deployment_plan(snapshot, service_catalog, runtime_release, created_at
                             snapshot.get("hosts"), role_entrypoint.get("x-memberListVariable"),
                         )
                         if variables is not None:
+                            if item["serviceType"] == "prometheus":
+                                # Only project resolved ports, including skipped exporters and group_vars.
+                                if exporter_ports is None:
+                                    exporter_ports = {}
+                                    for source_id, source in execution_configuration["services"].items():
+                                        if deployments.get(source_id, {}).get("serviceType") not in ("node-exporter", "cadvisor"):
+                                            continue
+                                        port = source.get("configuration", {}).get("port", {})
+                                        if port.get("state") == "RESOLVED":
+                                            exporter_ports[source_id] = port["value"]
+                                for values in variables.values():
+                                    values[prefix + "exporter_ports"] = exporter_ports
                             item["roleVariablesByHost"] = variables
                 manifest_operations.append(item)
         runtime_secret_outputs = _runtime_secret_outputs(manifest_operations, deployments, definitions)

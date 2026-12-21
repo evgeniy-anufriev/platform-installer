@@ -28,6 +28,105 @@ def load(path):
 
 
 class PlacementTests(unittest.TestCase):
+    def test_monitoring_resolves_deployment_ports_and_storage(self):
+        from ansible_collections.platform.core.plugins.module_utils.deployment_plan import build_deployment_plan
+        from ansible_collections.platform.core.plugins.module_utils.service_configuration_resolution import resolve_service_configuration
+        from ansible_collections.platform.core.plugins.action.project_snapshot import _project_effective_data_directories
+
+        digest = "sha256:" + "a" * 64
+        definitions, defaults, schemas = {}, {}, {}
+        for sid in ("prometheus", "node-exporter", "cadvisor"):
+            base = ROOT / "services" / sid
+            definitions[sid] = dict(load(base / "service.yml"), **{"x-definitionDigest": digest})
+            defaults[sid] = load(next(base.glob("ansible_collections/platform/*/roles/*/defaults/main.yml")))
+            schemas[sid] = load(base / "configuration.schema.json")
+        deployments = {
+            "qa-node": {"serviceType": "node-exporter", "configuration": {"port": 19100}},
+            "qa-cadvisor": {"serviceType": "cadvisor"},
+            "other": {"serviceType": "node-exporter"},
+            "metrics": {"serviceType": "prometheus", "configuration": {"port": 19090}},
+        }
+        for item in deployments.values():
+            item["mode"] = "standalone"
+        hosts = {"one": {"qa-node": {}, "qa-cadvisor": {}}, "two": {"other": {}}, "three": {"metrics": {}}}
+        inventory = {h: {"platform_deployments": entries, "ansible_connection": "local"}
+                     for h, entries in hosts.items()}
+        inventory["one"]["ansible_host"] = "192.0.2.1"
+        inventory["two"]["ansible_host"] = "2001:db8::2"
+        desired = {"serviceDeployments": deployments}
+        catalog = {"definitions": definitions, "digest": digest}
+        snapshot = dict(desired, project={"id": "test", "identitySource": "PROJECT_MANIFEST"},
+                        projectRevision=digest, validation={"status": "PASS"}, findings=[],
+                        hosts=inventory, topology={"placementsByHost": hosts})
+        group = {"kind": "GROUP_VARS", "logicalPath": "inventory/group_vars/containers.yml",
+                 "deploymentId": "qa-cadvisor", "groupId": "containers", "serviceType": "cadvisor",
+                 "variables": {"platform_cadvisor_port": 18080}}
+        for override in (None, "/mnt/ssd/metrics"):
+            if override:
+                deployments["metrics"]["configuration"]["dataRoot"] = override
+            config = resolve_service_configuration({"resolvedTopology": desired}, desired, catalog, defaults,
+                                                   schemas, variable_documents=[group])
+            self.assertEqual(config["findings"], [])
+            preview = _project_effective_data_directories(copy.deepcopy(config), catalog,
+                                                          {"three": {"platform_data_root_directory": "/data"}})
+            expected = override or "/data/metrics"
+            self.assertEqual(preview["services"]["metrics"]["configuration"]["dataRoot"]["value"], expected)
+            result = build_deployment_plan(
+                snapshot, catalog, {"bundleDigest": digest, "coreVersion": "0.1.0", "catalogDigest": digest,
+                                    "planningProtocol": "v1alpha1"}, deployment_order=list(deployments),
+                execution_configuration=config, skip_service_deployments=["qa-node", "qa-cadvisor", "other"],
+                execution_connections={h: {"address": h, "port": 22} for h in hosts})
+            ops = result["executionManifest"]["operations"]
+            self.assertEqual(len(ops), 2)
+            for op in ops:
+                values = op["roleVariablesByHost"]["three"]
+                self.assertEqual(values["platform_prometheus_exporter_ports"],
+                                 {"qa-node": 19100, "qa-cadvisor": 18080, "other": 9100})
+                self.assertEqual(values["platform_prometheus_port"], 19090)
+                self.assertEqual(values.get("platform_prometheus_data_root"), override)
+            self.render_monitoring(inventory, desired, defaults["prometheus"], values, expected)
+
+    def render_monitoring(self, inventory, desired, defaults, values, expected):
+        template = next((ROOT / "services/prometheus").glob("**/templates/prometheus.yml.j2"))
+        variables = dict(defaults, **values, platform_desired_state=desired, platform_data_root_directory="/data/",
+                         platform_execution_service_deployment="metrics")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "hosts.yml").write_text(yaml.safe_dump({"all": {"children": {"platform_targets": {"hosts": inventory}}}}))
+            tasks = [{"ansible.builtin.assert": {"that": [
+                "platform_prometheus_data_root == '" + expected + "'",
+                "jobs | map(attribute='job_name') | list == ['other', 'qa-cadvisor', 'qa-node']",
+                "jobs | map(attribute='static_configs') | flatten | map(attribute='targets') | flatten == ['[2001:db8::2]:9100', '192.0.2.1:18080', '192.0.2.1:19100']"]},
+                      "vars": {"jobs": "{{ (lookup('ansible.builtin.template', '" + str(template) + "') | from_yaml).scrape_configs }}"}}]
+            # Render the actual unit directives and Verify predicates without starting any services.
+            for sid, port in (("node-exporter", 19100), ("cadvisor", 18080), ("prometheus", 19090)):
+                role = next((ROOT / "services" / sid).glob("ansible_collections/platform/*/roles/*"))
+                variables["platform_" + sid.replace("-", "_") + "_port"] = port
+                apply = load(role / "tasks" / ("configure.yml" if sid == "prometheus" else "main.yml"))
+                unit = next(t["ansible.builtin.copy"]["content"] for t in apply if "ansible.builtin.copy" in t)
+                verify = load(role / "tasks/verify.yml")
+                checks = [f"'{port}' in unit", f"':{port}/' in url"]
+                if sid == "prometheus":
+                    checks.append(f"'--storage.tsdb.path={expected} ' in unit")
+                tasks.append({"ansible.builtin.assert": {"that": checks},
+                              "vars": {"unit": unit, "url": verify[0]["ansible.builtin.uri"]["url"]}})
+            probe = verify[-1]
+            probe["vars"]["expected_jobs"] = probe["vars"]["expected_jobs"].replace("prometheus.yml.j2", str(template))
+            pairs = [("qa-cadvisor", "192.0.2.1:18080"), ("qa-node", "192.0.2.1:19100"),
+                     ("other", "[2001:db8::2]:9100")]
+            for valid in (True, False):
+                observed = [{"labels": {"job": job, "instance": address}, "health": "up"} for job, address in pairs]
+                if not valid:
+                    observed[0]["labels"]["job"] = "wrong-id"
+                response = {"status": 200, "json": {"data": {"activeTargets": observed}}}
+                tasks.append({"ansible.builtin.assert": {"that": ["(" + probe["until"] + ") == " + str(valid)]},
+                              "vars": dict(probe["vars"], prometheus_targets=response)})
+            (path / "check.yml").write_text(yaml.safe_dump([{"hosts": "three", "gather_facts": False,
+                                                               "vars": variables, "tasks": tasks}]))
+            result = subprocess.run(["ansible-playbook", "-i", "hosts.yml", "check.yml"], cwd=tmp,
+                                    capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-1500:])
+
     def test_real_entrypoint_limits(self):
         project = MONITORING_INVENTORY / "hosts.yml"
         collections = [ROOT / "ansible-core/collections"]
@@ -210,7 +309,7 @@ class ImportTests(unittest.TestCase):
 
     def test_scaffold_playbooks_require_tasks_and_pass_runtime_values(self):
         shutil.copytree(ROOT / "ansible-core/playbooks", self.root / "ansible-core/playbooks")
-        self.run_import("--id", "sample-service", "--tls", "--haproxy", "--port", "8443", "--update-fixtures")
+        self.run_import("--id", "sample-service", "--tls", "--haproxy", "--port", "8443", "--data-directory", "--update-fixtures")
         package = self.root / "services/sample-service"
         fixture = MONITORING_INVENTORY
         desired = load(fixture / "group_vars/all/platform.yml")["platform_desired_state"]
@@ -218,7 +317,7 @@ class ImportTests(unittest.TestCase):
             "serviceType": "sample-service", "mode": "standalone",
             "configuration": {"tlsProfile": "engine-tls", "port": 9443}}}
         variables = {
-            "platform_execution_service_deployment": "demo",
+            "platform_execution_service_deployment": "demo", "platform_data_root_directory": "/srv/metrics",
             "platform_desired_state": desired,
             "platform_service_catalog_path": str(self.root / "examples/catalog/service-catalog.yml"),
             "platform_execution_role_variables_by_host": {"only": {
@@ -245,6 +344,7 @@ class ImportTests(unittest.TestCase):
   ansible.builtin.assert:
     that:
       - platform_sample_service_port == 9443
+      - platform_sample_service_data_root == '/srv/metrics/demo'
       - platform_pki_selected_consumer_plan.targetDirectory | length > 0
     success_msg: "Selected {{ platform_sample_service_tls_profile }}"
 """)
@@ -304,9 +404,11 @@ class ImportTests(unittest.TestCase):
         playbook = self.root.parent / "play.yml"
         playbook.write_text("- hosts: platform_targets\n  tasks: []\n")
         args = argparse.Namespace(id="test-api", apply=playbook, verify=playbook, rpm="test-api",
-                                  port=8081, publish_endpoint=True, tls_profile=True)
+                                  port=8081, publish_endpoint=True, tls_profile=True, data_directory=True)
         simple_package(args, self.stage)
         manifest = self.stage / "service.yml"
+        self.assertEqual(set(load(manifest)["configuration"]["settings"]), {"port", "tlsProfile", "dataRoot"})
+        self.assertEqual(load(manifest)["x-dataDirectoryProjection"]["rootVariable"], "platform_data_root_directory")
         for package in (manifest, ROOT / "services/prometheus/service.yml"):
             backend = load(package)["x-haproxyBackendDefaults"]
             _, findings = normalize_backend_settings(backend, {}, "monitoring.haproxy")

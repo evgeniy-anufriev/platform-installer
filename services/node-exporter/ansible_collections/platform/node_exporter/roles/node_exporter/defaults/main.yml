@@ -1,1 +1,2 @@
+platform_node_exporter_port: 9100
 platform_node_exporter_packages: [{"id":"node-exporter","name":"golang-github-prometheus-node-exporter"}]
