@@ -147,9 +147,24 @@ ansible-playbook -i "$project/inventory/hosts.yml" services/podman/playbooks/app
   --tags platform_check_placement
 ```
 
-Для полного Apply снимите фильтр тегов и передайте runtime-проекцию Core для выбранного развёртывания через `-e @/path/to/runtime-projection.json`. Для RPM нужен план источников `platform_artifact_source_authorities_by_deployment` или уже разрешённые для конкретного узла `platform_resolved_artifact_sources`. Контроллер Installer передаёт проекцию и ограничение хостов сам.
+### Самостоятельный запуск Prometheus
 
-Для Prometheus передайте также `-e @/path/to/resolved-services.json` с переменной `platform_resolved_services` из того же плана. При самостоятельном запуске её можно задать в inventory. [Пример добавления экспортёра](../../user_docs/create-service.md#шаг-3-настроить-сбор-метрик-и-https) использует возможность `service.metrics.prometheus` для сбора по HTTP с пути `/metrics`. Она не изменяет порядок установки.
+Для прямого запуска достаточно передать ID экземпляра и точный список узлов. Перейдите в корень исходников или рабочего комплекта. Следующая команда проверяет размещение и вычисляет параметры сервисов без установки пакетов и запуска служб. Путь к inventory в примере указан для исходников.
+
+```bash
+export ANSIBLE_CONFIG="$PWD/ansible-core/ansible.cfg"
+export ANSIBLE_COLLECTIONS_PATH="$PWD/ansible-core/collections:$PWD/services/prometheus:$PWD/services/haproxy:$PWD/services/bind"
+project=ansible-core/tests/fixtures/podman-monitoring
+ansible-playbook -i "$project/inventory/hosts.yml" services/prometheus/playbooks/apply.yml \
+  -e platform_execution_service_deployment=monitoring --limit localhost:node3 \
+  --tags platform_check_placement
+```
+
+Переменная `platform_resolved_services` вычисляется один раз за запуск по группам и переменным полного inventory. Разместите `platform_desired_state` в `inventory/group_vars/all`, а `platform_deployments` и `ansible_host` задайте для узлов группы `platform_targets`. При необходимости укажите абсолютный `platform_service_catalog_path` в общих переменных. По умолчанию используется `catalog/service-catalog.yml` рабочего комплекта. При запуске из исходников без этого файла Core собирает каталог в памяти по манифестам используемых типов в `services/`. Ошибку явно указанного каталога нужно исправить.
+
+Для полного Apply снимите фильтр тегов. Если требуется установка RPM, заранее подготовьте утверждённые источники `platform_artifact_source_authorities_by_deployment` или разрешённые для узла `platform_resolved_artifact_sources`. При прямом запуске задайте также переменные самой роли, если они отличаются от defaults. Для проверки работающего Prometheus используйте `verify.yml` без фильтра тегов. При наличии провайдеров включите их узлы в `--limit`.
+
+В Installer карта сервисов вычисляется при построении плана. Контроллер передаёт её через внутренний `resolved-services.json`. Создавать этот файл самостоятельно не нужно. [Пример добавления экспортёра](../../user_docs/create-service.md#шаг-3-настроить-сбор-метрик-и-https) использует возможность `service.metrics.prometheus` для сбора по HTTP с пути `/metrics`. Она не изменяет порядок установки.
 
 По умолчанию Prometheus опрашивает node_exporter на 9100 и cAdvisor на 8080. Задайте порт каждого экземпляра через `configuration.port`. Prometheus группирует адреса по ID экземпляра, используя его фактический порт. Verify сверяет пары «ID экземпляра и адрес» и ожидает состояние `up` для каждой цели. Каталог для `monitoring` по умолчанию расположен в `<общий каталог данных>/monitoring`. Параметр `configuration.dataRoot` задаёт полный путь вместо вычисленного. Применяйте экспортёры до этой проверки. Для публикации Prometheus назначьте развёртыванию `monitoring` настроенную группу `endpointGroup` с размещёнными провайдерами. Маршрут ведёт к HTTP backend на выбранном порту Prometheus, по умолчанию 9090. Podman публикует только собственный mTLS listener.
 

@@ -434,7 +434,16 @@ as the plan, including deployments skipped for installation. The private
 `resolvedServices` field is bound to the plan and execution manifest. The
 controller writes one run-local `resolved-services.json` (0600) and passes it
 as an extra variables file to service operations only. Legacy manifests without
-the field do not load a file. A standalone playbook may supply the same variable.
+the field do not load a file. For a standalone service entrypoint, the existing
+placement task calls the Core lookup once and shares the public map as a
+non-cacheable fact across the play. It reads the common desired state from
+localhost and placements from all platform_targets, including hosts outside
+the operation limit. An explicit map (including an empty one) takes precedence.
+Controller-scoped operations never recompute the map, including legacy plans.
+The lookup uses the configured catalog or the release catalog. In a source
+checkout without a catalog it compiles the referenced packages in memory.
+Separate ansible-playbook processes recompute independently. This projection
+does not supply RPM authority, role overrides or any private execution inputs.
 
 Each entry contains `serviceType`, `mode` when available, `capabilities`,
 `hosts.<hostId>.address`, `configuration`, `members.<memberId>.host`,

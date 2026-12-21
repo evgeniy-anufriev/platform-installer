@@ -9,6 +9,11 @@
   tasks:
     - name: Определение размещения по полному inventory до изменения узлов
       ansible.builtin.set_fact:
+        # Installer already supplied the plan-bound projection. Keep legacy plans and explicit {} intact.
+        platform_resolved_services: >-
+          {{ (query('platform.core.resolve_services') | first)
+             if platform_resolved_services is not defined and platform_execution_service_targets is not defined
+             else omit }}
         _platform_placement: >-
           {{ platform_desired_state | platform.core.service_placement(
              deployment, groups.platform_targets | default([]), hostvars,

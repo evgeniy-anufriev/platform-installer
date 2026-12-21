@@ -202,17 +202,13 @@ def validate_host_desired_values(validator, schema_path, hostvars, host_ids):
     return findings
 
 
-class ActionModule(ActionBase):
-    """Build a target-free read-only projection from the loaded Ansible project."""
+def service_configuration(desired, topology, placements, targets, catalog, defaults, schemas, configuration_only=False):
+    materialized = _materialize_resolved_members(desired, topology, placements, targets, configuration_only)
+    return materialized, resolve_service_configuration(topology, materialized, catalog, defaults, schemas)
 
-    TRANSFERS_FILES = False
 
-    def _public_result(self, result):
-        # Only the public projection crosses the artifact boundary. Private
-        # execution configuration stays censored even with task no_log removed.
-        write_snapshot_output(result['snapshot'])
-        result['_ansible_no_log'] = True
-        return result
+class ServiceInputs:
+    """Shared catalog, schema and role-default loading via the Ansible loader."""
 
     def _load(self, path, required=True):
         if not os.path.isfile(path):
@@ -278,6 +274,19 @@ class ActionModule(ActionBase):
                 schema_path = self._catalog_reference(root, catalog_path, schema_ref)
                 schemas[service_type] = self._load(schema_path)
         return defaults, schemas, paths
+
+
+class ActionModule(ServiceInputs, ActionBase):
+    """Build a target-free read-only projection from the loaded Ansible project."""
+
+    TRANSFERS_FILES = False
+
+    def _public_result(self, result):
+        # Only the public projection crosses the artifact boundary. Private
+        # execution configuration stays censored even with task no_log removed.
+        write_snapshot_output(result['snapshot'])
+        result['_ansible_no_log'] = True
+        return result
 
     def _provenance_sources(self, project_root, documents, host_ids):
         desired_candidates = []
@@ -472,12 +481,9 @@ class ActionModule(ActionBase):
                 }]
                 topology["status"] = "BLOCKED"
             stage = 'разрешение конфигурации сервисов'
-            materialized = _materialize_resolved_members(
-                desired_state, topology, inventory_deployments, target_ids,
+            materialized, configuration = service_configuration(
+                desired_state, topology, inventory_deployments, target_ids, catalog, role_defaults, schemas,
                 configuration_only=self._task.args.get("configuration_only") is True,
-            )
-            configuration = resolve_service_configuration(
-                topology, materialized, catalog, role_defaults, schemas,
             )
             if self._task.args.get("configuration_only") is True:
                 _, revision = project_documents(project_root, [])
