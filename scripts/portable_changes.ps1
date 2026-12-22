@@ -52,6 +52,11 @@ function Resolve-EntryPath([string]$Name) {
 }
 
 function Test-Included([string]$Name) {
+    # Include the pinned Go SSH dependency for offline builds of this change.
+    if ($Name -ceq 'vendor/modules.txt' -or
+        $Name -cmatch '^vendor/golang\.org/x/crypto/(blowfish|cryptobyte(/asn1)?|ssh(/internal/bcrypt_pbkdf)?)/[a-zA-Z0-9_]+\.go$') {
+        return $true
+    }
     if ($Name -match '(^|/)(docs?|tests?|testdata|__tests__|e2e|vendor|_vendor|node_modules|portable-source|portable-changes|\.git|\.runtime|\.agents|\.codex|dist|cache|secrets|coverage)(/|$)') { return $false }
     $leaf = ($Name -split '/')[-1]
     if ($leaf -match '(?i)(\.md$|\.rst$|^AGENTS\.|^README|^CHANGELOG|^LICENSE|^test[_-]|^qa[_-]|[_-]test\.|\.tests?\.|\.spec\.|\.testplan\.)') { return $false }

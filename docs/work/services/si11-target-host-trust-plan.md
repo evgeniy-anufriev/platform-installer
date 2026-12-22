@@ -17,10 +17,14 @@ keys implicitly. No new portable project field is added.
 
 ## Authority and binding
 
-- Probe the saved server's address and configured SSH port from the selected
-  trusted Execution Node through its bounded read-only `ssh-keyscan` transport;
-  parse the bounded response with the existing keyscan parser. The workstation
-  never contacts the target directly. Probing alone is never approval. The operator
+- For the target-trust action, connect to the saved endpoint through the
+  selected trusted Execution Node using OpenSSH stdio forwarding (`ssh -W`).
+  The node must allow forwarding to this target. If forwarding fails, stop
+  without a direct fallback. Go reads the target key during the SSH handshake
+  and stops before target authentication. The separate server information
+  action uses the same Go handshake directly as described in
+  [SERVER-INFORMATION-CHECK-01](../server-information/server-information-check-plan.md).
+  Probing alone is never approval. The operator
   must compare and explicitly approve the fingerprint through Wails. A scan
   result expires in two minutes.
 - Runtime-only approval binds project identity and exact saved revision,

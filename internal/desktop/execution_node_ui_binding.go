@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -286,15 +285,11 @@ func probeExecutionHostKey(ctx context.Context, address string, port uint16) (st
 	if !validExecutionAddress(address) || port == 0 {
 		return "", "", "", errors.New("EXECUTION_NODE_HOST_KEY_PROBE_FAILED")
 	}
-	command := exec.CommandContext(ctx, "ssh-keyscan", "-T", "5", "-p", strconv.Itoa(int(port)), "-t", "ed25519,ecdsa,rsa", address)
-	commandwindow.Configure(command)
-	var output cappedHostKeyOutput
-	command.Stdout = &output
-	command.Stderr = nil
-	if err := command.Run(); err != nil || output.overflow {
+	output, err := executionnode.ProbeServerHostKey(ctx, address, port)
+	if err != nil {
 		return "", "", "", errors.New("EXECUTION_NODE_HOST_KEY_PROBE_FAILED")
 	}
-	return parseScannedHostKey(output.Bytes(), address, port)
+	return parseScannedHostKey(output, address, port)
 }
 
 func parseScannedHostKey(output []byte, address string, port uint16) (string, string, string, error) {

@@ -21,7 +21,6 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -1003,14 +1002,6 @@ func (t OpenSSHTransport) sshSeparatedBounded(ctx context.Context, node Node, pr
 	})
 }
 
-// ProbeTargetHostKey is read-only target host-key discovery from the trusted
-// Execution Node. It never accepts a key or alters trust on either machine.
-func (t OpenSSHTransport) ProbeTargetHostKey(ctx context.Context, node Node, address string, port uint16) ([]byte, error) {
-	if port == 0 || address == "" || len(address) > 253 || strings.ContainsAny(address, " \t\r\n'\";|&$`(){}[]*?!\\") {
-		return nil, errors.New("TARGET_HOST_KEY_PROBE_FAILED")
-	}
-	return t.sshSeparatedBounded(ctx, node, "ssh-keyscan", []string{"-T", "5", "-p", strconv.Itoa(int(port)), "-t", "ed25519,ecdsa,rsa", address}, nil, 16384, 1024)
-}
 func (t OpenSSHTransport) identityFile(reference string) (string, error) {
 	if t.Password != nil {
 		return "", nil
