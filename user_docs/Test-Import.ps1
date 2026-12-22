@@ -122,6 +122,14 @@ function Invoke-ImportTests {
             Register-TestChange $client 'POST'
             return $created
         }
+        if ($method -eq 'UPLOAD' -and $route -match '^content/(\d+)/child/attachment/(\d+)/data$') {
+            $item=$client.Files["$($Matches[1])/$($payload.Name)"]
+            Assert-ImportTest ($item -and $item.Meta.id -eq $Matches[2]) 'Неверный ID обновляемой схемы.'
+            $item.Bytes=$payload.Bytes
+            $item.Meta.version.number++
+            Register-TestChange $client 'UPDATE'
+            return $item.Meta
+        }
         if ($route -notmatch '^content/(\d+)(/child/attachment)?$') { throw "Неизвестный адрес $route" }
         $key = [string]$Matches[1]
         $page = $client.Pages[$key]
@@ -312,6 +320,8 @@ function Invoke-ImportTests {
                 $body -notmatch '<!--DRAWIO:|PI-IMPORT-') "Не завершена страница $($spec.code)"
             $macros = ([regex]::Matches($body, 'ac:name="drawio"')).Count
             Assert-ImportTest ($macros -eq @($spec.sheets).Count) "Неверное число схем $($spec.code)"
+            Assert-ImportTest (([regex]::Matches($body,'ac:name="zoom">0\.6</ac:parameter>')).Count -eq $macros -and
+                ([regex]::Matches($body,'ac:name="simple">0</ac:parameter>')).Count -eq $macros) "Масштаб или просмотр схем $($spec.code)"
             foreach ($file in $spec.sheets) {
                 $name = ($file -split '/')[-1]
                 Assert-ImportTest ($mock.Files.ContainsKey("$($page.id)/$name") -and
@@ -330,6 +340,63 @@ function Invoke-ImportTests {
         $null = Invoke-DocumentationImport @params -Mode verify -Client $mock
         Assert-ImportTest ($before -eq $mock.Writes) 'При повторном переносе или проверке были изменения.'
         Write-Host 'Проверены 116 страниц, 100 схем, 103 вложения, ссылки, продолжение после трёх обрывов и повторный запуск.'
+
+        # Статья 00-01 создана пошагово до раздела 09. Теперь известны ID всех пяти целевых статей.
+        $firstFile=$mock.Files["$($ids['00-01'])/00-01.drawio"]
+        $original=$firstFile.Bytes
+        $firstFile.Bytes=[byte[]](1,2,3)
+        $blocked=$false
+        try { $null=Invoke-DocumentationImport @params -Mode links -Code '00-01' -Client $mock }
+        catch { $blocked=$true }
+        Assert-ImportTest ($blocked -and $before -eq $mock.Writes) 'Заменена изменённая пользователем схема.'
+        $firstFile.Bytes=$original
+        $cancel=$params.Clone()
+        $cancel.ConfirmAction={param($op) $false}
+        $null=Invoke-DocumentationImport @cancel -Mode links -Code '00-01' -Client $mock
+        Assert-ImportTest ($before -eq $mock.Writes) 'Запись до подтверждения обновления.'
+        foreach ($operation in 'UPDATE','PUT') {
+            $mock.Interrupt=$operation
+            $mock.Interrupted=$false
+            try { $null=Invoke-DocumentationImport @params -Mode links -Code '00-01' -Client $mock }
+            catch { if (!$mock.Interrupted) { throw } }
+            Assert-ImportTest $mock.Interrupted "Ожидался обрыв после $operation."
+        }
+        $null=Invoke-DocumentationImport @params -Mode links -Code '00-01' -Client $mock
+        Assert-ImportTest ($mock.Writes -eq $before+2 -and $firstFile.Meta.version.number -eq 2 -and
+            $firstArticle.version.number -eq 3) 'Повторно записан результат обновления схем.'
+        $diagram=[xml][Text.Encoding]::UTF8.GetString($firstFile.Bytes)
+        $destinations=@('09-01','09-06','09-15','09-16','09-17')
+        for ($i=0; $i -lt $destinations.Count; $i++) {
+            $link=$params.Server+'/pages/viewpage.action?pageId='+$ids[$destinations[$i]]
+            $nodes=$diagram.SelectNodes("//UserObject[@id='n$i' or mxCell[@parent='n$i']]")
+            Assert-ImportTest ($nodes.Count -eq 8 -and @($nodes | Where-Object { $_.link -cne $link }).Count -eq 0) "Ошибка перехода в строке $i на схеме 00-01."
+        }
+        $null=Invoke-DocumentationImport @params -Mode links -Code ALL -Client $mock
+        $before=$mock.Writes
+        $null=Invoke-DocumentationImport @params -Mode links -Code ALL -Client $mock
+        $null=Invoke-DocumentationImport @params -Mode verify -Client $mock
+        Assert-ImportTest ($mock.Writes -eq $before) 'Повторное обновление изменило схемы.'
+        $hits=0
+        foreach ($spec in $specs) {
+            foreach ($path in $spec.sheets) {
+                $fileName=[IO.Path]::GetFileName($path)
+                $key=[IO.Path]::GetFileNameWithoutExtension($path)
+                $xml=[xml][Text.Encoding]::UTF8.GetString($mock.Files["$($ids[$spec.code])/$fileName"].Bytes)
+                foreach ($entry in $script:ImportDiagramTargets[$key].Split(' ')) {
+                    $cells,$target=$entry.Split('=')
+                    $article,$section=$target -split '-s',2
+                    $expected=$params.Server+'/pages/viewpage.action?pageId='+$ids[$article]
+                    foreach ($cell in $cells.Split(',')) {
+                        $href=$xml.SelectSingleNode("//UserObject[@id='$cell']").link
+                        $ok=if ($section) { $href -and $href.StartsWith($expected+'#') } else { $href -ceq $expected }
+                        Assert-ImportTest $ok "Ошибка перехода $key / $cell."
+                    }
+                    $hits++
+                }
+            }
+        }
+        Assert-ImportTest ($hits -eq 581) 'Не все переходы попали в схемы.'
+        Write-Host 'Проверены 581 переход в 100 схемах, масштаб 60%, обновление после обрыва и защита правок.'
 
         $changed = $mock.Titles[$specs[6].title]
         $changed.version.number++

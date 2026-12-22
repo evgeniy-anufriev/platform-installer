@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidateSet('menu','plan','check','pilot','publish','verify','test','page','section','step')]
+    [ValidateSet('menu','plan','check','pilot','publish','verify','test','page','section','step','links')]
     [string]$Mode='menu',
     [Alias('PageCode','SectionCode')]
     [string]$Code
@@ -63,10 +63,11 @@ try {
         Write-Host '7. Перенести одну страницу по коду'
         Write-Host '8. Перенести раздел со всеми статьями'
         Write-Host '9. Переносить по одной странице с подтверждением каждого шага'
+        Write-Host '10. Обновить переходы и масштаб схем на опубликованных страницах'
         $choice=Read-Host 'Введите номер или нажмите Enter для выхода'
         if (!$choice) { return }
-        if ($choice -notmatch '^[1-9]$') { throw 'Выберите режим от 1 до 9.' }
-        $Mode=@('plan','check','pilot','publish','verify','test','page','section','step')[[int]$choice-1]
+        if ($choice -notmatch '^([1-9]|10)$') { throw 'Выберите режим от 1 до 10.' }
+        $Mode=@('plan','check','pilot','publish','verify','test','page','section','step','links')[[int]$choice-1]
     }
     if ($Mode -in @('page','section')) {
         $manifest=[IO.File]::ReadAllText((Join-Path $root 'manifest.json')) | ConvertFrom-Json
@@ -75,8 +76,15 @@ try {
         $Code=$selection.code
         Write-Host ('Вы выбрали «'+$selection.title+'».')
         Write-Host 'Программа также создаст недостающие родительские страницы, чтобы сохранить структуру документации.'
+    } elseif ($Mode -eq 'links') {
+        Write-Host 'Обновление схем draw.io до масштаба 60%. Переходы появятся для страниц из вашего журнала.'
+        if (!$Code) {
+            $Code=([string](Read-Host 'Введите код статьи (00-01), pilot для пробы или ALL для всех перенесённых статей. Enter для выхода')).Trim()
+            if (!$Code) { return }
+        }
+        if ($Code -notmatch '^(ALL|pilot|[0-9]{2}-[0-9]{2})$') { throw 'Нужен код статьи, pilot или ALL.' }
     } elseif ($Code) {
-        throw 'Параметр -Code применим только в режимах page и section.'
+        throw 'Параметр -Code применим только в режимах page, section и links.'
     }
     if ($Mode -eq 'step') {
         Write-Host 'Программа пропустит уже перенесённые страницы. После остановки выберите пункт 9 для продолжения.'
@@ -95,7 +103,7 @@ try {
     $server=''
     if ($Mode -ne 'plan') {
         $server=Get-ImportBaseUrl $options.BaseUrl $options.ParentId
-        if (!$options.GitLabProject -and $Mode -in @('pilot','publish','verify','page','section','step')) {
+        if (!$options.GitLabProject -and $Mode -in @('pilot','publish','verify','page','section','step','links')) {
             throw 'В settings.json заполните gitLabProject. Нужен адрес проекта в GitLab до части /-/tree/.'
         }
         Write-Host ("Сервер — {0}. Родитель — {1}." -f $server,$options.ParentId)
@@ -121,12 +129,12 @@ try {
                 $answer=Read-Host 'Для переноса этой страницы введите +. Для остановки нажмите Enter'
                 return ($answer -ceq '+')
             }
-            $word=if ($op -eq 'pilot') { 'PILOT' } else { 'PUBLISH' }
+            $word=if ($op -eq 'pilot') { 'PILOT' } elseif ($op -eq 'links') { 'LINKS' } else { 'PUBLISH' }
             $answer=Read-Host "Для записи введите $word. Для отмены нажмите Enter"
             return ($answer -ceq $word)
         }
     }
-    if ($Mode -in @('page','section')) { $params.Code=$Code }
+    if ($Mode -in @('page','section','links')) { $params.Code=$Code }
     Invoke-DocumentationImport @params
 } catch {
     Write-Host ('Остановлено. '+$_.Exception.Message) -ForegroundColor Red

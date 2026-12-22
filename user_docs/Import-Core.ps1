@@ -1,4 +1,6 @@
 ﻿# Подготовка страниц и безопасное продолжение импорта. Windows PowerShell 5.1 / PowerShell 7.
+. (Join-Path $PSScriptRoot 'Drawio.ps1')
+
 function Get-DocumentHash {
     param([Parameter(Mandatory=$true)]$Value)
     if ($Value -is [string]) { $Value = [Text.Encoding]::UTF8.GetBytes($Value) }
@@ -160,10 +162,11 @@ function Get-ImportBundle {
 }
 
 function New-ImportDiagram {
-    param([string]$Name,[string]$Revision)
+    param([string]$Name,[string]$Revision,[switch]$Legacy)
     if ($Revision -notmatch '^[1-9][0-9]*$') { throw "Не удалось выяснить версию вложения $Name." }
     $macro='<ac:structured-macro ac:name="drawio" ac:schema-version="1" ac:macro-id="'+[guid]::NewGuid().ToString()+'">'
     $options=[ordered]@{diagramName=$Name;revision=$Revision;border='true';viewerToolbar='true';fitWindow='false'}
+    if (!$Legacy) { $options['zoom']='0.6'; $options['simple']='0' }
     foreach ($key in $options.Keys) { $macro+='<ac:parameter ac:name="'+$key+'">'+$options[$key]+'</ac:parameter>' }
     return $macro+'</ac:structured-macro>'
 }
@@ -252,6 +255,7 @@ function Get-ImportPageStatus {
     $list=& $Request $Client 'GET' $path $null
     if ($null -eq $list.results) { throw 'Сервер не вернул список страниц.' }
     $rec=$State.pages[$code]
+    if ($rec.update) { throw "Обновление схемы $code было прервано. Для продолжения выберите пункт 10." }
     if ($list.results.Count -eq 0) {
         if ($rec) { return @{Phase='missing'} }
         return @{Phase='new'}
@@ -302,22 +306,31 @@ function New-ImportPage {
 
 function Invoke-DocumentationImport {
     param(
-        [ValidateSet('plan','check','pilot','publish','verify','page','section','step')][string]$Mode,
+        [ValidateSet('plan','check','pilot','publish','verify','page','section','step','links')][string]$Mode,
         [string]$Folder, [string]$WorkDir, [string]$Server, [string]$ParentId, [string]$PreviewRoot,
         $Client, [scriptblock]$Request, [scriptblock]$ConfirmAction, [scriptblock]$Logger,
         [Alias('PageCode','SectionCode')][string]$Code
     )
     $ErrorActionPreference='Stop'
-    $pilot=($Mode -eq 'pilot')
+    $repair=($Mode -eq 'links')
+    $pilot=($Mode -eq 'pilot' -or ($repair -and $Code -eq 'pilot'))
     $step=($Mode -eq 'step')
     $selective=($Mode -in @('page','section'))
     $writeMode=($pilot -or $step -or $selective -or $Mode -eq 'publish')
     $settings=Read-ImportSettings $Folder
-    # Сначала проверяем весь комплект. Подпись и журнал общие для режимов 4, 5, 7, 8 и 9.
+    # Сначала проверяем весь комплект. Обновление схем использует журнал исходного переноса.
     $bundle=Get-ImportBundle $Folder $PreviewRoot $pilot $settings.GitLabProject
-    $pages=@(Select-ImportPages $bundle.Pages $Mode $Code)
+    if ($repair) {
+        if (!$Code) { throw 'Укажите код статьи, pilot или ALL для всех опубликованных статей.' }
+        $pages=@($bundle.Pages | Where-Object { $_.DrawCount -gt 0 -and ($pilot -or $Code -eq 'ALL' -or $_.Code -eq $Code) })
+        if (!$pages.Count) { throw 'Такой статьи со схемами нет в комплекте.' }
+    } else {
+        $pages=@(Select-ImportPages $bundle.Pages $Mode $Code)
+    }
     $openCode=$pages[0].Code
-    if ($selective) {
+    if ($repair) {
+        & $Logger 'Проверяю схемы из журнала. Новые страницы создаваться не будут.'
+    } elseif ($selective) {
         $openCode=$Code
         $drawCount=0
         $fileCount=0
@@ -351,12 +364,22 @@ function Invoke-DocumentationImport {
         $state.nonce=$saved.nonce
         foreach ($entry in $saved.pages.PSObject.Properties) {
             $rec=$entry.Value
-            $state.pages[$entry.Name]=@{id=[string]$rec.id;phase=$rec.phase;version=$rec.version;hash=$rec.hash;sent=$rec.sent}
+            $record=@{id=[string]$rec.id;phase=$rec.phase;version=$rec.version;hash=$rec.hash;sent=$rec.sent}
+            if ($rec.linked) {
+                $record.linked=@{}
+                foreach ($prop in $rec.linked.PSObject.Properties) { $record.linked[$prop.Name]=[string]$prop.Value }
+            }
+            if ($rec.update) { $record.update=$rec.update }
+            $state.pages[$entry.Name]=$record
         }
     }
     $expand='space,ancestors,version,body.storage'
     $pageMap=$state.pages
     $context=@{State=$state; ParentId=$ParentId; Space=$space; Client=$Client; Request=$Request}
+    if ($repair) {
+        Update-ImportDiagrams @context -Pages $pages -Server $Server -Journal $journal -Logger $Logger -ConfirmAction $ConfirmAction
+        return
+    }
     $statuses=@{}
     if (!$step) {
         $newCount=0
@@ -460,7 +483,15 @@ function Invoke-DocumentationImport {
                 if ($null -eq $attached.results -or $attached._links.next) {throw "Сервер не вернул полный список вложений $code."}
                 $items=@($attached.results|Where-Object { $_.title -ceq $file.Name })
                 if (!$items.Count -and $canWrite) {
-                    $null=& $Request $Client 'UPLOAD' $attPath $file
+                    $payload=$file
+                    if ($file.Diagram) {
+                        $payload=New-LinkedDiagram $file $page $pageMap $Server
+                        if ($payload.Missing) { & $Logger "Для $($file.Name) пока нет страниц $($payload.Missing). После их переноса выберите пункт 10." }
+                        if (!$rec.linked) { $rec.linked=@{} }
+                        $rec.linked[$file.Name]=$payload.Hash
+                        Save-ImportState $journal $state
+                    }
+                    $null=& $Request $Client 'UPLOAD' $attPath $payload
                     $uploaded++
                     $attached=& $Request $Client 'GET' $attList $null
                     $items=@($attached.results|Where-Object { $_.title -ceq $file.Name })
@@ -470,14 +501,18 @@ function Invoke-DocumentationImport {
                 }
                 $item=$items[0]
                 $downloaded=& $Request $Client 'DOWNLOAD' $rec.id $item._links.download
-                if ($downloaded -isnot [byte[]] -or (Get-DocumentHash $downloaded) -ne $file.Hash) {
+                $expected=Get-ImportFileHash $rec $file
+                if ($downloaded -isnot [byte[]] -or (Get-DocumentHash $downloaded) -ne $expected) {
                     throw "Вложение отличается от исходного. Перезапись запрещена. $code / $($file.Name)"
                 }
                 $checkedFiles++
                 if ($file.Diagram) {
                     $revision=[string]$item.version.number
                     $versions[$file.Name]=$revision
-                    $value=$value.Replace(('<!--DRAWIO:'+$file.Path+'-->'),(New-ImportDiagram $file.Name $revision))
+                    # В старом журнале вложение могло сохраниться до обновления макроса.
+                    if ($canWrite -and !$rec.linked) { $rec.linked=@{}; $rec.linked[$file.Name]=$expected }
+                    $legacy=($recover -and !$rec.linked)
+                    $value=$value.Replace(('<!--DRAWIO:'+$file.Path+'-->'),(New-ImportDiagram $file.Name $revision -Legacy:$legacy))
                 }
             }
         }
