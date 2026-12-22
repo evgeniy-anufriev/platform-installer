@@ -16,6 +16,34 @@ const (
 	generatedDocument = "inventory/group_vars/all/platform-state.yml"
 )
 
+// Keep the shared directory guard independent of its callers. Only project
+// reads translate these reasons into project-specific findings.
+type unsupportedRoot string
+
+func (unsupportedRoot) Error() string { return "unsafe export root" }
+
+const (
+	rootVolume  unsupportedRoot = "PROJECT_ROOT_VOLUME"
+	rootNetwork unsupportedRoot = "PROJECT_ROOT_NETWORK"
+	rootDevice  unsupportedRoot = "PROJECT_ROOT_DEVICE_PATH"
+	rootInvalid unsupportedRoot = "PROJECT_ROOT_INVALID"
+)
+
+// ProjectRootMessage supplies the same guidance for open, draft and save.
+func ProjectRootMessage(code string) string {
+	switch unsupportedRoot(code) {
+	case rootVolume:
+		return "Выбран корень диска или файловой системы. Выберите отдельную папку проекта, в которой лежит project.yml."
+	case rootNetwork:
+		return "Сетевой путь к проекту не поддерживается. Скопируйте папку проекта на локальный диск и откройте папку с файлом project.yml."
+	case rootDevice:
+		return `Выбран служебный путь Windows. Откройте папку проекта по обычному пути без префикса, например C:\Projects\MyProject.`
+	case rootInvalid:
+		return "Не удалось определить путь к проекту. Выберите папку с файлом project.yml по полному локальному пути."
+	}
+	return ""
+}
+
 type projectDocument struct {
 	LogicalPath string
 	Digest      string

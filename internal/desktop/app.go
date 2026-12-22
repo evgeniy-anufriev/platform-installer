@@ -2187,6 +2187,9 @@ func projectErrorCode(err error) string {
 }
 
 func projectErrorMessage(code string) string {
+	if message := installer.ProjectRootMessage(code); message != "" {
+		return message
+	}
 	switch code {
 	case "APPLICATION_LIBRARY_SELECTION_RUNTIME_UNSUPPORTED":
 		return "Текущий runtime не поддерживает пропуск библиотек. Обновите runtime bundle; установка не запущена."

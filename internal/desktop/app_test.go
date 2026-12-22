@@ -695,6 +695,19 @@ func TestAppKeepsEmptyProjectLocalWithoutSnapshotCall(t *testing.T) {
 	}
 }
 
+func TestProjectRootMessageOnOpenAndDraft(t *testing.T) {
+	root := filepath.VolumeName(t.TempDir()) + string(filepath.Separator)
+	app := NewApp(&exportReaderStub{}, lifecycleStub{})
+	opened := app.OpenProject(root)
+	app.current = ProjectOpenResult{Status: "OPEN", Root: root, Classification: projectlifecycle.ClassificationEmpty, Project: &projectlifecycle.Project{}}
+	draft := app.StartEditSession()
+	for _, issue := range []*ProjectOpenError{opened.Error, draft.Error} {
+		if issue == nil || issue.Code != "PROJECT_ROOT_VOLUME" || !strings.Contains(issue.Message, "project.yml") || strings.Contains(issue.Message, "export") {
+			t.Fatalf("unexpected root diagnostic: %+v", issue)
+		}
+	}
+}
+
 func TestAppProjectExportIsLocalAndBoundToPreview(t *testing.T) {
 	root := t.TempDir()
 	projectBytes := []byte("apiVersion: platform.installer/v2alpha1\nkind: PlatformProject\nmetadata:\n  id: project-0123456789abcdef\n  name: Empty\n")

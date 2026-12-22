@@ -57,8 +57,15 @@ func openExportDestinationDirectory(root string) (*exportDirectory, error) {
 
 func openExportWindowsRoot(root string, access uint32) (*exportDirectory, error) {
 	volume := filepath.VolumeName(root)
-	if volume == "" || strings.HasPrefix(volume, `\\`) {
-		return nil, errors.New("unsafe export root")
+	switch {
+	case volume == "":
+		return nil, rootInvalid
+	case strings.HasPrefix(volume, `\\?\`) && len(root) >= 8 && strings.EqualFold(root[:8], `\\?\UNC\`):
+		return nil, rootNetwork
+	case strings.HasPrefix(volume, `\\?\`) || strings.HasPrefix(volume, `\\.\`):
+		return nil, rootDevice
+	case strings.HasPrefix(volume, `\\`):
+		return nil, rootNetwork
 	}
 	logicalAnchor := volume + "\\"
 	anchor := `\\?\` + logicalAnchor
@@ -81,7 +88,10 @@ func openExportWindowsRoot(root string, access uint32) (*exportDirectory, error)
 	relative, err := filepath.Rel(logicalAnchor, root)
 	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		directory.close()
-		return nil, errors.New("unsafe export root")
+		if err == nil && relative == "." {
+			return nil, rootVolume
+		}
+		return nil, rootInvalid
 	}
 	components := strings.Split(relative, string(filepath.Separator))
 	opened, err := directory.openDirectoryWithAccess(components, access)

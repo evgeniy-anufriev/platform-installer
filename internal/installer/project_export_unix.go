@@ -53,7 +53,7 @@ func openExportDestinationDirectory(root string) (*exportDirectory, error) {
 
 func openExportUnixRoot(root string) (*exportDirectory, error) {
 	if !filepath.IsAbs(root) {
-		return nil, errors.New("unsafe export root")
+		return nil, rootInvalid
 	}
 	fd, err := unix.Open("/", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
@@ -67,7 +67,7 @@ func openExportUnixRoot(root string) (*exportDirectory, error) {
 	relative := strings.TrimPrefix(filepath.Clean(root), string(filepath.Separator))
 	if relative == "" {
 		directory.close()
-		return nil, errors.New("unsafe export root")
+		return nil, rootVolume
 	}
 	opened, err := directory.openDirectory(strings.Split(relative, string(filepath.Separator)))
 	directory.close()

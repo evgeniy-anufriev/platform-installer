@@ -69,6 +69,9 @@ func applicationPackageDocuments(root string) ([]exportRecord, error) {
 func observeApplicationPackageDocuments(root string, digestOnly bool, reusePreviewAssets ...bool) ([]exportRecord, error) {
 	directory, err := openExportSourceDirectory(root)
 	if err != nil {
+		if reason, ok := err.(unsupportedRoot); ok {
+			return nil, blocked(string(reason), ProjectRootMessage(string(reason)), "projectRoot")
+		}
 		return nil, err
 	}
 	defer directory.close()

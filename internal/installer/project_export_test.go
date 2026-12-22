@@ -7,6 +7,26 @@ import (
 	"testing"
 )
 
+func TestProjectRootDiagnostics(t *testing.T) {
+	tests := map[string]string{
+		filepath.VolumeName(t.TempDir()) + string(filepath.Separator): "PROJECT_ROOT_VOLUME",
+		"relative": "PROJECT_ROOT_INVALID",
+	}
+	if runtime.GOOS == "windows" {
+		tests[`\\server\share\demo`] = "PROJECT_ROOT_NETWORK"
+		tests[`\\?\UNC\server\share\demo`] = "PROJECT_ROOT_NETWORK"
+		tests[`\\?\C:\demo`] = "PROJECT_ROOT_DEVICE_PATH"
+	}
+	for path, code := range tests {
+		// Call the directory guard directly so UNC cases never contact a server.
+		_, err := observeApplicationPackageDocuments(path, true)
+		failure, ok := err.(*writerError)
+		if !ok || failure.code != code || failure.field != "projectRoot" || failure.message == "" {
+			t.Errorf("%s: expected %s, got %v", path, code, err)
+		}
+	}
+}
+
 func TestProjectExportCopiesOnlyPortableDocuments(t *testing.T) {
 	root := t.TempDir()
 	writeExportFixture(t, root, "project.yml", "apiVersion: platform.installer/v2alpha1\nmetadata:\n  id: project-test\n")
