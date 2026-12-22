@@ -182,13 +182,29 @@ function Save-ImportState {
 
 
 function Confirm-ImportedLocation {
-    param($Row,$Page,$ExpectedParent,$Space)
+    param($Row,$Page,$ExpectedParent,$Space,[string]$ExpectedId)
     if ($Row.type -ne 'page' -or ($Row.status -and $Row.status -ne 'current') -or
-        $Row.title -cne $Page.Title -or $Row.space.key -cne $Space -or
+        !$Row.title -or $Row.space.key -cne $Space -or
+        ($ExpectedId -and [string]$Row.id -cne $ExpectedId) -or
+        (!$ExpectedId -and $Row.title -cne $Page.Title) -or
         ([string]$Row.id) -notmatch '^[1-9]\d*$' -or !$ExpectedParent -or
         !$Row.ancestors -or ([string]$Row.ancestors[-1].id) -ne ([string]$ExpectedParent)) {
-        throw "Проверьте название, пространство и родителя страницы $($Page.Title)."
+        throw "Проверьте ID, пространство и родителя страницы $($Page.Code)."
     }
+}
+
+function Get-CurrentImportLinks {
+    param([string]$Body,$Renamed)
+    if (!$Renamed.Count) { return $Body }
+    # У нативных ссылок Confluence в статье хранится заголовок. Подставляем
+    # имя, прочитанное по ID. Подписи ссылок и примеры кода оставляем как есть.
+    return [regex]::Replace($Body,'(?s)<!\[CDATA\[.*?\]\]>|(<ri:page\b[^>]*\bri:content-title=")([^"]+)"',{
+        param($m)
+        if (!$m.Groups[2].Success) { return $m.Value }
+        $name=[Net.WebUtility]::HtmlDecode($m.Groups[2].Value)
+        if (!$Renamed.ContainsKey($name)) { return $m.Value }
+        return $m.Groups[1].Value+[Security.SecurityElement]::Escape($Renamed[$name])+'"'
+    })
 }
 
 function Confirm-ImportedBody {
@@ -249,36 +265,58 @@ function Select-ImportPages {
 }
 
 function Get-ImportPageStatus {
-    param($Page,$State,$ParentId,$Space,$Client,$Request,$Expand)
+    param($Page,$State,$ParentId,$Space,$Client,$Request,$Expand,$Renamed,[switch]$Verify)
     $code=$Page.Code
-    $path='content?spaceKey='+[uri]::EscapeDataString($Space)+'&title='+[uri]::EscapeDataString($Page.Title)+'&type=page&status=current&expand='+$Expand+'&limit=2'
-    $list=& $Request $Client 'GET' $path $null
-    if ($null -eq $list.results) { throw 'Сервер не вернул список страниц.' }
     $rec=$State.pages[$code]
     if ($rec.update) { throw "Обновление схемы $code было прервано. Для продолжения выберите пункт 10." }
-    if ($list.results.Count -eq 0) {
-        if ($rec) { return @{Phase='missing'} }
-        return @{Phase='new'}
+    if ($rec) {
+        # Никогда не заменяем недоступный ID страницей с тем же названием.
+        if ($rec.id -notmatch '^[1-9][0-9]*$') { throw "Не удалось прочитать ID страницы $code из журнала." }
+        $row=& $Request $Client 'GET' ('content/'+$rec.id+'?expand='+$Expand) $null
+        if (!$row) { return @{Phase='missing'} }
+    } else {
+        $path='content?spaceKey='+[uri]::EscapeDataString($Space)+'&title='+[uri]::EscapeDataString($Page.Title)+'&type=page&status=current&expand='+$Expand+'&limit=2'
+        $list=& $Request $Client 'GET' $path $null
+        if ($null -eq $list.results) { throw 'Сервер не вернул список страниц.' }
+        if ($list.results.Count -eq 0) { return @{Phase='new'} }
+        if ($list.results.Count -ne 1) { return @{Phase='blocked'} }
+        $row=$list.results[0]
     }
-    $row=$list.results[0]
     $body=[string]$row.body.storage.value
     $marker='PI-IMPORT-'+$State.nonce+'-'+$code
     $ownEmpty=($row.version.number -eq 1 -and $body.Contains($marker))
-    if ($list.results.Count -ne 1 -or (!$rec -and !$ownEmpty) -or ($rec -and $rec.id -ne $row.id)) {
-        return @{Phase='blocked'}
-    }
+    if (!$rec -and !$ownEmpty) { return @{Phase='blocked'} }
     $ancestor=$ParentId
     if ($Page.Parent) { $ancestor=$State.pages[$Page.Parent].id }
-    Confirm-ImportedLocation $row $Page $ancestor $Space
+    Confirm-ImportedLocation $row $Page $ancestor $Space $rec.id
+    if ($row.title -cne $Page.Title) {
+        $Renamed[$Page.Title]=[string]$row.title
+        $Page.Title=[string]$row.title
+    }
     if (!$rec) {
         $rec=@{id=[string]$row.id;phase='empty'}
         $State.pages[$code]=$rec
     }
     if ($rec.phase -eq 'done') {
-        if ($rec.version -ne $row.version.number -or (Get-DocumentHash $body) -ne $rec.hash) {
+        if (!$row.version.number -or [int]$row.version.number -lt [int]$rec.version) { throw "Проверьте версию страницы $code." }
+        $bodyHash=Get-DocumentHash $body
+        $matchesJournal=($bodyHash -eq $rec.hash)
+        if (!$matchesJournal -and $Renamed.Count) {
+            # Confluence может сам исправить ссылки после переименования.
+            # Подтверждаем, что кроме этих заголовков ничего не изменилось.
+            $originalNames=@{}
+            foreach ($oldName in $Renamed.Keys) { $originalNames[$Renamed[$oldName]]=$oldName }
+            $matchesJournal=((Get-DocumentHash (Get-CurrentImportLinks $body $originalNames)) -eq $rec.hash)
+        }
+        if (!$matchesJournal) {
+            # Изменённое оглавление можно использовать как родителя. Не переписываем
+            # его текст и не принимаем правку за проверенное содержимое при verify.
+            if (!$Verify -and ($code -eq 'root' -or $Page.Parent -eq 'root')) {
+                return @{Phase='done';ParentOnly=$true}
+            }
             throw "Страница изменена после переноса. Автоматическая замена отключена. $($Page.Title)"
         }
-        return @{Phase='done'}
+        return @{Phase='done';Version=$row.version.number;Hash=$bodyHash}
     }
     if ($ownEmpty) { return @{Phase='empty'} }
     if ($rec.phase -ne 'sending' -or $row.version.number -ne 2 -or $rec.sent -notmatch '^[0-9a-f]{64}$') {
@@ -376,24 +414,50 @@ function Invoke-DocumentationImport {
     $expand='space,ancestors,version,body.storage'
     $pageMap=$state.pages
     $context=@{State=$state; ParentId=$ParentId; Space=$space; Client=$Client; Request=$Request}
+    $renamed=@{}
+    $lookup=@{Expand=$expand; Renamed=$renamed; Verify=($Mode -eq 'verify')}
+    $statuses=@{}
     if ($repair) {
-        $targets=@{Existing=@{};Publish=@{}}
-        if (!$pilot) {
-            $targets=Find-ImportDiagramTargets -Pages $pages -Catalog $bundle.Pages -State $state -Space $space -Client $Client -Request $Request -Logger $Logger
+        $parentTitles=@{}
+        foreach ($item in $bundle.Pages) {
+            if (($item.Code -eq 'root' -or $item.Parent -eq 'root') -and $pageMap[$item.Code].id) {
+                $parentTitles[$pageMap[$item.Code].id]=$item.Title
+            }
         }
-        $repairArgs=@{Pages=$pages;Server=$Server;Journal=$journal;Logger=$Logger;ConfirmAction=$ConfirmAction;Existing=$targets.Existing}
-        if (!$OfferTargets -or !$targets.Publish.Count) {
+        $repairArgs=@{Pages=$pages;Server=$Server;Journal=$journal;Logger=$Logger;ConfirmAction=$ConfirmAction;Existing=@{};Renamed=$renamed;ParentTitles=$parentTitles}
+        # Подготовка новых статей необязательна. Сбой на этом этапе чтения
+        # не мешает уменьшить существующие схемы по их собственным ID.
+        try {
+            if (!$pilot) {
+                $targets=Find-ImportDiagramTargets -Pages $pages -Catalog $bundle.Pages -State $state -Space $space -Client $Client -Request $Request -Logger $Logger
+                $repairArgs.Existing=$targets.Existing
+                if ($OfferTargets -and $targets.Publish.Count) {
+                    if ($pageMap.root.phase -ne 'done') { throw 'В журнале нет подтверждённого корня документации.' }
+                    $pages=@($bundle.Pages | Where-Object { $targets.Publish[$_.Code] })
+                    foreach ($item in $pages) {
+                        $status=Get-ImportPageStatus @context @lookup -Page $item
+                        if ($status.Phase -in @('missing','blocked')) { throw "Не удалось подтвердить страницу $($item.Code)." }
+                        if ($status.Phase -eq 'done') {
+                            & $Logger ("Родитель — {0} (ID {1}). Страница останется без изменений." -f $item.Title,$pageMap[$item.Code].id)
+                            continue
+                        }
+                        $statuses[$item.Code]=$status
+                    }
+                }
+            }
+        } catch {
+            & $Logger ("[TARGETS_SKIPPED] Создание статей пропущено. {0} Продолжаю проверку схем." -f $_.Exception.Message)
+            $statuses.Clear()
+        }
+        if (!$statuses.Count) {
             Update-ImportDiagrams @context @repairArgs
             return
         }
-        # Один пакет с отсутствующими статьями и их родителями. Публикуем
-        # обычным способом с тем же журналом и отдельным подтверждением.
-        $pages=@($bundle.Pages | Where-Object { $targets.Publish[$_.Code] })
+        $pages=@($pages | Where-Object { $statuses.ContainsKey($_.Code) })
         $selective=$true
         $writeMode=$true
         & $Logger 'Для прямых переходов нужны следующие страницы. Готовые страницы останутся без изменений.'
     }
-    $statuses=@{}
     if (!$step) {
         $newCount=0
         $doneCount=0
@@ -401,8 +465,9 @@ function Invoke-DocumentationImport {
         $blocked=@()
         $missing=@()
         foreach ($page in $pages) {
-            $status=Get-ImportPageStatus @context -Page $page -Expand $expand
-            $statuses[$page.Code]=$status
+            if (!$repair) { $statuses[$page.Code]=Get-ImportPageStatus @context @lookup -Page $page }
+            $status=$statuses[$page.Code]
+            if ($status.ParentOnly) { & $Logger "Оглавление «$($page.Title)» изменено. Сохраняю текущий текст." }
             switch ($status.Phase) {
                 'new' {
                     $newCount++
@@ -455,7 +520,7 @@ function Invoke-DocumentationImport {
         $code=$page.Code
         if ($step) {
             # В пошаговом режиме проверяем и создаём только текущую страницу.
-            $status=Get-ImportPageStatus @context -Page $page -Expand $expand
+            $status=Get-ImportPageStatus @context @lookup -Page $page
             if ($status.Phase -eq 'blocked') { throw "Название занято. Запись отменена. $($page.Title)" }
             if ($status.Phase -eq 'missing') { throw "Не найдена ранее созданная страница $($page.Title)." }
             if ($status.Phase -eq 'done') {
@@ -476,6 +541,7 @@ function Invoke-DocumentationImport {
             }
         } else {
             $status=$statuses[$code]
+            if ($status.ParentOnly) { $completed++; continue }
         }
         $rec=$pageMap[$code]
         if (!$rec -or $rec.id -notmatch '^[1-9][0-9]*$') { throw "Нет журнала для страницы $code." }
@@ -487,13 +553,13 @@ function Invoke-DocumentationImport {
         $prefix='content/'+$rec.id
         if ($canWrite) {
             $current=& $Request $Client 'GET' ($prefix+'?expand='+$expand) $null
-            Confirm-ImportedLocation $current $page $ancestor $space
+            Confirm-ImportedLocation $current $page $ancestor $space $rec.id
             if ($current.version.number -ne 1 -or !([string]$current.body.storage.value).Contains('PI-IMPORT-'+$state.nonce+'-'+$code)) {
                 throw "Страница $code изменена до загрузки вложений. Запись остановлена."
             }
         }
         $versions=@{}
-        $value=$page.Body
+        $value=Get-CurrentImportLinks $page.Body $renamed
         if ($page.Files.Count) {
             $attPath=$prefix+'/child/attachment'
             $attList=$attPath+'?expand=version&limit=100'
@@ -540,13 +606,13 @@ function Invoke-DocumentationImport {
             $rec.sent=Get-DocumentHash $value
             $rec.phase='sending'
             Save-ImportState $journal $state
-            $update=@{id=$rec.id;type='page';title=$page.Title;version=@{number=2;minorEdit=$true}
+            $update=@{id=$rec.id;type='page';title=$current.title;version=@{number=2;minorEdit=$true}
                 body=@{storage=@{representation='storage';value=$value}}}
             $null=& $Request $Client 'PUT' $prefix $update
         }
         $actual=& $Request $Client 'GET' ($prefix+'?expand='+$expand) $null
-        Confirm-ImportedLocation $actual $page $ancestor $space
-        $wanted=if ($canWrite -or $recover) { 2 } else { $rec.version }
+        Confirm-ImportedLocation $actual $page $ancestor $space $rec.id
+        $wanted=if ($canWrite -or $recover) { 2 } elseif ($status.Version) { $status.Version } else { $rec.version }
         if ($actual.version.number -ne $wanted) { throw "При переносе изменилась версия страницы $code." }
         $actualBody=[string]$actual.body.storage.value
         Confirm-ImportedBody $page $actualBody $versions
@@ -567,7 +633,7 @@ function Invoke-DocumentationImport {
             $rec.version=$actual.version.number
             $rec.hash=$hash
             Save-ImportState $journal $state
-        } elseif (!$recover -and ($rec.phase -ne 'done' -or $rec.hash -ne $hash)) { throw "Страница $code изменилась или не перенесена полностью." }
+        } elseif (!$recover -and ($rec.phase -ne 'done' -or $status.Hash -ne $hash)) { throw "Страница $code изменилась или не перенесена полностью." }
         $completed++
         if ($step) {
             & $Logger ("Готово — {0}. Открыть — {1}/pages/viewpage.action?pageId={2}" -f $page.Title,$Server,$rec.id)

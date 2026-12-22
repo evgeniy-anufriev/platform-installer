@@ -143,8 +143,8 @@ function Find-ImportDiagramTargets {
                 if ($list.results.Count -eq 1 -and $row.type -eq 'page' -and $row.status -eq 'current' -and
                     $row.title -ceq $item.Title -and $row.space.key -ceq $Space -and $row.id -match '^[1-9][0-9]*$' -and
                     $parents.Count -ge 2 -and $parents[-2].id -eq $State.pages.root.id -and
-                    $parents[-1].title -ceq $titles[$item.Parent] -and
-                    (!$State.pages[$item.Parent] -or $parents[-1].id -eq $State.pages[$item.Parent].id)) {
+                    (($State.pages[$item.Parent] -and $parents[-1].id -eq $State.pages[$item.Parent].id) -or
+                     (!$State.pages[$item.Parent] -and $parents[-1].title -ceq $titles[$item.Parent]))) {
                     $existing[$code]=@{id=[string]$row.id}
                     & $Logger "Найдена статья $code в том же дереве. Добавлю только ссылку."
                 } else {
@@ -287,7 +287,7 @@ function Get-CheckedDiagramAttachment {
 }
 
 function Test-ImportArticleBody {
-    param($Page,[string]$Body)
+    param($Page,[string]$Body,$Renamed)
     # Сравниваем с исходной статьёй без параметров просмотра draw.io.
     # Название файла и место схемы в тексте должны сохраниться.
     $doc=Read-ImportFragment $Body
@@ -307,11 +307,15 @@ function Test-ImportArticleBody {
         $files.Remove($fileName)
     }
     if ($files.Count) { return $false }
-    return (Get-ImportStorageKey $doc.DocumentElement.InnerXml) -ceq (Get-ImportStorageKey $source.DocumentElement.InnerXml)
+    $currentKey=Get-ImportStorageKey $doc.DocumentElement.InnerXml
+    if ($currentKey -ceq (Get-ImportStorageKey $source.DocumentElement.InnerXml)) { return $true }
+    if (!$Renamed.Count) { return $false }
+    $updated=Read-ImportFragment (Get-CurrentImportLinks $Page.Body $Renamed)
+    return $currentKey -ceq (Get-ImportStorageKey $updated.DocumentElement.InnerXml)
 }
 
 function Update-ImportDiagrams {
-    param($State,$ParentId,$Space,$Client,$Request,$Pages,$Server,$Journal,$Logger,$ConfirmAction,$Existing)
+    param($State,$ParentId,$Space,$Client,$Request,$Pages,$Server,$Journal,$Logger,$ConfirmAction,$Existing,$Renamed,$ParentTitles)
     $published=@($Pages | Where-Object { $State.pages[$_.Code].phase -eq 'done' })
     if (!$published.Count) { throw 'В журнале нет завершённого переноса для выбранных схем. Сначала завершите импорт в прежней папке.' }
     & $Logger ("[draw.io] Страниц со схемами в журнале — {0}. Обновятся только схемы из исходного комплекта и их параметры." -f $published.Count)
@@ -339,8 +343,14 @@ function Update-ImportDiagrams {
             }
         }
         $row=& $Request $Client 'GET' $read $null
-        Confirm-ImportedLocation $row $page $ancestor $Space
-        if ($row.id -ne $rec.id) { throw "[ID_MISMATCH $code] Проверьте номер страницы в журнале." }
+        Confirm-ImportedLocation $row $page $ancestor $Space $rec.id
+        $page.Title=[string]$row.title
+        foreach ($parent in $row.ancestors) {
+            $oldTitle=$ParentTitles[[string]$parent.id]
+            if ($oldTitle -and $parent.title -and $parent.title -cne $oldTitle) {
+                $Renamed[$oldTitle]=[string]$parent.title
+            }
+        }
         $body=[string]$row.body.storage.value
         if (!$body -or $row.version.number -notmatch '^[1-9][0-9]*$') { throw "[NO_STORAGE $code] Сервер не вернул текст или версию страницы." }
         $bodyHash=Get-DocumentHash $body
@@ -350,7 +360,7 @@ function Update-ImportDiagrams {
         if ($refresh) {
             $versionsText="v$($rec.version) -> v$($row.version.number)"
             if ($rec.update -or [int]$row.version.number -lt [int]$rec.version -or
-                ($bodyHash -ne $rec.hash -and !(Test-ImportArticleBody $page $body))) {
+                ($bodyHash -ne $rec.hash -and !(Test-ImportArticleBody $page $body $Renamed))) {
                 $message="[PAGE_CHANGED $code $versionsText] Страница отличается от журнала. Не удалось подтвердить совпадение статьи. Запись пропущена."
                 if (!$batch) { throw $message }
                 & $Logger $message
@@ -436,7 +446,7 @@ function Update-ImportDiagrams {
                 body=@{storage=@{representation='storage';value=$newBody}}}
             $null=& $Request $Client 'PUT' $path $update
             $row=& $Request $Client 'GET' $get $null
-            Confirm-ImportedLocation $row $page $ancestor $Space
+            Confirm-ImportedLocation $row $page $ancestor $Space $rec.id
             $body=[string]$row.body.storage.value
         }
         if ($row.id -ne $rec.id -or $row.version.number -ne $nextVersion -or (Get-ImportStorageKey $body) -ne $rec.update.key) {

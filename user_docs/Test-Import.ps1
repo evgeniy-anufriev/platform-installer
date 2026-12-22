@@ -418,6 +418,21 @@ function Invoke-ImportTests {
         $partial.ConfirmAction={param($op) $false}
         $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' -OfferTargets
         Assert-ImportTest ($partial.Client.Writes -eq $callsBefore) 'Отказ от публикации статей должен сохранять дерево.'
+        # Имя корня и статьи уже отличается от manifest.json. Старое имя
+        # не должно участвовать ни в поиске, ни в записи существующей страницы.
+        $guide=$partial.Client.Titles[$titlesByCode.root]
+        $partial.Client.Titles.Remove($guide.title)
+        $guide.title='Руководство разработчика'
+        $guide.body.storage.value='<p>Текст владельца</p>'
+        $guide.version.number++
+        $partial.Client.Titles[$guide.title]=$guide
+        $partial.Client.Titles.Remove($start.title)
+        $start.title='Назначение установщика'
+        $start.version.number++
+        $partial.Client.Titles[$start.title]=$start
+        $start.body.storage.value=$start.body.storage.value.Replace('ri:content-title="Platform Installer V2"','ri:content-title="Руководство разработчика"')
+        $null=Invoke-DocumentationImport @partial -Mode page -Code '00-01'
+        Assert-ImportTest ($partial.Client.Writes -eq $callsBefore) 'Повторный перенос по ID изменил переименованную страницу.'
         $testConfirmations.Clear()
         $partial.ConfirmAction={param($op) $testConfirmations.Add($op); return $true}
         $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' -OfferTargets
@@ -426,10 +441,22 @@ function Invoke-ImportTests {
             $partial.Client.Titles.Count -eq 9 -and $drawing.Meta.version.number -eq 2 -and
             $small.mxfile.diagram.mxGraphModel.pageWidth -eq '648' -and
             $small.SelectNodes('//UserObject[mxCell[@parent="1"]]').Count -eq 5) 'Нужны раздел 09, пять статей и пять переходов без повторного уменьшения.'
+        Assert-ImportTest ($guide.title -ceq 'Руководство разработчика' -and $guide.version.number -eq 3 -and
+            $guide.body.storage.value -ceq '<p>Текст владельца</p>' -and $start.title -ceq 'Назначение установщика' -and
+            $partial.Client.Titles[$titlesByCode['09']].ancestors[-1].id -eq $guide.id -and
+            $partial.Client.Titles[$titlesByCode['09-01']].body.storage.value.Contains('ri:content-title="Руководство разработчика"')) 'Не сохранились название, текст корня или связь по ID.'
         $callsBefore=$partial.Client.Writes
         $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' -OfferTargets
+        $null=Invoke-DocumentationImport @partial -Mode page -Code '00-01'
         Assert-ImportTest ($partial.Client.Writes -eq $callsBefore) 'Повторно опубликованы целевые статьи или схема.'
-        Write-Host 'Проверена ширина 648 пикселей и отдельное подтверждение пяти статей для схемы 00-01.'
+        $oldParent=$start.ancestors[-1].id
+        $start.ancestors[-1].id='99999'
+        $rejected=$false
+        try { $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' }
+        catch { $rejected=$true }
+        Assert-ImportTest ($rejected -and $partial.Client.Writes -eq $callsBefore) 'Нельзя обновлять статью, перенесённую под другого родителя.'
+        $start.ancestors[-1].id=$oldParent
+        Write-Host 'Проверены ширина 648 пикселей, подтверждение пяти статей и поиск переименованных страниц по ID.'
 
         # Имитация изменения масштаба в Confluence и настоящей правки соседней статьи.
         $notes=New-Object 'System.Collections.Generic.List[string]'
