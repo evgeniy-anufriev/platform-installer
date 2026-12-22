@@ -217,20 +217,116 @@ function Confirm-ImportedBody {
     }
 }
 
+function Select-ImportPages {
+    param($Pages,[string]$Mode,[string]$Code)
+    if ($Mode -notin @('page','section')) {
+        if ($Code) { throw 'Код страницы можно указать только в режимах page и section.' }
+        return $Pages
+    }
+    $byCode=@{}
+    foreach ($item in $Pages) { $byCode[$item.Code]=$item }
+    $selected=$byCode[$Code]
+    if (!$selected) { throw 'Такого кода нет в оглавлении. Проверьте код страницы или раздела.' }
+    if ($Mode -eq 'section' -and $selected.Parent -ne 'root') {
+        throw 'Для переноса раздела укажите его двузначный код, например 01.'
+    }
+    # В оглавлении каждый родитель идёт раньше дочерних страниц.
+    $include=@{}
+    $item=$selected
+    while ($item) {
+        $include[$item.Code]=$true
+        if (!$item.Parent) { break }
+        $item=$byCode[$item.Parent]
+    }
+    foreach ($item in $Pages) {
+        if ($include[$item.Code] -or ($Mode -eq 'section' -and $item.Parent -eq $selected.Code)) {
+            $item
+        }
+    }
+}
+
+function Get-ImportPageStatus {
+    param($Page,$State,$ParentId,$Space,$Client,$Request,$Expand)
+    $code=$Page.Code
+    $path='content?spaceKey='+[uri]::EscapeDataString($Space)+'&title='+[uri]::EscapeDataString($Page.Title)+'&type=page&status=current&expand='+$Expand+'&limit=2'
+    $list=& $Request $Client 'GET' $path $null
+    if ($null -eq $list.results) { throw 'Сервер не вернул список страниц.' }
+    $rec=$State.pages[$code]
+    if ($list.results.Count -eq 0) {
+        if ($rec) { return @{Phase='missing'} }
+        return @{Phase='new'}
+    }
+    $row=$list.results[0]
+    $body=[string]$row.body.storage.value
+    $marker='PI-IMPORT-'+$State.nonce+'-'+$code
+    $ownEmpty=($row.version.number -eq 1 -and $body.Contains($marker))
+    if ($list.results.Count -ne 1 -or (!$rec -and !$ownEmpty) -or ($rec -and $rec.id -ne $row.id)) {
+        return @{Phase='blocked'}
+    }
+    $ancestor=$ParentId
+    if ($Page.Parent) { $ancestor=$State.pages[$Page.Parent].id }
+    Confirm-ImportedLocation $row $Page $ancestor $Space
+    if (!$rec) {
+        $rec=@{id=[string]$row.id;phase='empty'}
+        $State.pages[$code]=$rec
+    }
+    if ($rec.phase -eq 'done') {
+        if ($rec.version -ne $row.version.number -or (Get-DocumentHash $body) -ne $rec.hash) {
+            throw "Страница изменена после переноса. Автоматическая замена отключена. $($Page.Title)"
+        }
+        return @{Phase='done'}
+    }
+    if ($ownEmpty) { return @{Phase='empty'} }
+    if ($rec.phase -ne 'sending' -or $row.version.number -ne 2 -or $rec.sent -notmatch '^[0-9a-f]{64}$') {
+        throw "Не удалось однозначно определить результат записи $code. Текущая версия не перезаписана."
+    }
+    # Сервер уже принял PUT. Оставляем журнал без изменений до сверки страницы и вложений.
+    return @{Phase='recover';Hash=(Get-DocumentHash $body)}
+}
+
+function New-ImportPage {
+    param($Page,$State,$ParentId,$Space,$Client,$Request,$Journal,$Logger)
+    $code=$Page.Code
+    $ancestor=$ParentId
+    if ($Page.Parent) { $ancestor=$State.pages[$Page.Parent].id }
+    if ($ancestor -notmatch '^[1-9][0-9]*$') { throw "Не определён родитель $code." }
+    $placeholder='<p>Подготовка документации. PI-IMPORT-'+$State.nonce+'-'+$code+'</p>'
+    $create=@{type='page';title=$Page.Title;space=@{key=$Space};ancestors=@(@{id=[string]$ancestor})
+        body=@{storage=@{representation='storage';value=$placeholder}}}
+    $result=& $Request $Client 'POST' 'content' $create
+    if ($result.id -notmatch '^[1-9][0-9]*$') { throw "Не получен ID созданной страницы $code." }
+    $State.pages[$code]=@{id=[string]$result.id;phase='empty'}
+    Save-ImportState $Journal $State
+    & $Logger "Создана страница $code · ID $($result.id)"
+}
+
 function Invoke-DocumentationImport {
     param(
-        [ValidateSet('plan','check','pilot','publish','verify')][string]$Mode,
+        [ValidateSet('plan','check','pilot','publish','verify','page','section','step')][string]$Mode,
         [string]$Folder, [string]$WorkDir, [string]$Server, [string]$ParentId, [string]$PreviewRoot,
-        $Client, [scriptblock]$Request, [scriptblock]$ConfirmAction, [scriptblock]$Logger
+        $Client, [scriptblock]$Request, [scriptblock]$ConfirmAction, [scriptblock]$Logger,
+        [Alias('PageCode','SectionCode')][string]$Code
     )
     $ErrorActionPreference='Stop'
     $pilot=($Mode -eq 'pilot')
-    $writeMode=($Mode -in @('pilot','publish'))
+    $step=($Mode -eq 'step')
+    $selective=($Mode -in @('page','section'))
+    $writeMode=($pilot -or $step -or $selective -or $Mode -eq 'publish')
     $settings=Read-ImportSettings $Folder
+    # Сначала проверяем весь комплект. Подпись и журнал общие для режимов 4, 5, 7, 8 и 9.
     $bundle=Get-ImportBundle $Folder $PreviewRoot $pilot $settings.GitLabProject
-    $pages=$bundle.Pages
-    & $Logger ("Страниц — {0}, схем — {1}, вложений — {2}." -f $pages.Count,$bundle.DrawCount,$bundle.FileCount)
-    if (!$pilot) { & $Logger 'Внутренних ссылок — 898, ссылок на GitLab — 1116.' }
+    $pages=@(Select-ImportPages $bundle.Pages $Mode $Code)
+    $openCode=$pages[0].Code
+    if ($selective) {
+        $openCode=$Code
+        $drawCount=0
+        $fileCount=0
+        foreach ($item in $pages) { $drawCount+=$item.DrawCount; $fileCount+=$item.Files.Count }
+        & $Logger ("Вместе с родительскими страницами — {0} стр., схем — {1}, вложений — {2}." -f $pages.Count,$drawCount,$fileCount)
+    } else {
+        & $Logger ("Страниц — {0}, схем — {1}, вложений — {2}." -f $pages.Count,$bundle.DrawCount,$bundle.FileCount)
+        if (!$pilot) { & $Logger 'Внутренних ссылок — 898, ссылок на GitLab — 1116.' }
+    }
     if ($Mode -eq 'plan') { & $Logger 'Комплект проверен. Сетевых запросов не было.'; return }
     $systemInfo=& $Request $Client 'GET' 'settings/systemInfo' $null
     if ($systemInfo.cloudId -or $systemInfo.deploymentType -match 'cloud') { throw 'Обнаружен Confluence Cloud. Перенос остановлен.' }
@@ -260,90 +356,92 @@ function Invoke-DocumentationImport {
     }
     $expand='space,ancestors,version,body.storage'
     $pageMap=$state.pages
-    $blocked=@()
-    $missing=@()
-    $newCount=0
-    $doneCount=0
-    $pending=@{}
-    foreach ($page in $pages) {
-        $code=$page.Code
-        $path='content?spaceKey='+[uri]::EscapeDataString($space)+'&title='+[uri]::EscapeDataString($page.Title)+'&type=page&status=current&expand='+$expand+'&limit=2'
-        $list=& $Request $Client 'GET' $path $null
-        if ($null -eq $list.results) { throw 'Сервер не вернул список страниц.' }
-        $rec=$pageMap[$code]
-        if ($list.results.Count -eq 0) {
-            if ($rec -or $Mode -eq 'verify') { $missing+=$page.Title }
-            $newCount++
-            continue
-        }
-        $row=$list.results[0]
-        $body=[string]$row.body.storage.value
-        $marker='PI-IMPORT-'+$state.nonce+'-'+$code
-        $ownEmpty=($row.version.number -eq 1 -and $body.Contains($marker))
-        if ($list.results.Count -ne 1 -or (!$rec -and !$ownEmpty) -or ($rec -and $rec.id -ne $row.id)) {
-            $blocked+=$page.Title
-            continue
-        }
-        $ancestor=$ParentId
-        if ($page.Parent) { $ancestor=$pageMap[$page.Parent].id }
-        Confirm-ImportedLocation $row $page $ancestor $space
-        if (!$rec) {
-            $rec=@{id=[string]$row.id;phase='empty'}
-            $pageMap[$code]=$rec
-        }
-        if ($rec.phase -eq 'done') {
-            if ($rec.version -ne $row.version.number -or (Get-DocumentHash $body) -ne $rec.hash) {
-                throw "Страница изменена после переноса. Автоматическая замена отключена. $($page.Title)"
-            }
-            $doneCount++
-        } elseif (!$ownEmpty) {
-            if ($rec.phase -ne 'sending' -or $row.version.number -ne 2 -or $rec.sent -notmatch '^[0-9a-f]{64}$') {
-                throw "Не удалось однозначно определить результат записи $code. Текущая версия не перезаписана."
-            }
-            # PUT уже принят сервером. До проверки вложений и разметки оставляем запись в журнале без изменений.
-            $pending[$code]=Get-DocumentHash $body
-            if ($Mode -ne 'check') { & $Logger "Страница $code уже записана. Проверяю её и вложения без повторной отправки." }
-        }
-    }
-    if ($blocked.Count) { throw ('В пространстве заняты названия. Запись отменена. '+(($blocked|Select-Object -First 8) -join ' / ')) }
-    if ($missing.Count) { throw ('Не найдены ожидаемые страницы. '+(($missing|Select-Object -First 8) -join ' / ')) }
-    & $Logger ("Новых страниц — {0}, незавершённых — {1}, готовых — {2}." -f $newCount,($pages.Count-$newCount-$doneCount),$doneCount)
-    if ($Mode -eq 'check') { & $Logger 'Родитель и названия проверены без записи. Права записи и макросы проверяются в пробном режиме.'; return }
-    if ($writeMode -and ($doneCount+$pending.Count) -lt $pages.Count) {
-        & $Logger "Назначение — $Server · $space · $($parentPage.title)"
-        if ($PreviewRoot) { & $Logger 'Будут загружены и изображения предпросмотра.' }
-        else { & $Logger 'Будут загружены редактируемые схемы без отдельных изображений.' }
-        if (!(& $ConfirmAction $Mode)) { & $Logger 'Отменено до записи.'; return }
-        Save-ImportState $journal $state
+    $context=@{State=$state; ParentId=$ParentId; Space=$space; Client=$Client; Request=$Request}
+    $statuses=@{}
+    if (!$step) {
+        $newCount=0
+        $doneCount=0
+        $toWrite=0
+        $blocked=@()
+        $missing=@()
         foreach ($page in $pages) {
-            $code=$page.Code
-            if ($pageMap[$code]) { continue }
-            $ancestor=$ParentId
-            if ($page.Parent) { $ancestor=$pageMap[$page.Parent].id }
-            if ($ancestor -notmatch '^[1-9][0-9]*$') { throw "Не определён родитель $code." }
-            $placeholder='<p>Подготовка документации. PI-IMPORT-'+$state.nonce+'-'+$code+'</p>'
-            $create=@{type='page';title=$page.Title;space=@{key=$space};ancestors=@(@{id=[string]$ancestor})
-                body=@{storage=@{representation='storage';value=$placeholder}}}
-            $result=& $Request $Client 'POST' 'content' $create
-            if ($result.id -notmatch '^[1-9][0-9]*$') { throw "Не получен ID созданной страницы $code." }
-            $pageMap[$code]=@{id=[string]$result.id;phase='empty'}
+            $status=Get-ImportPageStatus @context -Page $page -Expand $expand
+            $statuses[$page.Code]=$status
+            switch ($status.Phase) {
+                'new' {
+                    $newCount++
+                    if ($Mode -eq 'verify') { $missing+=$page.Title }
+                }
+                'done' { $doneCount++ }
+                'blocked' { $blocked+=$page.Title }
+                'missing' { $missing+=$page.Title }
+            }
+            if ($status.Phase -in @('new','empty')) { $toWrite++ }
+            if ($selective) {
+                $action=switch ($status.Phase) {
+                    'new'     { 'Создать' }
+                    'empty'   { 'Продолжить' }
+                    'recover' { 'Сверить запись' }
+                    'done'    { 'Уже перенесена' }
+                    default   { 'Проверить вручную' }
+                }
+                & $Logger ("{0} — {1}" -f $action,$page.Title)
+            }
+        }
+        if ($blocked.Count) { throw ('В пространстве заняты названия. Запись отменена. '+(($blocked|Select-Object -First 8) -join ' / ')) }
+        if ($missing.Count) { throw ('Не найдены ожидаемые страницы. '+(($missing|Select-Object -First 8) -join ' / ')) }
+        & $Logger ("Новых страниц — {0}, незавершённых — {1}, готовых — {2}." -f $newCount,($pages.Count-$newCount-$doneCount),$doneCount)
+        if ($Mode -eq 'check') { & $Logger 'Родитель и названия проверены без записи. Права записи и макросы проверяются в пробном режиме.'; return }
+        if ($writeMode -and $toWrite) {
+            & $Logger "Назначение — $Server · $space · $($parentPage.title)"
+            if ($PreviewRoot) { & $Logger 'Будут загружены и изображения предпросмотра.' }
+            else { & $Logger 'Будут загружены редактируемые схемы без отдельных изображений.' }
+            if (!(& $ConfirmAction $Mode)) { & $Logger 'Отменено до записи.'; return }
             Save-ImportState $journal $state
-            & $Logger "Создана страница $code · ID $($result.id)"
+            foreach ($page in $pages) {
+                if ($statuses[$page.Code].Phase -eq 'new') {
+                    New-ImportPage @context -Page $page -Journal $journal -Logger $Logger
+                }
+            }
         }
     }
-
 
     $uploaded=0
     $checkedFiles=0
     $completed=0
     foreach ($page in $pages) {
         $code=$page.Code
+        if ($step) {
+            # В пошаговом режиме проверяем и создаём только текущую страницу.
+            $status=Get-ImportPageStatus @context -Page $page -Expand $expand
+            if ($status.Phase -eq 'blocked') { throw "Название занято. Запись отменена. $($page.Title)" }
+            if ($status.Phase -eq 'missing') { throw "Не найдена ранее созданная страница $($page.Title)." }
+            if ($status.Phase -eq 'done') {
+                $completed++
+                continue
+            }
+            if ($status.Phase -in @('new','empty')) {
+                & $Logger ("Шаг {0} из {1}. Схем — {2}, вложений — {3}." -f ($completed+1),$pages.Count,$page.DrawCount,$page.Files.Count)
+                if (!(& $ConfirmAction $Mode $page)) {
+                    & $Logger "Остановлено перед страницей $code. Для продолжения выберите пункт 9."
+                    return
+                }
+                # Сохраняем идентификатор сеанса до первого POST на случай потери ответа.
+                Save-ImportState $journal $state
+                if ($status.Phase -eq 'new') {
+                    New-ImportPage @context -Page $page -Journal $journal -Logger $Logger
+                }
+            }
+        } else {
+            $status=$statuses[$code]
+        }
         $rec=$pageMap[$code]
         if (!$rec -or $rec.id -notmatch '^[1-9][0-9]*$') { throw "Нет журнала для страницы $code." }
         $ancestor=$ParentId
         if ($page.Parent) { $ancestor=$pageMap[$page.Parent].id }
-        $recover=$pending.ContainsKey($code)
-        $canWrite=($writeMode -and $rec.phase -ne 'done' -and !$recover)
+        $recover=($status.Phase -eq 'recover')
+        if ($recover) { & $Logger "Страница $code уже записана. Проверяю её и вложения без повторной отправки." }
+        $canWrite=($writeMode -and $status.Phase -in @('new','empty'))
         $prefix='content/'+$rec.id
         if ($canWrite) {
             $current=& $Request $Client 'GET' ($prefix+'?expand='+$expand) $null
@@ -400,7 +498,7 @@ function Invoke-DocumentationImport {
         Confirm-ImportedBody $page $actualBody $versions
         $hash=Get-DocumentHash $actualBody
         if ($recover) {
-            if ($actual.id -ne $rec.id -or $hash -ne $pending[$code] -or
+            if ($actual.id -ne $rec.id -or $hash -ne $status.Hash -or
                 ($hash -ne $rec.sent -and (Get-ImportStorageKey $actualBody) -ne (Get-ImportStorageKey $value))) {
                 throw "Содержимое страницы $code отличается от отправленного. Страница и журнал не перезаписаны."
             }
@@ -413,9 +511,14 @@ function Invoke-DocumentationImport {
             Save-ImportState $journal $state
         } elseif (!$recover -and ($rec.phase -ne 'done' -or $rec.hash -ne $hash)) { throw "Страница $code изменилась или не перенесена полностью." }
         $completed++
-        if ($completed % 10 -eq 0 -or $completed -eq $pages.Count) { & $Logger "Проверено страниц $completed из $($pages.Count)." }
+        if ($step) {
+            & $Logger ("Готово — {0}. Открыть — {1}/pages/viewpage.action?pageId={2}" -f $page.Title,$Server,$rec.id)
+        } elseif ($completed % 10 -eq 0 -or $completed -eq $pages.Count) {
+            & $Logger "Проверено страниц $completed из $($pages.Count)."
+        }
     }
     & $Logger "Загружено новых вложений — $uploaded, сверено по содержимому — $checkedFiles."
-    & $Logger ('Открыть — '+$Server+'/pages/viewpage.action?pageId='+$pageMap[$pages[0].Code].id)
+    if ($step) { & $Logger 'Все страницы перенесены. Для полной проверки страниц и вложений выберите пункт 5.' }
+    & $Logger ('Открыть — '+$Server+'/pages/viewpage.action?pageId='+$pageMap[$openCode].id)
     if ($pilot) { & $Logger 'Проверьте отображение обеих схем и возможность правки отдельных блоков. Выйдите без сохранения.' }
 }
