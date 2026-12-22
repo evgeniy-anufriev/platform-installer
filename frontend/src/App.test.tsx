@@ -1968,6 +1968,73 @@ describe("UI-01E2 server editor", () => {
     expect(screen.getByText("Проект ещё не настроен")).toBeTruthy();
   });
 
+  it("explains invalid and duplicate IDs and keeps DNS names when the ID is corrected", async () => {
+    const value = api();
+    await openServers(value);
+    await userEvent.click(screen.getByRole("button", { name: "Добавить сервер" }));
+    const form = within(screen.getByRole("dialog"));
+    const save = form.getByRole("button", { name: "Сохранить" });
+    const id = form.getByLabelText("ID сервера");
+    const fqdn = "app-01.example.ru";
+    await userEvent.type(id, fqdn);
+    await userEvent.click(save);
+    expect(document.activeElement).toBe(id);
+    expect(form.getByText(/Введите ID без точек/)).toBeTruthy();
+    expect(form.getByText("Выберите тип сервера.")).toBeTruthy();
+    await userEvent.selectOptions(form.getByLabelText("Тип сервера"), "infra");
+    await userEvent.type(form.getByLabelText("Желаемое имя хоста"), fqdn);
+    await userEvent.type(form.getByLabelText("IP-адрес / DNS-имя"), fqdn);
+    await userEvent.clear(id);
+    await userEvent.type(id, "node1");
+    await userEvent.click(save);
+    expect(form.getByText(/Сервер с таким ID уже есть/)).toBeTruthy();
+    expect(value.startEditSession).not.toHaveBeenCalled();
+    await userEvent.clear(id);
+    await userEvent.type(id, "app-01");
+    expect(form.queryByRole("alert")).toBeNull();
+    await userEvent.click(save);
+    expect(value.appendEditCommand).toHaveBeenCalledWith(sessionID, {
+      operation: "CreateServer",
+      hostId: "app-01",
+      type: "infra",
+      desiredHostname: fqdn,
+      address: fqdn,
+    });
+  });
+
+  it("validates edited fields and shows a rejected draft in the same dialog", async () => {
+    const value = api();
+    const message = "Черновик изменился. Повторите действие.";
+    value.appendEditCommand.mockResolvedValueOnce({
+      error: { code: "EDIT_COMMAND_CONFLICT", message },
+    });
+    await openServers(value);
+    await userEvent.click(screen.getByRole("button", { name: "Изменить" }));
+    const form = within(screen.getByRole("dialog"));
+    const save = form.getByRole("button", { name: "Сохранить" });
+    const host = form.getByLabelText("Желаемое имя хоста");
+    const address = form.getByLabelText("IP-адрес / DNS-имя");
+    await userEvent.type(host, ".");
+    await userEvent.type(address, "/");
+    await userEvent.selectOptions(form.getByLabelText("SSH-порт"), "explicit");
+    const port = form.getByLabelText("Явный SSH-порт");
+    await userEvent.clear(port);
+    await userEvent.type(port, "65536");
+    await userEvent.click(save);
+    expect(form.getAllByRole("alert")).toHaveLength(3);
+    expect(value.appendEditCommand).not.toHaveBeenCalled();
+    await userEvent.type(host, "{backspace}");
+    await userEvent.type(address, "{backspace}");
+    await userEvent.clear(port);
+    await userEvent.type(port, "2222");
+    await userEvent.click(save);
+    expect(await form.findByText(message)).toBeTruthy();
+    await userEvent.type(port, "3");
+    expect(form.queryByText(message)).toBeNull();
+    await userEvent.click(save);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("adds a first server as a transient v1alpha3 CreateServer intent", async () => {
     const value = api();
     await openServers(value, emptyProject as unknown as OpenResult);

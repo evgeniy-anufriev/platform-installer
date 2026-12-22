@@ -2721,6 +2721,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
               )}
               serverTypes={serverTypes}
               configError={configError}
+              backendError={editError?.message}
               busy={editBusy || currentPreparation?.status === "PREPARING"}
               structuralDisabled={refreshRequired}
               onAppend={appendStructuralIntent}

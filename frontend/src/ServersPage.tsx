@@ -218,6 +218,7 @@ export function ServersPage({
   intents,
   serverTypes,
   configError,
+  backendError,
   busy,
   structuralDisabled,
   onAppend,
@@ -252,6 +253,7 @@ export function ServersPage({
   intents: ServerIntent[];
   serverTypes: ServerType[];
   configError: string | null;
+  backendError?: string;
   busy: boolean;
   structuralDisabled: boolean;
   onAppend: (intent: ServerIntent) => Promise<boolean>;
@@ -463,6 +465,8 @@ export function ServersPage({
       {dialog?.mode === "add" && (
         <ServerDialog
           mode="add"
+          servers={visible}
+          backendError={backendError}
           serverTypes={serverTypes}
           configError={configError}
           busy={crudDisabled}
@@ -477,6 +481,8 @@ export function ServersPage({
       {dialog?.mode === "edit" && (
         <ServerDialog
           mode="edit"
+          servers={visible}
+          backendError={backendError}
           row={dialog.row}
           serverTypes={serverTypes}
           configError={configError}
@@ -1415,6 +1421,8 @@ function labelType(value: string, types: ServerType[]) {
 }
 function ServerDialog({
   mode,
+  servers,
+  backendError,
   row,
   serverTypes,
   configError,
@@ -1424,6 +1432,8 @@ function ServerDialog({
 }: {
   mode: "add" | "edit";
   row?: Row;
+  servers: Row[];
+  backendError?: string;
   serverTypes: ServerType[];
   configError: string | null;
   busy: boolean;
@@ -1440,7 +1450,67 @@ function ServerDialog({
     "inherit" | "explicit" | "unchanged" | "clear"
   >(mode === "add" ? "inherit" : "unchanged");
   const [port, setPort] = useState(row?.port ? String(row.port) : "");
-  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [failure, setFailure] = useState<"backend" | "transport" | null>(null);
+  // Match CreateServer and UpdateServer in internal/installer/edit.go.
+  const errors: Partial<
+    Record<"hostId" | "type" | "hostname" | "address" | "port", string>
+  > = {};
+  if (mode === "add") {
+    if (!hostId) errors.hostId = "Укажите ID сервера.";
+    else if (hostId.includes("."))
+      errors.hostId =
+        "Введите ID без точек, например app-01. Полное DNS-имя можно оставить в полях имени хоста и адреса.";
+    else if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(hostId))
+      errors.hostId =
+        "Используйте строчные латинские буквы, цифры и дефис. Начните с буквы или цифры. Максимум 63 символа.";
+    else if (servers.some((server) => server.hostId === hostId))
+      errors.hostId =
+        "Сервер с таким ID уже есть в проекте или черновике. Укажите другой ID.";
+  }
+  if (!type) errors.type = configError || "Выберите тип сервера.";
+  if (!desiredHostname) errors.hostname = "Укажите желаемое имя хоста.";
+  else if (
+    desiredHostname !== row?.desiredHostname &&
+    (desiredHostname.length > 253 ||
+      !/^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/.test(desiredHostname))
+  )
+    errors.hostname =
+      "Введите до 253 символов. Используйте латинские буквы, цифры, точки и дефисы. Начните и закончите буквой или цифрой.";
+  if (!address) errors.address = "Укажите IP-адрес или DNS-имя сервера.";
+  else if (
+    address !== row?.address &&
+    !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,252}$/.test(address)
+  )
+    errors.address =
+      "Введите адрес без протокола, пробелов и пути, например app.example.ru или 192.0.2.10. Максимум 253 символа.";
+  if (
+    portMode === "explicit" &&
+    (!Number.isInteger(Number(port)) ||
+      Number(port) < 1 ||
+      Number(port) > 65535)
+  )
+    errors.port = "Укажите номер SSH-порта от 1 до 65535. Введите целое число.";
+  const fieldProps = (field: keyof typeof errors) => ({
+    name: field,
+    "aria-invalid": submitted && !!errors[field],
+    "aria-describedby":
+      submitted && errors[field] ? `server-${field}-error` : undefined,
+  });
+  const fieldError = (field: keyof typeof errors) =>
+    submitted &&
+    errors[field] && (
+      <p className="field-error" id={`server-${field}-error`} role="alert">
+        {errors[field]}
+      </p>
+    );
+  const append = async (intent: ServerIntent) => {
+    try {
+      if (!(await onAppend(intent))) setFailure("backend");
+    } catch {
+      setFailure("transport");
+    }
+  };
   const unknownCurrentType =
     mode === "edit" &&
     type !== "" &&
@@ -1454,24 +1524,16 @@ function ServerDialog({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const numericPort = Number(port);
-    if (
-      !hostId ||
-      !address ||
-      !desiredHostname ||
-      (mode === "add" && (!type || configError)) ||
-      (mode === "edit" && !type && !!configError) ||
-      (portMode === "explicit" &&
-        (!Number.isInteger(numericPort) ||
-          numericPort < 1 ||
-          numericPort > 65535))
-    ) {
-      setError(
-        mode === "edit" && !type && configError
-          ? "Для сервера без типа требуется доступная конфигурация приложения."
-          : "Заполните обязательные поля и корректный SSH-порт.",
-      );
+    setSubmitted(true);
+    setFailure(null);
+    const first = Object.keys(errors)[0];
+    if (first) {
+      event.currentTarget
+        .querySelector<HTMLElement>(`[name="${first}"]`)
+        ?.focus();
       return;
     }
+    if (busy || (mode === "add" && configError)) return;
     if (mode === "add") {
       const intent: ServerIntent = {
         operation: "CreateServer",
@@ -1481,7 +1543,7 @@ function ServerDialog({
         address,
       };
       if (portMode === "explicit") intent.sshPort = numericPort;
-      await onAppend(intent);
+      await append(intent);
       return;
     }
     const intent: ServerIntent = { operation: "UpdateServer", hostId };
@@ -1495,13 +1557,14 @@ function ServerDialog({
       onClose();
       return;
     }
-    await onAppend(intent);
+    await append(intent);
   };
-  const typeDisabled = !!configError || (mode === "edit" && !!configError);
   return (
     <div className="modal" role="presentation">
       <form
         className="card dialog server-dialog"
+        noValidate
+        onChange={() => setFailure(null)}
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
@@ -1513,6 +1576,8 @@ function ServerDialog({
         <label>
           ID сервера
           <input
+            {...fieldProps("hostId")}
+            placeholder="app-01"
             value={hostId}
             onChange={(event) => setHostId(event.target.value)}
             readOnly={mode === "edit"}
@@ -1520,15 +1585,21 @@ function ServerDialog({
             autoFocus
           />
         </label>
+        {fieldError("hostId")}
         <label>
           Тип сервера
           {configError && mode === "edit" ? (
-            <input value={type || "Не задан"} readOnly />
+            <input
+              {...fieldProps("type")}
+              value={type || "Не задан"}
+              readOnly
+            />
           ) : (
             <select
+              {...fieldProps("type")}
               value={type}
               onChange={(event) => setType(event.target.value)}
-              disabled={typeDisabled}
+              disabled={!!configError}
               required={mode === "add" || !type}
             >
               <option value="">Выберите тип</option>
@@ -1543,22 +1614,27 @@ function ServerDialog({
             </select>
           )}
         </label>
+        {fieldError("type")}
         <label>
           Желаемое имя хоста
           <input
+            {...fieldProps("hostname")}
             value={desiredHostname}
             onChange={(event) => setDesiredHostname(event.target.value)}
             required
           />
         </label>
+        {fieldError("hostname")}
         <label>
           IP-адрес / DNS-имя
           <input
+            {...fieldProps("address")}
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             required
           />
         </label>
+        {fieldError("address")}
         <label>
           SSH-порт
           <select
@@ -1586,15 +1662,18 @@ function ServerDialog({
               type="number"
               min="1"
               max="65535"
+              {...fieldProps("port")}
               value={port}
               onChange={(event) => setPort(event.target.value)}
               required
             />
           </label>
         )}
-        {error && (
+        {fieldError("port")}
+        {failure && (
           <p className="field-error" role="alert">
-            {error}
+            {(failure === "backend" && backendError) ||
+              "Не удалось добавить изменение в черновик. Проверьте состояние проекта и повторите попытку."}
           </p>
         )}
         <p className="muted">

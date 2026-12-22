@@ -83,6 +83,15 @@
 .server-dialog {
   max-width: 620px;
 }
+.server-dialog label > [aria-invalid="true"] {
+  border-color: #b42318;
+}
+.server-dialog label:has([aria-invalid="true"]) {
+  margin-bottom: 0;
+}
+.server-dialog label + .field-error {
+  color: #b42318;
+}
 .server-dialog label {
   display: grid;
   gap: 6px;
