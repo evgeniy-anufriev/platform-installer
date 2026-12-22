@@ -77,7 +77,7 @@ try {
         Write-Host ('Вы выбрали «'+$selection.title+'».')
         Write-Host 'Программа также создаст недостающие родительские страницы, чтобы сохранить структуру документации.'
     } elseif ($Mode -eq 'links') {
-        Write-Host 'Обновление схем draw.io до масштаба 60%. Переходы появятся для страниц из вашего журнала.'
+        Write-Host 'Схемы уменьшатся до 60% от исходного размера. Для создания недостающих статей будет отдельное подтверждение.'
         if (!$Code) {
             $Code=([string](Read-Host 'Введите код статьи (00-01), pilot для пробы или ALL для всех перенесённых статей. Enter для выхода')).Trim()
             if (!$Code) { return }
@@ -90,7 +90,7 @@ try {
         Write-Host 'Программа пропустит уже перенесённые страницы. После остановки выберите пункт 9 для продолжения.'
     }
     if ($Mode -in @('page','section','step')) {
-        Write-Host 'Ссылки на другие статьи заработают после публикации этих статей.'
+        Write-Host 'После переноса разделов выберите пункт 10 для обновления переходов в ранее загруженных схемах.'
     }
     if ($Mode -eq 'test') {
         . (Join-Path $root 'Test-Import.ps1')
@@ -124,6 +124,10 @@ try {
         Logger={param($line) Write-Host $line}
         ConfirmAction={
             param($op,$page)
+            if ($op -eq 'targets') {
+                $answer=Read-Host 'Введите PAGES для переноса перечисленных статей и их разделов. Enter — обновить схемы без создания страниц'
+                return ($answer -ceq 'PAGES')
+            }
             if ($op -eq 'step') {
                 Write-Host ('Следующая страница — '+$page.Title)
                 $answer=Read-Host 'Для переноса этой страницы введите +. Для остановки нажмите Enter'
@@ -135,6 +139,7 @@ try {
         }
     }
     if ($Mode -in @('page','section','links')) { $params.Code=$Code }
+    if ($Mode -eq 'links') { $params.OfferTargets=$true }
     Invoke-DocumentationImport @params
 } catch {
     Write-Host ('Остановлено. '+$_.Exception.Message) -ForegroundColor Red

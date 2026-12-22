@@ -166,7 +166,7 @@ function New-ImportDiagram {
     if ($Revision -notmatch '^[1-9][0-9]*$') { throw "Не удалось выяснить версию вложения $Name." }
     $macro='<ac:structured-macro ac:name="drawio" ac:schema-version="1" ac:macro-id="'+[guid]::NewGuid().ToString()+'">'
     $options=[ordered]@{diagramName=$Name;revision=$Revision;border='true';viewerToolbar='true';fitWindow='false'}
-    if (!$Legacy) { $options['zoom']='0.6'; $options['simple']='0' }
+    if (!$Legacy) { $options['zoom']='1'; $options['simple']='0' }
     foreach ($key in $options.Keys) { $macro+='<ac:parameter ac:name="'+$key+'">'+$options[$key]+'</ac:parameter>' }
     return $macro+'</ac:structured-macro>'
 }
@@ -309,7 +309,7 @@ function Invoke-DocumentationImport {
         [ValidateSet('plan','check','pilot','publish','verify','page','section','step','links')][string]$Mode,
         [string]$Folder, [string]$WorkDir, [string]$Server, [string]$ParentId, [string]$PreviewRoot,
         $Client, [scriptblock]$Request, [scriptblock]$ConfirmAction, [scriptblock]$Logger,
-        [Alias('PageCode','SectionCode')][string]$Code
+        [Alias('PageCode','SectionCode')][string]$Code, [switch]$OfferTargets
     )
     $ErrorActionPreference='Stop'
     $repair=($Mode -eq 'links')
@@ -329,7 +329,7 @@ function Invoke-DocumentationImport {
     }
     $openCode=$pages[0].Code
     if ($repair) {
-        & $Logger 'Проверяю схемы из журнала. Новые страницы создаваться не будут.'
+        & $Logger 'Проверяю схемы и страницы, на которые ведут переходы.'
     } elseif ($selective) {
         $openCode=$Code
         $drawCount=0
@@ -377,8 +377,21 @@ function Invoke-DocumentationImport {
     $pageMap=$state.pages
     $context=@{State=$state; ParentId=$ParentId; Space=$space; Client=$Client; Request=$Request}
     if ($repair) {
-        Update-ImportDiagrams @context -Pages $pages -Server $Server -Journal $journal -Logger $Logger -ConfirmAction $ConfirmAction
-        return
+        $targets=@{Existing=@{};Publish=@{}}
+        if (!$pilot) {
+            $targets=Find-ImportDiagramTargets -Pages $pages -Catalog $bundle.Pages -State $state -Space $space -Client $Client -Request $Request -Logger $Logger
+        }
+        $repairArgs=@{Pages=$pages;Server=$Server;Journal=$journal;Logger=$Logger;ConfirmAction=$ConfirmAction;Existing=$targets.Existing}
+        if (!$OfferTargets -or !$targets.Publish.Count) {
+            Update-ImportDiagrams @context @repairArgs
+            return
+        }
+        # Один пакет с отсутствующими статьями и их родителями. Публикуем
+        # обычным способом с тем же журналом и отдельным подтверждением.
+        $pages=@($bundle.Pages | Where-Object { $targets.Publish[$_.Code] })
+        $selective=$true
+        $writeMode=$true
+        & $Logger 'Для прямых переходов нужны следующие страницы. Готовые страницы останутся без изменений.'
     }
     $statuses=@{}
     if (!$step) {
@@ -419,7 +432,13 @@ function Invoke-DocumentationImport {
             & $Logger "Назначение — $Server · $space · $($parentPage.title)"
             if ($PreviewRoot) { & $Logger 'Будут загружены и изображения предпросмотра.' }
             else { & $Logger 'Будут загружены редактируемые схемы без отдельных изображений.' }
-            if (!(& $ConfirmAction $Mode)) { & $Logger 'Отменено до записи.'; return }
+            if ($repair) {
+                if (!(& $ConfirmAction 'targets')) {
+                    & $Logger 'Пропускаю публикацию статей. Использую только доступные переходы.'
+                    Update-ImportDiagrams @context @repairArgs
+                    return
+                }
+            } elseif (!(& $ConfirmAction $Mode)) { & $Logger 'Отменено до записи.'; return }
             Save-ImportState $journal $state
             foreach ($page in $pages) {
                 if ($statuses[$page.Code].Phase -eq 'new') {
@@ -533,6 +552,10 @@ function Invoke-DocumentationImport {
         Confirm-ImportedBody $page $actualBody $versions
         $hash=Get-DocumentHash $actualBody
         if ($recover) {
+            # До уменьшения геометрии в отправленном макросе оставалось zoom=0.6.
+            if ($actualBody.Contains('ac:name="zoom">0.6</ac:parameter>')) {
+                $value=$value.Replace('ac:name="zoom">1</ac:parameter>','ac:name="zoom">0.6</ac:parameter>')
+            }
             if ($actual.id -ne $rec.id -or $hash -ne $status.Hash -or
                 ($hash -ne $rec.sent -and (Get-ImportStorageKey $actualBody) -ne (Get-ImportStorageKey $value))) {
                 throw "Содержимое страницы $code отличается от отправленного. Страница и журнал не перезаписаны."
@@ -553,6 +576,10 @@ function Invoke-DocumentationImport {
         }
     }
     & $Logger "Загружено новых вложений — $uploaded, сверено по содержимому — $checkedFiles."
+    if ($repair) {
+        Update-ImportDiagrams @context @repairArgs
+        return
+    }
     if ($step) { & $Logger 'Все страницы перенесены. Для полной проверки страниц и вложений выберите пункт 5.' }
     & $Logger ('Открыть — '+$Server+'/pages/viewpage.action?pageId='+$pageMap[$openCode].id)
     if ($pilot) { & $Logger 'Проверьте отображение обеих схем и возможность правки отдельных блоков. Выйдите без сохранения.' }

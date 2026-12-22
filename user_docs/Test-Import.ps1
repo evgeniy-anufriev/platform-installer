@@ -320,7 +320,7 @@ function Invoke-ImportTests {
                 $body -notmatch '<!--DRAWIO:|PI-IMPORT-') "Не завершена страница $($spec.code)"
             $macros = ([regex]::Matches($body, 'ac:name="drawio"')).Count
             Assert-ImportTest ($macros -eq @($spec.sheets).Count) "Неверное число схем $($spec.code)"
-            Assert-ImportTest (([regex]::Matches($body,'ac:name="zoom">0\.6</ac:parameter>')).Count -eq $macros -and
+            Assert-ImportTest (([regex]::Matches($body,'ac:name="zoom">1</ac:parameter>')).Count -eq $macros -and
                 ([regex]::Matches($body,'ac:name="simple">0</ac:parameter>')).Count -eq $macros) "Масштаб или просмотр схем $($spec.code)"
             foreach ($file in $spec.sheets) {
                 $name = ($file -split '/')[-1]
@@ -382,6 +382,12 @@ function Invoke-ImportTests {
                 $fileName=[IO.Path]::GetFileName($path)
                 $key=[IO.Path]::GetFileNameWithoutExtension($path)
                 $xml=[xml][Text.Encoding]::UTF8.GetString($mock.Files["$($ids[$spec.code])/$fileName"].Bytes)
+                $originalXml=[xml][IO.File]::ReadAllText((Join-Path $Folder "files/$path"))
+                $model=$xml.mxfile.diagram.mxGraphModel
+                $sourceModel=$originalXml.mxfile.diagram.mxGraphModel
+                Assert-ImportTest ([double]$model.pageWidth -eq 0.6*[double]$sourceModel.pageWidth -and
+                    [double]$model.root.SelectSingleNode('mxCell[@id="title"]/mxGeometry').width -eq [double]$model.pageWidth -and
+                    $model.SelectNodes('//mxCell').Count -eq $sourceModel.SelectNodes('//mxCell').Count) "Размер или состав схемы $key."
                 foreach ($entry in $script:ImportDiagramTargets[$key].Split(' ')) {
                     $cells,$target=$entry.Split('=')
                     $article,$section=$target -split '-s',2
@@ -398,12 +404,39 @@ function Invoke-ImportTests {
         Assert-ImportTest ($hits -eq 581) 'Не все переходы попали в схемы.'
         Write-Host 'Проверены 581 переход в 100 схемах, масштаб 60%, обновление после обрыва и защита правок.'
 
+        # Отдельное дерево без раздела 09. Уменьшение не должно зависеть от наличия ссылок.
+        $partial=$params.Clone()
+        $partial.Client=New-TestConfluence
+        $partial.WorkDir=(New-Item -ItemType Directory -Path (Join-Path $temp 'compact')).FullName
+        $null=Invoke-DocumentationImport @partial -Mode page -Code '00-01'
+        $start=$partial.Client.Titles[$titlesByCode['00-01']]
+        $drawing=$partial.Client.Files["$($start.id)/00-01.drawio"]
+        $small=[xml][Text.Encoding]::UTF8.GetString($drawing.Bytes)
+        Assert-ImportTest ($small.mxfile.diagram.mxGraphModel.pageWidth -eq '648' -and
+            $small.SelectNodes('//UserObject[@link]').Count -eq 0) 'Схема без доступных ссылок должна иметь ширину 648.'
+        $callsBefore=$partial.Client.Writes
+        $partial.ConfirmAction={param($op) $false}
+        $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' -OfferTargets
+        Assert-ImportTest ($partial.Client.Writes -eq $callsBefore) 'Отказ от публикации статей должен сохранять дерево.'
+        $testConfirmations.Clear()
+        $partial.ConfirmAction={param($op) $testConfirmations.Add($op); return $true}
+        $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' -OfferTargets
+        $small=[xml][Text.Encoding]::UTF8.GetString($drawing.Bytes)
+        Assert-ImportTest (($testConfirmations -join ',') -eq 'targets,links' -and
+            $partial.Client.Titles.Count -eq 9 -and $drawing.Meta.version.number -eq 2 -and
+            $small.mxfile.diagram.mxGraphModel.pageWidth -eq '648' -and
+            $small.SelectNodes('//UserObject[mxCell[@parent="1"]]').Count -eq 5) 'Нужны раздел 09, пять статей и пять переходов без повторного уменьшения.'
+        $callsBefore=$partial.Client.Writes
+        $null=Invoke-DocumentationImport @partial -Mode links -Code '00-01' -OfferTargets
+        Assert-ImportTest ($partial.Client.Writes -eq $callsBefore) 'Повторно опубликованы целевые статьи или схема.'
+        Write-Host 'Проверена ширина 648 пикселей и отдельное подтверждение пяти статей для схемы 00-01.'
+
         # Имитация изменения масштаба в Confluence и настоящей правки соседней статьи.
         $notes=New-Object 'System.Collections.Generic.List[string]'
         $refresh=$params.Clone()
         $refresh.Logger={param($line) $notes.Add($line)}
         $originalBody=$firstArticle.body.storage.value
-        $firstArticle.body.storage.value=$originalBody.Replace('ac:name="zoom">0.6','ac:name="zoom">0.7')
+        $firstArticle.body.storage.value=$originalBody.Replace('ac:name="zoom">1<','ac:name="zoom">0.7<')
         $firstArticle.version.number++
         $targetVersion=$firstArticle.version.number+1
         $otherArticle=$mock.Pages[$ids['00-09']]

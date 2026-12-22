@@ -109,8 +109,78 @@ function Get-ImportFileHash {
     return $File.Hash
 }
 
+function Find-ImportDiagramTargets {
+    param($Pages,$Catalog,$State,$Space,$Client,$Request,$Logger)
+    $wanted=@{}
+    $existing=@{}
+    $publish=@{}
+    foreach ($page in $Pages) {
+        $rec=$State.pages[$page.Code]
+        if ($rec.phase -ne 'done' -or $rec.update) { continue }
+        foreach ($file in $page.Files) {
+            if (!$file.Diagram) { continue }
+            $key=[IO.Path]::GetFileNameWithoutExtension($file.Name)
+            foreach ($entry in $script:ImportDiagramTargets[$key].Split(' ')) {
+                $target=($entry.Split('=')[1] -split '-s',2)[0]
+                if ($State.pages[$target].phase -ne 'done') { $wanted[$target]=$true }
+            }
+        }
+    }
+    # Проверяем только прямые переходы исходных схем. Найденные чужие страницы
+    # не становятся управляемыми страницами импортёра.
+    $titles=@{}
+    foreach ($item in $Catalog) { $titles[$item.Code]=$item.Title }
+    foreach ($item in $Catalog) {
+        $code=$item.Code
+        if (!$wanted[$code]) { continue }
+        if (!$State.pages[$code]) {
+            $path='content?spaceKey='+[uri]::EscapeDataString($Space)+'&title='+[uri]::EscapeDataString($item.Title)+'&type=page&status=current&expand=space,ancestors&limit=2'
+            $list=& $Request $Client 'GET' $path $null
+            if ($null -eq $list.results) { throw "Нет ответа при поиске статьи $code." }
+            if ($list.results.Count) {
+                $row=$list.results[0]
+                $parents=@($row.ancestors)
+                if ($list.results.Count -eq 1 -and $row.type -eq 'page' -and $row.status -eq 'current' -and
+                    $row.title -ceq $item.Title -and $row.space.key -ceq $Space -and $row.id -match '^[1-9][0-9]*$' -and
+                    $parents.Count -ge 2 -and $parents[-2].id -eq $State.pages.root.id -and
+                    $parents[-1].title -ceq $titles[$item.Parent] -and
+                    (!$State.pages[$item.Parent] -or $parents[-1].id -eq $State.pages[$item.Parent].id)) {
+                    $existing[$code]=@{id=[string]$row.id}
+                    & $Logger "Найдена статья $code в том же дереве. Добавлю только ссылку."
+                } else {
+                    & $Logger "[TARGET_CONFLICT $code] Не удалось подтвердить место статьи. Ссылка не добавлена."
+                }
+                continue
+            }
+        }
+        $publish[$code]=$true
+        $publish[$item.Parent]=$true
+        $publish['root']=$true
+    }
+    return @{Existing=$existing;Publish=$publish}
+}
+
+function Set-CompactDiagramSize {
+    param([xml]$Document)
+    # Масштаб применяется к исходной геометрии, а просмотрщик открывает файл при 100%.
+    # Доли на границах блоков (entryX, exitY и т. п.) и радиус в процентах не меняются.
+    $culture=[Globalization.CultureInfo]::InvariantCulture
+    $dimensions='//mxGraphModel/@pageWidth | //mxGraphModel/@pageHeight | //mxPoint/@x | //mxPoint/@y | '+
+        '//mxGeometry[not(@relative="1")]/@x | //mxGeometry[not(@relative="1")]/@y | //mxGeometry/@width | //mxGeometry/@height'
+    foreach ($attr in $Document.SelectNodes($dimensions)) {
+        $attr.Value=([double]::Parse($attr.Value,$culture)*0.6).ToString('0.######',$culture)
+    }
+    foreach ($style in $Document.SelectNodes('//mxCell/@style')) {
+        $style.Value=[regex]::Replace($style.Value,'(?<!\w)(fontSize|strokeWidth|endSize|startSize)=([0-9.]+)(?=;|$)',{
+            param($m)
+            $size=[double]::Parse($m.Groups[2].Value,$culture)*0.6
+            return $m.Groups[1].Value+'='+$size.ToString('0.######',$culture)
+        })
+    }
+}
+
 function New-LinkedDiagram {
-    param($File,$Page,$PageMap,[string]$Server,[string]$View)
+    param($File,$Page,$PageMap,[string]$Server,[string]$View,[switch]$OriginalSize)
     $key=[IO.Path]::GetFileNameWithoutExtension($File.Name)
     $mapping=$script:ImportDiagramTargets[$key]
     if (!$mapping) { throw "Для схемы $key нет карты переходов." }
@@ -145,12 +215,13 @@ function New-LinkedDiagram {
         $count++
     }
     $bytes=$File.Bytes
-    if ($count) {
+    if ($count -or !$OriginalSize) {
         # В draw.io ссылка относится к UserObject. У группы и её подписей
         # одинаковый переход, поэтому клик по тексту тоже работает.
         $doc=New-Object System.Xml.XmlDocument
         $doc.XmlResolver=$null
         $doc.LoadXml([Text.Encoding]::UTF8.GetString($bytes))
+        if (!$OriginalSize) { Set-CompactDiagramSize $doc }
         $cells=@($doc.SelectNodes('/mxfile/diagram/mxGraphModel/root/mxCell[@vertex="1"]'))
         $unmatched=@{}+$links
         foreach ($cell in $cells) {
@@ -178,7 +249,7 @@ function New-LinkedDiagram {
 }
 
 function Set-ImportDiagramOptions {
-    param([string]$Value,$Versions)
+    param([string]$Value,$Versions,[switch]$OriginalSize)
     # Меняем только параметры макроса. Остальную разметку возвращаем без пересборки XML.
     $pattern='(?s)<ac:structured-macro\b(?=[^>]*\bac:name="drawio")[^>]*>.*?</ac:structured-macro>'
     return [regex]::Replace($Value,$pattern,{
@@ -186,7 +257,8 @@ function Set-ImportDiagramOptions {
         $text=$macro.Value
         $name=[regex]::Match($text,'<ac:parameter\b[^>]*ac:name="diagramName"[^>]*>([^<]+)</ac:parameter>').Groups[1].Value
         if (!$name -or !$Versions[$name]) { throw 'Не удалось определить вложение макроса draw.io.' }
-        $options=[ordered]@{revision=[string]$Versions[$name]; zoom='0.6'; simple='0'; fitWindow='false'; viewerToolbar='true'}
+        $zoom=if ($OriginalSize) { '0.6' } else { '1' }
+        $options=[ordered]@{revision=[string]$Versions[$name]; zoom=$zoom; simple='0'; fitWindow='false'; viewerToolbar='true'}
         foreach ($param in $options.Keys) {
             $rx='(<ac:parameter\b[^>]*ac:name="'+$param+'"[^>]*>)[^<]*(</ac:parameter>)'
             $valueText=$options[$param]
@@ -239,12 +311,14 @@ function Test-ImportArticleBody {
 }
 
 function Update-ImportDiagrams {
-    param($State,$ParentId,$Space,$Client,$Request,$Pages,$Server,$Journal,$Logger,$ConfirmAction)
+    param($State,$ParentId,$Space,$Client,$Request,$Pages,$Server,$Journal,$Logger,$ConfirmAction,$Existing)
     $published=@($Pages | Where-Object { $State.pages[$_.Code].phase -eq 'done' })
     if (!$published.Count) { throw 'В журнале нет завершённого переноса для выбранных схем. Сначала завершите импорт в прежней папке.' }
     & $Logger ("[draw.io] Страниц со схемами в журнале — {0}. Обновятся только схемы из исходного комплекта и их параметры." -f $published.Count)
     $batch=($Pages.Count -gt 1)
     $skipped=@()
+    $destinations=@{}+$State.pages
+    foreach ($target in $Existing.Keys) { $destinations[$target]=$Existing[$target] }
     $approved=$false
     $changed=0
     $filesUpdated=0
@@ -294,11 +368,13 @@ function Update-ImportDiagrams {
         $previous=@{}
         $hashes=@{}
         $linkCount=0
+        # Прерванное обновление старой версии завершаем с теми же байтами и параметрами.
+        $originalSize=($rec.update -and !$rec.update.compact)
         foreach ($file in $page.Files) {
             if (!$file.Diagram) { continue }
             $oldHash=Get-ImportFileHash $rec $file
             $current=Get-CheckedDiagramAttachment $list $file $rec.id $Client $Request
-            $payload=New-LinkedDiagram $file $page $State.pages $Server $row.body.view.value
+            $payload=New-LinkedDiagram $file $page $destinations $Server $row.body.view.value -OriginalSize:$originalSize
             $name=$file.Name
             $hashes[$name]=$payload.Hash
             $linkCount+=$payload.LinkCount
@@ -323,7 +399,7 @@ function Update-ImportDiagrams {
         }
         if (!$applied) {
             Confirm-ImportedBody $page $body $previous
-            $newBody=Set-ImportDiagramOptions $body $versions
+            $newBody=Set-ImportDiagramOptions $body $versions -OriginalSize:$originalSize
             Confirm-ImportedBody $page $newBody $versions
             if ($newBody -ceq $body -and !$rec.update -and !$writes.Count) {
                 if ($refresh) {
@@ -345,7 +421,7 @@ function Update-ImportDiagrams {
             # Сохраняем ожидаемые версии до POST и PUT. После обрыва сверяем, что сервер уже принял.
             $rec.version=[int]$row.version.number
             $rec.hash=$bodyHash
-            $rec.update=@{key=$key; versions=$versions; hashes=$hashes}
+            $rec.update=@{key=$key; versions=$versions; hashes=$hashes; compact=(!$originalSize)}
             Save-ImportState $Journal $State
             foreach ($write in $writes) {
                 $null=& $Request $Client 'UPLOAD' ($attPath+'/'+$write.Id+'/data') $write.File
@@ -374,6 +450,7 @@ function Update-ImportDiagrams {
         Save-ImportState $Journal $State
         $changed++
         & $Logger "Готово — $Server/pages/viewpage.action?pageId=$($rec.id)"
+        if ($originalSize) { & $Logger "Завершена прежняя запись $code. Для уменьшения схемы повторите пункт 10." }
     }
     & $Logger "Обновлено страниц — $changed. Загружено новых версий схем — $filesUpdated."
     if ($skipped.Count) { & $Logger ("[SKIPPED] Пропущены страницы — "+($skipped -join ', ')) }
