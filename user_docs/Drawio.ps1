@@ -214,29 +214,77 @@ function Get-CheckedDiagramAttachment {
     return @{Id=[string]$items[0].id; Version=[int]$items[0].version.number; Hash=(Get-DocumentHash $data)}
 }
 
+function Test-ImportArticleBody {
+    param($Page,[string]$Body)
+    # Сравниваем с исходной статьёй без параметров просмотра draw.io.
+    # Название файла и место схемы в тексте должны сохраниться.
+    $doc=Read-ImportFragment $Body
+    $source=Read-ImportFragment $Page.Body
+    $files=@{}
+    foreach ($file in $Page.Files) {
+        if ($file.Diagram) { $files[$file.Name]=$file.Path }
+    }
+    foreach ($macro in @($doc.GetElementsByTagName('ac:structured-macro'))) {
+        if ($macro.GetAttribute('ac:name') -cne 'drawio') { continue }
+        $names=@($macro.GetElementsByTagName('ac:parameter') | Where-Object { $_.GetAttribute('ac:name') -ceq 'diagramName' })
+        if ($names.Count -ne 1) { return $false }
+        $fileName=[string]$names[0].InnerText
+        if (!$files.ContainsKey($fileName)) { return $false }
+        $marker=$doc.CreateComment('DRAWIO:'+$files[$fileName])
+        [void]$macro.ParentNode.ReplaceChild($marker,$macro)
+        $files.Remove($fileName)
+    }
+    if ($files.Count) { return $false }
+    return (Get-ImportStorageKey $doc.DocumentElement.InnerXml) -ceq (Get-ImportStorageKey $source.DocumentElement.InnerXml)
+}
+
 function Update-ImportDiagrams {
     param($State,$ParentId,$Space,$Client,$Request,$Pages,$Server,$Journal,$Logger,$ConfirmAction)
     $published=@($Pages | Where-Object { $State.pages[$_.Code].phase -eq 'done' })
     if (!$published.Count) { throw 'В журнале нет завершённого переноса для выбранных схем. Сначала завершите импорт в прежней папке.' }
-    & $Logger ("Страниц со схемами в журнале — {0}. Обновятся только схемы из исходного комплекта и их параметры." -f $published.Count)
+    & $Logger ("[draw.io] Страниц со схемами в журнале — {0}. Обновятся только схемы из исходного комплекта и их параметры." -f $published.Count)
+    $batch=($Pages.Count -gt 1)
+    $skipped=@()
     $approved=$false
     $changed=0
     $filesUpdated=0
-    foreach ($page in $published) {
+    :pageLoop foreach ($page in $published) {
         $code=$page.Code
         $rec=$State.pages[$code]
         if ($rec.id -notmatch '^[1-9][0-9]*$') { throw "Не найден ID страницы $code." }
         $ancestor=$ParentId
         if ($page.Parent) { $ancestor=$State.pages[$page.Parent].id }
         $path='content/'+$rec.id
-        $get=$path+'?expand=space,ancestors,version,body.storage,body.view'
-        $row=& $Request $Client 'GET' $get $null
+        # HTML нужен только для переходов на заголовки внутри статьи.
+        $get=$path+'?expand=space,ancestors,version,body.storage'
+        $read=$get
+        foreach ($file in $page.Files) {
+            if ($file.Diagram -and $script:ImportDiagramTargets[[IO.Path]::GetFileNameWithoutExtension($file.Name)] -match '-s[0-9]') {
+                $read+=',body.view'
+                break
+            }
+        }
+        $row=& $Request $Client 'GET' $read $null
         Confirm-ImportedLocation $row $page $ancestor $Space
+        if ($row.id -ne $rec.id) { throw "[ID_MISMATCH $code] Проверьте номер страницы в журнале." }
         $body=[string]$row.body.storage.value
+        if (!$body -or $row.version.number -notmatch '^[1-9][0-9]*$') { throw "[NO_STORAGE $code] Сервер не вернул текст или версию страницы." }
+        $bodyHash=Get-DocumentHash $body
         $nextVersion=[int]$rec.version+1
         $applied=($rec.update -and $row.version.number -eq $nextVersion -and (Get-ImportStorageKey $body) -eq $rec.update.key)
-        if ($row.id -ne $rec.id -or (!$applied -and ($row.version.number -ne $rec.version -or (Get-DocumentHash $body) -ne $rec.hash))) {
-            throw "Страница $code изменена вручную. Обновление остановлено."
+        $refresh=(!$applied -and ($row.version.number -ne $rec.version -or $bodyHash -ne $rec.hash))
+        if ($refresh) {
+            $versionsText="v$($rec.version) -> v$($row.version.number)"
+            if ($rec.update -or [int]$row.version.number -lt [int]$rec.version -or
+                ($bodyHash -ne $rec.hash -and !(Test-ImportArticleBody $page $body))) {
+                $message="[PAGE_CHANGED $code $versionsText] Страница отличается от журнала. Не удалось подтвердить совпадение статьи. Запись пропущена."
+                if (!$batch) { throw $message }
+                & $Logger $message
+                $skipped+=$code
+                continue
+            }
+            & $Logger "[PAGE_OK $code $versionsText] Текст и ссылки совпадают. Проверяю вложения."
+            $nextVersion=[int]$row.version.number+1
         }
         $attPath=$path+'/child/attachment'
         $listPath=$attPath+'?expand=version&limit=100'
@@ -265,7 +313,11 @@ function Update-ImportDiagrams {
             $versions[$name]=$next
             if ($current.Version -eq $next -and $current.Hash -eq $payload.Hash) { continue }
             if ($applied -or !$change -or $current.Version -ne $previous[$name] -or $current.Hash -ne $oldHash) {
-                throw "Схема $name отличается от сохранённой. Ручные правки не перезаписаны."
+                $message="[DIAGRAM_CHANGED $code] Схема $name отличается от сохранённой. Запись пропущена."
+                if (!$batch) { throw $message }
+                & $Logger $message
+                $skipped+=$code
+                continue pageLoop
             }
             $writes+=@{Id=$current.Id; File=$payload}
         }
@@ -274,6 +326,12 @@ function Update-ImportDiagrams {
             $newBody=Set-ImportDiagramOptions $body $versions
             Confirm-ImportedBody $page $newBody $versions
             if ($newBody -ceq $body -and !$rec.update -and !$writes.Count) {
+                if ($refresh) {
+                    $rec.version=[int]$row.version.number
+                    $rec.hash=$bodyHash
+                    Save-ImportState $Journal $State
+                    & $Logger "[JOURNAL $code] Обновлён только локальный журнал."
+                }
                 if ($published.Count -eq 1) { & $Logger "Страница $code уже обновлена. Переходов — $linkCount." }
                 continue
             }
@@ -285,6 +343,8 @@ function Update-ImportDiagrams {
                 $approved=$true
             }
             # Сохраняем ожидаемые версии до POST и PUT. После обрыва сверяем, что сервер уже принял.
+            $rec.version=[int]$row.version.number
+            $rec.hash=$bodyHash
             $rec.update=@{key=$key; versions=$versions; hashes=$hashes}
             Save-ImportState $Journal $State
             foreach ($write in $writes) {
@@ -316,4 +376,5 @@ function Update-ImportDiagrams {
         & $Logger "Готово — $Server/pages/viewpage.action?pageId=$($rec.id)"
     }
     & $Logger "Обновлено страниц — $changed. Загружено новых версий схем — $filesUpdated."
+    if ($skipped.Count) { & $Logger ("[SKIPPED] Пропущены страницы — "+($skipped -join ', ')) }
 }

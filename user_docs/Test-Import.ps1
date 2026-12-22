@@ -398,6 +398,31 @@ function Invoke-ImportTests {
         Assert-ImportTest ($hits -eq 581) 'Не все переходы попали в схемы.'
         Write-Host 'Проверены 581 переход в 100 схемах, масштаб 60%, обновление после обрыва и защита правок.'
 
+        # Имитация изменения масштаба в Confluence и настоящей правки соседней статьи.
+        $notes=New-Object 'System.Collections.Generic.List[string]'
+        $refresh=$params.Clone()
+        $refresh.Logger={param($line) $notes.Add($line)}
+        $originalBody=$firstArticle.body.storage.value
+        $firstArticle.body.storage.value=$originalBody.Replace('ac:name="zoom">0.6','ac:name="zoom">0.7')
+        $firstArticle.version.number++
+        $targetVersion=$firstArticle.version.number+1
+        $otherArticle=$mock.Pages[$ids['00-09']]
+        $unmodified=$otherArticle.body.storage.value
+        $otherArticle.body.storage.value=$unmodified+'<p>Ручная правка читателя</p>'
+        $otherArticle.version.number++
+        $null=Invoke-DocumentationImport @refresh -Mode links -Code ALL -Client $mock
+        Assert-ImportTest ($firstArticle.version.number -eq $targetVersion -and
+            $firstArticle.body.storage.value -ceq $originalBody -and $mock.Writes -eq $before+1 -and
+            $otherArticle.body.storage.value -ceq ($unmodified+'<p>Ручная правка читателя</p>') -and
+            ($notes -join ' ').Contains('[PAGE_CHANGED 00-09') -and ($notes -join ' ').Contains('[SKIPPED]')) 'Не отличили изменение масштаба от изменения текста.'
+        $before=$mock.Writes
+        $otherArticle.body.storage.value=$unmodified
+        $otherArticle.version.number++
+        $null=Invoke-DocumentationImport @refresh -Mode links -Code '00-09' -Client $mock
+        $null=Invoke-DocumentationImport @params -Mode verify -Client $mock
+        Assert-ImportTest ($before -eq $mock.Writes -and ($notes -join ' ').Contains('[JOURNAL 00-09]')) 'Лишняя запись при смене версии без изменения содержимого.'
+        Write-Host 'Проверены смена масштаба, сверка версии и пропуск статьи с ручной правкой.'
+
         $changed = $mock.Titles[$specs[6].title]
         $changed.version.number++
         $changed.body.storage.value = '<p>Правка читателя</p>'
