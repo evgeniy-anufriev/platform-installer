@@ -17,6 +17,7 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
         # Reconciliation moved out of main; keep the contract's execution order.
         self.main = self.entrypoint.rstrip() + "\n\n" + reconcile.split("---\n", 1)[-1]
         self.resolve_packages = (ROLE / "tasks/resolve_packages.yml").read_text(encoding="utf-8")
+        self.resolve = (ROLE / "tasks/resolve_instance.yml").read_text(encoding="utf-8")
         self.failover = (ROLE / "tasks/pg_auto_failover.yml").read_text(
             encoding="utf-8"
         )
@@ -36,6 +37,13 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
         self.assertIn("platform_postgresql_verify_only | bool", dispatch["when"])
         self.assertIn("platform_postgresql_clean_install | bool and platform_postgresql_clear_only | bool", dispatch["when"])
 
+        reconcile = yaml.safe_load((ROLE / "tasks/reconcile.yml").read_text())
+        guard = reconcile[0]["ansible.builtin.assert"]
+        self.assertEqual(guard["fail_msg"], "POSTGRES_APPLY_REQUIRED")
+        for value in (True, False):
+            templar = Templar(loader=DataLoader(), variables={"platform_postgresql_verify_only": value})
+            self.assertIs(templar.template("{{ " + guard["that"] + " }}"), not value)
+
     def test_default_data_directory_is_nested_under_deployment_postgres(self):
         defaults = (ROLE / "defaults/main.yml").read_text(encoding="utf-8")
         self.assertIn(
@@ -48,9 +56,13 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
         self.assertIn("platform_postgresql_mode == 'standalone'", self.main)
 
     def test_postgresql_unit_is_member_scoped_without_legacy_blocker(self):
-        self.assertIn("platform_postgresql_name ~ '@' ~ platform_postgresql_deployment_id", self.main)
+        for entry in ("main.yml", "recovery_check.yml"):
+            tasks = yaml.safe_load((ROLE / "tasks" / entry).read_text(encoding="utf-8"))
+            self.assertIn("resolve_instance.yml", [task.get("ansible.builtin.include_tasks") for task in tasks])
+        resolve = (ROLE / "tasks/resolve_instance.yml").read_text(encoding="utf-8")
+        self.assertIn("platform_postgresql_name ~ '@' ~ platform_postgresql_deployment_id", resolve)
         self.assertIn("dest: \"/etc/systemd/system/{{ _platform_postgresql_unit_name }}\"", self.main)
-        self.assertIn("argv: [systemctl, is-active, \"{{ _platform_postgresql_unit_name }}\"]", self.main)
+        self.assertIn('name: "{{ _platform_postgresql_unit_name }}"', self.main)
         self.assertNotIn("POSTGRES_LEGACY_UNIT_REQUIRES_S11_CLEANUP", self.main)
         self.assertIn("POSTGRES_UNIT_NAME_COLLISION", (ROLE / "tasks/validate.yml").read_text(encoding="utf-8"))
         self.assertIn("{{ platform_postgresql_name }}-managed:", (ROLE / "templates/postgresql.service.j2").read_text(encoding="utf-8"))
@@ -105,13 +117,25 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
                       str(install["vars"]["_platform_postgresql_failover_packages_to_install"]))
         self.assertIn("POSTGRES_FAILOVER_PACKAGE_UNAVAILABLE", str(tasks))
 
+    def test_ha_reads_write_role_and_version_once_per_instance(self):
+        tasks = yaml.safe_load(self.main) + yaml.safe_load(self.failover)
+        reads = [task for task in tasks if task.get("register") == "platform_postgresql_data_write_state"]
+        self.assertEqual(len(reads), 1)
+        versions = [task for task in tasks if task.get("ansible.builtin.stat", {}).get("path", "").endswith("/PG_VERSION")]
+        self.assertEqual(len(versions), 2)
+        self.assertEqual(versions[0]["when"], "platform_postgresql_mode == 'standalone'")
+        self.assertEqual(versions[1]["register"], "platform_postgresql_pg_autoctl_pg_version")
+
     def test_ha_data_members_do_not_run_platform_initdb(self):
         initdb = next(task for task in yaml.safe_load(self.main)
                       if task.get("name") == "Инициализация PostgreSQL ровно один раз")
         self.assertIn("platform_postgresql_mode == 'standalone'", initdb["when"])
 
     def test_pg_autoctl_owns_empty_data_member_bootstrap(self):
-        self.assertIn("pg_autoctl\n      - create\n      - postgres", self.failover)
+        create, = [task for task in yaml.safe_load(self.failover)
+                   if task.get("register") == "platform_postgresql_pg_autoctl_create"]
+        self.assertIn("not platform_postgresql_pg_autoctl_pg_version.stat.exists", create["when"])
+        self.assertIn("pg_autoctl", create["vars"]["_pg_create_args"])
         self.assertNotIn("Start temporary PostgreSQL bootstrap instance", self.failover)
         self.assertNotIn("initdb", self.failover)
         self.assertNotIn("pg_basebackup", self.failover)
@@ -126,16 +150,19 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
 
     def test_monitor_uri_is_secret_free_and_uses_the_resolved_endpoint(self):
         self.assertIn("_platform_postgresql_monitor_uri", self.failover)
-        self.assertIn("postgres://{{ platform_postgresql_monitor_credential.username }}@", self.failover)
-        self.assertNotIn("password@", self.failover)
+        self.assertIn("'postgres://' ~ platform_postgresql_monitor_credential.username ~ '@'", self.resolve)
+        self.assertNotIn("password", self.resolve)
+        self.assertIn("{{ platform_postgresql_pg_autoctl_config_root }}{{ platform_postgresql_data_directory }}/pg_autoctl.cfg", self.failover)
         self.assertIn("PGPASSFILE", self.failover)
 
     def test_data_node_uses_local_postgres_user_not_monitor_identity(self):
-        self.assertIn('- "{{ platform_postgresql_user }}"', self.failover)
+        create = yaml.safe_load(self.failover)[-1]
+        self.assertEqual(create["vars"]["_pg_data_args"][:2], ["--username", "{{ platform_postgresql_user }}"])
 
     def test_slot_convergence_retries_stop_on_create_timeout(self):
-        self.assertIn("until: platform_postgresql_pg_autoctl_create_postgres.rc in [0, 124, 137]", self.failover)
-        self.assertIn("retries: 20", self.failover)
+        create = yaml.safe_load(self.failover)[-1]
+        self.assertEqual(create["until"], create["register"] + ".rc in [0, 124, 137]")
+        self.assertEqual(create["retries"], "{{ 0 if _pg_create_monitor else 20 }}")
 
     def test_pgpass_covers_pg_autoctl_replication_database(self):
         self.assertIn(":*:{{ platform_postgresql_replication_credential.username }}:", self.failover)
@@ -254,6 +281,9 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
         self.assertIn("Перечитывание TLS-конфигурации PostgreSQL при несовпадении сертификата", self.main)
         self.assertIn("pg_ctl, reload, -D", self.main)
         self.assertIn("POSTGRES_TLS_SERVING_CERTIFICATE_MISMATCH", self.main)
+        retry = next(t for t in yaml.safe_load(self.main)
+                     if t.get("register") == "_platform_postgresql_serving_leaf_after_reload")
+        self.assertEqual(retry["when"], "_platform_postgresql_serving_leaf_reload is changed")
         self.assertLess(
             self.main.index("Проверка использования подготовленного TLS-сертификата сервером PostgreSQL"),
             self.main.index("Проверка учетных данных для мониторинга данных через TLS"),

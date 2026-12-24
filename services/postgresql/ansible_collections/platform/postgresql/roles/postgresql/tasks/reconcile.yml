@@ -1,8 +1,12 @@
 ---
+- name: Разрешить изменение PostgreSQL только в режиме Apply
+  ansible.builtin.assert:
+    that: platform_postgresql_verify_only is sameas false
+    fail_msg: POSTGRES_APPLY_REQUIRED
+
 - name: Определение точных пакетов репозитория PostgreSQL перед установкой
   ansible.builtin.include_tasks: resolve_packages.yml
   when:
-    - not (platform_postgresql_verify_only | bool)
     - ansible_facts.pkg_mgr | default('') == 'dnf'
     - platform_resolved_artifact_sources is not defined or
       platform_resolved_artifact_sources['postgresql-runtime'].source == 'REPOSITORY' or
@@ -25,9 +29,7 @@
           if ansible_facts.pkg_mgr | default('') == 'dnf'
           else ['pg_auto_failover-' ~ platform_postgresql_pg_auto_failover_version] }}
   register: _platform_postgresql_package_install
-  when:
-    - not (platform_postgresql_verify_only | bool)
-    - _platform_postgresql_repository_selected | bool or (platform_postgresql_mode == 'pg_auto_failover' and _platform_postgresql_failover_repository_selected | bool)
+  when: _platform_postgresql_repository_selected | bool or (platform_postgresql_mode == 'pg_auto_failover' and _platform_postgresql_failover_repository_selected | bool)
 
 - name: "Определение каталога исполняемых файлов PostgreSQL после установки пакета"
   ansible.builtin.include_tasks: resolve_binary_directory.yml
@@ -43,7 +45,6 @@
     group: "{{ platform_postgresql_group }}"
     system: true
     create_home: false
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: Создание каталогов развертывания и экземпляра службы PostgreSQL
   ansible.builtin.file:
@@ -56,7 +57,6 @@
     - "{{ platform_postgresql_data_directory }}"
     - "{{ platform_postgresql_config_directory }}"
     - "{{ platform_postgresql_log_directory }}"
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: "Установка TLS-файлов PostgreSQL после создания учётной записи и каталогов"
   ansible.builtin.include_tasks: install_tls.yml
@@ -69,6 +69,7 @@
     get_attributes: false
     get_checksum: false
   register: platform_postgresql_pg_version_file
+  when: platform_postgresql_mode == 'standalone'
 
 - name: Обнаружение типа пути к данным PostgreSQL
   ansible.builtin.stat:
@@ -93,7 +94,6 @@
       - --encoding=UTF8
   become_user: "{{ platform_postgresql_user }}"
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'standalone'
     - not platform_postgresql_pg_version_file.stat.exists
   register: platform_postgresql_initdb
@@ -106,7 +106,6 @@
     owner: "{{ platform_postgresql_user }}"
     group: "{{ platform_postgresql_group }}"
     mode: '0600'
-  when: not (platform_postgresql_verify_only | bool)
   notify: Перечитывание конфигурации PostgreSQL для применения TLS-файлов
 
 - name: Формирование правил аутентификации клиентов PostgreSQL
@@ -116,14 +115,11 @@
     owner: "{{ platform_postgresql_user }}"
     group: "{{ platform_postgresql_group }}"
     mode: '0600'
-  when: not (platform_postgresql_verify_only | bool)
   notify: Перечитывание конфигурации PostgreSQL для применения TLS-файлов
 
 - name: Настройка жизненного цикла pg_auto_failover
   ansible.builtin.include_tasks: pg_auto_failover.yml
-  when:
-    - platform_postgresql_mode == 'pg_auto_failover'
-    - not (platform_postgresql_verify_only | bool)
+  when: platform_postgresql_mode == 'pg_auto_failover'
 
 - name: Включение фрагмента платформы PostgreSQL из конфигурации, принадлежащей initdb
   ansible.builtin.lineinfile:
@@ -135,7 +131,6 @@
     group: "{{ platform_postgresql_group }}"
     mode: '0600'
     state: present
-  when: not (platform_postgresql_verify_only | bool)
   notify: Перезапуск PostgreSQL
 
 - name: "Подсчёт подключений postgresql-platform.conf в основной конфигурации PostgreSQL"
@@ -163,34 +158,29 @@
     owner: root
     group: root
     mode: '0644'
-  when: not (platform_postgresql_verify_only | bool)
   notify: Перезапуск PostgreSQL
 
 - name: Перечитывание unit-файлов systemd после настройки службы PostgreSQL
   ansible.builtin.systemd:
     daemon_reload: true
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: Включение и запуск службы PostgreSQL на уровне экземпляра
   ansible.builtin.systemd:
     name: "{{ _platform_postgresql_unit_name }}"
     enabled: true
     state: started
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: Применение изменённых TLS-файлов PostgreSQL перед проверкой учётных данных
   ansible.builtin.include_tasks: flush_handlers.yml
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: Получение отпечатка подготовленного TLS-сертификата PostgreSQL
   ansible.builtin.command:
     argv: [openssl, x509, -in, "{{ _platform_postgresql_tls_directory }}/certificate.pem", -noout, -fingerprint, -sha256]
   register: _platform_postgresql_materialized_leaf
   changed_when: false
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: Получение отпечатка TLS-сертификата, предъявляемого PostgreSQL
-  ansible.builtin.shell: >-
+  ansible.builtin.shell: &pg_serving_fingerprint >-
     set -o pipefail;
     timeout 15 openssl s_client -connect 127.0.0.1:{{ _platform_postgresql_effective_port }} -starttls postgres </dev/null 2>/dev/null |
     openssl x509 -noout -fingerprint -sha256
@@ -198,7 +188,6 @@
     executable: /bin/bash
   register: _platform_postgresql_serving_leaf_before_reload
   changed_when: false
-  when: not (platform_postgresql_verify_only | bool)
 
 - name: Перечитывание TLS-конфигурации PostgreSQL при несовпадении сертификата
   ansible.builtin.command:
@@ -206,9 +195,7 @@
   become_user: "{{ platform_postgresql_user }}"
   register: _platform_postgresql_serving_leaf_reload
   changed_when: true
-  when:
-    - not (platform_postgresql_verify_only | bool)
-    - _platform_postgresql_materialized_leaf.stdout | trim != _platform_postgresql_serving_leaf_before_reload.stdout | trim
+  when: _platform_postgresql_materialized_leaf.stdout | trim != _platform_postgresql_serving_leaf_before_reload.stdout | trim
 
 - name: Ожидание готовности PostgreSQL после перечитывания TLS-сертификата
   ansible.builtin.command:
@@ -218,21 +205,15 @@
   retries: 20
   delay: 1
   until: _platform_postgresql_serving_leaf_ready.rc == 0
-  when:
-    - not (platform_postgresql_verify_only | bool)
-    - _platform_postgresql_serving_leaf_reload is defined
-    - _platform_postgresql_serving_leaf_reload.changed | default(false)
+  when: _platform_postgresql_serving_leaf_reload is changed
 
 - name: Повторная проверка TLS-сертификата PostgreSQL после перечитывания конфигурации
-  ansible.builtin.shell: >-
-    set -o pipefail;
-    timeout 15 openssl s_client -connect 127.0.0.1:{{ _platform_postgresql_effective_port }} -starttls postgres </dev/null 2>/dev/null |
-    openssl x509 -noout -fingerprint -sha256
+  ansible.builtin.shell: *pg_serving_fingerprint
   args:
     executable: /bin/bash
   register: _platform_postgresql_serving_leaf_after_reload
   changed_when: false
-  when: not (platform_postgresql_verify_only | bool)
+  when: _platform_postgresql_serving_leaf_reload is changed
 
 - name: Проверка использования подготовленного TLS-сертификата сервером PostgreSQL
   ansible.builtin.assert:
@@ -240,18 +221,6 @@
       _platform_postgresql_materialized_leaf.stdout | trim ==
       _platform_postgresql_serving_leaf_after_reload.stdout | default(_platform_postgresql_serving_leaf_before_reload.stdout, true) | trim
     fail_msg: POSTGRES_TLS_SERVING_CERTIFICATE_MISMATCH
-  when: not (platform_postgresql_verify_only | bool)
-
-- name: Определение доступности экземпляра pg_auto_failover для записи перед настройкой учётных данных
-  ansible.builtin.command:
-    argv: [psql, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -Atqc, 'SELECT CASE WHEN pg_is_in_recovery() THEN ''standby'' ELSE ''primary'' END']
-  become_user: "{{ platform_postgresql_user }}"
-  register: platform_postgresql_data_write_state
-  changed_when: false
-  when:
-    - not (platform_postgresql_verify_only | bool)
-    - platform_postgresql_mode == 'pg_auto_failover'
-    - "'database' in _platform_postgresql_member.roles"
 
 - name: Проверка учетных данных для мониторинга данных через TLS
   ansible.builtin.command:
@@ -268,7 +237,6 @@
   failed_when: false
   no_log: true
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'monitor' in _platform_postgresql_member.roles"
 
@@ -278,7 +246,6 @@
     fail_msg: POSTGRES_MONITOR_CREDENTIAL_TLS_PREREQUISITE_FAILED
   no_log: true
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'monitor' in _platform_postgresql_member.roles"
     - platform_postgresql_monitor_credential_login.rc | default(0) != 0
@@ -290,7 +257,6 @@
   register: platform_postgresql_monitor_credential_role
   changed_when: false
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'monitor' in _platform_postgresql_member.roles"
 
@@ -303,7 +269,6 @@
   become_user: "{{ platform_postgresql_user }}"
   no_log: true
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'monitor' in _platform_postgresql_member.roles"
     - >-
@@ -317,7 +282,6 @@
   register: platform_postgresql_data_write_state
   changed_when: false
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'database' in _platform_postgresql_member.roles"
 
@@ -336,7 +300,6 @@
   failed_when: false
   no_log: true
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'database' in _platform_postgresql_member.roles"
     - platform_postgresql_data_write_state.stdout | trim == 'primary'
@@ -347,7 +310,6 @@
     fail_msg: POSTGRES_REPLICATION_CREDENTIAL_TLS_PREREQUISITE_FAILED
   no_log: true
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'database' in _platform_postgresql_member.roles"
     - platform_postgresql_data_write_state.stdout | trim == 'primary'
@@ -369,7 +331,6 @@
   become_user: "{{ platform_postgresql_user }}"
   no_log: true
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'database' in _platform_postgresql_member.roles"
     - platform_postgresql_data_write_state.stdout | trim == 'primary'
@@ -393,7 +354,6 @@
   register: platform_postgresql_healthcheck_role
   changed_when: false
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'database' in _platform_postgresql_member.roles"
     - platform_postgresql_data_write_state.stdout | trim == 'primary'
@@ -410,7 +370,6 @@
       ALTER ROLE pgautofailover_monitor WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT PASSWORD NULL;
   become_user: "{{ platform_postgresql_user }}"
   when:
-    - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_mode == 'pg_auto_failover'
     - "'database' in _platform_postgresql_member.roles"
     - platform_postgresql_data_write_state.stdout | trim == 'primary'
@@ -426,24 +385,10 @@
   delay: 2
   until: platform_postgresql_ready.rc == 0
 
-- name: Проверка состояния службы PostgreSQL в systemd без изменений
-  ansible.builtin.command:
-    argv: [systemctl, is-active, "{{ _platform_postgresql_unit_name }}"]
-  register: platform_postgresql_service_state
-  changed_when: false
-  when: platform_postgresql_verify_only | bool
-
-- name: Проверка того, что служба PostgreSQL активна
-  ansible.builtin.assert:
-    that: platform_postgresql_service_state.stdout == 'active'
-    fail_msg: POSTGRES_SERVICE_NOT_ACTIVE
-  when: platform_postgresql_verify_only | bool
-
 - name: Согласование отдельного пароля встроенной роли postgres на доступном для записи узле
   ansible.builtin.include_tasks: postgres_password.yml
   when:
     - platform_postgresql_postgres_credential | length > 0
-    - not (platform_postgresql_verify_only | bool)
     - >-
       platform_postgresql_mode == 'standalone'
       or 'monitor' in _platform_postgresql_member.roles
@@ -464,9 +409,7 @@
   ansible.builtin.command:
     argv: [psql, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -v, ON_ERROR_STOP=1, -c, "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ platform_postgresql_admin_superuser.username }}') THEN CREATE ROLE {{ platform_postgresql_admin_superuser.username }} LOGIN SUPERUSER; ELSE ALTER ROLE {{ platform_postgresql_admin_superuser.username }} WITH LOGIN SUPERUSER; END IF; END $$;"]
   become_user: "{{ platform_postgresql_user }}"
-  when:
-    - not (platform_postgresql_verify_only | bool)
-    - platform_postgresql_admin_login.rc | default(1) != 0
+  when: platform_postgresql_admin_login.rc | default(1) != 0
   no_log: true
 
 - name: Установка пароля администратора только в том случае, если вход в систему еще не работает
@@ -476,16 +419,5 @@
       \set platform_password '{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef]) | trim }}'
       ALTER ROLE {{ platform_postgresql_admin_superuser.username }} PASSWORD :'platform_password';
   become_user: "{{ platform_postgresql_user }}"
-  when:
-    - not (platform_postgresql_verify_only | bool)
-    - platform_postgresql_admin_login.rc | default(1) != 0
+  when: platform_postgresql_admin_login.rc | default(1) != 0
   no_log: true
-
-- name: Проверка службы PostgreSQL без изменений
-  ansible.builtin.command:
-    argv: [psql, -h, 127.0.0.1, -p, "{{ _platform_postgresql_effective_port }}", -U, "{{ platform_postgresql_admin_superuser.username }}", -d, postgres, -Atqc, 'SELECT version()']
-  environment:
-    PGPASSWORD: "{{ lookup('ansible.builtin.file', platform_postgresql_secret_files[platform_postgresql_admin_superuser.passwordSecretRef]) | trim }}"
-  changed_when: false
-  no_log: true
-  when: platform_postgresql_verify_only | bool

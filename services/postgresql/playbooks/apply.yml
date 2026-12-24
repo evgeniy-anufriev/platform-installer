@@ -1,16 +1,16 @@
 ---
 - import_playbook: ../../../ansible-core/playbooks/validate-infrastructure.yml
 
-- import_playbook: ../../../ansible-core/playbooks/pki-apply.yml
-
 - name: Определение порядка подготовки экземпляров PostgreSQL
   hosts: platform_targets
   gather_facts: false
+  any_errors_fatal: true
   tasks:
     - name: Применение конфигурации доверенной среды выполнения PostgreSQL
       ansible.builtin.include_role:
         name: platform.core.runtime_role_variables
       when: platform_execution_role_variables_by_host is defined
+
     - name: Группировка монитора перед экземплярами данных PostgreSQL
       ansible.builtin.group_by:
         key: >-
@@ -21,21 +21,95 @@
              else 'platform_postgresql_data_targets' }}
       changed_when: false
 
+    - name: Проверка состояния кластера PostgreSQL
+      ansible.builtin.include_role:
+        name: platform.postgresql.postgresql
+        tasks_from: recovery_check.yml
+        apply: {become: true}
+      register: _pg_precheck
+      when:
+        - not ansible_check_mode
+        - platform_postgresql_mode | default('standalone') == 'pg_auto_failover'
+
+- import_playbook: ../../../ansible-core/playbooks/pki-apply.yml
+
+- name: Изоляция неисправного экземпляра PostgreSQL
+  hosts: platform_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars: &pg_context
+    _pg_recovery_monitor: "{{ groups.get('platform_postgresql_monitor_targets', []) | first | default(inventory_hostname) }}"
+    _pg_selection: "{{ hostvars[_pg_recovery_monitor]._pg_recovery | default({}) }}"
+  tasks:
+    - block:
+        - name: Отметка о начале PostgreSQL Apply
+          ansible.builtin.include_role: {name: platform.postgresql.postgresql, tasks_from: recovery_state.yml}
+          when: _pg_marker is defined and inventory_hostname == _pg_recovery_monitor
+
+        - name: Подготовка контролируемого восстановления PostgreSQL
+          ansible.builtin.include_role:
+            name: platform.postgresql.postgresql
+            tasks_from: recovery_prepare.yml
+          vars:
+            _pg_fence_marker: "/etc/systemd/system/{{ _platform_postgresql_unit_name }}.d/.platform-postgresql-fenced"
+            _pg_node: "{{ hostvars[_pg_selection.target]._pg_local.node | combine({'kind': _pg_selection.kind, 'generation': _pg_selection.generation}) }}"
+          when: _pg_selection | length > 0 and inventory_hostname in [_pg_recovery_monitor, _pg_selection.target]
+      rescue: &postgresql_apply_on_failure
+        - ansible.builtin.fail: {msg: POSTGRESQL_APPLY_FAILED}
+          when: hostvars[_pg_recovery_monitor]._pg_marker is not defined
+        - name: Обработка результата прерванного шага PostgreSQL Apply
+          vars:
+            _pg_confirmed_failure: >-
+              {{ ansible_failed_result | platform.postgresql.confirmed_postgresql_apply_failure(
+                   ansible_failed_task.action, ansible_failed_task.async_val | default(0) | int) }}
+          block:
+            - name: Разрешение повтора после подтверждённого завершения задачи
+              ansible.builtin.include_role: {name: platform.postgresql.postgresql, tasks_from: recovery_state.yml}
+              vars: {_pg_in_flight: false}
+              when: _pg_confirmed_failure | bool
+            - ansible.builtin.fail:
+                msg: "{{ 'POSTGRESQL_APPLY_FAILED_RETRY_ALLOWED' if _pg_confirmed_failure | bool else 'POSTGRES_RECOVERY_REMOTE_OPERATION_UNCONFIRMED' }}"
+
 - name: Подготовка монитора PostgreSQL до регистрации экземпляров данных
   hosts: platform_postgresql_monitor_targets
   serial: 1
   any_errors_fatal: true
   become: true
   gather_facts: true
-  roles:
-    - role: platform.postgresql.postgresql
-      platform_postgresql_verify_only: false
+  vars: *pg_context
+  tasks: &pg_apply_instance
+    - name: Применение конфигурации экземпляра PostgreSQL
+      block:
+        - name: Запуск роли экземпляра PostgreSQL
+          ansible.builtin.include_role:
+            name: platform.postgresql.postgresql
+          vars:
+            platform_postgresql_verify_only: false
+            _pg_instance_resolved: "{{ _pg_precheck is defined and _pg_precheck is not skipped }}"
+          when: not _pg_selection or _pg_selection.target == inventory_hostname
+      rescue: *postgresql_apply_on_failure
 
 - name: Применение экземпляров данных и standalone PostgreSQL
   hosts: platform_postgresql_data_targets
   serial: 1
+  any_errors_fatal: true
   become: true
   gather_facts: true
-  roles:
-    - role: platform.postgresql.postgresql
-      platform_postgresql_verify_only: false
+  vars: *pg_context
+  tasks: *pg_apply_instance
+
+- name: Завершение PostgreSQL HA Apply
+  hosts: platform_postgresql_monitor_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars: *pg_context
+  tasks:
+    - block:
+        - name: Проверка результата и освобождение PostgreSQL Apply
+          ansible.builtin.include_role:
+            name: platform.postgresql.postgresql
+            tasks_from: recovery_finalize.yml
+          when: _pg_marker is defined
+      rescue: *postgresql_apply_on_failure

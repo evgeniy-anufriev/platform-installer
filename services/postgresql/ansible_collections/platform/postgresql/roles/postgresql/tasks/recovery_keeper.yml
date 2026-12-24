@@ -1,0 +1,51 @@
+---
+- name: Привязка работающего keeper PostgreSQL без перезапуска
+  vars:
+    member: "{{ _pg_recovery.placement[keeper] }}"
+    uri: "{{ _platform_postgresql_monitor_uri }}"
+    disabled: PG_AUTOCTL_DISABLED
+    desired: "{{ uri if attach else disabled }}"
+    current: "{{ _pg_config.results[0].stdout | trim }}"
+    local_node: "{{ _pg_config.results[2].stdout | from_json }}"
+    registrations: "{{ (_pg_registry.stdout | from_json).registrations }}"
+    matches: >-
+      {{ registrations | selectattr('nodehost','equalto',member.address) | selectattr('nodeport','equalto',member.port) | list }}
+  delegate_to: "{{ keeper }}"
+  become_user: "{{ platform_postgresql_user }}"
+  environment:
+    PGPASSFILE: "{{ hostvars[keeper].platform_postgresql_pgpass_file | default(platform_postgresql_pgpass_file) }}"
+    PGCONNECT_TIMEOUT: '3'
+  block:
+    - name: Чтение локальной регистрации keeper
+      ansible.builtin.command:
+        argv: "{{ ['pg_autoctl'] + item + ['--pgdata', member.data] }}"
+      loop:
+        - [config, get, pg_autoctl.monitor]
+        - [config, get, pg_autoctl.formation]
+        - [show, state, --local, --json]
+      changed_when: false
+      register: _pg_config
+      no_log: true
+
+    - name: Подтверждение узла данных и принадлежности регистрации
+      ansible.builtin.assert:
+        that:
+          - current in [uri, disabled]
+          - _pg_config.results[1].stdout | trim == 'default'
+          - local_node.group_id == 0 and local_node.nodehost == member.address and local_node.nodeport == member.port
+          - not attach or (current == uri) == (keeper in _pg_recovery.keepers[:registrations | length])
+          - not attach or (matches | length == 0 if current == disabled else matches | length == 1 and matches[0].nodeid == local_node.node_id)
+        fail_msg: POSTGRES_RECOVERY_KEEPER_MISMATCH
+
+    - name: "{{ 'Подключение к новому монитору' if attach else 'Отключение от прежнего монитора' }} — {{ keeper }}"
+      ansible.builtin.command:
+        argv: "{{ ['timeout','90s','pg_autoctl', 'enable' if attach else 'disable','monitor','--pgdata', member.data, uri if attach else '--force'] }}"
+      when: not inspect_only | default(false) and current != desired
+
+    - name: Подтверждение конфигурации keeper
+      ansible.builtin.command:
+        argv: [pg_autoctl, config, get, --pgdata, "{{ member.data }}", pg_autoctl.monitor]
+      when: not inspect_only | default(false)
+      register: _pg_bound
+      changed_when: false
+      failed_when: _pg_bound.rc != 0 or _pg_bound.stdout | trim != desired

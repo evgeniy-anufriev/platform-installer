@@ -1,0 +1,22 @@
+---
+- ansible.builtin.include_tasks: recovery_primary.yml
+- ansible.builtin.include_tasks: recovery_observe_monitor.yml
+
+- name: Сверка регистрации реплики и primary перед исключением
+  ansible.builtin.set_fact:
+    _pg_drop: "{{ ((_pg_registry.stdout | from_json) if _pg_registry.rc == 0 else {}) | platform.postgresql.registered_replica(_pg_recovery) }}"
+
+- name: Повторная проверка изоляции непосредственно перед исключением реплики
+  platform.postgresql.recovery_preserve:
+    operation: "{{ 'before_drop' if _pg_drop else 'resume' }}"
+    node: "{{ _pg_node }}"
+    paths: "{{ _pg_recovery.paths }}"
+  delegate_to: "{{ _pg_recovery.target }}"
+
+- name: Исключение прежней регистрации реплики PostgreSQL
+  ansible.builtin.command:
+    argv: [timeout, 45s, pg_autoctl, drop, node, --monitor,
+           "postgres://autoctl_node@/pg_auto_failover?host=/var/run/postgresql&port={{ _platform_postgresql_monitor_port }}",
+           --formation, "{{ _pg_recovery.registration.formation }}", --name, "{{ _pg_recovery.registration.nodename }}", --force]
+  become_user: "{{ platform_postgresql_user }}"
+  when: _pg_drop

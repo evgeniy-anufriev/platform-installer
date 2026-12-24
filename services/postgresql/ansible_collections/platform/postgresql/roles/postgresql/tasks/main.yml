@@ -60,25 +60,12 @@
   ansible.builtin.include_tasks: resolve_binary_directory.yml
   when: not (platform_postgresql_verify_only | bool)
 
-- name: Определение экземпляра PostgreSQL на узле inventory
-  ansible.builtin.set_fact:
-    _platform_postgresql_local_members: "{{ platform_postgresql_instances | selectattr('host', 'equalto', inventory_hostname) | list }}"
-
-- name: Проверка наличия ровно одного экземпляра PostgreSQL на узле inventory
-  ansible.builtin.assert:
-    that: _platform_postgresql_local_members | length == 1
-    fail_msg: POSTGRES_LOCAL_MEMBER_REQUIRED
+- ansible.builtin.include_tasks: resolve_instance.yml
+  when: not (_pg_instance_resolved | default(false) | bool)
 
 - name: Определение клиентской подсети из интерфейса экземпляра службы PostgreSQL
   ansible.builtin.include_tasks: client_subnet.yml
   when: not (platform_postgresql_verify_only | bool)
-
-- name: "Определение имени службы PostgreSQL в systemd"
-  when: not (platform_postgresql_verify_only | bool)
-  ansible.builtin.set_fact:
-    _platform_postgresql_unit_name: >-
-      {{ platform_postgresql_name ~ '@' ~ platform_postgresql_deployment_id ~ '-'
-         ~ ((_platform_postgresql_local_members | first).id | string | regex_replace('^.*-', '')) ~ '.service' }}
 
 - name: Проверка точного пути к службе systemd PostgreSQL перед изменением
   ansible.builtin.stat:
@@ -116,21 +103,6 @@
   when:
     - not (platform_postgresql_verify_only | bool)
     - _platform_postgresql_unit_path.stat.exists
-
-- name: Определение действующего порта экземпляра PostgreSQL
-  ansible.builtin.set_fact:
-    _platform_postgresql_effective_port: >-
-      {{ (platform_postgresql_instances
-          | selectattr('host', 'equalto', inventory_hostname)
-          | map(attribute='port')
-          | first
-          | default(platform_postgresql_port, true)) | int }}
-  when: platform_postgresql_mode == 'pg_auto_failover'
-
-- name: Использование standalone-порта как действующего порта PostgreSQL
-  ansible.builtin.set_fact:
-    _platform_postgresql_effective_port: "{{ platform_postgresql_port | int }}"
-  when: platform_postgresql_mode != 'pg_auto_failover'
 
 - name: Очистка выбранного развёртывания PostgreSQL явно по запросу
   ansible.builtin.include_tasks: clear.yml

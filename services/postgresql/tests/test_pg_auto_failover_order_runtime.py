@@ -73,55 +73,59 @@ class FailoverOrderRuntimeTests(unittest.TestCase):
 
     def test_create_commands_bound_and_terminate_hung_processes(self):
         production = yaml.safe_load((ROLE / 'tasks/pg_auto_failover.yml').read_text())
-        creates = [p for p in production if p.get('register') in (
-            'platform_postgresql_pg_autoctl_create_monitor', 'platform_postgresql_pg_autoctl_create_postgres')]
+        task, = [p for p in production if p.get('register') == 'platform_postgresql_pg_autoctl_create']
+        task.pop('become_user')
         with tempfile.TemporaryDirectory(prefix='pg-create-timeout-') as folder:
             base = Path(folder)
             binary = base / 'pg_autoctl'
-            binary.write_text('#!/usr/bin/python3\nimport os, pathlib, signal, time\n'
-                              'pathlib.Path(os.environ["QA_PID"]).write_text(str(os.getpid()))\n'
-                              'if os.getenv("QA_IGNORE_TERM") == "1": signal.signal(signal.SIGTERM, signal.SIG_IGN)\n'
-                              'time.sleep(60)\n')
+            binary.write_text("""#!/usr/bin/python3
+import json, os, pathlib, signal, sys, time
+log = pathlib.Path(os.environ['QA_CALLS'])
+first = not log.exists()
+with log.open('a') as out:
+    print(json.dumps([os.getpid(), sys.argv[1:]]), file=out)
+if os.environ['QA_SCENARIO'] == 'timeout':
+    if sys.argv[2] == 'monitor':
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    time.sleep(60)
+sys.exit(1 if first else 0)
+""")
             binary.chmod(0o755)
-            for create in creates:
-                with self.subTest(create=create['register']):
-                    task = copy.deepcopy(create)
-                    task.pop('become_user')
-                    task['environment']['QA_PID'] = str(base / 'pid')
-                    task['environment']['QA_IGNORE_TERM'] = '1' if 'monitor' in create['register'] else '0'
-                    variables = dict(platform_postgresql_pg_autoctl_create_timeout=1,
-                        platform_postgresql_binary_directory=str(base), platform_postgresql_data_directory=str(base / 'data'),
-                        _platform_postgresql_member_port=15432, _platform_postgresql_member=dict(address='127.0.0.1', roles=['monitor', 'database']),
-                        platform_postgresql_user=getpass.getuser(), platform_postgresql_failover_auth='scram-sha-256',
-                        _platform_postgresql_tls_directory=str(base), _platform_postgresql_monitor_uri='postgres://test@localhost/test',
-                        platform_postgresql_pgpass_file=str(base / 'synthetic-passfile'),
-                        platform_postgresql_pg_autoctl_pg_version={'stat': {'exists': False}})
-                    play = [dict(hosts='localhost', connection='local', gather_facts=False, vars=variables, tasks=[task])]
-                    base.joinpath('timeout.yml').write_text(yaml.safe_dump(play))
-                    started = time.monotonic()
-                    result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(base / 'timeout.yml')],
-                        env=dict(os.environ, PATH=str(base) + ':' + os.environ['PATH']),
-                        capture_output=True, text=True, timeout=25)
-                    self.assertNotEqual(0, result.returncode)
-                    self.assertLess(time.monotonic() - started, 20)
-                    self.assertTrue((base / 'pid').exists(), result.stdout[-1500:])
-                    pid = int((base / 'pid').read_text())
-                    self.assertFalse(Path('/proc/' + str(pid)).exists(), 'timed-out pg_autoctl still running')
-                    (base / 'pid').unlink()
-
-            # Existing slot-convergence retries still work for ordinary failures.
-            binary.write_text('#!/usr/bin/python3\nimport os, pathlib, sys\n'
-                              'p=pathlib.Path(os.environ["QA_PID"])\n'
-                              'n=int(p.read_text())+1 if p.exists() else 1\np.write_text(str(n))\n'
-                              'sys.exit(1 if n == 1 else 0)\n')
-            variables['platform_postgresql_pg_autoctl_create_timeout'] = 10
-            base.joinpath('timeout.yml').write_text(yaml.safe_dump([dict(hosts='localhost', connection='local',
-                gather_facts=False, vars=variables, tasks=[task])]))
-            result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(base / 'timeout.yml')],
-                env=dict(os.environ, PATH=str(base) + ':' + os.environ['PATH']),
-                capture_output=True, text=True, timeout=25)
-            self.assertEqual(0, result.returncode, result.stdout[-1800:])
-            self.assertEqual('2', (base / 'pid').read_text())
+            user = getpass.getuser()
+            uri = 'postgres://test@localhost/test'
+            variables = dict(platform_postgresql_binary_directory=str(base),
+                platform_postgresql_data_directory=str(base / 'data'), _platform_postgresql_effective_port=15432,
+                platform_postgresql_user=user, platform_postgresql_failover_auth='scram-sha-256',
+                _platform_postgresql_tls_directory=str(base), _platform_postgresql_monitor_uri=uri,
+                platform_postgresql_pgpass_file=str(base / 'synthetic-passfile'),
+                platform_postgresql_pg_autoctl_pg_version={'stat': {'exists': False}})
+            for role, command in [('monitor', 'monitor'), ('database', 'postgres')]:
+                variables['_platform_postgresql_member'] = dict(address='127.0.0.1', roles=[role])
+                expected = ['create', command, '--pgctl', str(base / 'pg_ctl'), '--pgdata', str(base / 'data'),
+                            '--pgport', '15432', '--hostname', '127.0.0.1', '--auth', 'scram-sha-256',
+                            '--ssl-mode=verify-full', '--ssl-ca-file', str(base / 'ca-chain.pem'),
+                            '--server-cert', str(base / 'certificate.pem'), '--server-key', str(base / 'private-key.pem')]
+                if role == 'database':
+                    expected += ['--username', user, '--monitor', uri]
+                for scenario in ('timeout', 'transient'):
+                    with self.subTest(role=role, scenario=scenario):
+                        calls = base / f'{role}-{scenario}.jsonl'
+                        task['environment'].update(QA_CALLS=str(calls), QA_SCENARIO=scenario)
+                        variables['platform_postgresql_pg_autoctl_create_timeout'] = 1 if scenario == 'timeout' else 10
+                        play = [dict(hosts='localhost', connection='local', gather_facts=False, vars=variables, tasks=[task])]
+                        base.joinpath('timeout.yml').write_text(yaml.safe_dump(play))
+                        started = time.monotonic()
+                        result = subprocess.run(['ansible-playbook', '-i', 'localhost,', str(base / 'timeout.yml')],
+                            env=dict(os.environ, PATH=str(base) + ':' + os.environ['PATH']),
+                            capture_output=True, text=True, timeout=25)
+                        retry = role == 'database' and scenario == 'transient'
+                        self.assertEqual(result.returncode == 0, retry, result.stdout[-1500:])
+                        self.assertLess(time.monotonic() - started, 20)
+                        self.assertTrue(calls.exists(), result.stdout[-1500:])
+                        attempts = [json.loads(line) for line in calls.read_text().splitlines()]
+                        self.assertEqual([args for _, args in attempts], [expected] * (2 if retry else 1))
+                        for pid, _ in attempts:
+                            self.assertFalse(Path(f'/proc/{pid}').exists(), 'pg_autoctl still running')
 
 
 if __name__ == '__main__':

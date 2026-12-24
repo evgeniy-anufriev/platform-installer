@@ -1,0 +1,29 @@
+---
+- name: Определение экземпляра PostgreSQL на узле inventory
+  ansible.builtin.set_fact:
+    _platform_postgresql_local_members: "{{ platform_postgresql_instances | selectattr('host', 'equalto', inventory_hostname) | list }}"
+
+- name: Проверка наличия ровно одного экземпляра PostgreSQL на узле inventory
+  ansible.builtin.assert:
+    that: _platform_postgresql_local_members | length == 1
+    fail_msg: POSTGRES_LOCAL_MEMBER_REQUIRED
+
+- name: Определение службы и действующего порта PostgreSQL
+  vars:
+    member: "{{ _platform_postgresql_local_members | first }}"
+    ha: "{{ platform_postgresql_mode == 'pg_auto_failover' }}"
+    monitor: "{{ platform_postgresql_instances | selectattr('roles', 'contains', 'monitor') | first }}"
+    monitor_port: "{{ monitor.port | default(platform_postgresql_port) | int }}"
+  ansible.builtin.set_fact:
+    _platform_postgresql_member: "{{ member }}"
+    _platform_postgresql_monitor: "{{ monitor if ha else omit }}"
+    _platform_postgresql_monitor_port: "{{ monitor_port if ha else omit }}"
+    _platform_postgresql_monitor_uri: >-
+      {{ 'postgres://' ~ platform_postgresql_monitor_credential.username ~ '@' ~ monitor.address ~ ':' ~ monitor_port ~ '/pg_auto_failover'
+         if ha and not platform_postgresql_verify_only | bool else omit }}
+    _platform_postgresql_unit_name: >-
+      {{ platform_postgresql_name ~ '@' ~ platform_postgresql_deployment_id ~ '-'
+         ~ (member.id | string | regex_replace('^.*-', '')) ~ '.service' if not platform_postgresql_verify_only | bool else omit }}
+    _platform_postgresql_effective_port: >-
+      {{ (member.port | default(platform_postgresql_port, true)
+          if ha else platform_postgresql_port) | int }}

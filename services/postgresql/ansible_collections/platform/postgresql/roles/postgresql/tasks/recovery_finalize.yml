@@ -1,0 +1,49 @@
+---
+- name: Регистрация действующих узлов в новом мониторе
+  when: _pg_recovery.kind | default('') == 'monitor'
+  block:
+    - ansible.builtin.include_tasks: recovery_primary.yml
+    - ansible.builtin.include_tasks: recovery_observe_monitor.yml
+    - name: Подтверждение нового каталога монитора перед регистрацией
+      ansible.builtin.assert:
+        that:
+          - _pg_registry.rc == 0
+          - catalog.system_id and catalog.system_id != _pg_recovery.monitor_system_id
+          - catalog.system_id == _pg_recovery.new_system_id if _pg_recovery.new_system_id is defined else not catalog.registrations
+          - catalog.registrations | length <= 2
+          - catalog.registrations | rejectattr('formation', 'equalto', 'default') | list | length == 0
+          - catalog.registrations | rejectattr('group_id', 'equalto', 0) | list | length == 0
+          - catalog.registrations | map(attribute='nodeid') | unique | length == catalog.registrations | length
+        fail_msg: POSTGRES_RECOVERY_MONITOR_DATA_IDENTITY_MISMATCH
+      vars:
+        catalog: "{{ _pg_registry.stdout | from_json }}"
+    - ansible.builtin.include_tasks: recovery_keeper.yml
+      loop: &keepers "{{ _pg_recovery.keepers }}"
+      loop_control: &keeper_loop {loop_var: keeper}
+      vars: {attach: true, inspect_only: true}
+    - ansible.builtin.set_fact:
+        _pg_recovery: "{{ _pg_recovery | combine({'new_system_id': (_pg_registry.stdout | from_json).system_id}) }}"
+    - ansible.builtin.include_tasks: recovery_state.yml
+      when: _pg_prior.checkpoint.new_system_id is not defined
+    - ansible.builtin.include_tasks: recovery_keeper.yml
+      loop: *keepers
+      loop_control: *keeper_loop
+      vars: {attach: true}
+
+- ansible.builtin.include_tasks: recovery_state.yml
+  vars: {_pg_in_flight: false}
+
+- name: Проверка результата восстановления PostgreSQL
+  when: _pg_recovery | length > 0
+  block:
+    - ansible.builtin.include_tasks: recovery_primary.yml
+
+    - ansible.builtin.include_tasks: quorum.yml
+      vars: {_pg_expected_primary: "{{ _pg_recovery.primary }}"}
+
+    - name: "PostgreSQL {{ _pg_recovery.target }} — восстановление завершено, primary не перезапускался"
+      ansible.builtin.debug:
+        msg: "POSTGRES_RECOVERY_COMPLETED {{ _pg_recovery.kind }} {{ _pg_recovery.target }}"
+
+- name: Удаление отметки завершённого Apply
+  ansible.builtin.file: {path: "{{ _pg_marker }}", state: absent}

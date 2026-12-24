@@ -219,6 +219,7 @@ class ServiceHealthRuntimeTests(unittest.TestCase):
 
     def postgres(self, password):
         return {"platform_postgresql_mode": "standalone",
+                "platform_postgresql_postgres_credential": {},
                 "_platform_postgresql_local_members": [{"address": "127.0.0.1", "roles": ["database"]}],
                 "_platform_postgresql_effective_port": 5432,
                 "platform_postgresql_admin_superuser": {"username": "admin", "passwordSecretRef": "runtime:password"},
@@ -242,8 +243,8 @@ class ServiceHealthRuntimeTests(unittest.TestCase):
         variables = self.postgres(self.password)
         monitor = {"id": "monitor-1", "address": "127.0.0.1", "roles": ["monitor"]}
         members = [
-            {"id": "database-1", "address": "192.0.2.1", "port": 5433, "roles": ["database"]},
-            {"id": "database-2", "address": "192.0.2.2", "roles": ["database"]},
+            {"id": "database-1", "host": "app1", "address": "192.0.2.1", "port": 5433, "roles": ["database"]},
+            {"id": "database-2", "host": "app2", "address": "192.0.2.2", "roles": ["database"]},
         ]
         variables.update(platform_postgresql_mode="pg_auto_failover",
                          platform_postgresql_user=getpass.getuser(),
@@ -267,6 +268,14 @@ class ServiceHealthRuntimeTests(unittest.TestCase):
                 output = self.invoke("postgresql", "postgresql", "verify.yml", variables, expected is True)
                 if expected is not True:
                     self.assertIn(expected, output)
+
+        # После Apply исправная пара со сменившимся primary не должна пройти проверку.
+        state.write_text(json.dumps([primary, secondary]))
+        variables["_pg_expected_primary"] = "app1"
+        self.invoke("postgresql", "postgresql", "quorum.yml", variables, True)
+        variables["_pg_expected_primary"] = "app2"
+        output = self.invoke("postgresql", "postgresql", "quorum.yml", variables, False)
+        self.assertIn("POSTGRES_RECOVERY_MEMBER_MISMATCH", output)
 
     def test_postgres_invalid_password_rejected(self):
         bad = self.private / "invalid-password"

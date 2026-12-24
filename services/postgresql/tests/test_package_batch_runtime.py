@@ -17,7 +17,7 @@ TASKS = Path(__file__).resolve().parents[1] / "ansible_collections/platform/post
 class PostgresPackageBatchRuntimeTests(unittest.TestCase):
     def test_sources_remain_independent_and_only_one_package_transaction_is_selected(self):
         reconcile = yaml.safe_load((TASKS / "reconcile.yml").read_text())
-        query = copy.deepcopy(reconcile[0])
+        query = next(t for t in reconcile if t.get("ansible.builtin.include_tasks") == "resolve_packages.yml")
         query["ansible.builtin.include_tasks"] = str(TASKS / "resolve_packages.yml")
         install = copy.deepcopy(next(t for t in reconcile if "ansible.builtin.package" in t))
         self.assertEqual(1, sum("ansible.builtin.package" in t for t in reconcile))

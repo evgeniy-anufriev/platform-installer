@@ -1,0 +1,128 @@
+---
+- name: Подготовка исходных данных только до первого успешного сохранения
+  when: _pg_selection.preserved is not defined
+  block:
+    - name: Изоляция остановленного экземпляра PostgreSQL
+      when: inventory_hostname == _pg_selection.target
+      block:
+        - name: Оценка размера новой реплики PostgreSQL по действующему primary
+          ansible.builtin.command:
+            argv: [psql, -XwAt, -h, /var/run/postgresql, -p, "{{ hostvars[_pg_selection.primary]._pg_probe.port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -c,
+                   "SELECT coalesce((SELECT sum(pg_database_size(oid)) FROM pg_database), 0) + coalesce((SELECT sum(size) FROM pg_ls_waldir()), 0) WHERE NOT pg_is_in_recovery()"]
+          environment: {PGCONNECT_TIMEOUT: '3', PGOPTIONS: '-c statement_timeout=15000'}
+          delegate_to: "{{ _pg_selection.primary }}"
+          become_user: "{{ platform_postgresql_user }}"
+          changed_when: false
+          register: _pg_recovery_size
+          failed_when: _pg_recovery_size.rc != 0 or _pg_recovery_size.stdout | trim | int <= 0
+          when: _pg_selection.kind == 'replica'
+
+        - name: Проверка пути данных PostgreSQL перед получением контрольной точки
+          ansible.builtin.include_role: {name: platform.core.managed_data_path_guard}
+          vars: &pg_path_guard
+            platform_managed_data_path: "{{ platform_postgresql_data_directory }}"
+            platform_managed_data_owner: "{{ platform_postgresql_user }}"
+            platform_managed_data_root_directory: "{{ platform_data_root_directory | default('/var/lib') }}"
+            platform_managed_data_root_owner: "{{ ansible_user | default('') }}"
+            platform_managed_data_root_verify_only: true
+
+        - name: Подтверждение остановки восстанавливаемого экземпляра
+          ansible.builtin.assert:
+            that: _pg_probe.owned and not _pg_probe.sql
+            fail_msg: POSTGRES_RECOVERY_TARGET_NOT_FENCED
+
+        - name: Проверка свободного места, службы и пути изоляции PostgreSQL
+          platform.postgresql.recovery_preserve:
+            operation: preflight
+            node: "{{ _pg_node }}"
+            size: "{{ _pg_recovery_size.stdout | default(0) | int }}"
+
+        - name: Создание каталога запрета запуска PostgreSQL
+          ansible.builtin.file:
+            path: "{{ _pg_fence_marker | dirname }}"
+            state: directory
+            mode: '0755'
+            owner: root
+            group: root
+
+        - name: Запрет запуска экземпляра PostgreSQL на время восстановления
+          ansible.builtin.copy:
+            dest: "{{ item.path }}"
+            content: "{{ item.content }}"
+            mode: "{{ item.mode }}"
+            owner: root
+            group: root
+          loop:
+            - path: "{{ _pg_fence_marker | dirname }}/91-platform-recovery.conf"
+              content: "[Unit]\nConditionPathExists=!{{ _pg_fence_marker }}\n"
+              mode: '0644'
+            - {path: "{{ _pg_fence_marker }}", content: "{{ _pg_selection.generation }}", mode: '0600'}
+
+        - name: Применение запрета запуска PostgreSQL
+          ansible.builtin.systemd: {daemon_reload: true}
+
+        - name: Проверка изоляции и владельцев каталогов PostgreSQL
+          platform.postgresql.recovery_preserve:
+            operation: "{{ 'resume' if _pg_selection.paths is defined else 'snapshot' }}"
+            node: "{{ _pg_node }}"
+            paths: "{{ _pg_selection.paths | default({}) }}"
+          register: _pg_verified_paths
+
+    - name: Запоминание исходных каталогов
+      ansible.builtin.set_fact:
+        _pg_recovery: "{{ _pg_selection | combine({'paths': hostvars[_pg_selection.target]._pg_verified_paths.paths}) }}"
+      when: inventory_hostname == _platform_postgresql_monitor.host and _pg_selection.paths is not defined
+
+    - ansible.builtin.include_tasks: recovery_state.yml
+      when: inventory_hostname == _platform_postgresql_monitor.host and _pg_prior.checkpoint.paths is not defined
+
+    - ansible.builtin.include_tasks: recovery_primary.yml
+      when: inventory_hostname == _platform_postgresql_monitor.host and _pg_selection.kind == 'monitor'
+
+    - name: Отключение keeper от изолированного монитора
+      ansible.builtin.include_tasks: recovery_keeper.yml
+      loop: "{{ _pg_selection.keepers | default([]) | reverse | list }}"
+      loop_control: {loop_var: keeper}
+      vars: {attach: false}
+      when: inventory_hostname == _platform_postgresql_monitor.host
+
+    - ansible.builtin.include_tasks: recovery_drop_replica.yml
+      when: inventory_hostname == _platform_postgresql_monitor.host and _pg_selection.kind == 'replica'
+
+    - name: Сохранение прежних каталогов PostgreSQL
+      when: inventory_hostname == _pg_selection.target
+      block:
+        - name: Проверка пути данных перед сохранением экземпляра PostgreSQL
+          ansible.builtin.include_role: {name: platform.core.managed_data_path_guard}
+          vars: *pg_path_guard
+
+        - name: Сохранение каталогов неисправного экземпляра PostgreSQL
+          platform.postgresql.recovery_preserve:
+            operation: save
+            node: "{{ _pg_node }}"
+            paths: "{{ _pg_selection.paths }}"
+
+    - name: Подтверждение сохранения прежних каталогов
+      ansible.builtin.set_fact:
+        _pg_recovery: "{{ _pg_selection | combine({'preserved': _pg_selection.generation}) }}"
+      when: inventory_hostname == _platform_postgresql_monitor.host
+
+- ansible.builtin.include_tasks: recovery_state.yml
+  when: inventory_hostname == _platform_postgresql_monitor.host and _pg_prior.checkpoint.preserved is not defined
+
+- name: Разрешение запуска после подтверждения сохранности каталогов
+  when: inventory_hostname == _pg_selection.target
+  block:
+    - name: Проверка сохранённых каталогов PostgreSQL перед запуском
+      platform.postgresql.recovery_preserve:
+        operation: verify
+        node: "{{ _pg_node }}"
+        paths: "{{ _pg_selection.paths }}"
+
+    - name: Снятие запрета запуска после проверки каталогов
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ _pg_fence_marker }}"
+        - "{{ _pg_fence_marker | dirname }}/91-platform-recovery.conf"

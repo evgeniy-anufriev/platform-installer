@@ -1,0 +1,14 @@
+---
+- name: Фиксация сведений для повтора PostgreSQL Apply
+  ansible.builtin.copy:
+    dest: "{{ hostvars[_platform_postgresql_monitor.host]._pg_marker }}"
+    owner: root
+    mode: '0600'
+    content: "{{ marker | to_json }}"
+  vars:
+    marker:
+      deployment: "{{ platform_postgresql_deployment_id }}"
+      in_flight: "{{ _pg_in_flight | default(true) }}"
+      checkpoint: "{{ hostvars[_platform_postgresql_monitor.host]._pg_recovery }}"
+  delegate_to: "{{ _platform_postgresql_monitor.host }}"
+  diff: false

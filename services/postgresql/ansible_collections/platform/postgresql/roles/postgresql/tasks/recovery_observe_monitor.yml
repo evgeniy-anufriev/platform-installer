@@ -1,0 +1,16 @@
+---
+- name: Чтение текущих регистраций PostgreSQL на мониторе
+  ansible.builtin.command:
+    argv: [psql, -XwAt, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_monitor_port }}", -U, "{{ platform_postgresql_user }}", -d, pg_auto_failover, -c,
+           "SELECT json_build_object('system_id', (SELECT system_identifier::text FROM pg_control_system()), 'data_directory', current_setting('data_directory'), 'registrations', coalesce(json_agg(n), '[]'::json)) FROM (SELECT nodeid, nodename, nodehost, nodeport, formationid AS formation, groupid AS group_id, health, reportedstate AS current_group_state, goalstate AS assigned_group_state FROM pgautofailover.node ORDER BY nodeid) n"]
+  environment: {PGCONNECT_TIMEOUT: '3', PGOPTIONS: '-c statement_timeout=5000'}
+  become_user: "{{ platform_postgresql_user }}"
+  changed_when: false
+  failed_when: false
+  register: _pg_registry
+
+- name: Проверка привязки SQL-запроса монитора к ожидаемому каталогу PostgreSQL
+  ansible.builtin.assert:
+    that: (_pg_registry.stdout | from_json).data_directory == platform_postgresql_data_directory
+    fail_msg: POSTGRES_RECOVERY_MONITOR_DATA_IDENTITY_MISMATCH
+  when: _pg_registry.rc == 0

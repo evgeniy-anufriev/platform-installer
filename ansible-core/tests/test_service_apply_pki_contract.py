@@ -145,7 +145,9 @@ class ServiceApplyPkiContractTests(unittest.TestCase):
             pki_import = "import_playbook: ../../../ansible-core/playbooks/pki-apply.yml"
             self.assertIn(pki_import, playbook)
             self.assertNotIn("platform_pki_service_types:", playbook)
-            self.assertLess(playbook.index(pki_import), playbook.index("roles:"))
+            reconcile = ("- name: Запуск роли экземпляра PostgreSQL"
+                         if _service_type == "postgresql" else "roles:")
+            self.assertLess(playbook.index(pki_import), playbook.index(reconcile))
 
     def test_pki_consumers_use_exact_request_binding_instead_of_first_profile_match(self):
         selector = os.path.join(
@@ -251,7 +253,11 @@ class ServiceApplyPkiContractTests(unittest.TestCase):
         with open(reconcile, encoding="utf-8") as handle:
             reconcile_tasks = handle.read()
 
-        self.assertIn('"postgres://{{ platform_postgresql_monitor_credential.username }}@{{ _platform_postgresql_monitor.address }}:{{ _platform_postgresql_monitor.port | default(platform_postgresql_port) }}/pg_auto_failover"', lifecycle_tasks)
+        with open(os.path.join(os.path.dirname(main), "resolve_instance.yml"), encoding="utf-8") as handle:
+            resolve = handle.read()
+        self.assertIn("monitor.address ~ ':' ~ monitor_port ~ '/pg_auto_failover'", resolve)
+        self.assertIn("monitor.port | default(platform_postgresql_port)", resolve)
+        self.assertNotIn("monitor.hostname", resolve)
         self.assertIn("_platform_postgresql_monitor.address", lifecycle_tasks)
         self.assertIn("_platform_postgresql_member.address", lifecycle_tasks)
         self.assertIn("- --hostname\n      - \"{{ _platform_postgresql_member.address }}\"", lifecycle_tasks)

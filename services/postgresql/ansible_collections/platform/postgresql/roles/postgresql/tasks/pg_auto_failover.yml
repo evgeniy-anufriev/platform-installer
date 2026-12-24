@@ -1,21 +1,4 @@
 ---
-- name: Выбор текущего экземпляра службы pg_auto_failover из явной топологии
-  ansible.builtin.set_fact:
-    _platform_postgresql_member: >-
-      {{ platform_postgresql_instances
-         | selectattr('host', 'equalto', inventory_hostname)
-         | list | first }}
-    _platform_postgresql_monitor: >-
-      {{ platform_postgresql_instances
-         | selectattr('roles', 'contains', 'monitor')
-         | list | first }}
-
-- name: Определение явно заданных портов экземпляра pg_auto_failover
-  ansible.builtin.set_fact:
-    _platform_postgresql_member_port: "{{ _platform_postgresql_member.port | default(platform_postgresql_port) }}"
-    _platform_postgresql_monitor_port: "{{ _platform_postgresql_monitor.port | default(platform_postgresql_port) }}"
-    _platform_postgresql_monitor_uri: "postgres://{{ platform_postgresql_monitor_credential.username }}@{{ _platform_postgresql_monitor.address }}:{{ _platform_postgresql_monitor.port | default(platform_postgresql_port) }}/pg_auto_failover"
-
 - name: Проверка единственности экземпляра pg_auto_failover для текущего узла
   ansible.builtin.assert:
     that:
@@ -51,7 +34,7 @@
 
 - name: Обнаружение конфигурации контроллера pg_auto_failover
   ansible.builtin.stat:
-    path: "/var/lib/pgsql/.config/pg_autoctl{{ platform_postgresql_data_directory }}/pg_autoctl.cfg"
+    path: "{{ platform_postgresql_pg_autoctl_config_root }}{{ platform_postgresql_data_directory }}/pg_autoctl.cfg"
     get_mime: false
     get_attributes: false
     get_checksum: false
@@ -101,22 +84,23 @@
     - "'database' in _platform_postgresql_member.roles"
     - platform_postgresql_pg_autoctl_monitor_uri.stdout | trim != _platform_postgresql_monitor_uri
 
-- name: Создание монитора pg_auto_failover
-  ansible.builtin.command:
-    argv:
+- name: Создание экземпляра pg_auto_failover
+  vars:
+    _pg_create_monitor: "{{ 'monitor' in _platform_postgresql_member.roles }}"
+    _pg_create_args:
       - timeout
       - --signal=TERM
       - --kill-after=5s
       - "{{ platform_postgresql_pg_autoctl_create_timeout | int }}s"
       - pg_autoctl
       - create
-      - monitor
+      - "{{ 'monitor' if _pg_create_monitor else 'postgres' }}"
       - --pgctl
       - "{{ platform_postgresql_binary_directory }}/pg_ctl"
       - --pgdata
       - "{{ platform_postgresql_data_directory }}"
       - --pgport
-      - "{{ _platform_postgresql_member_port }}"
+      - "{{ _platform_postgresql_effective_port }}"
       - --hostname
       - "{{ _platform_postgresql_member.address }}"
       - --auth
@@ -128,54 +112,17 @@
       - "{{ _platform_postgresql_tls_directory }}/certificate.pem"
       - --server-key
       - "{{ _platform_postgresql_tls_directory }}/private-key.pem"
-  become_user: "{{ platform_postgresql_user }}"
-  environment:
-    PGPASSFILE: "{{ platform_postgresql_pgpass_file }}"
-  when:
-    - not platform_postgresql_pg_autoctl_pg_version.stat.exists
-    - "'monitor' in _platform_postgresql_member.roles"
-  register: platform_postgresql_pg_autoctl_create_monitor
-  changed_when: true
-
-- name: Создание регистрации экземпляра службы данных pg_auto_failover
+    _pg_data_args: [--username, "{{ platform_postgresql_user }}", --monitor, "{{ _platform_postgresql_monitor_uri }}"]
   ansible.builtin.command:
-    argv:
-      - timeout
-      - --signal=TERM
-      - --kill-after=5s
-      - "{{ platform_postgresql_pg_autoctl_create_timeout | int }}s"
-      - pg_autoctl
-      - create
-      - postgres
-      - --pgctl
-      - "{{ platform_postgresql_binary_directory }}/pg_ctl"
-      - --pgdata
-      - "{{ platform_postgresql_data_directory }}"
-      - --pgport
-      - "{{ _platform_postgresql_member_port }}"
-      - --hostname
-      - "{{ _platform_postgresql_member.address }}"
-      - --username
-      - "{{ platform_postgresql_user }}"
-      - --auth
-      - "{{ platform_postgresql_failover_auth }}"
-      - --ssl-mode=verify-full
-      - --ssl-ca-file
-      - "{{ _platform_postgresql_tls_directory }}/ca-chain.pem"
-      - --server-cert
-      - "{{ _platform_postgresql_tls_directory }}/certificate.pem"
-      - --server-key
-      - "{{ _platform_postgresql_tls_directory }}/private-key.pem"
-      - --monitor
-      - "{{ _platform_postgresql_monitor_uri }}"
+    argv: "{{ _pg_create_args + ([] if _pg_create_monitor else _pg_data_args) }}"
   become_user: "{{ platform_postgresql_user }}"
   environment:
     PGPASSFILE: "{{ platform_postgresql_pgpass_file }}"
   when:
     - not platform_postgresql_pg_autoctl_pg_version.stat.exists
-    - "'database' in _platform_postgresql_member.roles"
-  register: platform_postgresql_pg_autoctl_create_postgres
-  retries: 20
+    - _pg_create_monitor or 'database' in _platform_postgresql_member.roles
+  register: platform_postgresql_pg_autoctl_create
+  retries: "{{ 0 if _pg_create_monitor else 20 }}"
   delay: 3
-  until: platform_postgresql_pg_autoctl_create_postgres.rc in [0, 124, 137]
+  until: platform_postgresql_pg_autoctl_create.rc in [0, 124, 137]
   changed_when: true

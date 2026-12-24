@@ -1,0 +1,14 @@
+---
+- name: Проверка роли, каталога и времени запуска primary PostgreSQL
+  ansible.builtin.command:
+    argv: [psql, -XwAt, -h, /var/run/postgresql, -p, "{{ hostvars[_pg_recovery.primary]._pg_probe.port }}", -U, "{{ platform_postgresql_user }}", -d, postgres, -c,
+           "SELECT json_build_object('started', extract(epoch from pg_postmaster_start_time())::text, 'data_directory', current_setting('data_directory')) WHERE NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'"]
+  environment: {PGCONNECT_TIMEOUT: '3', PGOPTIONS: '-c statement_timeout=5000'}
+  delegate_to: "{{ _pg_recovery.primary }}"
+  become_user: "{{ platform_postgresql_user }}"
+  changed_when: false
+  register: _pg_current_primary
+  failed_when: >-
+    _pg_current_primary.rc != 0 or not (_pg_current_primary.stdout | trim) or
+    (_pg_current_primary.stdout | from_json).started != _pg_recovery.started or
+    (_pg_current_primary.stdout | from_json).data_directory != _pg_recovery.placement[_pg_recovery.primary].data

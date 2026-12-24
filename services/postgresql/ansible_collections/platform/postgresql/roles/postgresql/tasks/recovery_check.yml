@@ -1,0 +1,121 @@
+---
+- ansible.builtin.include_tasks: resolve_instance.yml
+  vars: {platform_postgresql_verify_only: false}
+
+- name: Проверка предыдущего Apply на мониторе
+  when: inventory_hostname == _platform_postgresql_monitor.host
+  block:
+    - ansible.builtin.set_fact:
+        _pg_marker: "/var/lib/platform-installer-postgresql/port-{{ _platform_postgresql_monitor_port }}.json"
+    - ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+        get_checksum: false
+        get_mime: false
+      loop: ["{{ _pg_marker | dirname }}", "{{ _pg_marker }}"]
+      register: _pg_files
+    - ansible.builtin.assert:
+        that:
+          - not parent.exists or (parent.isdir and parent.uid == 0 and parent.mode == '0700')
+          - not marker.exists or (marker.isreg and marker.uid == 0 and marker.mode == '0600')
+        fail_msg: POSTGRES_RECOVERY_STATE_PATH_UNSAFE
+      vars:
+        parent: "{{ _pg_files.results[0].stat }}"
+        marker: "{{ _pg_files.results[1].stat }}"
+    - ansible.builtin.slurp:
+        src: "{{ _pg_marker }}"
+      register: _pg_previous
+      when: _pg_files.results[1].stat.exists
+      no_log: true
+    - ansible.builtin.set_fact:
+        _pg_prior: "{{ (_pg_previous.content | b64decode | from_json) if _pg_previous.content is defined else {} }}"
+      no_log: true
+    - ansible.builtin.assert:
+        that: not _pg_files.results[1].stat.exists or (_pg_prior.deployment == platform_postgresql_deployment_id and _pg_prior.in_flight is sameas false and _pg_prior.checkpoint is mapping)
+        fail_msg: POSTGRES_RECOVERY_REMOTE_OPERATION_UNCONFIRMED
+    - ansible.builtin.file:
+        path: "{{ _pg_marker | dirname }}"
+        state: directory
+        owner: root
+        mode: '0700'
+
+- name: Проверка службы и каталогов PostgreSQL на узле
+  platform.postgresql.recovery_preserve:
+    operation: inspect
+    node:
+      unit: "{{ _platform_postgresql_unit_name }}"
+      ownership: "{{ '# ' ~ platform_postgresql_name ~ '-managed: ' ~ platform_postgresql_deployment_id ~ '/' ~ member.id }}"
+      member: "{{ member.id }}"
+      address: "{{ member.address }}"
+      data: "{{ platform_postgresql_data_directory }}"
+      config_root: "{{ platform_postgresql_pg_autoctl_config_root }}"
+      state_root: "{{ platform_postgresql_pg_autoctl_state_root }}"
+      port: "{{ _platform_postgresql_effective_port | int }}"
+      user: "{{ platform_postgresql_user }}"
+  vars: {member: "{{ _platform_postgresql_member }}"}
+  register: _pg_local
+
+- name: Чтение роли, времени запуска и идентификатора базы PostgreSQL
+  vars:
+    query: >-
+      SELECT json_build_object('role', CASE WHEN pg_is_in_recovery() THEN 'replica'
+        WHEN current_setting('transaction_read_only') = 'off' THEN 'primary' ELSE 'read_only' END,
+        'started', extract(epoch from pg_postmaster_start_time())::text,
+        'system_id', system_identifier::text,
+        'data_directory', current_setting('data_directory'),
+        'receiver', (SELECT json_build_object('host', sender_host, 'port', sender_port, 'slot', slot_name)
+          FROM pg_stat_wal_receiver WHERE status = 'streaming'),
+        'streaming_slots', (SELECT coalesce(json_agg(s.slot_name), '[]'::json)
+          FROM pg_replication_slots s JOIN pg_stat_replication r ON s.active_pid = r.pid WHERE r.state = 'streaming'))
+      FROM pg_control_system()
+  ansible.builtin.command:
+    argv: [psql, -XwAt, -h, /var/run/postgresql, -p, "{{ _platform_postgresql_effective_port }}",
+           -U, "{{ platform_postgresql_user }}", -d, postgres, -c, "{{ query }}"]
+  environment: {PGCONNECT_TIMEOUT: '3', PGOPTIONS: '-c statement_timeout=5000'}
+  become_user: "{{ platform_postgresql_user }}"
+  changed_when: false
+  failed_when: false
+  register: _pg_live
+  when: "'database' in _platform_postgresql_member.roles"
+
+- ansible.builtin.include_tasks: recovery_observe_monitor.yml
+  when: inventory_hostname == _platform_postgresql_monitor.host
+
+- name: Чтение идентификатора данных недоступного монитора
+  ansible.builtin.command:
+    argv: ["{{ _pg_local.bin }}/pg_controldata", "{{ platform_postgresql_data_directory }}"]
+  environment: {LC_ALL: C}
+  become_user: "{{ platform_postgresql_user }}"
+  changed_when: false
+  failed_when: false
+  register: _pg_control
+  when:
+    - inventory_hostname == _platform_postgresql_monitor.host
+    - _pg_registry.rc != 0 and not (_pg_prior.checkpoint | default({}))
+    - _pg_local.probe.initialized and _pg_local.probe.owned
+
+- name: Состояние экземпляра PostgreSQL
+  ansible.builtin.set_fact:
+    _pg_probe: "{{ _pg_local.probe | combine(observed) }}"
+  vars:
+    observed:
+      sql: "{{ (_pg_live.stdout | from_json) if _pg_live.rc | default(1) == 0 else {} }}"
+      system_id: "{{ _pg_control.stdout | default('') | regex_findall('(?m)^Database system identifier:\\s*(\\d+)$') | first | default('') }}"
+
+- name: Выбор восстановления на мониторе после проверки всех узлов
+  when: inventory_hostname == _platform_postgresql_monitor.host
+  block:
+    - name: Сверка идентификатора ранее созданного монитора
+      ansible.builtin.assert:
+        that: _pg_registry.rc == 0 and (_pg_registry.stdout | from_json).system_id == _pg_prior.checkpoint.new_system_id
+        fail_msg: POSTGRES_RECOVERY_MONITOR_DATA_IDENTITY_MISMATCH
+      when: _pg_prior.checkpoint.new_system_id is defined
+
+    - name: Выбор сценария PostgreSQL Apply по результатам проверки кластера
+      ansible.builtin.set_fact:
+        _pg_recovery: >-
+          {{ platform_postgresql_instances | platform.postgresql.plan_postgresql_recovery(
+               dict(platform_postgresql_instances | map(attribute='host') |
+                 zip(platform_postgresql_instances | map(attribute='host') | map('extract', hostvars, '_pg_probe'))),
+               (_pg_registry.stdout | from_json).registrations if _pg_registry.rc == 0 else none,
+               (_pg_prior.checkpoint | default({}))) }}

@@ -1,0 +1,43 @@
+---
+- name: Проверка состояния узлов pg_auto_failover
+  vars:
+    members: "{{ platform_postgresql_instances | selectattr('roles', 'contains', 'database') | list }}"
+    nodes: "{{ _pg_state.stdout | from_json }}"
+    # Verify проверяет сразу. После пересоздания даём реплике время войти в кворум.
+    recovering: "{{ _pg_expected_primary is defined }}"
+    ready: >-
+      {{ nodes | length == members | length and nodes | length == 2
+         and nodes | map(attribute='health') | list == [1, 1]
+         and nodes | map(attribute='current_group_state') | sort == ['primary', 'secondary']
+         and nodes | map(attribute='current_group_state') | list == nodes | map(attribute='assigned_group_state') | list
+         and (nodes | selectattr('current_group_state','equalto','secondary') | first).replication_quorum is sameas true }}
+  block:
+    - name: Получение состояния узлов pg_auto_failover
+      ansible.builtin.command:
+        argv: [pg_autoctl, show, state, --pgdata, "{{ platform_postgresql_data_directory }}", --json]
+      become: true
+      become_user: "{{ platform_postgresql_user }}"
+      environment: {PGCONNECT_TIMEOUT: "{{ '3' if recovering else '5' }}"}
+      register: _pg_state
+      changed_when: false
+      retries: "{{ 60 if recovering else 0 }}"
+      delay: 5
+      until: _pg_state.rc == 0 and (not recovering or ready)
+
+    - name: Подтверждение готовности primary и реплики с правом участия в кворуме
+      ansible.builtin.assert:
+        that: ready
+        fail_msg: POSTGRES_AUTO_FAILOVER_QUORUM_NOT_READY
+
+    - name: Сверка адресов, портов и ожидаемых ролей узлов PostgreSQL
+      ansible.builtin.assert:
+        that:
+          - matches | length == 1
+          - not recovering or matches[0].current_group_state == ('primary' if item.host == _pg_expected_primary else 'secondary')
+        fail_msg: "{{ 'POSTGRES_RECOVERY_MEMBER_MISMATCH' if recovering else 'POSTGRES_AUTO_FAILOVER_MEMBER_MISMATCH' }}"
+      vars:
+        matches: >-
+          {{ nodes | selectattr('nodehost', 'equalto', item.address)
+             | selectattr('nodeport', 'equalto', item.port | default(platform_postgresql_port) | int) | list }}
+      loop: "{{ members }}"
+      loop_control: {label: "{{ item.id }}"}
