@@ -6,14 +6,53 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock
 import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / 'ansible_collections/platform/bind/roles/bind'
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'ansible-core/collections'))
 from ansible_collections.platform.core.plugins.module_utils.dns_resolution import resolve_dns_zones
+sys.path.insert(0, str(ROLE.parents[1] / 'plugins/modules'))
+from a_record_observations import distinguish_wildcard_answers
 
 
 class ZoneBatchRuntimeTests(unittest.TestCase):
+    def test_verification_checks_exact_owner_even_when_wildcard_matches(self):
+        tasks = yaml.safe_load((ROLE / 'tasks/update_a_records.yml').read_text())
+        before, after = [task['platform.bind.a_record_observations'] for task in tasks
+                         if 'platform.bind.a_record_observations' in task]
+        self.assertTrue(after['verify'])
+        self.assertEqual(before['wildcard_domains'], after['wildcard_domains'])
+        module = Mock()
+        module.run_command.return_value = (0, ';; ->>HEADER<<- opcode: UPDATE, status: NOERROR, id: 1\n', '')
+        row = dict(self.observed('api.example.test.', ['192.0.2.2']), changed=False)
+        distinguish_wildcard_answers(module, [row], ['example.test'])
+        self.assertTrue(row['changed'])
+        self.assertTrue(row['absentOwner'])
+
+    def test_synthesized_answers_are_checked_in_one_read_only_batch(self):
+        module = Mock()
+        rows = [self.observed(name + '.example.test.', ['192.0.2.2']) for name in ('new', 'existing', '*')]
+        for row in rows:
+            row['changed'] = False
+        distinguish_wildcard_answers(module, rows, [])
+        module.run_command.assert_not_called()
+        module.run_command.return_value = (2, ''.join(
+            ';; ->>HEADER<<- opcode: UPDATE, status: %s, id: 1\n' % status
+            for status in ('NOERROR', 'YXDOMAIN')), '')
+        distinguish_wildcard_answers(module, rows, ['example.test'])
+        module.run_command.assert_called_once()
+        query = module.run_command.call_args.kwargs['data']
+        self.assertEqual(2, query.count('prereq nxdomain'))
+        self.assertNotIn('update ', query)
+        self.assertNotIn('*.example.test.', query)
+        self.assertEqual([True, False, False], [row['changed'] for row in rows])
+        self.assertTrue(rows[0]['absentOwner'])
+        self.assertEqual([], rows[0]['currentAddresses'])
+        module.run_command.return_value = (2, ';; ->>HEADER<<- opcode: UPDATE, status: REFUSED, id: 2\n', '')
+        with self.assertRaisesRegex(ValueError, 'BIND_DNS_A_RECORD_READ_FAILED'):
+            distinguish_wildcard_answers(module, rows, ['example.test'])
+
     def test_base_records_nested_includes_and_repeat(self):
         executable = shutil.which('ansible-playbook')
         if not executable:

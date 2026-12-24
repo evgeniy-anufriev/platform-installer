@@ -36,6 +36,26 @@ def _definitions(catalog):
     return values if isinstance(values, dict) else {}
 
 
+def wildcard_owner_findings(groups):
+    owners, findings = {}, []
+    for group_id, group in sorted(groups.items()):
+        address = group.get("address") if isinstance(group, dict) else None
+        if not isinstance(address, dict) or address.get("wildcard") is not True:
+            continue
+        domain = address.get("domain")
+        if not isinstance(domain, str) or not domain:
+            continue
+        key = domain.lower().rstrip(".")
+        if key in owners:
+            findings.append(_finding("ENDPOINT_GROUP_WILDCARD_DUPLICATE",
+                                     "endpointGroups.%s.address.wildcard" % group_id,
+                                     "Only one endpoint group per domain may publish a DNS wildcard",
+                                     {"otherGroupId": owners[key]}))
+        else:
+            owners[key] = group_id
+    return findings
+
+
 def resolve_service_endpoints(topology, service_catalog, resolved_service_configuration=None, inventory_deployments=None, deployment_ids=None, endpoint_sources=None):
     """Derive generic client endpoint identity from desired topology.
 
@@ -50,15 +70,7 @@ def resolve_service_endpoints(topology, service_catalog, resolved_service_config
     inventory_deployments = inventory_deployments if isinstance(inventory_deployments, dict) else {}
     selected_ids = set(deployment_ids) if isinstance(deployment_ids, list) else None
 
-    domains = {}
-    for group_id, group in sorted(groups.items()):
-        domain = (group.get('address') or {}).get('domain', '') if isinstance(group, dict) else ''
-        normalized = domain.lower().rstrip('.') if isinstance(domain, str) else ''
-        if normalized in domains:
-            findings.append(_finding('ENDPOINT_GROUP_DOMAIN_DUPLICATE', 'endpointGroups.' + group_id,
-                                     'Endpoint groups must have distinct domains'))
-        elif normalized:
-            domains[normalized] = group_id
+    findings.extend(wildcard_owner_findings(groups))
 
     for source_id, source in sorted((endpoint_sources or {}).items()):
         if selected_ids is not None and source_id not in selected_ids:

@@ -12,6 +12,10 @@
 - name: Пакетная сверка авторитетных записей зоны перед изменением DNS
   platform.bind.a_record_observations:
     records: "{{ platform_bind_a_records }}"
+    wildcard_domains: &bind_wildcard_domains >-
+      {{ (platform_desired_state.endpointGroups | default({})).values()
+         | selectattr('address.wildcard', 'defined') | selectattr('address.wildcard')
+         | map(attribute='address.domain') | list }}
     force: "{{ platform_bind_force_dynamic_update_probe | default(false) }}"
   register: _platform_bind_zone_read
 
@@ -63,5 +67,6 @@
 - name: Пакетная проверка измененных авторитетных записей после обновления зоны
   platform.bind.a_record_observations:
     records: "{{ _platform_bind_zone_observations | selectattr('changed') | map(attribute='record') | list }}"
+    wildcard_domains: *bind_wildcard_domains
     verify: true
   when: _platform_bind_a_record_update is not skipped

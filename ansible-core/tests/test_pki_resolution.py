@@ -325,6 +325,9 @@ class PkiResolutionTests(unittest.TestCase):
 
     def test_same_domain_pki_wildcards_are_valid_for_distinct_exact_endpoint_groups(self):
         topology = self.topology("DEPLOYMENT")
+        topology['serviceDeployments']['keepalived-asutp']['endpointGroupRef'] = 'asutp-a'
+        topology['serviceDeployments']['keepalived-b'] = {
+            'endpointGroupRef': 'asutp-b', 'virtualAddresses': [{'address': '192.0.2.72'}]}
         topology["serviceDeployments"]["service-b"] = {
             "serviceType": "postgresql", "configuration": {"tlsProfile": "platform-tls"},
             "members": {"member-3": {"host": "node3", "roles": ["server"]}},
@@ -334,7 +337,7 @@ class PkiResolutionTests(unittest.TestCase):
             "includeHostIp": False,
             "includeEndpointFqdns": True,
             "includeEndpointWildcard": True,
-            "includeEndpointVip": False,
+            "includeEndpointVip": True,
         }
         endpoints = {"endpoints": {
             "service-a": {"endpointGroupId": "asutp-a", "sanDnsNames": ["service-a.asutp.scada.local"], "wildcardDnsNames": ["*.asutp.scada.local"]},
@@ -344,6 +347,13 @@ class PkiResolutionTests(unittest.TestCase):
         self.assertEqual("PASS", out["status"])
         self.assertEqual(2, len(out["requests"]))
         self.assertTrue(all("*.asutp.scada.local" in request["dnsNames"] for request in out["requests"]))
+        by_name = {tuple(request['dnsNames']): request['ipAddresses'] for request in out['requests']}
+        self.assertEqual(['192.0.2.70', '192.0.2.71'], by_name[('*.asutp.scada.local', 'service-a.asutp.scada.local')])
+        self.assertEqual(['192.0.2.72'], by_name[('*.asutp.scada.local', 'service-b.asutp.scada.local')])
+        topology['tlsProfiles']['platform-tls']['scope'] = 'PROJECT'
+        shared = pki.resolve_certificate_requests('p', topology, {'node1': {}, 'node2': {}, 'node3': {}}, self.defaults, endpoints)
+        request, = shared['requests']
+        self.assertEqual(1, request['dnsNames'].count('*.asutp.scada.local'))
 
 if __name__ == "__main__":
     unittest.main()

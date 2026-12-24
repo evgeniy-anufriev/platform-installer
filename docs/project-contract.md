@@ -233,6 +233,13 @@ by package-owned named and advertised listeners. PostgreSQL and Redis also omit
 the generic endpoint capability. Clear any legacy endpoint-group assignments
 for these deployments when switching to the updated catalog.
 
+Endpoint groups may share a DNS suffix. Each exact name uses its own group's
+provider addresses and takes precedence over a DNS wildcard. At most one group
+per domain may publish the wildcard, including when both groups use the same VIP.
+With no wildcard only explicit names are published. A placement using
+`hostEndpoint` requires wildcard publication on its own group. Certificate
+wildcard SANs follow `includeEndpointWildcard` independently of DNS publication.
+
 HAProxy backend destinations are derived by Core from the service's
 `endpointGroup`, matching Keepalived `endpointGroupRef` placements, and
 same-group HAProxy placements on those hosts. All matching provider/host

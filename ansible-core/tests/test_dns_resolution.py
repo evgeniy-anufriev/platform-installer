@@ -166,21 +166,41 @@ class DnsResolutionTests(unittest.TestCase):
         second = self.resolve(inventory_hosts=hosts(reverse=True), inventory_placement=dict(reversed(list(placement().items()))))
         self.assertEqual(first, second)
 
-    def test_same_domain_exact_endpoint_groups_are_blocked_before_routing(self):
+    def test_shared_domain_routes_exact_records_and_optional_wildcard_independently(self):
         state = desired(wildcard=False)
         state["endpointGroups"]["asutp-b"] = {"address": {"domain": "asutp.scada.local", "wildcard": False}}
         state["serviceDeployments"]["postgres-b"] = {"serviceType": "postgresql", "endpointGroup": "asutp-b"}
         state["serviceDeployments"]["keepalived-b"] = {"serviceType": "keepalived", "endpointGroupRef": "asutp-b", "virtualAddresses": [{"address": "192.0.2.113", "interface": "eth1"}]}
-        result = self.resolve(state)
-        self.assertEqual("BLOCKED", result["status"])
-        self.assertIn("ENDPOINT_GROUP_DOMAIN_DUPLICATE", [item['code'] for item in result['findings']])
+        for owner in (None, 'asutp', 'asutp-b'):
+            for key, group in state['endpointGroups'].items():
+                group['address']['wildcard'] = key == owner
+            result = self.resolve(state)
+            self.assertEqual('PASS', result['status'], result['findings'])
+            records = {row['owner']: row['values'] for row in result['zones']['dns-main']['records']}
+            self.assertEqual(['192.0.2.111', '192.0.2.112'], records['postgres-main.asutp.scada.local.'])
+            self.assertEqual(['192.0.2.113'], records['postgres-b.asutp.scada.local.'])
+            expected = {None: None, 'asutp': ['192.0.2.111', '192.0.2.112'], 'asutp-b': ['192.0.2.113']}
+            self.assertEqual(expected[owner], records.get('*.asutp.scada.local.'))
+        del state['serviceDeployments']['postgres-b']
+        for full in (True, False):
+            result = DNS.resolve_dns_zones(state, catalog(), hosts(), placement(), include_service_endpoints=full)
+            records = {row['owner']: row['values'] for row in result['zones']['dns-main']['records']}
+            self.assertEqual(['192.0.2.113'], records['*.asutp.scada.local.'])
+        inventory = placement()
+        inventory['node1']['postgres-main'] = {'hostEndpoint': True}
+        self.assertIn('HOST_ENDPOINT_WILDCARD_REQUIRED',
+                      [item['code'] for item in self.resolve(state, inventory_placement=inventory)['findings']])
 
     def test_same_domain_conflicting_wildcards_are_blocked(self):
         state = desired(wildcard=True)
         state["endpointGroups"]["asutp-b"] = {"address": {"domain": "asutp.scada.local", "wildcard": True}}
         state["serviceDeployments"]["postgres-b"] = {"serviceType": "postgresql", "endpointGroup": "asutp-b"}
         state["serviceDeployments"]["keepalived-b"] = {"serviceType": "keepalived", "endpointGroupRef": "asutp-b", "virtualAddresses": [{"address": "192.0.2.113", "interface": "eth1"}]}
-        self.assertIn("ENDPOINT_GROUP_DOMAIN_DUPLICATE", [item["code"] for item in self.resolve(state)["findings"]])
+        for full in (True, False):
+            for address in ('192.0.2.113', '192.0.2.111'):
+                state['serviceDeployments']['keepalived-asutp']['virtualAddresses'] = [{'address': address}]
+                result = DNS.resolve_dns_zones(state, catalog(), hosts(), placement(), include_service_endpoints=full)
+                self.assertIn('ENDPOINT_GROUP_WILDCARD_DUPLICATE', [item['code'] for item in result['findings']])
 
     def test_removed_endpoint_is_absent_from_the_rebuilt_full_zone_model(self):
         state = desired(wildcard=False)

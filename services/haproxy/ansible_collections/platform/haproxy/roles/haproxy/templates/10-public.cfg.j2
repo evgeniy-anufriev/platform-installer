@@ -3,13 +3,20 @@ frontend public
     mode http
     http-request set-var(txn.route_host) req.hdr(host),lower,regsub(:[0-9]+$,)
 {% set endpoint_groups = platform_desired_state.endpointGroups | default({}) %}
-    acl platform_endpoint_domain var(txn.route_host) -m end -i{% for group in endpoint_groups.values() | map(attribute='address') | map(attribute='domain') | unique | sort %} .{{ group }}{% endfor %}{{ '\n' }}
+{% if _platform_haproxy_local_deployments is defined %}
+{% set local_group = _platform_haproxy_local_deployments[0].value.endpointGroup %}
+{% set endpoint_groups = {local_group: endpoint_groups[local_group]} %}
+{% endif %}
+{% macro endpoint_pattern(domain) -%}
+^[a-z0-9][a-z0-9-]*[.]{{ domain | replace('.', '[.]') }}$
+{%- endmacro %}
+    acl platform_endpoint_domain var(txn.route_host) -m reg -i{% for domain in endpoint_groups.values() | map(attribute='address') | map(attribute='domain') | unique | sort %} {{ endpoint_pattern(domain) }}{% endfor %}{{ '\n' }}
 {% set ordered_groups = [] %}
 {% for group, settings in endpoint_groups | dictsort %}
 {% set _ = ordered_groups.append((settings.address.domain | length, group, settings)) %}
 {% endfor %}
 {% for length, group, settings in ordered_groups | sort(attribute='0', reverse=true) %}
-    acl {{ group }} var(txn.route_host) -m end -i .{{ settings.address.domain }}
+    acl {{ group }} var(txn.route_host) -m reg -i {{ endpoint_pattern(settings.address.domain) }}
     use_backend %[var(txn.route_host),field(1,'.')]-{{ group }} if {{ group }}
 {% endfor %}
     http-request return status 503 unless platform_endpoint_domain

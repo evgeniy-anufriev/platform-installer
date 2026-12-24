@@ -11,6 +11,24 @@ ROLE = Path(__file__).resolve().parents[1] / "ansible_collections" / "platform" 
 
 
 class BackendFileContractTests(unittest.TestCase):
+    def test_shared_domain_uses_only_the_local_haproxy_group(self):
+        template = Environment(loader=FileSystemLoader(ROLE / "templates"),
+                               undefined=StrictUndefined).get_template("10-public.cfg.j2")
+        groups = {name: {"address": {"domain": "apps.example.test"}} for name in ("szi", "sdku")}
+        for local in groups:
+            rendered = template.render(
+                platform_haproxy_public_port=443, platform_haproxy_pki_directory="/etc/haproxy/pki",
+                platform_desired_state={"endpointGroups": groups},
+                _platform_haproxy_local_deployments=[{"value": {"endpointGroup": local}}])
+            self.assertEqual(1, rendered.count("use_backend "))
+            patterns = [line.split()[-1] for line in rendered.splitlines() if line.strip().startswith('acl ')]
+            self.assertEqual(2, len(patterns))
+            for pattern in patterns:
+                self.assertRegex('api.apps.example.test', pattern)
+                self.assertNotRegex('api.child.apps.example.test', pattern)
+                self.assertNotRegex('api.appsXexample.test', pattern)
+            self.assertIn("use_backend %[var(txn.route_host),field(1,'.')]-" + local + " if " + local, rendered)
+
     def test_base_public_routes_use_configured_groups_without_source_endpoints(self):
         template = Environment(
             loader=FileSystemLoader(ROLE / "templates"),
@@ -24,8 +42,9 @@ class BackendFileContractTests(unittest.TestCase):
                 "prod": {"address": {"domain": "prod.scada.local"}},
             }},
         )
-        self.assertIn("acl asutp var(txn.route_host) -m end -i .asutp.scada.local", rendered)
-        self.assertIn("acl prod var(txn.route_host) -m end -i .prod.scada.local", rendered)
+        for group in ('asutp', 'prod'):
+            self.assertIn("acl " + group + " var(txn.route_host) -m reg -i ^[a-z0-9][a-z0-9-]*[.]" +
+                          group + "[.]scada[.]local$", rendered)
         self.assertIn("use_backend %[var(txn.route_host),field(1,'.')]-asutp if asutp", rendered)
         self.assertNotIn("vault", rendered)
 

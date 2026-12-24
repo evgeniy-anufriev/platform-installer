@@ -12,10 +12,10 @@ import ipaddress
 
 try:
     from .project_validation import canonical_digest
-    from .service_endpoint_resolution import DNS_DOMAIN, DNS_LABEL, resolve_service_endpoints
+    from .service_endpoint_resolution import DNS_DOMAIN, DNS_LABEL, resolve_service_endpoints, wildcard_owner_findings
 except ImportError:
     from project_validation import canonical_digest
-    from service_endpoint_resolution import DNS_DOMAIN, DNS_LABEL, resolve_service_endpoints
+    from service_endpoint_resolution import DNS_DOMAIN, DNS_LABEL, resolve_service_endpoints, wildcard_owner_findings
 
 
 API_VERSION = "platform.installer/resolved-dns-zone/v1alpha1"
@@ -122,6 +122,8 @@ def resolve_dns_zones(desired_state, service_catalog, inventory_hosts, inventory
         if endpoint_projection.get("status") == "PASS":
             endpoints = endpoint_projection.get("endpoints", {})
             host_endpoints = endpoint_projection.get("hostEndpoints", {})
+    elif include_group_wildcards:
+        findings.extend(wildcard_owner_findings(groups))
 
     # Host records are mandatory for every canonical project host, even when a
     # malformed DNS participant would otherwise short-circuit a zone.
@@ -178,7 +180,7 @@ def resolve_dns_zones(desired_state, service_catalog, inventory_hosts, inventory
         endpoint_records = dict(endpoints)
         endpoint_records.update(host_endpoints)
         endpoint_groups = set(item.get("endpointGroupId") for item in endpoint_records.values() if isinstance(item, dict))
-        if not include_service_endpoints:
+        if include_group_wildcards:
             endpoint_groups.update(
                 group_id for group_id, group in groups.items()
                 if isinstance(group, dict) and isinstance(group.get("address"), dict)
@@ -211,16 +213,8 @@ def resolve_dns_zones(desired_state, service_catalog, inventory_hosts, inventory
                 findings.append(_finding("DNS_RECORD_COLLISION", "serviceDeployments.%s.endpointGroup" % endpoint_id, "Endpoint DNS name collides with an incompatible host record", {"fqdn": owner}))
                 continue
             owners[owner] = set(addresses)
-            group = groups[group_id]
-            if (include_service_endpoints and include_group_wildcards and
-                    (group.get("address") or {}).get("wildcard") is True):
-                wildcard = "*.%s" % (group["address"]["domain"])
-                if wildcard in owners and owners[wildcard] != set(addresses):
-                    findings.append(_finding("DNS_RECORD_COLLISION", "endpointGroups.%s.address.wildcard" % group_id, "Wildcard DNS name has incompatible address ownership", {"fqdn": wildcard}))
-                else:
-                    owners[wildcard] = set(addresses)
 
-        if not include_service_endpoints and include_group_wildcards:
+        if include_group_wildcards:
             for group_id in endpoint_groups:
                 group = groups.get(group_id, {})
                 address = group.get("address", {}) if isinstance(group, dict) else {}

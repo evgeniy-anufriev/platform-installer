@@ -78,8 +78,30 @@ def observations(records, output, force=False):
     return [results[record['owner']] for record in records]
 
 
+def distinguish_wildcard_answers(module, rows, domains):
+    # Authoritative A answers can be synthesized. UPDATE prerequisites inspect
+    # actual owners, and the subsequent write still checks the observed state.
+    candidates = [row for row in rows if row['currentAddresses']
+                  and not row['record']['owner'].startswith('*.')
+                  and row['record']['owner'].split('.', 1)[1].rstrip('.') in domains]
+    if not candidates:
+        return
+    queries = ''.join('zone %s.\nprereq nxdomain %s\nsend\nanswer\n' %
+                      (row['record']['zone'], row['record']['owner']) for row in candidates)
+    rc, output, _ = module.run_command(['nsupdate', '-l', '-v'], data=queries, binary_data=True,
+                                       environ_update={'LC_ALL': 'C'})
+    statuses = HEADER.findall(output)
+    if (rc not in (0, 2) or len(statuses) != len(candidates) or
+            not set(statuses) <= {'NOERROR', 'YXDOMAIN'}):
+        raise ValueError('BIND_DNS_A_RECORD_READ_FAILED')
+    for row, status in zip(candidates, statuses):
+        if status == 'NOERROR':
+            row.update(absentOwner=True, currentAddresses=[], changed=True)
+
+
 def main():
     module = AnsibleModule(argument_spec=dict(records=dict(type='list', elements='dict', required=True),
+                                             wildcard_domains=dict(type='list', elements='str', default=[]),
                                              force=dict(type='bool', default=False),
                                              verify=dict(type='bool', default=False)),
                            supports_check_mode=True)
@@ -92,6 +114,7 @@ def main():
         if rc:
             raise ValueError('BIND_DNS_A_RECORD_READ_FAILED')
         rows = observations(records, output, module.params['force'])
+        distinguish_wildcard_answers(module, rows, module.params['wildcard_domains'])
         if module.params['verify'] and any(row['changed'] for row in rows):
             raise ValueError('BIND_DNS_A_RECORD_UPDATE_VERIFY_FAILED')
     except ValueError as error:

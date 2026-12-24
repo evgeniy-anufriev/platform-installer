@@ -141,8 +141,30 @@ class ApplicationEndpointsTest(unittest.TestCase):
         self.desired['serviceDeployments']['gateway-sdku'] = {'serviceType': 'other'}
         self.assertEqual('BLOCKED', self.resolve()[1]['status'])
 
-    def test_duplicate_normalized_domain_blocked_parent_child_allowed(self):
-        self.desired['endpointGroups']['other'] = {'address': {'domain': 'APPS.EXAMPLE.TEST.'}}
+    def test_shared_domain_routes_libraries_to_their_own_proxy_hosts(self):
+        self.desired['endpointGroups']['other'] = {'address': {'domain': 'apps.example.test', 'wildcard': True}}
+        self.desired['serviceDeployments'].update({
+            'vip-szi': {'serviceType': 'keepalived', 'endpointGroupRef': 'other'},
+            'proxy-szi': {'serviceType': 'haproxy', 'endpointGroup': 'other'}})
+        self.placements['node2'] = {'vip-szi': {}, 'proxy-szi': {}}
+        self.rows[1].update(libraryId='szi', instanceId='gateway-szi')
+        self.rows[1]['settings']['endpoint']['endpoint_group'] = 'other'
+        for row in self.rows:
+            row['settings']['endpoints'] = {'tcp': {'enabled': True, 'listener': 'http', 'public_port': 9000}}
+        sources, endpoints, backends = self.resolve()
+        self.assertEqual('PASS', backends['status'], backends['findings'])
+        for proxy, source, host in [('proxy', 'gateway-sdku', 'node1'), ('proxy-szi', 'gateway-szi', 'node2')]:
+            self.assertEqual(source + '.apps.example.test', endpoints['endpoints'][source]['fqdn'])
+            backend, = backends['backends'][proxy]
+            self.assertEqual(source, backend['targetDeploymentId'])
+            self.assertEqual([host], backend['providerHostIds'])
+            self.assertEqual(9000, backend['tcp']['publicPort'])
+            projection = resolve_service_integrations(self.desired, [], source, self.placements, sources)
+            self.assertEqual([proxy], projection['integrations']['haproxyDeployments'])
+
+    def test_duplicate_normalized_wildcard_blocked_parent_child_allowed(self):
+        self.desired['endpointGroups']['apps']['address']['wildcard'] = True
+        self.desired['endpointGroups']['other'] = {'address': {'domain': 'APPS.EXAMPLE.TEST.', 'wildcard': True}}
         self.assertEqual('BLOCKED', self.resolve()[1]['status'])
         self.desired['endpointGroups']['other']['address']['domain'] = 'example.test'
         self.assertEqual('PASS', self.resolve()[1]['status'])
