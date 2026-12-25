@@ -50,6 +50,7 @@ configuration:
     configDirectory: {kind: MANAGED, roleVariable: platform_postgresql_config_directory, type: string, scopes: [deployment, member], validation: {minLength: 1}, ui: {label: Config directory, section: Storage, order: 21}}
     tlsProfile: {kind: MANAGED, roleVariable: platform_postgresql_tls_profile, type: string, scopes: [deployment, member], validation: {minLength: 1}, ui: {label: TLS profile, section: TLS, order: 30, x-referenceKind: TLS_PROFILE}}
     adminSuperuser:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_postgresql_admin_superuser
       type: object
@@ -64,6 +65,7 @@ configuration:
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Administrator password, section: Administrator, order: 40, x-runtimeSecretRequirement: {requirementRef: postgresql-admin-password, purpose: SERVICE_PASSWORD}}
     postgresCredential:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_postgresql_postgres_credential
       type: object
@@ -77,6 +79,7 @@ configuration:
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Пароль роли postgres, section: Administrator, order: 41, x-runtimeSecretRequirement: {requirementRef: postgresql-postgres-password, purpose: SERVICE_PASSWORD}}
     monitorCredential:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_postgresql_monitor_credential
       type: object
@@ -90,6 +93,7 @@ configuration:
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Monitor credential password, section: High Availability, order: 50, x-runtimeSecretRequirement: {requirementRef: postgresql-monitor-password, purpose: SERVICE_PASSWORD}}
     replicationCredential:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_postgresql_replication_credential
       type: object

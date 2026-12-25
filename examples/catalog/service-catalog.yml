@@ -284,6 +284,7 @@ definitions:
             order: 0
             description: Абсолютный путь на сервере; переопределяет каталог данных только этого участника.
         defaultCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_clickhouse_default_credential
           type: object
@@ -351,7 +352,7 @@ definitions:
       digest: sha256:796874f358d73b96ff8bf04c5aabbf474ea020303eb7d113f1009961739e41c7
       requiredOffline: true
     compatibilityRef: ../../services/clickhouse/compatibility.yml
-    x-definitionDigest: sha256:72d6565e98ac7cea152580cf67ce3efda430f2c19a6815086e51a84d0e36f20a
+    x-definitionDigest: sha256:d62fa88a6a0cab5772f9d60cc5b4a15cc07375bafa12c615da36a57d9e4a45bd
     x-sourceManifest: services/clickhouse/service.yml
   docker:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -483,6 +484,7 @@ definitions:
             section: Network
             order: 31
         accountCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_docker_account_credential
           type: object
@@ -553,7 +555,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/docker/compatibility.yml
-    x-definitionDigest: sha256:de2150af3c9f0ca8684f454dbb1ce5879dd767600b9b0e618b70ad5b168ecb47
+    x-definitionDigest: sha256:c078d3151ca38fab4e99501fc96d499799006a513291d61c61116ea03c955f42
     x-sourceManifest: services/docker/service.yml
   kafka:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1070,6 +1072,7 @@ definitions:
             order: 30
             x-referenceKind: TLS_PROFILE
         adminSuperuser:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_postgresql_admin_superuser
           type: object
@@ -1100,6 +1103,7 @@ definitions:
               requirementRef: postgresql-admin-password
               purpose: SERVICE_PASSWORD
         postgresCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_postgresql_postgres_credential
           type: object
@@ -1125,6 +1129,7 @@ definitions:
               requirementRef: postgresql-postgres-password
               purpose: SERVICE_PASSWORD
         monitorCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_postgresql_monitor_credential
           type: object
@@ -1150,6 +1155,7 @@ definitions:
               requirementRef: postgresql-monitor-password
               purpose: SERVICE_PASSWORD
         replicationCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_postgresql_replication_credential
           type: object
@@ -1213,7 +1219,7 @@ definitions:
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:2fbdfcde1893c599bdfb612ad0e4f4b37c7cab7afb9365a22defbcdf27beddf6
+    x-definitionDigest: sha256:ea0cb2bf1c430697c1535a32a6c6ef159d7ef8f58d3f17f15b771d8f2697dda5
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1351,6 +1357,7 @@ definitions:
             order: 0
             description: Абсолютный путь на сервере; переопределяет каталог данных только этого участника.
         redisCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_redis_credential
           type: object
@@ -1381,6 +1388,7 @@ definitions:
               requirementRef: redis-password
               purpose: SERVICE_PASSWORD
         sentinelCredential:
+          x-runtimeSecretDeploymentBound: true
           kind: MANAGED
           roleVariable: platform_redis_sentinel_credential
           type: object
@@ -1458,7 +1466,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:0e075233820f2b6b86f55a9bec1d332cd32c70a5e1973817d0d0cd62e895c7d4
+    x-definitionDigest: sha256:43981659bd8656b592ee753eba5450958adcb912ddff02c0fb430521ff41a586
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2112,4 +2120,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:06650727d60c8bd7ca04ba8f7cb6969647149dddca69b99ebb7e8e0e2e27b319
+digest: sha256:32d3fdea8f6c36911ae3aa72febbb98c2380498edbb8c30e81300ade6e823e69

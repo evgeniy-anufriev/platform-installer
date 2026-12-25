@@ -351,6 +351,46 @@ class DeploymentPlanTests(unittest.TestCase):
         self.assertEqual(1, len(required))
         self.assertEqual('BLOCKED', required[0]['status'])
 
+    def test_package_passwords_are_scoped_by_deployment_and_setting(self):
+        from application_providers import admin_password_ref
+        root = Path(__file__).resolve().parents[2]
+        state = snapshot()
+        deployments = state['serviceDeployments'] = {}
+        definitions, expected = {}, {}
+        for service in ('docker', 'redis', 'postgresql', 'clickhouse', 'kafka'):
+            definition = yaml.safe_load((root / 'services' / service / 'service.yml').read_text())
+            definitions[service] = definition
+            mode = max(definition['modes'], key=lambda k: len(definition['modes'][k]['x-requiredRuntimeSecretSettings']))
+            for suffix in ('one', 'two') if service == 'docker' else ('one',):
+                deployment = service + '-' + suffix
+                config = {}
+                deployments[deployment] = dict(serviceType=service, mode=mode, configuration=config)
+                for key, setting in definition['configuration']['settings'].items():
+                    requirement = setting.get('ui', {}).get('x-runtimeSecretRequirement')
+                    if not requirement:
+                        continue
+                    ref = requirement['requirementRef']
+                    config[key] = dict(passwordSecretRef='runtime:' + ref)
+                    opaque = PLAN._secret_input_requirement_ref(deployment, ref, 'SERVICE_PASSWORD')
+                    expected[opaque] = key
+                    if service in ('redis', 'clickhouse'):
+                        job = dict(serviceType=service, providerId=deployment)
+                        self.assertEqual('runtime:' + opaque, admin_password_ref(
+                            dict(definitions=definitions), job, key, dict(value=config[key])))
+        self.assertEqual(10, len(expected))
+        old = PLAN.build_runtime_secret_descriptors(state, dict(definitions=definitions))
+        self.assertNotIn('servicePasswordSettings', old)
+        result = PLAN.build_runtime_secret_descriptors(state, dict(definitions=definitions), service_password_settings=True)
+        self.assertEqual(expected, result['servicePasswordSettings'])
+        self.assertEqual(set(expected), {item['requirementRef'] for item in result['descriptors']})
+        self.assertNotEqual(old['descriptorSetFingerprint'], result['descriptorSetFingerprint'])
+        contracts = root / 'contracts'
+        self.assertFalse(SCHEMA.SchemaValidator(contracts).validate(
+            result, contracts / 'runtime-secret-descriptors' / 'v1alpha6' / 'schema.json'))
+        del deployments['postgresql-one']['configuration']['postgresCredential']
+        result = PLAN.build_runtime_secret_descriptors(state, dict(definitions=definitions), service_password_settings=True)
+        self.assertNotIn('postgresCredential', result['servicePasswordSettings'].values())
+
     def test_required_password_identity_and_descriptors_are_deployment_bound(self):
         definition = {'configuration': {'settings': {'adminCredential': {
             'x-runtimeSecretRequired': True, 'x-runtimeSecretDeploymentBound': True,

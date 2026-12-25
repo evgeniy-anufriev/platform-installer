@@ -947,6 +947,7 @@ def _core_operation(value, state_root, runtime_release, operation, runtime_ident
         if operation == "BuildRuntimeSecretDescriptors":
             playbook = "runtime-secret-descriptors.yml"
             extra['platform_runtime_secret_editor_locations'] = value.get('descriptorResponse') == 'BuildRuntimeSecretDescriptors/v1alpha5'
+            extra['platform_runtime_service_password_settings'] = value.get('includeServicePasswordSettings') is True
     else:
         raise LifecycleError("EXECUTION_OPERATION_UNSUPPORTED")
     if operation == 'PrepareApplicationImages' and value.get('apiVersion') in SELECTION_REQUEST_VERSIONS:

@@ -56,6 +56,7 @@ configuration:
     dataRoot: {kind: MANAGED, roleVariable: platform_clickhouse_data_root, type: string, scopes: [deployment], validation: {minLength: 1, maxLength: 255}, ui: {label: Каталог данных, section: Хранение, order: 0, description: По умолчанию <корневой каталог данных сервисов>/<ID развёртывания>. Для нескольких участников на одном сервере создаются отдельные подкаталоги. Существующие данные автоматически не переносятся.}}
     dataDirectory: {kind: MANAGED, roleVariable: platform_clickhouse_member_data_directory, type: string, scopes: [member], validation: {minLength: 1, maxLength: 255}, ui: {label: Каталог данных участника, section: Хранение, order: 0, description: Абсолютный путь на сервере; переопределяет каталог данных только этого участника.}}
     defaultCredential:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_clickhouse_default_credential
       type: object

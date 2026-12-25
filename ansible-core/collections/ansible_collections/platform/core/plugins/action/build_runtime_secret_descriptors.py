@@ -15,5 +15,6 @@ class ActionModule(ActionBase):
         result = build_runtime_secret_descriptors(snapshot, catalog,
                                                   self._task.args.get("pki_materialization"),
                                                   self._task.args.get('application_image_lock'),
-                                                  self._task.args.get('editor_locations', False))
+                                                  self._task.args.get('editor_locations', False),
+                                                  self._task.args.get('service_password_settings', False))
         return {"changed": False, "runtime_secret_descriptors": result}

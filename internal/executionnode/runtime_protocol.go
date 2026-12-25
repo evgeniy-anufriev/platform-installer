@@ -141,6 +141,7 @@ type ApplicationSecretEditorLocation struct {
 }
 
 type RuntimeSecretDescriptorResult struct {
+	ServicePasswordSettings                                    map[string]string                 `json:"servicePasswordSettings,omitempty"`
 	APIVersion                                                 string                            `json:"apiVersion"`
 	EditorLocations                                            []ApplicationSecretEditorLocation `json:"editorLocations"`
 	ProjectIdentity, ProjectRevision, DescriptorSetFingerprint string
@@ -680,7 +681,7 @@ func (t OpenSSHTransport) BuildRuntimeSecretDescriptors(ctx context.Context, nod
 	}
 	defer t.cleanupSnapshotStaging(node, runID, request.RequestID, archiveDigest)
 	payload := map[string]any{"apiVersion": "platform.installer/project-snapshot-request/v1alpha1", "kind": "BuildProjectSnapshotRequest", "requestId": request.RequestID, "projectIdentity": request.ProjectIdentity, "candidateProjectRevision": request.ProjectRevision, "projectArchiveDigest": archiveDigest, "artifactLockDigest": request.ArtifactLockDigest, "catalogLockDigest": request.CatalogLockDigest, "installerOwnedLogicalPaths": []string{}, "projectContract": "v2alpha1", "snapshotContract": "v1alpha1", "editContract": "v1alpha2"}
-	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildRuntimeSecretDescriptors", "descriptorResponse": "BuildRuntimeSecretDescriptors/v1alpha5", "runId": runID, "runtimeRelease": runtimeRelease, "snapshotRequest": payload})
+	response, err := t.runtimeProtocol(ctx, node, map[string]any{"apiVersion": "platform.installer/execution-runtime/v1alpha1", "operation": "BuildRuntimeSecretDescriptors", "descriptorResponse": "BuildRuntimeSecretDescriptors/v1alpha5", "includeServicePasswordSettings": true, "runId": runID, "runtimeRelease": runtimeRelease, "snapshotRequest": payload})
 	if err != nil {
 		return RuntimeSecretDescriptorResult{}, err
 	}
@@ -689,7 +690,7 @@ func (t OpenSSHTransport) BuildRuntimeSecretDescriptors(ctx context.Context, nod
 		return RuntimeSecretDescriptorResult{}, errors.New("RUNTIME_SECRET_DESCRIPTORS_RESPONSE_INVALID")
 	}
 	responseLimit := 64 * 1024
-	if version := value["apiVersion"]; version == "BuildRuntimeSecretDescriptors/v1alpha3" || version == "BuildRuntimeSecretDescriptors/v1alpha4" || version == "BuildRuntimeSecretDescriptors/v1alpha5" {
+	if version := value["apiVersion"]; version == "BuildRuntimeSecretDescriptors/v1alpha3" || version == "BuildRuntimeSecretDescriptors/v1alpha4" || version == "BuildRuntimeSecretDescriptors/v1alpha5" || version == "BuildRuntimeSecretDescriptors/v1alpha6" {
 		responseLimit = 256 * 1024
 	}
 	data, err := json.Marshal(value)
@@ -700,7 +701,11 @@ func (t OpenSSHTransport) BuildRuntimeSecretDescriptors(ctx context.Context, nod
 	if err := json.Unmarshal(data, &result); err != nil || result.ProjectIdentity != request.ProjectIdentity || result.ProjectRevision != request.ProjectRevision || !validSHA256(result.DescriptorSetFingerprint) {
 		return RuntimeSecretDescriptorResult{}, errors.New("RUNTIME_SECRET_DESCRIPTORS_RESPONSE_INVALID")
 	}
-	if result.APIVersion == "BuildRuntimeSecretDescriptors/v1alpha5" && (result.EditorLocations == nil || len(result.EditorLocations) > 1024) {
+	extended := result.APIVersion == "BuildRuntimeSecretDescriptors/v1alpha6"
+	if extended != (len(result.ServicePasswordSettings) > 0) || len(result.ServicePasswordSettings) > len(result.Descriptors) {
+		return RuntimeSecretDescriptorResult{}, errors.New("RUNTIME_SECRET_DESCRIPTORS_RESPONSE_INVALID")
+	}
+	if (extended || result.APIVersion == "BuildRuntimeSecretDescriptors/v1alpha5") && (result.EditorLocations == nil || len(result.EditorLocations) > 1024) {
 		return RuntimeSecretDescriptorResult{}, errors.New("RUNTIME_SECRET_DESCRIPTORS_RESPONSE_INVALID")
 	}
 	result.Runtime, ok = decodeRuntimeEvidence(response["runtimeEvidence"])

@@ -87,6 +87,7 @@ type TargetCredential struct {
 // lease. Values are borrowed by one synchronous execution callback and cleared
 // immediately afterwards.
 type RuntimeSecretInput struct {
+	Setting                                    string `json:"-"` // Local password field, never serialized.
 	RequirementRef, Purpose, ServiceDeployment string
 	Operations                                 []string
 	Value                                      []byte
@@ -168,18 +169,51 @@ func (b *Broker) SetPendingServiceSecretInput(binding Binding, deployment, purpo
 	default:
 		return errors.New("RUNTIME_SECRET_INPUT_INVALID")
 	}
-	key := typedSecretKey(deployment, purpose)
+	b.storePendingInputs(binding, []RuntimeSecretInput{input})
+	return nil
+}
+
+// SetPendingServicePasswords validates all fields before replacing any password.
+func (b *Broker) SetPendingServicePasswords(binding Binding, deployment string, values map[string]string) error {
+	if binding.Root == "" || binding.ID == "" || deployment == "" || len(deployment) > 128 || len(values) == 0 {
+		return errors.New("RUNTIME_SECRET_INPUT_INVALID")
+	}
+	for field, password := range values {
+		if field == "" || len(password) == 0 || len(password) > 4096 || !utf8.ValidString(password) {
+			return errors.New("RUNTIME_SECRET_INPUT_INVALID")
+		}
+	}
+	inputs := make([]RuntimeSecretInput, 0, len(values))
+	for field, password := range values {
+		inputs = append(inputs, RuntimeSecretInput{ServiceDeployment: deployment, Purpose: "SERVICE_PASSWORD", Setting: field, Value: []byte(password)})
+	}
+	b.storePendingInputs(binding, inputs)
+	return nil
+}
+
+func (b *Broker) storePendingInputs(binding Binding, inputs []RuntimeSecretInput) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.pendingForBindingLocked(binding)
 	if b.pending.typed == nil {
 		b.pending.typed = map[string]RuntimeSecretInput{}
 	}
-	if previous, ok := b.pending.typed[key]; ok {
-		zeroRuntimeSecretInput(previous)
+	// A submission replaces the whole password form, including removed optional fields.
+	if inputs[0].Setting != "" {
+		for key, old := range b.pending.typed {
+			if old.ServiceDeployment == inputs[0].ServiceDeployment && old.Purpose == "SERVICE_PASSWORD" {
+				zeroRuntimeSecretInput(old)
+				delete(b.pending.typed, key)
+			}
+		}
 	}
-	b.pending.typed[key] = input
-	return nil
+	for _, input := range inputs {
+		key := input.pendingKey()
+		if previous, ok := b.pending.typed[key]; ok {
+			zeroRuntimeSecretInput(previous)
+		}
+		b.pending.typed[key] = input
+	}
 }
 
 // BindPendingServiceSecretInputs maps local deployment/purpose values onto
@@ -195,7 +229,7 @@ func (b *Broker) BindPendingServiceSecretInputs(binding Binding, descriptors []R
 		if !validTypedDescriptor(descriptor) {
 			return errors.New("RUNTIME_SECRET_DESCRIPTORS_STALE")
 		}
-		key := typedSecretKey(descriptor.ServiceDeployment, descriptor.Purpose)
+		key := descriptor.pendingKey()
 		if _, exists := allowed[key]; exists {
 			return errors.New("RUNTIME_SECRET_DESCRIPTORS_STALE")
 		}
@@ -256,6 +290,14 @@ func validTypedDescriptor(value RuntimeSecretInput) bool {
 	default:
 		return false
 	}
+}
+
+func (input RuntimeSecretInput) pendingKey() string {
+	key := typedSecretKey(input.ServiceDeployment, input.Purpose)
+	if input.Setting != "" {
+		key += "\x00" + input.Setting
+	}
+	return key
 }
 
 func typedSecretKey(deployment, purpose string) string { return deployment + "\x00" + purpose }
@@ -756,11 +798,11 @@ func (b *Broker) ServiceSecretsPresent(binding Binding, requirements []RuntimeSe
 			present = (valid && len(b.lease.runtimeSecretValues[requirement.RequirementRef]) > 0) ||
 				(pendingValid && len(b.pending.values[requirement.RequirementRef]) > 0)
 			if pendingValid {
-				present = present || len(b.pending.typed[typedSecretKey(requirement.ServiceDeployment, requirement.Purpose)].Value) > 0
+				present = present || len(b.pending.typed[requirement.pendingKey()].Value) > 0
 			}
 		} else {
 			if pendingValid {
-				input := b.pending.typed[typedSecretKey(requirement.ServiceDeployment, requirement.Purpose)]
+				input := b.pending.typed[requirement.pendingKey()]
 				present = len(input.Value) > 0 || len(input.Shares) > 0
 			}
 			if valid {
@@ -1294,7 +1336,7 @@ func zeroSecretMap(value map[string][]byte) {
 }
 
 func cloneTypedSecretInput(value RuntimeSecretInput) RuntimeSecretInput {
-	return RuntimeSecretInput{RequirementRef: value.RequirementRef, Purpose: value.Purpose, ServiceDeployment: value.ServiceDeployment,
+	return RuntimeSecretInput{Setting: value.Setting, RequirementRef: value.RequirementRef, Purpose: value.Purpose, ServiceDeployment: value.ServiceDeployment,
 		Operations: append([]string(nil), value.Operations...), Value: append([]byte(nil), value.Value...), Shares: cloneSecretSlices(value.Shares)}
 }
 

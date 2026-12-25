@@ -411,16 +411,147 @@ func TestPendingDeploymentBoundAdminPasswordsRemainIndependent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var inputs []runtimesecret.RuntimeSecretInput
-	for _, deployment := range []string{"kafka-one", "kafka-two"} {
-		inputs = append(inputs, runtimesecret.RuntimeSecretInput{RequirementRef: "si-" + deployment, Purpose: "SERVICE_PASSWORD", ServiceDeployment: deployment, Operations: []string{"SERVICE_APPLY", "SERVICE_VERIFY"}})
+	// A legacy Core only supplies deployment and purpose for Kafka.
+	view := RuntimeSecretDescriptorOperation{Status: "READY"}
+	for _, deployment := range []string{"kafka-two", "kafka-one"} {
+		view.Descriptors = append(view.Descriptors, RuntimeSecretDescriptorView{RequirementRef: "si-" + deployment, Purpose: "SERVICE_PASSWORD", ServiceDeployment: deployment, Operations: []string{"SERVICE_APPLY", "SERVICE_VERIFY"}})
 	}
-	if err := app.secrets.BindPendingServiceSecretInputs(binding, inputs); err != nil {
-		t.Fatal(err)
+	app.runtimeSecretEvidence = &runtimeSecretDescriptorEvidence{}
+	if app.bindRuntimeSecretDescriptorsLocked(view).Status != "READY" {
+		t.Fatal("legacy Kafka descriptors rejected")
 	}
 	if err := app.secrets.WithTargetCredential(binding, func(value runtimesecret.TargetCredential) error {
 		if len(value.RuntimeSecretValues) != 2 || string(value.RuntimeSecretValues["si-kafka-one"]) != "synthetic-kafka-one" || string(value.RuntimeSecretValues["si-kafka-two"]) != "synthetic-kafka-two" {
 			t.Fatal("passwords crossed deployment boundaries")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type dockerDescriptorTransport struct {
+	countingSecretDescriptorTransport
+	fields map[string]string
+}
+
+func (d *dockerDescriptorTransport) BuildRuntimeSecretDescriptors(ctx context.Context, node executionnode.Node, root string, release map[string]any, request executionnode.RuntimeSecretDescriptorRequest) (executionnode.RuntimeSecretDescriptorResult, error) {
+	result, err := d.countingSecretDescriptorTransport.BuildRuntimeSecretDescriptors(ctx, node, root, release, request)
+	if err != nil {
+		return result, err
+	}
+	data, err := json.Marshal(map[string]any{"apiVersion": "BuildRuntimeSecretDescriptors/v1alpha6", "servicePasswordSettings": d.fields, "editorLocations": []any{}, "applicationInputs": []any{}})
+	if err != nil {
+		return result, err
+	}
+	err = json.Unmarshal(data, &result)
+	return result, err
+}
+
+func TestDockerDescriptorRefreshIsolatesPasswords(t *testing.T) {
+	app, _, _ := installationPlanApp(t, false)
+	defer app.secrets.Close()
+	transport := &dockerDescriptorTransport{}
+	app.binding.reader.transport = transport
+	app.current.Managed.Deployments = map[string]installer.ManagedDeployment{}
+	app.current.Catalog = &projectlifecycle.ProjectCatalogView{Status: "READY", Services: []projectlifecycle.ProjectCatalogService{{
+		ID: "docker", Modes: []projectlifecycle.ProjectCatalogMode{{ID: "auto", RequiredRuntimeSecretSettings: []string{"accountCredential"}}},
+		ConfigurationSettings: []projectlifecycle.ProjectCatalogSetting{{ID: "accountCredential", EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: "docker-account-password", RuntimeSecretDeploymentBound: true, Label: "Account"}},
+	}}}
+	binding, err := app.credentialBindingLocked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.secrets.Set(binding, runtimesecret.Input{Username: "installer", SSHMode: runtimesecret.SSHPassword, SSHPassword: "synthetic-ssh"}); err != nil {
+		t.Fatal(err)
+	}
+	a, b := "si-"+strings.Repeat("a", 40), "si-"+strings.Repeat("b", 40)
+	for ref, id := range map[string]string{a: "docker", b: "docker-szi"} {
+		app.current.Managed.Deployments[id] = installer.ManagedDeployment{DeploymentID: id, ServiceType: "docker", Mode: "auto"}
+		transport.descriptors = append(transport.descriptors, executionnode.RuntimeSecretDescriptor{RequirementRef: ref, Purpose: "SERVICE_PASSWORD", ServiceDeployment: id, DisplayLabel: "Account", RequiredWhen: "ALWAYS", Operations: []string{"SERVICE_APPLY", "SERVICE_VERIFY"}, Hosts: []string{"node-1"}})
+		if err := app.SetPendingDeploymentRuntimeSecretValues(PendingRuntimeSecretValuesInput{ServiceDeployment: id, Values: map[string]string{"docker-account-password": "synthetic-" + id}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, fields := range []map[string]string{{a: "accountCredential"}, {a: "accountCredential", b: "accountCredential", "si-" + strings.Repeat("c", 40): "accountCredential"}, {a: "accountCredential", b: "accountCredential"}} {
+		transport.fields = fields
+		ready := len(fields) == 2
+		if result := app.getRuntimeSecretDescriptorsLocked(true); (result.Status == "READY") != ready {
+			t.Fatalf("unexpected status %s", result.Status)
+		}
+		if err := app.secrets.WithTargetCredential(binding, func(c runtimesecret.TargetCredential) error {
+			if !ready && len(c.RuntimeSecretValues) != 0 {
+				t.Fatal("attached passwords despite invalid mapping")
+			}
+			if ready && (string(c.RuntimeSecretValues[a]) != "synthetic-docker" || string(c.RuntimeSecretValues[b]) != "synthetic-docker-szi") {
+				t.Fatal("incorrect Docker binding")
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestDeploymentPasswordsByField(t *testing.T) {
+	app := NewApp(snapshotReaderStub{}, lifecycleStub{})
+	defer app.secrets.Clear()
+	app.current = ProjectOpenResult{Status: "OPEN", Root: t.TempDir(), Project: &projectlifecycle.Project{ID: "project-aaaaaaaaaaaaaaaa"},
+		Managed: &installer.ManagedProjectView{Deployments: map[string]installer.ManagedDeployment{"pg": {DeploymentID: "pg", ServiceType: "postgresql", Mode: "standalone"}}},
+		Catalog: &projectlifecycle.ProjectCatalogView{Status: "READY", Services: []projectlifecycle.ProjectCatalogService{{
+			ID: "postgresql", Modes: []projectlifecycle.ProjectCatalogMode{{ID: "standalone", RequiredRuntimeSecretSettings: []string{"adminSuperuser"}}},
+			ConfigurationSettings: []projectlifecycle.ProjectCatalogSetting{
+				{ID: "adminSuperuser", EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: "admin", RuntimeSecretDeploymentBound: true, Label: "Password"},
+				{ID: "postgresCredential", EditorShape: "RUNTIME_SECRET_REFERENCE_OBJECT", RuntimeSecretRequirementRef: "postgres", RuntimeSecretDeploymentBound: true, Label: "Password"},
+			},
+		}}}}
+	save := func(values map[string]string) error {
+		return app.SetPendingDeploymentRuntimeSecretValues(PendingRuntimeSecretValuesInput{ServiceDeployment: "pg", Values: values})
+	}
+	if err := save(map[string]string{"admin": "first"}); err != nil {
+		t.Fatal(err)
+	}
+	if !app.GetPendingRuntimeSecretDescriptors("pg").SecretsInstalled {
+		t.Fatal("optional password unexpectedly required")
+	}
+	pg := app.current.Managed.Deployments["pg"]
+	pg.Configuration = []installer.ManagedConfigurationOverride{{Setting: "postgresCredential", OverridePresent: true, State: "EDITABLE", Value: map[string]any{"passwordSecretRef": "runtime:postgres"}}}
+	app.current.Managed.Deployments["pg"] = pg
+	if app.GetPendingRuntimeSecretDescriptors("pg").SecretsInstalled {
+		t.Fatal("admin password counted twice")
+	}
+	if err := save(map[string]string{"admin": "second", "postgres": "third"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(map[string]string{"admin": "changed", "postgres": strings.Repeat("x", 4097)}); err == nil {
+		t.Fatal("accepted oversized password")
+	}
+	if _, err := app.SetSessionCredential(runtimesecret.Input{Username: "installer", SSHMode: runtimesecret.SSHPassword, SSHPassword: "synthetic-ssh"}); err != nil {
+		t.Fatal(err)
+	}
+	bind := func(field string) string {
+		app.runtimeSecretEvidence = &runtimeSecretDescriptorEvidence{}
+		view := RuntimeSecretDescriptorOperation{Status: "READY"}
+		for ref, key := range map[string]string{"si-a": field, "si-b": "adminSuperuser"} {
+			view.Descriptors = append(view.Descriptors, RuntimeSecretDescriptorView{RequirementRef: ref, Purpose: "SERVICE_PASSWORD", ServiceDeployment: "pg", Setting: key, Operations: []string{"SERVICE_APPLY", "SERVICE_VERIFY"}})
+		}
+		return app.bindRuntimeSecretDescriptorsLocked(view).Status
+	}
+	for _, field := range []string{"", "unknown", "adminSuperuser"} {
+		if bind(field) != "UNAVAILABLE" {
+			t.Fatal("accepted ambiguous mapping")
+		}
+	}
+	if bind("postgresCredential") != "READY" {
+		t.Fatal("binding failed")
+	}
+	binding, err := app.credentialBindingLocked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.secrets.WithTargetCredential(binding, func(c runtimesecret.TargetCredential) error {
+		if string(c.RuntimeSecretValues["si-a"]) != "third" || string(c.RuntimeSecretValues["si-b"]) != "second" {
+			t.Fatal("passwords crossed or partially replaced")
 		}
 		return nil
 	}); err != nil {

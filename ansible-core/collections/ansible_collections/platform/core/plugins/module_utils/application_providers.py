@@ -3,10 +3,10 @@ import hashlib
 import re
 
 try:
-    from .runtime_secret_identity import secret_input_requirement_ref, generated_password_ref
+    from .runtime_secret_identity import secret_input_requirement_ref, generated_password_ref, service_password_requirement_ref
     from .application_libraries import resolve_connection, finding, _value
 except ImportError:
-    from runtime_secret_identity import secret_input_requirement_ref, generated_password_ref
+    from runtime_secret_identity import secret_input_requirement_ref, generated_password_ref, service_password_requirement_ref
     from application_libraries import resolve_connection, finding, _value
 
 NAME = re.compile(r'^[a-z_][a-z0-9_]{0,62}$')
@@ -14,6 +14,13 @@ USER = re.compile(r'^[a-z_][a-z0-9_-]{0,62}$')
 RESERVED_IDENTIFIERS = {'postgres', 'template0', 'template1', 'public'}
 GRANTS = {'schema': {'USAGE'}, 'table': {'SELECT', 'INSERT', 'UPDATE', 'DELETE'},
           'sequence': {'USAGE', 'SELECT', 'UPDATE'}}
+
+
+def admin_password_ref(catalog, job, key, credential):
+    setting = catalog['definitions'][job['serviceType']]['configuration']['settings'][key]
+    if setting.get('x-runtimeSecretDeploymentBound') is True:
+        return 'runtime:' + service_password_requirement_ref(job['providerId'], setting)
+    return credential['value']['passwordSecretRef']
 
 
 def normalize_redis_grants(value):

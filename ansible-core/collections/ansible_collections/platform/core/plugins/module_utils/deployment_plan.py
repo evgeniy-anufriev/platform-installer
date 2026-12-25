@@ -8,10 +8,10 @@ import json
 import re
 
 try:
-    from .runtime_secret_identity import secret_input_requirement_ref as _secret_input_requirement_ref
+    from .runtime_secret_identity import secret_input_requirement_ref as _secret_input_requirement_ref, service_password_requirement_ref
     from .artifact_authority import assemble_authority
 except ImportError:
-    from runtime_secret_identity import secret_input_requirement_ref as _secret_input_requirement_ref
+    from runtime_secret_identity import secret_input_requirement_ref as _secret_input_requirement_ref, service_password_requirement_ref
     from artifact_authority import assemble_authority
 
 try:
@@ -349,8 +349,7 @@ def _service_runtime_secret_requirements(deployments, definitions, hosts):
             if not isinstance(reference, str) or re.fullmatch(r"runtime:[a-z][a-z0-9-]{0,127}", reference) is None:
                 findings.append(_finding("RUNTIME_SECRET_REFERENCE_INVALID", "serviceDeployments.%s.configuration.%s" % (deployment_id, setting_id), "Runtime secret reference is invalid"))
                 continue
-            requirement_ref = (_secret_input_requirement_ref(deployment_id, extension["requirementRef"], "SERVICE_PASSWORD")
-                               if setting.get('x-runtimeSecretDeploymentBound') is True else extension["requirementRef"])
+            requirement_ref = service_password_requirement_ref(deployment_id, setting)
             item = {"requirementRef": requirement_ref, "purpose": "SERVICE_PASSWORD", "hosts": sorted(hosts)}
             public.append(item)
             private.append(dict(item, runtimeReference=reference, serviceDeployment=deployment_id))
@@ -444,8 +443,8 @@ def _application_secret_editor_locations(snapshot, inputs):
 
 
 def build_runtime_secret_descriptors(snapshot, catalog, pki_materialization=None, application_image_lock=None,
-                                     editor_locations=False):
-    """Build the closed safe v1alpha2 descriptor response from trusted Core data."""
+                                     editor_locations=False, service_password_settings=False):
+    """Build the closed safe descriptor response from trusted Core data."""
     if not isinstance(snapshot, dict) or not isinstance(catalog, dict):
         raise ValueError("RUNTIME_SECRET_DESCRIPTORS_INPUT_INVALID")
     deployments = snapshot.get("serviceDeployments", {})
@@ -462,15 +461,18 @@ def build_runtime_secret_descriptors(snapshot, catalog, pki_materialization=None
     if findings:
         raise ValueError("RUNTIME_SECRET_DESCRIPTORS_BLOCKED")
     labels = {}
+    configured = {item["requirementRef"] for item in password_private}
+    password_settings = {}
     for deployment_id, deployment in deployments.items() if isinstance(deployments, dict) else []:
         definition = definitions.get(deployment.get("serviceType"), {}) if isinstance(deployment, dict) else {}
         settings = ((definition.get("configuration") or {}).get("settings") or {}) if isinstance(definition, dict) else {}
-        for setting in settings.values() if isinstance(settings, dict) else []:
+        for setting_id, setting in settings.items() if isinstance(settings, dict) else []:
             ui = setting.get("ui") if isinstance(setting, dict) else None
             extension = ui.get("x-runtimeSecretRequirement") if isinstance(ui, dict) else None
             if isinstance(extension, dict) and isinstance(extension.get("requirementRef"), str):
-                ref = (_secret_input_requirement_ref(deployment_id, extension['requirementRef'], 'SERVICE_PASSWORD')
-                       if setting.get('x-runtimeSecretDeploymentBound') is True else extension['requirementRef'])
+                ref = service_password_requirement_ref(deployment_id, setting)
+                if service_password_settings and setting.get('x-runtimeSecretDeploymentBound') is True and ref in configured:
+                    password_settings[ref] = setting_id
                 labels[(deployment_id, ref)] = ui.get("label")
     descriptors = []
     for item in pki_private:
@@ -523,6 +525,12 @@ def build_runtime_secret_descriptors(snapshot, catalog, pki_materialization=None
             proof['editorLocations'] = locations
             result.update(apiVersion='BuildRuntimeSecretDescriptors/v1alpha5', editorLocations=locations)
         result['descriptorSetFingerprint'] = canonical_digest(proof)
+    if password_settings:
+        result.setdefault('applicationInputs', [])
+        result.setdefault('editorLocations', [])
+        result.update(apiVersion='BuildRuntimeSecretDescriptors/v1alpha6', servicePasswordSettings=password_settings)
+        result['descriptorSetFingerprint'] = canonical_digest(dict(
+            descriptorSetFingerprint=result['descriptorSetFingerprint'], servicePasswordSettings=password_settings))
     response_limit = 256 * 1024 if 'applicationInputs' in result else 64 * 1024
     if len(json.dumps(result, ensure_ascii=True, separators=(',', ':')).encode('utf-8')) > response_limit:
         raise ValueError('RUNTIME_SECRET_DESCRIPTORS_BLOCKED')

@@ -2,9 +2,8 @@
 import hashlib
 import os
 from ansible.plugins.action import ActionBase
-from ansible_collections.platform.core.plugins.module_utils.application_providers import project_providers
+from ansible_collections.platform.core.plugins.module_utils.application_providers import project_providers, admin_password_ref
 from ansible_collections.platform.core.plugins.module_utils.application_libraries import checked_file
-
 
 
 class ActionModule(ActionBase):
@@ -43,7 +42,7 @@ class ActionModule(ActionBase):
                         credential = settings.get('defaultCredential', {})
                         if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                             raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
-                        job['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                        job['adminPasswordRef'] = admin_password_ref(catalog, job, 'defaultCredential', credential)
                         job['adminUsername'] = credential['value'].get('username', 'default')
                     if job['serviceType'] in {'redis', 'clickhouse'}:
                         for account in job['accounts']:
@@ -51,7 +50,7 @@ class ActionModule(ActionBase):
                             credential = settings.get(setting, {})
                             if credential.get('state') != 'RESOLVED' or not credential.get('value', {}).get('passwordSecretRef'):
                                 raise ValueError('APPLICATION_PROVIDER_ADMIN_CREDENTIAL_REQUIRED')
-                            account['adminPasswordRef'] = credential['value']['passwordSecretRef']
+                            account['adminPasswordRef'] = admin_password_ref(catalog, job, setting, credential)
                             account['adminUsername'] = credential['value'].get('username', 'default')
                     for candidate in job['candidates'] + job.get('adminCandidates', []):
                         plans = [p for p in prepared['pki_materialization'].get('materializationPlans', [])

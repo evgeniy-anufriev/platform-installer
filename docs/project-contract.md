@@ -185,13 +185,20 @@ Package-declared `SERVICE_PASSWORD` settings may opt into
 `x-runtimeSecretRequired: true` (a saved reference is required before planning)
 and `x-runtimeSecretDeploymentBound: true` (Core issues an opaque requirement
 identity bound to deployment, logical manifest requirement and purpose).
-Kafka admin uses both. Its logical `runtime:kafka-admin-password` reference
-stays in desired configuration; plaintext stays only in the existing runtime
-Broker/lease custody. Each deployment receives a separate protected file, even
-when logical references match. Library provider hooks address its unambiguous
-Core-issued runtime alias. No second secret transport or desired-state store
-is introduced. The existing pre-Core dialog supports one deployment-bound
-password setting per deployment; Kafka declares exactly one admin credential.
+Kafka admin uses both. Docker, ClickHouse, PostgreSQL and Redis also bind
+passwords to each deployment. The mode still determines which fields are
+required. Identical logical references in desired configuration are valid
+across deployments. Each deployment receives a separate protected file.
+Library provider hooks use the Core-issued alias for the selected credential.
+
+The Installer keeps pending passwords in memory by deployment and setting.
+With `includeServicePasswordSettings: true`, Core returns
+`BuildRuntimeSecretDescriptors/v1alpha6` when bound passwords are configured.
+Its fingerprint covers the `servicePasswordSettings` map from opaque
+requirement IDs to catalog setting IDs. The Installer matches these IDs
+against the deployment's catalog and mode before attaching values to the
+lease. Older responses can identify a single bound password by deployment
+alone. Multiple bound fields require explicit mapping.
 
 ## Service deployments and modes
 

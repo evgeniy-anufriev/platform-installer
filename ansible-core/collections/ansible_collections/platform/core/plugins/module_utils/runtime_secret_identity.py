@@ -13,3 +13,11 @@ def secret_input_requirement_ref(service_deployment, manifest_requirement_ref, p
     encoded = json.dumps([service_deployment, manifest_requirement_ref, purpose], ensure_ascii=False,
                          sort_keys=True, separators=(",", ":")).encode("utf-8")
     return "si-" + hashlib.sha256(encoded).hexdigest()[:40]
+
+
+
+def service_password_requirement_ref(deployment_id, setting):
+    ref = setting['ui']['x-runtimeSecretRequirement']['requirementRef']
+    if setting.get('x-runtimeSecretDeploymentBound') is True:
+        return secret_input_requirement_ref(deployment_id, ref, 'SERVICE_PASSWORD')
+    return ref

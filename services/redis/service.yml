@@ -46,6 +46,7 @@ configuration:
     dataRoot: {kind: MANAGED, roleVariable: platform_redis_data_root, type: string, scopes: [deployment], validation: {minLength: 1, maxLength: 255}, ui: {label: Каталог данных, section: Хранение, order: 0, description: По умолчанию <корневой каталог данных сервисов>/<ID развёртывания>. Для нескольких участников на одном сервере создаются отдельные подкаталоги. Существующие данные автоматически не переносятся.}}
     dataDirectory: {kind: MANAGED, roleVariable: platform_redis_member_data_directory, type: string, scopes: [member], validation: {minLength: 1, maxLength: 255}, ui: {label: Каталог данных участника, section: Хранение, order: 0, description: Абсолютный путь на сервере; переопределяет каталог данных только этого участника.}}
     redisCredential:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_redis_credential
       type: object
@@ -60,6 +61,7 @@ configuration:
           passwordSecretRef: {type: string, minLength: 1}
       ui: {label: Redis password, section: Credentials, order: 40, x-runtimeSecretRequirement: {requirementRef: redis-password, purpose: SERVICE_PASSWORD}}
     sentinelCredential:
+      x-runtimeSecretDeploymentBound: true
       kind: MANAGED
       roleVariable: platform_redis_sentinel_credential
       type: object

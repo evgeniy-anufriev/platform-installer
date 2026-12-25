@@ -9,7 +9,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:06650727d60c8bd7ca04ba8f7cb6969647149dddca69b99ebb7e8e0e2e27b319
+  digest: sha256:32d3fdea8f6c36911ae3aa72febbb98c2380498edbb8c30e81300ade6e823e69
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2

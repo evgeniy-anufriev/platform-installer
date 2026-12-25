@@ -973,7 +973,7 @@ func (a *App) serviceSecretsPresent(binding runtimesecret.Binding, descriptors [
 		if descriptor.Optional && !descriptor.ReferenceConfigured {
 			continue
 		}
-		requirements = append(requirements, runtimesecret.RuntimeSecretInput{RequirementRef: descriptor.RequirementRef, Purpose: descriptor.Purpose, ServiceDeployment: descriptor.ServiceDeployment})
+		requirements = append(requirements, runtimesecret.RuntimeSecretInput{RequirementRef: descriptor.RequirementRef, Purpose: descriptor.Purpose, ServiceDeployment: descriptor.ServiceDeployment, Setting: descriptor.Setting})
 	}
 	return a.secrets.ServiceSecretsPresent(binding, requirements)
 }
@@ -993,18 +993,26 @@ func (a *App) SetPendingDeploymentRuntimeSecretValues(input PendingRuntimeSecret
 	if err != nil {
 		return err
 	}
+	passwords := map[string]string{}
 	requirements := make([]string, 0, len(descriptors))
 	for _, descriptor := range descriptors {
 		if descriptor.Optional && !descriptor.ReferenceConfigured && input.Values[descriptor.RequirementRef] == "" {
 			continue
 		}
 		if descriptor.DeploymentBound {
-			if len(descriptors) != 1 || descriptor.Purpose != "SERVICE_PASSWORD" || len(input.Values) != 1 || input.Values[descriptor.RequirementRef] == "" {
+			if descriptor.Purpose != "SERVICE_PASSWORD" || input.Values[descriptor.RequirementRef] == "" {
 				return errors.New("RUNTIME_SECRET_INPUT_INVALID")
 			}
-			return a.secrets.SetPendingServiceSecretInput(binding, input.ServiceDeployment, descriptor.Purpose, []byte(input.Values[descriptor.RequirementRef]), nil)
+			passwords[descriptor.Setting] = input.Values[descriptor.RequirementRef]
+			continue
 		}
 		requirements = append(requirements, descriptor.RequirementRef)
+	}
+	if len(passwords) > 0 {
+		if len(requirements) != 0 || len(passwords) != len(input.Values) {
+			return errors.New("RUNTIME_SECRET_INPUT_INVALID")
+		}
+		return a.secrets.SetPendingServicePasswords(binding, input.ServiceDeployment, passwords)
 	}
 	return a.secrets.SetPendingRuntimeSecretValuesForRequirements(binding, requirements, input.Values)
 }
@@ -1162,7 +1170,7 @@ func (a *App) pendingRuntimeSecretDescriptorsLocked(serviceDeployment string) ([
 	settingIDs := append([]string(nil), mode.RequiredRuntimeSecretSettings...)
 	for _, setting := range service.ConfigurationSettings {
 		if setting.EditorShape == "RUNTIME_SECRET_REFERENCE_OBJECT" && setting.RuntimeSecretRequirementRef != "" &&
-			!requiredByAnyMode[setting.ID] && !setting.RuntimeSecretDeploymentBound {
+			!requiredByAnyMode[setting.ID] {
 			settingIDs = append(settingIDs, setting.ID)
 		}
 	}
@@ -1352,11 +1360,27 @@ func (a *App) getRuntimeSecretDescriptorsLocked(clearAttached bool) RuntimeSecre
 		return RuntimeSecretDescriptorOperation{Status: "UNAVAILABLE", Error: &ProjectOpenError{Code: "RUNTIME_SECRET_DESCRIPTORS_UNAVAILABLE", Message: "Core returned descriptors without matching runtime identity.", DiagnosticCodes: []string{"EXECUTION_RUNTIME_IDENTITY_MISMATCH"}}}
 	}
 	view := RuntimeSecretDescriptorOperation{Status: "READY", ProjectRevision: result.ProjectRevision, DescriptorSetFingerprint: result.DescriptorSetFingerprint}
+	mapped := 0
 	for _, item := range result.Descriptors {
-		if !validRuntimeSecretDescriptor(item) {
+		field, ok := result.ServicePasswordSettings[item.RequirementRef]
+		if ok {
+			mapped++
+		} else if result.ServicePasswordSettings != nil && item.Purpose == "SERVICE_PASSWORD" {
+			// A mixed catalog can also contain legacy, unbound passwords.
+			pending, _ := a.pendingRuntimeSecretDescriptorsLocked(item.ServiceDeployment)
+			for _, candidate := range pending {
+				if candidate.DeploymentBound {
+					return RuntimeSecretDescriptorOperation{Status: "UNAVAILABLE", Error: runtimeSecretDescriptorFailure("SERVICE_SECRET_DESCRIPTOR_INVALID")}
+				}
+			}
+		}
+		if !validRuntimeSecretDescriptor(item) || (ok && (item.Purpose != "SERVICE_PASSWORD" || field == "")) {
 			return RuntimeSecretDescriptorOperation{Status: "UNAVAILABLE", Error: runtimeSecretDescriptorFailure("SERVICE_SECRET_DESCRIPTOR_INVALID")}
 		}
-		view.Descriptors = append(view.Descriptors, RuntimeSecretDescriptorView{RequirementRef: item.RequirementRef, Purpose: item.Purpose, ServiceDeployment: item.ServiceDeployment, DisplayLabel: item.DisplayLabel, RequiredWhen: item.RequiredWhen, Operations: append([]string(nil), item.Operations...), Hosts: append([]string(nil), item.Hosts...)})
+		view.Descriptors = append(view.Descriptors, RuntimeSecretDescriptorView{Setting: field, RequirementRef: item.RequirementRef, Purpose: item.Purpose, ServiceDeployment: item.ServiceDeployment, DisplayLabel: item.DisplayLabel, RequiredWhen: item.RequiredWhen, Operations: append([]string(nil), item.Operations...), Hosts: append([]string(nil), item.Hosts...)})
+	}
+	if mapped != len(result.ServicePasswordSettings) {
+		return RuntimeSecretDescriptorOperation{Status: "UNAVAILABLE", Error: runtimeSecretDescriptorFailure("SERVICE_SECRET_DESCRIPTOR_INVALID")}
 	}
 	seen := map[string]bool{}
 	for _, item := range view.Descriptors {
@@ -1406,13 +1430,34 @@ func (a *App) runtimeSecretDescriptorsForStartLocked(revision string) RuntimeSec
 
 func (a *App) bindRuntimeSecretDescriptorsLocked(view RuntimeSecretDescriptorOperation) RuntimeSecretDescriptorOperation {
 	requirements := make([]string, 0, len(view.Descriptors))
+	boundFields := map[[2]string]bool{}
 	typedRequirements := make([]runtimesecret.RuntimeSecretInput, 0, len(view.Descriptors))
 	for _, descriptor := range view.Descriptors {
 		if descriptor.Purpose == "SERVICE_PASSWORD" {
 			requirements = append(requirements, descriptor.RequirementRef)
 			pending, pendingErr := a.pendingRuntimeSecretDescriptorsLocked(descriptor.ServiceDeployment)
-			if pendingErr == nil && len(pending) == 1 && pending[0].DeploymentBound {
-				typedRequirements = append(typedRequirements, runtimesecret.RuntimeSecretInput{RequirementRef: descriptor.RequirementRef, Purpose: descriptor.Purpose, ServiceDeployment: descriptor.ServiceDeployment, Operations: append([]string(nil), descriptor.Operations...)})
+			// Older Core responses identify a single bound password by deployment alone.
+			field := descriptor.Setting
+			if pendingErr == nil && field == "" && len(pending) == 1 && pending[0].DeploymentBound {
+				field = pending[0].Setting
+			}
+			bound, matched := false, false
+			for _, candidate := range pending {
+				if candidate.DeploymentBound {
+					bound = true
+					if candidate.Setting == field {
+						matched = true
+					}
+				}
+			}
+			key := [2]string{descriptor.ServiceDeployment, field}
+			if (bound || field != "") && (!matched || boundFields[key]) {
+				a.runtimeSecretEvidence = nil
+				return RuntimeSecretDescriptorOperation{Status: "UNAVAILABLE", Error: runtimeSecretDescriptorFailure("SERVICE_SECRET_DESCRIPTOR_INVALID")}
+			}
+			if matched {
+				boundFields[key] = true
+				typedRequirements = append(typedRequirements, runtimesecret.RuntimeSecretInput{Setting: field, RequirementRef: descriptor.RequirementRef, Purpose: descriptor.Purpose, ServiceDeployment: descriptor.ServiceDeployment, Operations: append([]string(nil), descriptor.Operations...)})
 			}
 		}
 		if descriptor.Purpose == secretfiles.PurposeAdminToken || descriptor.Purpose == secretfiles.PurposeUnsealShares {
