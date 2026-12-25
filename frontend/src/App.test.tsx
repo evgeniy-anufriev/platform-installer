@@ -1968,7 +1968,7 @@ describe("UI-01E2 server editor", () => {
     expect(screen.getByText("Проект ещё не настроен")).toBeTruthy();
   });
 
-  it("explains invalid and duplicate IDs and keeps DNS names when the ID is corrected", async () => {
+  it("requires an IPv4 address and preserves the DNS hostname when correcting the server ID", async () => {
     const value = api();
     await openServers(value);
     await userEvent.click(screen.getByRole("button", { name: "Добавить сервер" }));
@@ -1983,7 +1983,8 @@ describe("UI-01E2 server editor", () => {
     expect(form.getByText("Выберите тип сервера.")).toBeTruthy();
     await userEvent.selectOptions(form.getByLabelText("Тип сервера"), "infra");
     await userEvent.type(form.getByLabelText("Желаемое имя хоста"), fqdn);
-    await userEvent.type(form.getByLabelText("IP-адрес / DNS-имя"), fqdn);
+    const address = form.getByLabelText("IPv4-адрес сервера");
+    await userEvent.type(address, fqdn);
     await userEvent.clear(id);
     await userEvent.type(id, "node1");
     await userEvent.click(save);
@@ -1991,6 +1992,12 @@ describe("UI-01E2 server editor", () => {
     expect(value.startEditSession).not.toHaveBeenCalled();
     await userEvent.clear(id);
     await userEvent.type(id, "app-01");
+    await userEvent.click(save);
+    expect(document.activeElement).toBe(address);
+    expect(form.getByText(/Допускается только IPv4-адрес/)).toBeTruthy();
+    expect(value.startEditSession).not.toHaveBeenCalled();
+    await userEvent.clear(address);
+    await userEvent.type(address, "192.0.2.10");
     expect(form.queryByRole("alert")).toBeNull();
     await userEvent.click(save);
     expect(value.appendEditCommand).toHaveBeenCalledWith(sessionID, {
@@ -1998,7 +2005,7 @@ describe("UI-01E2 server editor", () => {
       hostId: "app-01",
       type: "infra",
       desiredHostname: fqdn,
-      address: fqdn,
+      address: "192.0.2.10",
     });
   });
 
@@ -2013,7 +2020,17 @@ describe("UI-01E2 server editor", () => {
     const form = within(screen.getByRole("dialog"));
     const save = form.getByRole("button", { name: "Сохранить" });
     const host = form.getByLabelText("Желаемое имя хоста");
-    const address = form.getByLabelText("IP-адрес / DNS-имя");
+    const address = form.getByLabelText("IPv4-адрес сервера");
+    const original = (address as HTMLInputElement).value;
+    for (const invalid of ["host.local", "::1", "10.0.0.256", "10.0.01.2", "10.0.1", "10.0.1.1/24"]) {
+      await userEvent.clear(address);
+      await userEvent.type(address, invalid);
+      await userEvent.click(save);
+      expect(form.getByText(/Допускается только IPv4-адрес/)).toBeTruthy();
+      expect(value.appendEditCommand).not.toHaveBeenCalled();
+    }
+    await userEvent.clear(address);
+    await userEvent.type(address, original);
     await userEvent.type(host, ".");
     await userEvent.type(address, "/");
     await userEvent.selectOptions(form.getByLabelText("SSH-порт"), "explicit");
@@ -2051,7 +2068,7 @@ describe("UI-01E2 server editor", () => {
       "node1.example.internal",
     );
     await userEvent.type(
-      screen.getByLabelText("IP-адрес / DNS-имя"),
+      screen.getByLabelText("IPv4-адрес сервера"),
       "192.0.2.10",
     );
     await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
@@ -2082,7 +2099,7 @@ describe("UI-01E2 server editor", () => {
       "node1.example.internal",
     );
     await userEvent.type(
-      screen.getByLabelText("IP-адрес / DNS-имя"),
+      screen.getByLabelText("IPv4-адрес сервера"),
       "192.0.2.10",
     );
     await userEvent.selectOptions(
@@ -2156,9 +2173,9 @@ describe("UI-01E2 server editor", () => {
     expect(
       screen.getByRole("option", { name: "Неизвестный тип (scada)" }),
     ).toBeTruthy();
-    await userEvent.clear(screen.getByLabelText("IP-адрес / DNS-имя"));
+    await userEvent.clear(screen.getByLabelText("IPv4-адрес сервера"));
     await userEvent.type(
-      screen.getByLabelText("IP-адрес / DNS-имя"),
+      screen.getByLabelText("IPv4-адрес сервера"),
       "192.0.2.11",
     );
     await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
@@ -2205,9 +2222,9 @@ describe("UI-01E2 server editor", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Изменить" }));
     expect(screen.getByDisplayValue("infra")).toHaveProperty("readOnly", true);
-    await userEvent.clear(screen.getByLabelText("IP-адрес / DNS-имя"));
+    await userEvent.clear(screen.getByLabelText("IPv4-адрес сервера"));
     await userEvent.type(
-      screen.getByLabelText("IP-адрес / DNS-имя"),
+      screen.getByLabelText("IPv4-адрес сервера"),
       "192.0.2.11",
     );
     await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
@@ -2239,7 +2256,7 @@ describe("UI-01E2 server editor", () => {
       "node1.example.internal",
     );
     await userEvent.type(
-      screen.getByLabelText("IP-адрес / DNS-имя"),
+      screen.getByLabelText("IPv4-адрес сервера"),
       "192.0.2.10",
     );
     await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));

@@ -1,44 +1,30 @@
 ---
-- name: Запуск нормализованной проекции экземпляра службы Redis
+- name: Расчёт портов и каталогов участников Redis и Sentinel
   ansible.builtin.set_fact:
-    _platform_redis_instances: []
+    _platform_redis_instances: >-
+      {{ platform_redis_instances | platform.redis.platform_redis_members(
+          platform_redis_deployment_id, {
+            'port': platform_redis_port, 'sentinel_port': platform_redis_sentinel_port,
+            'data_root': platform_redis_data_root, 'config_root': platform_redis_config_root,
+            'log_root': platform_redis_log_root}) }}
 
-- name: Добавление стабильного номера и управляемых путей к каждому экземпляру Redis
-  ansible.builtin.set_fact:
-    _platform_redis_instances: "{{ _platform_redis_instances + [item | combine({'slot': redis_slot, 'redis_port': (platform_redis_port | int) + redis_slot, 'sentinel_port': (platform_redis_sentinel_port | int) + redis_slot, 'instance_name': platform_redis_deployment_id ~ '-' ~ (item.id | regex_replace('^.*-', '')), 'legacy_instance_name': (item.id | regex_replace('[^A-Za-z0-9_.-]', '_')), 'data_directory': (item.data_directory | default(platform_redis_data_root ~ '/' ~ item.id if (platform_redis_instances | selectattr('host', 'equalto', item.host) | list | length > 1) else platform_redis_data_root)), 'config_directory': platform_redis_config_root ~ '/' ~ item.id, 'log_directory': platform_redis_log_root ~ '/' ~ item.id})] }}"
-  loop: "{{ platform_redis_instances | sort(attribute='id') }}"
-  loop_control:
-    index_var: redis_slot
+- name: Проверка имён служб и портов на каждом сервере
+  vars:
+    local_members: "{{ _platform_redis_instances | selectattr('host', 'equalto', item) | list }}"
+    servers: "{{ local_members | selectattr('roles', 'contains', 'redis') | list }}"
+    sentinels: "{{ local_members | selectattr('roles', 'contains', 'sentinel') | list }}"
+    ports: "{{ (servers | map(attribute='redis_port') | list) + (sentinels | map(attribute='sentinel_port') | list) }}"
+  block:
+    - name: Проверка уникальности имён служб в пределах каждой роли
+      ansible.builtin.assert:
+        that:
+          - servers | map(attribute='instance_name') | unique | length == servers | length
+          - sentinels | map(attribute='instance_name') | unique | length == sentinels | length
+        fail_msg: REDIS_UNIT_NAME_COLLISION
+      loop: "{{ _platform_redis_instances | map(attribute='host') | unique | list }}"
 
-- name: Отклонение конфликтов имен служб Redis и Sentinel на каждом целевом хосте
-  ansible.builtin.assert:
-    that:
-      - >-
-        ((_platform_redis_instances | selectattr('host', 'equalto', item)
-          | map(attribute='instance_name') | map('regex_replace', '^', platform_redis_name ~ '@')
-          | map('regex_replace', '$', '.service') | list)
-         + (_platform_redis_instances | selectattr('host', 'equalto', item)
-            | selectattr('roles', 'contains', 'sentinel')
-            | map(attribute='instance_name') | map('regex_replace', '^', platform_redis_name ~ '-sentinel@')
-            | map('regex_replace', '$', '.service') | list))
-        | unique | length ==
-        ((_platform_redis_instances | selectattr('host', 'equalto', item) | list | length)
-         + (_platform_redis_instances | selectattr('host', 'equalto', item)
-            | selectattr('roles', 'contains', 'sentinel') | list | length))
-    fail_msg: REDIS_UNIT_NAME_COLLISION
-  loop: "{{ _platform_redis_instances | map(attribute='host') | unique | list }}"
-
-- name: Отклонение конфликтов портов Redis и Sentinel TLS на каждом хосте
-  ansible.builtin.assert:
-    that:
-      - >-
-        (_platform_redis_instances | selectattr('host', 'equalto', item)
-        | map(attribute='redis_port') | list
-        + _platform_redis_instances | selectattr('host', 'equalto', item)
-        | selectattr('roles', 'contains', 'sentinel') | map(attribute='sentinel_port') | list)
-        | unique | length
-        ==
-        (_platform_redis_instances | selectattr('host', 'equalto', item) | list | length)
-        + (_platform_redis_instances | selectattr('host', 'equalto', item) | selectattr('roles', 'contains', 'sentinel') | list | length)
-    fail_msg: REDIS_LISTENER_PORT_COLLISION
-  loop: "{{ _platform_redis_instances | map(attribute='host') | unique | list }}"
+    - name: Проверка уникальности портов обеих ролей
+      ansible.builtin.assert:
+        that: ports | unique | length == ports | length
+        fail_msg: REDIS_LISTENER_PORT_COLLISION
+      loop: "{{ _platform_redis_instances | map(attribute='host') | unique | list }}"

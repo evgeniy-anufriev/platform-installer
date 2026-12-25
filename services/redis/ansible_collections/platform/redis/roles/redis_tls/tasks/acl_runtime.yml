@@ -25,5 +25,5 @@
     password: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[(platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef], rstrip=false) }}"
   become: true
   become_user: "{{ platform_redis_user }}"
-  loop: "{{ ['redis'] + (['sentinel'] if 'sentinel' in redis_member.roles else []) }}"
+  loop: "{{ redis_member.roles }}"
   no_log: true

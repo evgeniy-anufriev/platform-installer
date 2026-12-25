@@ -44,7 +44,9 @@
     mode: '0600'
   no_log: true
   register: _platform_redis_config
-  when: not _platform_redis_has_persistent_state
+  when:
+    - "'redis' in redis_member.roles"
+    - not _platform_redis_has_persistent_state
 
 - name: Подготовка файлов ACL пользователя по умолчанию без замены существующих пользователей
   ansible.builtin.include_tasks: acl_files.yml
@@ -60,10 +62,12 @@
     regexp: '^\s*aclfile\s+'
     line: "aclfile {{ redis_member.config_directory }}/redis.users.acl"
   register: _platform_redis_acl_config
-  when: >-
-    (_platform_redis_saved_config | regex_findall('(?m)^[ \t]*aclfile[ \t]+(.+?)[ \t]*$'))
-    not in [[redis_member.config_directory ~ '/redis.users.acl'],
-            [(redis_member.config_directory ~ '/redis.users.acl') | to_json]]
+  when:
+    - "'redis' in redis_member.roles"
+    - >-
+      (_platform_redis_saved_config | regex_findall('(?m)^[ \t]*aclfile[ \t]+(.+?)[ \t]*$'))
+      not in [[redis_member.config_directory ~ '/redis.users.acl'],
+              [(redis_member.config_directory ~ '/redis.users.acl') | to_json]]
   no_log: true
 
 - name: Удаление устаревшего requirepass Redis после прикрепления хешированного ACL
@@ -71,6 +75,7 @@
     path: "{{ redis_member.config_directory }}/redis.conf"
     regexp: '^\s*requirepass\s+'
     state: absent
+  when: "'redis' in redis_member.roles"
   register: _platform_redis_acl_legacy_password
   no_log: true
 
@@ -86,6 +91,7 @@
     line: "masterauth {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) | to_json }}"
   register: _platform_redis_masterauth
   when:
+    - "'redis' in redis_member.roles"
     - platform_redis_mode == 'sentinel-ha'
     - _platform_redis_has_persistent_state
     - not (_platform_redis_saved_config is search('(?m)^[ \t]*masterauth[ \t]+\S'))
@@ -99,6 +105,7 @@
     group: root
     mode: '0644'
   register: _platform_redis_unit
+  when: "'redis' in redis_member.roles"
 
 - name: "Создание начальной конфигурации нового Sentinel с поддержкой только TLS"
   ansible.builtin.template:
@@ -200,14 +207,18 @@
     name: "{{ platform_redis_name }}@{{ redis_member.instance_name }}.service"
     enabled: true
     state: restarted
-  when: _platform_redis_config.changed or _platform_redis_masterauth.changed or _platform_redis_acl_config.changed or _platform_redis_acl_file.changed or _platform_redis_acl_legacy_password.changed or _platform_redis_tls_copy.changed or _platform_redis_unit.changed
+  when:
+    - "'redis' in redis_member.roles"
+    - _platform_redis_config.changed or _platform_redis_masterauth.changed or _platform_redis_acl_config.changed or _platform_redis_acl_file.changed or _platform_redis_acl_legacy_password.changed or _platform_redis_tls_copy.changed or _platform_redis_unit.changed
 
 - name: Запуск неизмененного экземпляра службы Redis
   ansible.builtin.systemd:
     name: "{{ platform_redis_name }}@{{ redis_member.instance_name }}.service"
     enabled: true
     state: started
-  when: not (_platform_redis_config.changed or _platform_redis_masterauth.changed or _platform_redis_acl_config.changed or _platform_redis_acl_legacy_password.changed or _platform_redis_tls_copy.changed or _platform_redis_unit.changed)
+  when:
+    - "'redis' in redis_member.roles"
+    - not (_platform_redis_config.changed or _platform_redis_masterauth.changed or _platform_redis_acl_config.changed or _platform_redis_acl_legacy_password.changed or _platform_redis_tls_copy.changed or _platform_redis_unit.changed)
 
 - name: Включение и запуск экземпляра службы Sentinel
   ansible.builtin.systemd:

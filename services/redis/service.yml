@@ -21,12 +21,12 @@ modes:
     x-requiredRuntimeSecretSettings: [redisCredential]
   sentinel-ha:
     displayName: Redis Sentinel HA
-    description: Three paired Redis and Sentinel members; members may share a host
+    description: Three Redis and three Sentinel roles on shared or separate hosts
     memberRoles: [redis, sentinel]
     placement:
       explicit: true
       minMembers: 3
-      maxMembers: 3
+      maxMembers: 6
       distinctHosts: false
       roleCardinality:
         redis: {minimum: 3, maximum: 3}

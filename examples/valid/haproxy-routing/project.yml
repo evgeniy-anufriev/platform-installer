@@ -9,7 +9,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:0336e5fb1eb53b671f20be9ad543c114793f9623379c537c46f5b537090d1329
+  digest: sha256:8223fa99476d05aacb4028fc140874d59718ec83c8703df4c074a158793c6ca5
   services:
     haproxy:
       definitionVersion: 1.0.0-alpha.1

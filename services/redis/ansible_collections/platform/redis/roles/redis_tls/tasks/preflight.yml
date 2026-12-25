@@ -10,7 +10,7 @@
     get_attributes: false
     get_checksum: false
   register: _platform_redis_unit_path_stats
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
 
 - name: Отклонение небезопасных существующих путей службы systemd экземпляра службы Redis
   ansible.builtin.assert:
@@ -145,17 +145,17 @@
     get_checksum: false
   changed_when: false
   register: _platform_redis_config_file
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     label: "redis:{{ item.instance_name }}"
 
 - name: Отклонение частичной конфигурации Redis без постоянного маркера владения
   ansible.builtin.assert:
     that: >-
-      _platform_redis_mode_marker.results[redis_config_index].stat.exists
+      (_platform_redis_mode_marker.results | selectattr('item.id', 'equalto', item.id) | first).stat.exists
       == _platform_redis_config_file.results[redis_config_index].stat.exists
     fail_msg: REDIS_PARTIAL_CONFIGURATION_REQUIRES_OPERATOR_RECOVERY
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     index_var: redis_config_index
     label: "redis:{{ item.instance_name }}"
@@ -166,7 +166,7 @@
   changed_when: false
   register: _platform_redis_existing_config
   no_log: true
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     index_var: redis_config_index
     label: "redis:{{ item.instance_name }}"
@@ -201,7 +201,7 @@
         or (_platform_redis_existing_config.results[redis_config_index].content | b64decode is search('(?m)^dir (?:"' ~ (item.data_directory | regex_escape) ~ '"|' ~ (item.data_directory | regex_escape) ~ ')$'))
     fail_msg: REDIS_STATIC_CONFIGURATION_MIGRATION_REQUIRED
   no_log: true
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     index_var: redis_config_index
     label: "redis:{{ item.instance_name }}"
@@ -219,7 +219,7 @@
       {{ _platform_redis_all_have_persistent_state | bool
          and (_platform_redis_existing_unit_headers.results
               | rejectattr('skipped', 'defined') | list | length
-              == (_platform_redis_local_instances | length))
+              == (_platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list | length))
          and ((_platform_sentinel_existing_unit_headers.results | default([])
                | rejectattr('skipped', 'defined') | list | length)
               == (_platform_redis_local_instances
@@ -286,7 +286,7 @@
 - name: Отклонение частичной конфигурации Sentinel без постоянного маркера владения
   ansible.builtin.assert:
     that: >-
-      _platform_redis_mode_marker.results[sentinel_marker_index].stat.exists
+      (_platform_redis_mode_marker.results | selectattr('item.id', 'equalto', item.id) | first).stat.exists
       == _platform_sentinel_config_stat.results[sentinel_marker_index].stat.exists
     fail_msg: REDIS_PARTIAL_SENTINEL_STATE_REQUIRES_OPERATOR_RECOVERY
   loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'sentinel') | list }}"
@@ -345,7 +345,7 @@
   changed_when: false
   failed_when: false
   register: _platform_redis_port_probe
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     label: "redis:{{ item.instance_name }}"
 
@@ -355,7 +355,7 @@
   changed_when: false
   failed_when: false
   register: _platform_redis_owned_unit
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     label: "redis:{{ item.instance_name }}"
 
@@ -365,7 +365,7 @@
       (_platform_redis_port_probe.results[redis_index].stdout | trim | length == 0)
       or (_platform_redis_owned_unit.results[redis_index].stdout | trim == 'active')
     fail_msg: REDIS_LISTENER_PORT_CONFLICT
-  loop: "{{ _platform_redis_local_instances }}"
+  loop: "{{ _platform_redis_local_instances | selectattr('roles', 'contains', 'redis') | list }}"
   loop_control:
     index_var: redis_index
     label: "redis:{{ item.instance_name }}"

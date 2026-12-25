@@ -1,5 +1,6 @@
 from pathlib import Path
 import base64
+import runpy
 import json
 import unittest
 
@@ -87,6 +88,7 @@ class RedisContractTests(unittest.TestCase):
         self.assertEqual(value["modes"]["standalone"]["placement"]["minMembers"], 1)
         ha = value["modes"]["sentinel-ha"]
         self.assertEqual(ha["placement"]["minMembers"], 3)
+        self.assertEqual(ha["placement"]["maxMembers"], 6)
         self.assertFalse(ha["placement"]["distinctHosts"])
         self.assertEqual(ha["placement"]["roleCardinality"], {
             "redis": {"minimum": 3, "maximum": 3},
@@ -95,14 +97,42 @@ class RedisContractTests(unittest.TestCase):
         self.assertEqual(value["listeners"]["client"]["scope"], "member")
         self.assertEqual(value["listeners"]["sentinel"]["scope"], "member")
 
+    def test_redis_and_sentinel_independent_placement(self):
+        collection = ROOT / "services/redis/ansible_collections/platform/redis"
+        project = runpy.run_path(str(collection / "plugins/module_utils/member_projection.py"))["project_members"]
+        unit = Environment().from_string((collection / "roles/redis_tls/templates/sentinel.service.j2").read_text())
+        settings = dict(port=6379, sentinel_port=26379, data_root="/data")
+        for paired in range(4):
+            with self.subTest(paired=paired):
+                members = [dict(id=f"redis-{i}", host=f"bro-0{i}", roles=["redis"]) for i in range(1, 4)]
+                for i, member in enumerate(members[:paired]):
+                    member["roles"].append("sentinel")
+                members.extend(dict(id=f"mon-{i}", host=f"mon-0{i}", roles=["sentinel"])
+                               for i in range(paired + 1, 4))
+                projected = project(reversed(members), "cache", settings)
+                self.assertEqual(projected[0]["id"], "redis-1")
+                for role, base in (("redis", 6379), ("sentinel", 26379)):
+                    selected = sorted((m for m in projected if role in m["roles"]), key=lambda m: m["id"])
+                    self.assertEqual([m[role + "_port"] for m in selected], list(range(base, base + 3)))
+                for member in projected:
+                    self.assertEqual(member["data_directory"], "/data")
+                    for role in ("redis", "sentinel"):
+                        self.assertEqual(role + "_port" in member, role in member["roles"])
+                    if "sentinel" in member["roles"]:
+                        rendered = unit.render(redis_member=member, platform_redis_name="redis")
+                        self.assertEqual("Requires=redis@" in rendered, "redis" in member["roles"])
+        colocated = [dict(id=role + "-1", roles=[role], host="one") for role in ("redis", "sentinel")]
+        self.assertEqual([m["data_directory"] for m in project(colocated, "cache", settings)],
+                         ["/data/redis-1", "/data/sentinel-1"])
+        with self.assertRaisesRegex(ValueError, "REDIS_LISTENER_PORT_INVALID"):
+            project(members, "cache", dict(settings, sentinel_port=65535))
+
     def test_instance_units_use_numeric_member_suffix_and_preserve_legacy_guard(self):
         role = ROOT / "services" / "redis" / "ansible_collections" / "platform" / "redis" / "roles" / "redis_tls"
         normalize = (role / "tasks" / "normalize.yml").read_text(encoding="utf-8")
         validate = (role / "tasks" / "validate.yml").read_text(encoding="utf-8")
         preflight = (role / "tasks" / "preflight.yml").read_text(encoding="utf-8")
-        self.assertIn("platform_redis_instances | sort(attribute='id')", normalize)
-        self.assertIn("index_var: redis_slot", normalize)
-        self.assertIn("'instance_name': platform_redis_deployment_id ~ '-'", normalize)
+        self.assertIn("platform.redis.platform_redis_members", normalize)
         self.assertIn("REDIS_UNIT_NAME_COLLISION", normalize)
         projection = (role.parents[1] / 'plugins/module_utils/member_projection.py').read_text(encoding='utf-8')
         self.assertIn("source['id'].rsplit('-', 1)[-1]", projection)
@@ -161,7 +191,7 @@ class RedisContractTests(unittest.TestCase):
                 )
                 self.assertEqual("\nreplicaof " in config, expected_seed)
                 self.assertEqual('\nmasterauth "fixture-only"' in config, expected_auth)
-        self.assertIn("when: not _platform_redis_has_persistent_state", member)
+        self.assertIn("- not _platform_redis_has_persistent_state", member)
         self.assertIn("sentinel monitor {{ (_platform_redis_instances | first).id }}", sentinel_template)
         self.assertIn("sentinel sentinel-user {{ platform_redis_sentinel_credential.username | default('default') }}", sentinel_template)
         self.assertIn("sentinel sentinel-pass {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_sentinel_credential.passwordSecretRef]) | to_json }}", sentinel_template)

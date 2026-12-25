@@ -9,6 +9,7 @@
     label: "redis:{{ item.instance_name }}"
   when:
     - platform_redis_mode == 'sentinel-ha'
+    - "'redis' in item.roles"
     - item.slot | int > 0
 
 - name: Запись постоянного маркера владения Redis после успешной начальной загрузки

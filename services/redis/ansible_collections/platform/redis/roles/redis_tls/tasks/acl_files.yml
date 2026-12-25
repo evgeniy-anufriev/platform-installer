@@ -2,7 +2,7 @@
 - name: Чтение сохраненных конфигураций экземпляра службы перед прикреплением файлов ACL
   ansible.builtin.slurp:
     src: "{{ redis_member.config_directory }}/{{ item }}.conf"
-  loop: "{{ ['redis'] + (['sentinel'] if 'sentinel' in redis_member.roles else []) }}"
+  loop: "{{ redis_member.roles }}"
   when: _platform_redis_has_persistent_state
   register: _platform_redis_acl_configs
   no_log: true
@@ -16,7 +16,7 @@
     - name: Чтение существующих файлов ACL
       ansible.builtin.slurp:
         src: "{{ redis_member.config_directory }}/{{ item }}.users.acl"
-      loop: "{{ ['redis'] + (['sentinel'] if 'sentinel' in redis_member.roles else []) }}"
+      loop: "{{ redis_member.roles }}"
       register: _platform_redis_named_acl_files
 
     - name: Отклонение прямой смены администратора без миграции
@@ -73,6 +73,6 @@
     overwrite_default: "{{ _platform_redis_acl_overwrite_allowed | default(false) | bool }}"
   become: true
   become_user: "{{ platform_redis_user }}"
-  loop: "{{ ['redis'] + (['sentinel'] if 'sentinel' in redis_member.roles else []) }}"
+  loop: "{{ redis_member.roles }}"
   register: _platform_redis_acl_file
   no_log: true

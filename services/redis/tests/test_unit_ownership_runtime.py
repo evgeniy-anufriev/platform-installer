@@ -1,4 +1,5 @@
 import copy
+import os
 import shutil
 import subprocess
 import tempfile
@@ -12,6 +13,36 @@ TASKS = Path(__file__).resolve().parents[1] / "ansible_collections/platform/redi
 
 
 class RedisUnitOwnershipRuntimeTests(unittest.TestCase):
+    def test_sentinel_ha_role_counts_and_shared_host_ports(self):
+        if not shutil.which("ansible-playbook"):
+            self.skipTest("Ansible runtime required")
+        defaults = yaml.safe_load((TASKS.parent.parent / "defaults/main.yml").read_text())
+        instances = [dict(id=f"{role}-{i}", host=f"{host}-0{i}", address=f"10.0.{net}.{i}", roles=[role])
+                     for role, host, net in [("redis", "bro", 1), ("sentinel", "mon", 2)] for i in range(1, 4)]
+        defaults.update(platform_redis_mode="sentinel-ha", platform_redis_tls_profile="test",
+                        platform_redis_credential={"passwordSecretRef": "data"},
+                        platform_redis_sentinel_credential={"passwordSecretRef": "watch"},
+                        platform_redis_secret_files={"data": "/unused", "watch": "/unused"})
+        tasks = [{"ansible.builtin.include_tasks": str(TASKS.parent / name)}
+                 for name in ("validate.yml", "normalize.yml")]
+        with tempfile.TemporaryDirectory() as directory:
+            play = Path(directory) / "placement.yml"
+            colocated = [dict(m, host="localhost") for m in instances]
+            for members, port, error in [
+                (instances, 26379, None), (colocated, 26379, None),
+                (instances[:-1], 26379, "REDIS_SENTINEL_HA_REQUIRES_THREE_REDIS_AND_THREE_SENTINELS"),
+                (colocated, 6379, "REDIS_LISTENER_PORT_COLLISION"),
+            ]:
+                variables = dict(defaults, platform_redis_instances=members, platform_redis_sentinel_port=port)
+                play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, connection="local",
+                                                      vars=variables, tasks=tasks)]))
+                run = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], text=True,
+                                     capture_output=True, timeout=60,
+                                     env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(TASKS.parents[6])))
+                self.assertEqual(run.returncode, 2 if error else 0, run.stdout + run.stderr)
+                if error:
+                    self.assertIn(error, run.stdout)
+
     def test_owned_units_repeat_when_current_and_former_names_coincide(self):
         executable = shutil.which("ansible-playbook")
         if not executable:
@@ -39,7 +70,8 @@ class RedisUnitOwnershipRuntimeTests(unittest.TestCase):
             play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
                                                 vars=variables, tasks=tasks)]), encoding="utf-8")
             result = subprocess.run([executable, "-i", "localhost,", str(play)],
-                                    capture_output=True, text=True, timeout=60)
+                                    capture_output=True, text=True, timeout=60,
+                                    env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(TASKS.parents[6])))
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             self.assertIn("changed=0", result.stdout)
             for name, header in headers.items():

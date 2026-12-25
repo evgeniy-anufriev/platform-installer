@@ -1452,7 +1452,7 @@ function ServerDialog({
   const [port, setPort] = useState(row?.port ? String(row.port) : "");
   const [submitted, setSubmitted] = useState(false);
   const [failure, setFailure] = useState<"backend" | "transport" | null>(null);
-  // Match CreateServer and UpdateServer in internal/installer/edit.go.
+  // The DNS zone builder needs a literal IPv4 address for each inventory host.
   const errors: Partial<
     Record<"hostId" | "type" | "hostname" | "address" | "port", string>
   > = {};
@@ -1460,7 +1460,7 @@ function ServerDialog({
     if (!hostId) errors.hostId = "Укажите ID сервера.";
     else if (hostId.includes("."))
       errors.hostId =
-        "Введите ID без точек, например app-01. Полное DNS-имя можно оставить в полях имени хоста и адреса.";
+        "Введите ID без точек, например app-01. Полное DNS-имя укажите в поле «Желаемое имя хоста».";
     else if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(hostId))
       errors.hostId =
         "Используйте строчные латинские буквы, цифры и дефис. Начните с буквы или цифры. Максимум 63 символа.";
@@ -1477,13 +1477,13 @@ function ServerDialog({
   )
     errors.hostname =
       "Введите до 253 символов. Используйте латинские буквы, цифры, точки и дефисы. Начните и закончите буквой или цифрой.";
-  if (!address) errors.address = "Укажите IP-адрес или DNS-имя сервера.";
-  else if (
-    address !== row?.address &&
-    !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,252}$/.test(address)
+  const octets = address.split(".");
+  if (
+    octets.length !== 4 ||
+    octets.some((part) => !/^(?:0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255)
   )
     errors.address =
-      "Введите адрес без протокола, пробелов и пути, например app.example.ru или 192.0.2.10. Максимум 253 символа.";
+      "Допускается только IPv4-адрес, например 192.0.2.10. DNS-имя укажите в поле «Желаемое имя хоста».";
   if (
     portMode === "explicit" &&
     (!Number.isInteger(Number(port)) ||
@@ -1626,9 +1626,10 @@ function ServerDialog({
         </label>
         {fieldError("hostname")}
         <label>
-          IP-адрес / DNS-имя
+          IPv4-адрес сервера
           <input
             {...fieldProps("address")}
+            placeholder="192.0.2.10"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             required

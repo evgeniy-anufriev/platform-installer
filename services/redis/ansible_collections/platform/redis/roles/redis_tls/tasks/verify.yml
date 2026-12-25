@@ -1,112 +1,115 @@
 ---
-- name: Проверка состояния экземпляра службы Redis systemd
-  ansible.builtin.command:
-    argv: [systemctl, is-active, "{{ platform_redis_name }}@{{ redis_member.instance_name }}.service"]
-  changed_when: false
-  register: _platform_redis_unit_state
+- name: Проверка процесса Redis и репликации
+  when: "'redis' in redis_member.roles"
+  block:
+    - name: Проверка состояния экземпляра службы Redis systemd
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ platform_redis_name }}@{{ redis_member.instance_name }}.service"]
+      changed_when: false
+      register: _platform_redis_unit_state
 
-- name: Проверка активности экземпляра Redis
-  ansible.builtin.assert:
-    that: _platform_redis_unit_state.stdout | trim == 'active'
-    fail_msg: REDIS_MEMBER_NOT_ACTIVE
+    - name: Проверка активности экземпляра Redis
+      ansible.builtin.assert:
+        that: _platform_redis_unit_state.stdout | trim == 'active'
+        fail_msg: REDIS_MEMBER_NOT_ACTIVE
 
-- name: Проверка конечной точки Redis TLS и учетных данных
-  ansible.builtin.command:
-    argv:
-      - redis-cli
-      - --tls
-      - --cacert
-      - "{{ redis_member.config_directory }}/pki/ca-chain.pem"
-      - --cert
-      - "{{ redis_member.config_directory }}/pki/certificate.pem"
-      - --key
-      - "{{ redis_member.config_directory }}/pki/private-key.pem"
-      - -h
-      - "{{ redis_member.address }}"
-      - -p
-      - "{{ redis_member.redis_port | string }}"
-      - --user
-      - "{{ platform_redis_credential.username | default('default') }}"
-      - PING
-  environment:
-    REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) }}"
-  changed_when: false
-  register: _platform_redis_ping
-  retries: 24
-  delay: 5
-  until: _platform_redis_ping.rc == 0 and _platform_redis_ping.stdout | trim == 'PONG'
-  no_log: true
-  ignore_errors: true
+    - name: Проверка конечной точки Redis TLS и учетных данных
+      ansible.builtin.command:
+        argv:
+          - redis-cli
+          - --tls
+          - --cacert
+          - "{{ redis_member.config_directory }}/pki/ca-chain.pem"
+          - --cert
+          - "{{ redis_member.config_directory }}/pki/certificate.pem"
+          - --key
+          - "{{ redis_member.config_directory }}/pki/private-key.pem"
+          - -h
+          - "{{ redis_member.address }}"
+          - -p
+          - "{{ redis_member.redis_port | string }}"
+          - --user
+          - "{{ platform_redis_credential.username | default('default') }}"
+          - PING
+      environment:
+        REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) }}"
+      changed_when: false
+      register: _platform_redis_ping
+      retries: 24
+      delay: 5
+      until: _platform_redis_ping.rc == 0 and _platform_redis_ping.stdout | trim == 'PONG'
+      no_log: true
+      ignore_errors: true
 
-- name: Проверка успешности аутентификации Redis через TLS
-  ansible.builtin.assert:
-    that:
-      - _platform_redis_ping.rc == 0
-      - _platform_redis_ping.stdout | trim == 'PONG'
-    fail_msg: >-
-      {{ 'REDIS_TLS_AUTH_REJECTED'
-         if ((_platform_redis_ping.stdout | default('')) is search('(?i)WRONGPASS'))
-         else 'REDIS_TLS_AUTH_REQUIRED'
-         if ((_platform_redis_ping.stdout | default('')) is search('(?i)NOAUTH'))
-         else 'REDIS_TLS_CONNECTION_FAILED'
-         if (((_platform_redis_ping.stderr | default('')) ~ (_platform_redis_ping.stdout | default(''))) is search('(?i)connect|timeout|refused|handshake|certificate|tls|ssl'))
-         else 'REDIS_TLS_PING_FAILED' }}
-  when: _platform_redis_ping is failed
+    - name: Проверка успешности аутентификации Redis через TLS
+      ansible.builtin.assert:
+        that:
+          - _platform_redis_ping.rc == 0
+          - _platform_redis_ping.stdout | trim == 'PONG'
+        fail_msg: >-
+          {{ 'REDIS_TLS_AUTH_REJECTED'
+             if ((_platform_redis_ping.stdout | default('')) is search('(?i)WRONGPASS'))
+             else 'REDIS_TLS_AUTH_REQUIRED'
+             if ((_platform_redis_ping.stdout | default('')) is search('(?i)NOAUTH'))
+             else 'REDIS_TLS_CONNECTION_FAILED'
+             if (((_platform_redis_ping.stderr | default('')) ~ (_platform_redis_ping.stdout | default(''))) is search('(?i)connect|timeout|refused|handshake|certificate|tls|ssl'))
+             else 'REDIS_TLS_PING_FAILED' }}
+      when: _platform_redis_ping is failed
 
-- name: Чтение роли репликации Redis через аутентифицированную конечную точку TLS
-  ansible.builtin.command:
-    argv:
-      - redis-cli
-      - --raw
-      - --tls
-      - --cacert
-      - "{{ redis_member.config_directory }}/pki/ca-chain.pem"
-      - --cert
-      - "{{ redis_member.config_directory }}/pki/certificate.pem"
-      - --key
-      - "{{ redis_member.config_directory }}/pki/private-key.pem"
-      - -h
-      - "{{ redis_member.address }}"
-      - -p
-      - "{{ redis_member.redis_port | string }}"
-      - --user
-      - "{{ platform_redis_credential.username | default('default') }}"
-      - INFO
-      - replication
-  environment:
-    REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) }}"
-  changed_when: false
-  register: _platform_redis_replication_info
-  retries: 24
-  delay: 5
-  until: >-
-    _platform_redis_replication_info.rc == 0
-    and (_platform_redis_replication_info.stdout is search('(?m)^role:(master|slave|replica)\\r?$'))
-    and (
-      _platform_redis_replication_info.stdout is search('(?m)^role:master\\r?$')
-      or _platform_redis_replication_info.stdout is search('(?m)^master_link_status:up\\r?$')
-    )
-  no_log: true
-
-- name: Запись безопасного наблюдения за ролью Redis для проверки в масштабе всего развертывания
-  ansible.builtin.set_fact:
-    _platform_redis_observed_members: >-
-      {{ _platform_redis_observed_members + [{
-        'id': redis_member.id,
-        'address': redis_member.address,
-        'port': redis_member.redis_port | int,
-        'role': (
-          _platform_redis_replication_info.stdout
-          | regex_search('(?m)^role:(master|slave|replica)')
-          | default('role:unknown', true)
-          | regex_replace('^role:', '')
-        ),
-        'replicaReady': (
-          (_platform_redis_replication_info.stdout | regex_search('(?m)^role:(slave|replica)')) is not none
-          and (_platform_redis_replication_info.stdout | regex_search('(?m)^master_link_status:up')) is not none
+    - name: Чтение роли репликации Redis через аутентифицированную конечную точку TLS
+      ansible.builtin.command:
+        argv:
+          - redis-cli
+          - --raw
+          - --tls
+          - --cacert
+          - "{{ redis_member.config_directory }}/pki/ca-chain.pem"
+          - --cert
+          - "{{ redis_member.config_directory }}/pki/certificate.pem"
+          - --key
+          - "{{ redis_member.config_directory }}/pki/private-key.pem"
+          - -h
+          - "{{ redis_member.address }}"
+          - -p
+          - "{{ redis_member.redis_port | string }}"
+          - --user
+          - "{{ platform_redis_credential.username | default('default') }}"
+          - INFO
+          - replication
+      environment:
+        REDISCLI_AUTH: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) }}"
+      changed_when: false
+      register: _platform_redis_replication_info
+      retries: 24
+      delay: 5
+      until: >-
+        _platform_redis_replication_info.rc == 0
+        and (_platform_redis_replication_info.stdout is search('(?m)^role:(master|slave|replica)\\r?$'))
+        and (
+          _platform_redis_replication_info.stdout is search('(?m)^role:master\\r?$')
+          or _platform_redis_replication_info.stdout is search('(?m)^master_link_status:up\\r?$')
         )
-      }] }}
-  no_log: true
+      no_log: true
+
+    - name: Запись безопасного наблюдения за ролью Redis для проверки в масштабе всего развертывания
+      ansible.builtin.set_fact:
+        _platform_redis_observed_members: >-
+          {{ _platform_redis_observed_members + [{
+            'id': redis_member.id,
+            'address': redis_member.address,
+            'port': redis_member.redis_port | int,
+            'role': (
+              _platform_redis_replication_info.stdout
+              | regex_search('(?m)^role:(master|slave|replica)')
+              | default('role:unknown', true)
+              | regex_replace('^role:', '')
+            ),
+            'replicaReady': (
+              (_platform_redis_replication_info.stdout | regex_search('(?m)^role:(slave|replica)')) is not none
+              and (_platform_redis_replication_info.stdout | regex_search('(?m)^master_link_status:up')) is not none
+            )
+          }] }}
+      no_log: true
 
 - name: Проверка состояния экземпляра службы Sentinel systemd
   ansible.builtin.command:
