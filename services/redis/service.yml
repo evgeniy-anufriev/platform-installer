@@ -21,16 +21,15 @@ modes:
     x-requiredRuntimeSecretSettings: [redisCredential]
   sentinel-ha:
     displayName: Redis Sentinel HA
-    description: Three Redis and three Sentinel roles on shared or separate hosts
+    description: At least two Redis and three Sentinel instances on shared or separate hosts
     memberRoles: [redis, sentinel]
     placement:
       explicit: true
       minMembers: 3
-      maxMembers: 6
       distinctHosts: false
       roleCardinality:
-        redis: {minimum: 3, maximum: 3}
-        sentinel: {minimum: 3, maximum: 3}
+        redis: {minimum: 2}
+        sentinel: {minimum: 3}
     x-requiredRuntimeSecretSettings: [redisCredential, sentinelCredential]
 listeners:
   client: {protocol: tcp, defaultPort: 6379, tlsCapable: true, scope: member}

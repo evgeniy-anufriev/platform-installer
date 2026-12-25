@@ -9,7 +9,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:8223fa99476d05aacb4028fc140874d59718ec83c8703df4c074a158793c6ca5
+  digest: sha256:06650727d60c8bd7ca04ba8f7cb6969647149dddca69b99ebb7e8e0e2e27b319
   services:
     kafka:
       definitionVersion: 1.0.0-alpha.3

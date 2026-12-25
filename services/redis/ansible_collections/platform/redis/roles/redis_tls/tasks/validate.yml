@@ -65,10 +65,10 @@
 - name: Проверка размещения Redis и Sentinel в режиме HA
   ansible.builtin.assert:
     that:
-      - (platform_redis_instances | selectattr('roles', 'contains', 'redis') | list | length) == 3
-      - (platform_redis_instances | selectattr('roles', 'contains', 'sentinel') | list | length) == 3
+      - (platform_redis_instances | selectattr('roles', 'contains', 'redis') | list | length) >= 2
+      - (platform_redis_instances | selectattr('roles', 'contains', 'sentinel') | list | length) >= 3
       - platform_redis_instances | map(attribute='id') | list | unique | length == platform_redis_instances | length
-    fail_msg: REDIS_SENTINEL_HA_REQUIRES_THREE_REDIS_AND_THREE_SENTINELS
+    fail_msg: REDIS_SENTINEL_HA_REQUIRES_AT_LEAST_TWO_REDIS_AND_THREE_SENTINELS
   when: platform_redis_mode == 'sentinel-ha'
 
 - name: Отклонение небезопасных расширенных настроек Redis

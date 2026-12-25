@@ -13,7 +13,8 @@ sentinel resolve-hostnames no
 sentinel announce-hostnames no
 sentinel announce-ip {{ redis_member.address }}
 sentinel announce-port {{ redis_member.sentinel_port }}
-sentinel monitor {{ (_platform_redis_instances | first).id }} {{ (_platform_redis_instances | first).address }} {{ (_platform_redis_instances | first).redis_port }} 2
+{% set sentinel_count = _platform_redis_instances | selectattr('sentinel_port', 'defined') | list | length %}
+sentinel monitor {{ (_platform_redis_instances | first).id }} {{ (_platform_redis_instances | first).address }} {{ (_platform_redis_instances | first).redis_port }} {{ sentinel_count // 2 + 1 }}
 sentinel auth-pass {{ (_platform_redis_instances | first).id }} {{ lookup('ansible.builtin.file', platform_redis_secret_files[platform_redis_credential.passwordSecretRef]) | to_json }}
 {% if platform_redis_credential.username is defined %}
 sentinel auth-user {{ (_platform_redis_instances | first).id }} {{ platform_redis_credential.username }}

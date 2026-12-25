@@ -13,35 +13,81 @@ TASKS = Path(__file__).resolve().parents[1] / "ansible_collections/platform/redi
 
 
 class RedisUnitOwnershipRuntimeTests(unittest.TestCase):
-    def test_sentinel_ha_role_counts_and_shared_host_ports(self):
-        if not shutil.which("ansible-playbook"):
-            self.skipTest("Ansible runtime required")
+    def placement_play(self, directory):
         defaults = yaml.safe_load((TASKS.parent.parent / "defaults/main.yml").read_text())
-        instances = [dict(id=f"{role}-{i}", host=f"{host}-0{i}", address=f"10.0.{net}.{i}", roles=[role])
-                     for role, host, net in [("redis", "bro", 1), ("sentinel", "mon", 2)] for i in range(1, 4)]
+        fixture = Path(directory) / "fixture"
+        fixture.write_text("test-only")
         defaults.update(platform_redis_mode="sentinel-ha", platform_redis_tls_profile="test",
                         platform_redis_credential={"passwordSecretRef": "data"},
                         platform_redis_sentinel_credential={"passwordSecretRef": "watch"},
-                        platform_redis_secret_files={"data": "/unused", "watch": "/unused"})
+                        platform_redis_secret_files={"data": str(fixture), "watch": str(fixture)})
         tasks = [{"ansible.builtin.include_tasks": str(TASKS.parent / name)}
                  for name in ("validate.yml", "normalize.yml")]
+        return defaults, tasks, Path(directory) / "check.yml"
+
+    def check_play(self, play, variables, tasks, error):
+        play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, connection="local",
+                                              vars=variables, tasks=tasks)]))
+        run = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], text=True,
+                             capture_output=True, timeout=60,
+                             env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(TASKS.parents[6])))
+        self.assertEqual(run.returncode, 2 if error else 0, run.stdout + run.stderr)
+        if error:
+            self.assertIn(error, run.stdout)
+
+    def test_sentinel_ha_role_counts_and_shared_host_ports(self):
+        if not shutil.which("ansible-playbook"):
+            self.skipTest("Ansible runtime required")
+        instances = [dict(id=f"{role}-{i}", host=f"{host}-0{i}", address=f"10.0.{net}.{i}", roles=[role])
+                     for role, host, net in [("redis", "bro", 1), ("sentinel", "mon", 2)] for i in range(1, 4)]
         with tempfile.TemporaryDirectory() as directory:
-            play = Path(directory) / "placement.yml"
+            defaults, tasks, play = self.placement_play(directory)
             colocated = [dict(m, host="localhost") for m in instances]
+            minimum_error = "REDIS_SENTINEL_HA_REQUIRES_AT_LEAST_TWO_REDIS_AND_THREE_SENTINELS"
             for members, port, error in [
                 (instances, 26379, None), (colocated, 26379, None),
-                (instances[:-1], 26379, "REDIS_SENTINEL_HA_REQUIRES_THREE_REDIS_AND_THREE_SENTINELS"),
+                (instances[2:], 26379, minimum_error), (instances[:-1], 26379, minimum_error),
                 (colocated, 6379, "REDIS_LISTENER_PORT_COLLISION"),
             ]:
                 variables = dict(defaults, platform_redis_instances=members, platform_redis_sentinel_port=port)
-                play.write_text(yaml.safe_dump([dict(hosts="localhost", gather_facts=False, connection="local",
-                                                      vars=variables, tasks=tasks)]))
-                run = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)], text=True,
-                                     capture_output=True, timeout=60,
-                                     env=dict(os.environ, ANSIBLE_COLLECTIONS_PATH=str(TASKS.parents[6])))
-                self.assertEqual(run.returncode, 2 if error else 0, run.stdout + run.stderr)
-                if error:
-                    self.assertIn(error, run.stdout)
+                self.check_play(play, variables, tasks, error)
+
+    @unittest.skipUnless(shutil.which("ansible-playbook"), "Ansible runtime required")
+    def test_ha_quorum_and_deployment_health(self):
+        template = TASKS.parent.parent / "templates/sentinel.conf.j2"
+        with tempfile.TemporaryDirectory() as directory:
+            defaults, tasks, play = self.placement_play(directory)
+            tasks += [
+                {"ansible.builtin.assert": {"that": "monitor in rendered.splitlines()"},
+                 "vars": {"redis_member": "{{ _platform_redis_instances | selectattr('sentinel_port', 'defined') | first }}",
+                          "rendered": "{{ lookup('ansible.builtin.template', '" + str(template) + "') }}"}},
+                {"ansible.builtin.set_fact": {"_platform_redis_observed_members": "{{ observed }}",
+                                              "_platform_redis_observed_sentinel_masters": "{{ reports }}"}},
+                {"ansible.builtin.include_tasks": str(TASKS.parent / "verify_deployment.yml")},
+            ]
+            for data, sentinels, quorum, error in [
+                (2, 3, 2, None), (3, 3, 2, None), (9, 4, 3, None), (9, 5, 3, None), (9, 9, 5, None),
+                (5, 3, 2, "REDIS_DEPLOYMENT_REPLICA_SET_INVALID"),
+                (2, 5, 3, "REDIS_DEPLOYMENT_SENTINEL_AGREEMENT_INVALID"),
+            ]:
+                members = [dict(id=f"redis-{i}", host="localhost", address="127.0.0.1", roles=["redis"])
+                           for i in range(1, data + 1)]
+                observed = [dict(id=m["id"], role="slave" if i else "master", replicaReady=bool(i),
+                                 address=m["address"], port=6379 + i) for i, m in enumerate(members)]
+                for i in range(sentinels):
+                    if i < data and sentinels != 9:  # Nine pairs use separate member IDs.
+                        members[i]["roles"].append("sentinel")
+                    else:
+                        members.append(dict(id=f"sentinel-{i+1}", host="localhost", address="127.0.0.1",
+                                            roles=["sentinel"]))
+                reports = ["127.0.0.1:6379"] * sentinels
+                if error == "REDIS_DEPLOYMENT_REPLICA_SET_INVALID":
+                    observed[-1]["replicaReady"] = False
+                if error == "REDIS_DEPLOYMENT_SENTINEL_AGREEMENT_INVALID":
+                    reports.pop()
+                variables = dict(defaults, platform_redis_instances=members, observed=observed, reports=reports,
+                                 monitor=f"sentinel monitor redis-1 127.0.0.1 6379 {quorum}")
+                self.check_play(play, variables, tasks, error)
 
     def test_owned_units_repeat_when_current_and_former_names_coincide(self):
         executable = shutil.which("ansible-playbook")

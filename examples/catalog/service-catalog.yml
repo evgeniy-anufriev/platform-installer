@@ -1243,22 +1243,19 @@ definitions:
         - redisCredential
       sentinel-ha:
         displayName: Redis Sentinel HA
-        description: Three Redis and three Sentinel roles on shared or separate hosts
+        description: At least two Redis and three Sentinel instances on shared or separate hosts
         memberRoles:
         - redis
         - sentinel
         placement:
           explicit: true
           minMembers: 3
-          maxMembers: 6
           distinctHosts: false
           roleCardinality:
             redis:
-              minimum: 3
-              maximum: 3
+              minimum: 2
             sentinel:
               minimum: 3
-              maximum: 3
         x-requiredRuntimeSecretSettings:
         - redisCredential
         - sentinelCredential
@@ -1461,7 +1458,7 @@ definitions:
       architecture: x86_64
       requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:74c212f40f5dadb49dae9ef6989df48576e538908eea5ccb8cf0ed7771793207
+    x-definitionDigest: sha256:0e075233820f2b6b86f55a9bec1d332cd32c70a5e1973817d0d0cd62e895c7d4
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2115,4 +2112,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:8223fa99476d05aacb4028fc140874d59718ec83c8703df4c074a158793c6ca5
+digest: sha256:06650727d60c8bd7ca04ba8f7cb6969647149dddca69b99ebb7e8e0e2e27b319

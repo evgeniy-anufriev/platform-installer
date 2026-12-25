@@ -88,11 +88,11 @@ class RedisContractTests(unittest.TestCase):
         self.assertEqual(value["modes"]["standalone"]["placement"]["minMembers"], 1)
         ha = value["modes"]["sentinel-ha"]
         self.assertEqual(ha["placement"]["minMembers"], 3)
-        self.assertEqual(ha["placement"]["maxMembers"], 6)
+        self.assertNotIn("maxMembers", ha["placement"])
         self.assertFalse(ha["placement"]["distinctHosts"])
         self.assertEqual(ha["placement"]["roleCardinality"], {
-            "redis": {"minimum": 3, "maximum": 3},
-            "sentinel": {"minimum": 3, "maximum": 3},
+            "redis": {"minimum": 2},
+            "sentinel": {"minimum": 3},
         })
         self.assertEqual(value["listeners"]["client"]["scope"], "member")
         self.assertEqual(value["listeners"]["sentinel"]["scope"], "member")
@@ -253,7 +253,7 @@ class RedisContractTests(unittest.TestCase):
         verify = (ROOT / "services" / "redis" / "ansible_collections" / "platform" / "redis" / "roles" / "redis_tls" / "tasks" / "verify_deployment.yml").read_text(encoding="utf-8")
         self.assertIn("Проверка получения результатов от всех ожидаемых экземпляров Redis", verify)
         self.assertIn("Проверка наличия ровно одного мастера Redis", verify)
-        self.assertIn("Проверка готовности двух реплик Redis в режиме Sentinel HA", verify)
+        self.assertIn("Проверка готовности всех реплик Redis в режиме Sentinel HA", verify)
         self.assertIn("Проверка того, что все Sentinel указывают на одного мастера Redis", verify)
         self.assertIn("Проверка совпадения мастера по данным Sentinel и Redis", verify)
         self.assertIn("run_once: true", verify)
