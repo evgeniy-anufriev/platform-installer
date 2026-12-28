@@ -980,7 +980,7 @@ button.primary {
   overflow: auto;
   padding-right: 4px;
 }
-.installation-body:has(> .installation-plan-content) {
+.installation-body:has(> .installation-plan-content, > .installation-scope-actions) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2555,6 +2555,7 @@ button:disabled {
 }
 .installation-summary {
   display: grid;
+  grid-auto-rows: max-content;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
   gap: 8px;
@@ -2604,10 +2605,35 @@ button:disabled {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.installation-summary-plan-heading > button {
-  flex: 0 0 auto;
+.installation-body:has(> .installation-scope-actions) > :first-child {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+  scrollbar-gutter: stable;
+}
+.installation-scope-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border-top: 1px solid #d8e2ef;
+  background: #f4f7fb;
+}
+.installation-scope-actions > button {
   min-height: 34px;
   padding: 6px 12px;
+}
+.installation-service-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  column-gap: 16px;
+}
+.installation-service-options > :not(.plan-action-row) {
+  grid-column: 1 / -1;
+}
+.installation-service-options > label.plan-action-row {
+  grid-template-columns: 20px minmax(0, 1fr);
 }
 .installation-summary-plan-actions {
   max-height: min(48vh, 440px);
@@ -3058,10 +3084,6 @@ label.plan-action-row > span > small {
   min-height: 0;
   margin: 0;
   padding: 14px;
-}
-.installation-empty > button {
-  width: auto;
-  justify-self: start;
 }
 .action-result-table {
   max-height: min(42vh, 360px);

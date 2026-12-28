@@ -564,7 +564,7 @@ export function InstallationPage({
     />
   );
   const servicesControl = (
-    <div aria-label="services">
+    <div aria-label="services" className="installation-service-options">
       <div
         data-state={
           executionMode === "APPLICATION_LIBRARIES_ONLY"
@@ -912,13 +912,6 @@ export function InstallationPage({
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => onTabChange("plan")}
-                >
-                  Открыть план
-                </button>
               </div>
               {displayedPlan?.plan ? (
                 <div className="installation-summary-plan-actions">
@@ -956,6 +949,13 @@ export function InstallationPage({
               )}
             </article>
           </section>
+        )}
+        {tab === "summary" && (
+          <div className="installation-scope-actions">
+            <button type="button" className="primary" onClick={() => onTabChange("plan")}>
+              Открыть план
+            </button>
+          </div>
         )}
         {tab === "plan" && (
           <>
@@ -1095,30 +1095,34 @@ function PlanStage({
   const plan = operation?.plan;
   if (!plan) {
     return (
-      <article className="card installation-empty">
-        <h2>План</h2>
-        {servicesControl}
-        {librariesControl}
-        <p>
-          {operation?.error && (
-            <>
-              <code>{operation.error.code}</code> —{" "}
-            </>
-          )}
-          {operation?.error?.message || "Свежий план ещё не создан."}
-          {!!operation?.error?.diagnosticCodes?.length && (
-            <> Диагностика Core: {operation.error.diagnosticCodes.join(", ")}</>
-          )}
-        </p>
-        {orderError && (
-          <p className="error" role="alert">
-            {orderError}
+      <>
+        <article className="card installation-empty">
+          <h2>План</h2>
+          {servicesControl}
+          {librariesControl}
+          <p>
+            {operation?.error && (
+              <>
+                <code>{operation.error.code}</code> —{" "}
+              </>
+            )}
+            {operation?.error?.message || "Свежий план ещё не создан."}
+            {!!operation?.error?.diagnosticCodes?.length && (
+              <> Диагностика Core: {operation.error.diagnosticCodes.join(", ")}</>
+            )}
           </p>
-        )}
-        <button onClick={onCreatePlan} disabled={busy}>
-          {busy ? "Формирование плана…" : "Сформировать свежий план"}
-        </button>
-      </article>
+          {orderError && (
+            <p className="error" role="alert">
+              {orderError}
+            </p>
+          )}
+        </article>
+        <div className="installation-scope-actions">
+          <button type="button" onClick={onCreatePlan} disabled={busy}>
+            {busy ? "Формирование плана…" : "Сформировать свежий план"}
+          </button>
+        </div>
+      </>
     );
   }
   const requiredCodes = plan.acknowledgements.map((item) => item.code);
