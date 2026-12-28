@@ -19,6 +19,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@cfworker/json-schema": "4.2.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },

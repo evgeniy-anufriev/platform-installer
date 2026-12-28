@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"platform-installer/internal/executionnode"
+	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -214,6 +216,90 @@ var projectFindingMessagesRU = map[string]string{
 	"VARIABLE_DOCUMENT_BINDING_INVALID":                       "Некорректна привязка переменной к документу проекта.",
 	"VARIABLE_DOCUMENT_ORIGIN_INVALID":                        "Некорректно указан источник документа с переменными.",
 	"VIRTUAL_ADDRESS_DUPLICATE":                               "Виртуальный адрес указан повторно.",
+}
+
+var schemaPointer = regexp.MustCompile("^(/([a-zA-Z0-9_.$@:-]|~[01])*)+$")
+var schemaName = regexp.MustCompile("^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$")
+
+var schemaReasons = map[string]string{
+	"required":              "Отсутствует обязательное поле",
+	"additionalProperties":  "Схема не допускает дополнительные поля",
+	"unevaluatedProperties": "Есть поля, не предусмотренные схемой",
+	"type":                  "Неверный тип значения",
+	"pattern":               "Строка не соответствует шаблону",
+	"format":                "Неверный формат значения",
+	"enum":                  "Значение вне списка допустимых вариантов",
+	"const":                 "Значение отличается от заданного в схеме",
+	"minLength":             "Строка слишком короткая",
+	"maxLength":             "Строка слишком длинная",
+	"minimum":               "Значение меньше минимума",
+	"maximum":               "Значение больше максимума",
+	"exclusiveMinimum":      "Значение должно быть строго больше границы",
+	"exclusiveMaximum":      "Значение должно быть строго меньше границы",
+	"multipleOf":            "Значение должно быть кратно указанному числу",
+	"minItems":              "В списке слишком мало элементов",
+	"maxItems":              "В списке слишком много элементов",
+	"uniqueItems":           "В списке есть повторы",
+	"minProperties":         "Слишком мало полей",
+	"maxProperties":         "Слишком много полей",
+	"oneOf":                 "Должен подходить ровно один вариант схемы",
+	"anyOf":                 "Не подходит ни один вариант схемы",
+	"not":                   "Схема запрещает такое сочетание параметров",
+}
+
+func schemaFindingSummary(raw map[string]any) string {
+	details, _ := raw["safeDetails"].(map[string]any)
+	keyword := boundedFindingString(details["keyword"], 48)
+	reason := schemaReasons[keyword]
+	if reason == "" {
+		reason = "Значение не соответствует схеме"
+	}
+	if keyword == "type" {
+		names := map[string]string{"integer": "целое число", "number": "число", "string": "строка", "object": "объект", "array": "список", "boolean": "true или false", "null": "null"}
+		types, _ := details["expectedTypes"].([]any)
+		var expected []string
+		for _, item := range types {
+			if name := names[boundedFindingString(item, 16)]; name != "" && len(expected) < 7 {
+				expected = append(expected, name)
+			}
+		}
+		if len(expected) > 0 {
+			reason = "Ожидается " + strings.Join(expected, " или ")
+		}
+	} else if keyword == "additionalProperties" {
+		fields, _ := details["extraFields"].([]any)
+		var extra []string
+		for _, item := range fields {
+			if name := boundedFindingString(item, 64); verificationFindingField.MatchString(name) && len(extra) < 5 {
+				extra = append(extra, name)
+			}
+		}
+		if len(extra) > 0 {
+			reason = "Недопустимые поля «" + strings.Join(extra, "», «") + "»"
+		}
+	} else if limit, ok := details["limit"].(float64); ok && schemaReasons[keyword] != "" {
+		reason += " (" + strconv.FormatFloat(limit, 'g', -1, 64) + ")"
+	}
+	if verificationSettingName.MatchString(keyword) {
+		reason += " (" + keyword + ")"
+	}
+	parts := []string{reason}
+	field, ok := raw["field"].(string)
+	if ok && field == "" {
+		parts = append(parts, "Корень документа")
+	} else if len(field) <= 512 && (schemaPointer.MatchString(field) || verificationFindingField.MatchString(field)) {
+		parts = append(parts, "Параметр «"+field+"»")
+	}
+	schema := strings.TrimPrefix(boundedFindingString(details["schema"], 256), "https://platform-installer.local/contracts/")
+	if schemaName.MatchString(schema) {
+		parts = append(parts, "Схема «"+schema+"»")
+	}
+	for _, key := range []struct{ id, label string }{{"libraryId", "Библиотека"}, {"slotId", "Слот"}, {"hostId", "Узел"}} {
+		if id := boundedFindingString(details[key.id], 128); schemaName.MatchString(id) && !strings.Contains(id, "/") {
+			parts = append(parts, key.label+" «"+id+"»")
+		}
+	}
+	return strings.Join(parts, ". ") + "."
 }
 
 func projectFindingMessageRU(code, message string) string {

@@ -128,6 +128,12 @@ class ProjectSnapshotTests(unittest.TestCase):
         self.assertTrue(partial["partial"])
         self.assertEqual("PARTIAL", partial["status"])
 
+        problems = [dict(code="SCHEMA_VALIDATION_FAILED", status="BLOCKED", field="/port",
+                         safeMessage="invalid", safeDetails=dict(schema="test", schemaPath=path))
+                    for path in ("/type", "/minimum", "/type")]
+        partial_args[7] = dict(blocked, findings=problems)
+        self.assertEqual(2, len(SNAPSHOT.build_project_snapshot(*partial_args)["findings"]))
+
         warning = {"code": "RUNTIME_SECRET_REFERENCE_REQUIRED", "status": "WARNING",
                    "field": "serviceDeployments.kafka-main.configuration.adminCredential",
                    "safeMessage": "Required service credential reference must be saved before planning"}

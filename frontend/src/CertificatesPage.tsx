@@ -1,3 +1,4 @@
+import { secretTooLong, secretLimitMessage } from "./input-limits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type {
@@ -637,6 +638,7 @@ function CertificateDialog({
       return;
     }
     if (kind === "tls" && secretInput.length > 0) {
+      if (secretTooLong(secretInput)) { setError(secretLimitMessage); return; }
       if (!onSetPKIStorePassword) {
         setError("Не удалось сохранить пароль в текущем сеансе.");
         return;

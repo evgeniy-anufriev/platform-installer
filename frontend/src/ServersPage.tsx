@@ -1,3 +1,4 @@
+import { byteLength, secretTooLong, secretLimitMessage } from "./input-limits";
 import { useEffect, useState, type ReactNode } from "react";
 import type {
   ExecutionNodeContext,
@@ -1243,6 +1244,19 @@ function SessionCredentialsPanel({
   useEffect(() => () => clearDraft(), []);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!username.trim() || byteLength(username.trim()) > 255) {
+      setError("Укажите имя пользователя длиной до 255 байт.");
+      return;
+    }
+    const passwords = [
+      ...(sshMode === "SSH_PASSWORD" ? [sshPassword] : []),
+      ...(sudoEnabled ? [sudoPassword] : []),
+    ];
+    if (passwords.some(secretTooLong)) { setError(secretLimitMessage); return; }
+    if (passwords.some(p => !p || /[\r\n\0]/.test(p))) {
+      setError("Укажите непустой пароль без переносов строк.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {

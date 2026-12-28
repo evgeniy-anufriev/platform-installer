@@ -1,3 +1,4 @@
+import { draftInputError } from "./draft-validation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   EditResult,
@@ -74,7 +75,7 @@ type Page =
   | "help"
   | "about"
   | "settings";
-type StructuralIntent =
+export type StructuralIntent =
   | {
       operation: "SetProjectSetting";
       setting: "platform_data_root_directory" | "platform_name_prefix";
@@ -1781,6 +1782,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   const appendStructuralIntent = async (
     intent: StructuralIntent,
   ): Promise<boolean> => {
+    const issue = draftInputError(intent, managed, intents);
+    if (issue) {
+      setEditError({code:"SCHEMA_VALIDATION_FAILED", message:issue});
+      return false;
+    }
     if (commandCount >= 16) {
       setEditError({
         code: "EDIT_COMMAND_LIMIT_EXCEEDED",
@@ -1848,6 +1854,11 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         message:
           "Черновик изменился. Повторите действие после обновления страницы.",
       });
+      return false;
+    }
+    const issue = replacement && draftInputError(replacement, managed, intents, index);
+    if (issue) {
+      setEditError({code:"SCHEMA_VALIDATION_FAILED", message:issue});
       return false;
     }
     setEditBusy(true);
@@ -2818,6 +2829,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
           )}
           {!loading && !creating && projectOpen && page === "topology" && (
             <TopologyPage
+              backendError={editError?.message}
               managed={managed}
               catalog={result.catalog}
               intents={intents.filter(

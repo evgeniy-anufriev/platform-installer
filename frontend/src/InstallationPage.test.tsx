@@ -1382,7 +1382,7 @@ describe("InstallationPage", () => {
     expect(screen.getByLabelText("Пароль шифрования")).toBeTruthy();
   });
 
-  it("shows a Russian error when the session output passwords do not match", async () => {
+  it("shows a Russian error when the backend rejects matching passwords", async () => {
     const user = userEvent.setup();
     const plan = {
       status: "PLAN_REVIEW" as const,
@@ -1426,7 +1426,7 @@ describe("InstallationPage", () => {
     );
     await user.type(
       screen.getByLabelText("Повторите пароль"),
-      "second-session-value",
+      "first-session-value",
     );
     await user.click(
       screen.getByRole("button", { name: "Сохранить пароль в сеансе" }),
@@ -1498,10 +1498,7 @@ describe("InstallationPage", () => {
 
   it("recovers a missing encryption password on Result without a current plan", async () => {
     const user = userEvent.setup();
-    const save = vi
-      .fn()
-      .mockRejectedValueOnce("SECRET_OUTPUT_PASSWORD_INVALID")
-      .mockResolvedValue(undefined);
+    const save = vi.fn().mockResolvedValue(undefined);
     const collect = vi.fn().mockResolvedValue(undefined);
     render(
       <InstallationPage
@@ -1531,6 +1528,8 @@ describe("InstallationPage", () => {
     await user.type(password, "test-password");
     await user.type(confirmation, "different");
     await user.click(submit);
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText(/Пароли шифрования не совпадают/)).toBeTruthy();
     expect(collect).not.toHaveBeenCalled();
     await user.clear(confirmation);
     await user.type(confirmation, "test-password");

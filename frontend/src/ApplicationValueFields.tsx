@@ -2,6 +2,12 @@ import { useRef, useState } from "react";
 import { objectValue } from "./application-draft";
 
 type Obj = Record<string, unknown>;
+type FieldControl = {
+  choices?: string[];
+  minimum?: number;
+  maximum?: number;
+  blockedTrue?: string;
+};
 // Small authored key/value control for concrete parameter/environment sections.
 // It edits JSON-shaped data; it never evaluates schema rules or Ansible values.
 export function ApplicationValueFields({
@@ -18,6 +24,7 @@ export function ApplicationValueFields({
   addControl,
   resolvedValues = {},
   stringKeys = [],
+  controls,
 }: {
   label: string;
   value: Obj;
@@ -32,6 +39,7 @@ export function ApplicationValueFields({
   addControl?: { adding: boolean; setAdding: (adding: boolean) => void };
   resolvedValues?: Obj;
   stringKeys?: string[];
+  controls?: Record<string, FieldControl>;
 }) {
   const dirtyFields = useRef(new Set<string>());
   const mark = (key: string, dirty: boolean) => {
@@ -120,6 +128,7 @@ export function ApplicationValueFields({
             resolvedValue={resolvedValues[key]}
             defaultValue={inherited}
             inferType={inherited === undefined && current === ""}
+            control={controls?.[key]}
             forceString={stringKeys.includes(key)}
             explicit={Object.hasOwn(value, key)}
             defaultLabel={defaultLabel}
@@ -131,7 +140,7 @@ export function ApplicationValueFields({
         );
       })}
       {!adding ? (
-        !addControl && (
+        !addControl && !controls && (
           <button
             className="outline"
             disabled={disabled}
@@ -305,6 +314,7 @@ function ScalarValue({
   onDirtyChange,
   inferType = false,
   forceString = false,
+  control,
   defaultLabel = "Из пакета · без вычисления Ansible",
   compact = false,
   resolvedValue,
@@ -319,6 +329,7 @@ function ScalarValue({
   onDirtyChange: (dirty: boolean) => void;
   inferType?: boolean;
   forceString?: boolean;
+  control?: FieldControl;
   defaultLabel?: string;
   compact?: boolean;
   resolvedValue?: unknown;
@@ -335,7 +346,7 @@ function ScalarValue({
   const [manualType, setManualType] = useState("auto");
   const inferred = forceString ? text : inferParameterValue(text);
   const originalType = typeof value;
-  const type = forceString
+  const type = control?.minimum !== undefined ? "number" : forceString
     ? "string"
     : compact
       ? typeof inferred
@@ -350,12 +361,17 @@ function ScalarValue({
       : type === "boolean"
         ? text === "true"
         : text;
-  const valid =
+  const issue = control?.minimum !== undefined && (!/^\d+$/.test(text) || Number(text) < control.minimum || Number(text) > control.maximum!)
+    ? "Введите целое число от " + control.minimum + " до " + control.maximum + "."
+    : control?.choices && !control.choices.includes(text)
+      ? "Выберите значение из списка."
+      : text === "true" && dirty ? control?.blockedTrue : undefined;
+  const valid = !issue && (
     type === "number"
       ? text.trim() !== "" && Number.isFinite(Number(text))
       : type === "boolean"
         ? ["true", "false"].includes(text)
-        : true;
+        : true);
   const typeLabel =
     type === "number" ? "Число" : type === "boolean" ? "Логическое" : "Строка";
   const saveValue = () =>
@@ -380,7 +396,21 @@ function ScalarValue({
           title={`${label}${defaultValue === undefined ? "" : ` · Default: ${String(defaultValue)}`}`}
         >
           <span>{label}</span>
-          <input
+          {control?.choices ? (
+            <select aria-label={label} value={text} disabled={disabled}
+              onChange={(event) => {
+                setText(event.target.value);
+                setDirty(true);
+                onDirtyChange(true);
+              }}>
+              {!control.choices.includes(text) && <option value={text} disabled>{text || "Выберите значение"}</option>}
+              {control.choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+            </select>
+          ) : <input
+            type={control?.minimum !== undefined ? "number" : "text"}
+            min={control?.minimum}
+            max={control?.maximum}
+            step={control?.minimum !== undefined ? 1 : undefined}
             aria-label={label}
             value={showResolved ? String(resolvedValue) : text}
             disabled={disabled}
@@ -392,7 +422,8 @@ function ScalarValue({
               setDirty(true);
               onDirtyChange(true);
             }}
-          />
+          />}
+          {issue && (dirty || explicit) && <small className="field-error" role="alert">{issue}</small>}
         </label>
         <button disabled={disabled || !dirty || !valid} onClick={saveValue}>
           В черновик

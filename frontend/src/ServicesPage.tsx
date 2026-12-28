@@ -1,3 +1,4 @@
+import { secretTooLong, secretLimitMessage } from "./input-limits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   OpenResult,
@@ -71,8 +72,25 @@ const supportedShapes = new Set([
 const dnsDomainPattern =
   /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}$/;
 
-function invalidText(setting: CatalogSetting, raw: string) {
-  return setting.editorShape === "DNS_DOMAIN" && !dnsDomainPattern.test(raw);
+function settingError(setting: CatalogSetting, raw: string) {
+  const shape = setting.editorShape;
+  if (shape === "DNS_DOMAIN" && (!dnsDomainPattern.test(raw) || raw.length > 253))
+    return "Введите доменное имя в нижнем регистре, например scada.local.";
+  if (shape === "INTEGER" || shape === "NUMBER") {
+    const n = Number(raw);
+    if (!raw.trim() || !Number.isFinite(n)) return "Введите число.";
+    if (shape === "INTEGER" && !Number.isSafeInteger(n)) return "Введите целое число.";
+    if (setting.minimum != null && n < setting.minimum) return "Минимум — " + setting.minimum + ".";
+    if (setting.maximum != null && n > setting.maximum) return "Максимум — " + setting.maximum + ".";
+  }
+  if (shape === "BOUNDED_STRING") {
+    const length = Array.from(raw).length;
+    if (setting.minLength != null && length < setting.minLength) return "Минимальная длина — " + setting.minLength + ".";
+    if (setting.maxLength != null && length > setting.maxLength) return "Максимальная длина — " + setting.maxLength + ".";
+  }
+  if ((shape === "ENUM" && !setting.enum?.includes(raw)) ||
+      ((shape === "TLS_PROFILE" || shape === "SERVICE_DEPLOYMENT") && !raw))
+    return "Выберите значение из списка.";
 }
 
 function rowsFor(
@@ -651,6 +669,10 @@ export function ServicesPage({
       setSecretError("Заполните все обязательные значения.");
       return;
     }
+    if (Object.values(values).some(secretTooLong)) {
+      setSecretError(secretLimitMessage);
+      return;
+    }
     setSecretBusy(true);
     setSecretError("");
     try {
@@ -977,12 +999,7 @@ export function ServicesPage({
                 const draftChanged =
                   draftRaw !== undefined && draftRaw !== baseRaw;
                 const value = valueFor(setting, raw);
-                const invalidNumber =
-                  (setting.editorShape === "INTEGER" ||
-                    setting.editorShape === "NUMBER") &&
-                  raw.trim() !== "" &&
-                  value === undefined;
-                const invalidTextValue = invalidText(setting, raw);
+                const issue = draftChanged && settingError(setting, raw);
                 return (
                   <div className="services-setting" key={setting.id}>
                     <div>
@@ -1138,23 +1155,14 @@ export function ServicesPage({
                             }
                           />
                         )}
-                        {invalidNumber && (
-                          <small className="field-error">Введите число.</small>
-                        )}
-                        {invalidTextValue && (
-                          <small className="field-error">
-                            Введите доменное имя в нижнем регистре, например
-                            scada.local.
-                          </small>
-                        )}
+                        {issue && <small className="field-error" role="alert">{issue}</small>}
                         <div className="actions">
                           <button
                             disabled={
                               disabled ||
                               !draftChanged ||
                               value === undefined ||
-                              invalidNumber ||
-                              invalidTextValue
+                              !!issue
                             }
                             onClick={async () => {
                               const next: ConfigurationIntent = {
@@ -1587,12 +1595,7 @@ function MemberSettings({
           const raw = draftRaw ?? baseRaw;
           const draftChanged = draftRaw !== undefined && draftRaw !== baseRaw;
           const value = valueFor(setting, raw);
-          const invalidNumber =
-            (setting.editorShape === "INTEGER" ||
-              setting.editorShape === "NUMBER") &&
-            raw.trim() !== "" &&
-            value === undefined;
-          const invalidTextValue = invalidText(setting, raw);
+          const issue = draftChanged && settingError(setting, raw);
           return (
             <div className="services-setting" key={setting.id}>
               <div>
@@ -1745,23 +1748,14 @@ function MemberSettings({
                       }
                     />
                   )}
-                  {invalidNumber && (
-                    <small className="field-error">Введите число.</small>
-                  )}
-                  {invalidTextValue && (
-                    <small className="field-error">
-                      Введите доменное имя в нижнем регистре, например
-                      scada.local.
-                    </small>
-                  )}
+                  {issue && <small className="field-error" role="alert">{issue}</small>}
                   <div className="actions">
                     <button
                       disabled={
                         disabled ||
                         !draftChanged ||
                         value === undefined ||
-                        invalidNumber ||
-                        invalidTextValue
+                        !!issue
                       }
                       onClick={async () => {
                         const next: ConfigurationIntent = {

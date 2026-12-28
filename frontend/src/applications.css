@@ -123,6 +123,10 @@
   white-space: nowrap;
   font-size: 12px;
 }
+.application-value-key > small {
+  grid-column: 2;
+}
+.application-value-row select,
 .application-value-row input {
   min-width: 0;
   width: 100%;

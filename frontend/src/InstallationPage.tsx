@@ -1,3 +1,4 @@
+import { secretTooLong, secretLimitMessage } from "./input-limits";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   InstallationEventView,
@@ -2095,6 +2096,11 @@ function OutputPasswordFields({
   const [outputError, setOutputError] = useState("");
   const [saving, setSaving] = useState(false);
   const saveOutputPassword = async () => {
+    if (secretTooLong(outputPassword)) { setOutputError(secretLimitMessage); return; }
+    if (outputPassword !== outputConfirm) {
+      setOutputError("Пароли шифрования не совпадают. Проверьте оба поля.");
+      return;
+    }
     setSaving(true);
     setOutputError("");
     try {

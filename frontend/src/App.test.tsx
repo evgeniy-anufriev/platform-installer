@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -3748,6 +3748,11 @@ describe("UI-01H2 services navigation and safe settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Сервисы" }));
     await userEvent.click(screen.getByRole("button", { name: /^kafka-main/ }));
     let field = screen.getByRole("spinbutton", { name: "Количество реплик" });
+    for (const raw of ["0", "1.5", "10"]) {
+      fireEvent.change(field, {target: {value:raw}});
+      expect(screen.getByRole("button", {name:"Применить"})).toHaveProperty("disabled",true);
+    }
+    await userEvent.clear(field);
     await userEvent.type(field, "3");
     await userEvent.click(screen.getByRole("button", { name: "Применить" }));
     await userEvent.clear(field);
@@ -4857,6 +4862,18 @@ it("shows current INVALID verification findings without a technical error or mat
   expect(await screen.findByText("[BLOCKED] PLACEMENT_INVALID: Проверьте размещение сервиса. (deployment: docker-extra)")).toBeTruthy();
   expect(screen.queryByText("Не проверено")).toBeNull();
   expect(screen.getByText("Показана часть замечаний проверки.")).toBeTruthy();
+});
+
+it("shows the full schema finding on Project", async () => {
+  const value = api();
+  const summary = "Ожидается целое число (type). Параметр «/defaults/endpoints/tcp/public_port». Схема «application-libraries/v1alpha1/application.schema.json».";
+  value.chooseProject.mockResolvedValue({ ...project, verification: {
+    status: "INVALID", projectRevision: "sha256:old",
+    findings: [{ code: "SCHEMA_VALIDATION_FAILED", summary, severity: "BLOCKED" }],
+  } });
+  render(<App api={value} />);
+  await userEvent.click(screen.getByRole("button", { name: "Открыть папку проекта" }));
+  expect(screen.getByText("[BLOCKED] SCHEMA_VALIDATION_FAILED: " + summary)).toBeTruthy();
 });
 
 it("shows a Core warning without styling it as a verification error", async () => {

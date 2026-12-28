@@ -271,6 +271,7 @@ export function TopologyPage({
   catalog,
   intents,
   serverIntents,
+  backendError,
   busy,
   structuralDisabled,
   commandCount,
@@ -292,6 +293,7 @@ export function TopologyPage({
   catalog: OpenResult["catalog"];
   intents: TopologyIntent[];
   serverIntents: ServerIntent[];
+  backendError?: string;
   busy: boolean;
   structuralDisabled: boolean;
   commandCount: number;
@@ -424,6 +426,7 @@ export function TopologyPage({
         </button>
       </nav>
 
+      {backendError && <p className="field-error" role="alert">{backendError}</p>}
       {!catalogReady && (
         <section className="card topology-warning" role="status">
           <b>Каталог недоступен: новые экземпляры нельзя добавить.</b>

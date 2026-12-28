@@ -446,6 +446,18 @@ describe("application editor", () => {
       operation: "SetApplicationLibraryOverride", entityId: "gateway",
       setting: "endpoint", value: { publish_after_ready: true },
     });
+    const tcp = within(screen.getByRole("group", { name: "Маршрут TCP" }));
+    expect(tcp.queryByText(/Добавить параметр/)).toBeNull();
+    expect(tcp.getByRole("combobox", { name: "listener" })).toBeTruthy();
+    const enabled = tcp.getByRole("combobox", { name: "enabled" });
+    fireEvent.change(enabled, { target: { value: "true" } });
+    expect(within(enabled.closest(".application-value-row")!).getByRole("button", {name:"В черновик"})).toHaveProperty("disabled",true);
+    fireEvent.change(enabled, { target: { value: "false" } });
+    const port = tcp.getByRole("spinbutton", { name: "public_port" });
+    for (const value of ["0", "1.5", "65536"]) {
+      fireEvent.change(port, { target: { value } });
+      expect(within(port.closest(".application-value-row")!).getByRole("button", {name:"В черновик"})).toHaveProperty("disabled",true);
+    }
     await saveValue("Маршрут TCP", "listener", "raw");
     await saveValue("Маршрут TCP", "public_port", "9000");
     await saveValue("Маршрут TCP", "enabled", "true");

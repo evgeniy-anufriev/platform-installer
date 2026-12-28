@@ -724,7 +724,9 @@ func safeVerificationFindings(findings []map[string]any) ([]VerificationFinding,
 			continue
 		}
 		finding := VerificationFinding{Code: code, Summary: projectFindingMessageRU(code, message), Severity: boundedFindingString(raw["status"], 32)}
-		if field := boundedFindingString(raw["field"], 256); code != "RUNTIME_SECRET_REFERENCE_REQUIRED" && verificationFindingField.MatchString(field) {
+		if code == "SCHEMA_VALIDATION_FAILED" {
+			finding.Summary = schemaFindingSummary(raw)
+		} else if field := boundedFindingString(raw["field"], 256); code != "RUNTIME_SECRET_REFERENCE_REQUIRED" && verificationFindingField.MatchString(field) {
 			detail := " Параметр: «" + field + "»."
 			if len(finding.Summary)+len(detail) <= 512 {
 				finding.Summary += detail

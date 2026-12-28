@@ -179,6 +179,9 @@ def build_project_snapshot(project_id, project_name, documents, project_revision
     unique = {}
     for finding in findings:
         key = (finding.get("field", ""), finding.get("code", ""), finding.get("safeMessage", ""))
+        if finding.get("code") == "SCHEMA_VALIDATION_FAILED":
+            details = finding.get("safeDetails", {})
+            key += (details.get("schema", ""), details.get("schemaPath", ""))
         unique[key] = finding
     findings = [unique[key] for key in sorted(unique)]
     blocking_findings = [item for item in findings if item.get("status") != "WARNING"]

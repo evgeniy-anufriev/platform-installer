@@ -77,6 +77,36 @@ class Draft202012EngineTests(unittest.TestCase):
         self.assertTrue(all(item["code"] == "SCHEMA_VALIDATION_FAILED" for item in findings))
         self.assertTrue(all("bad" not in json.dumps(item) for item in findings))
 
+    def test_diagnostics_name_fields_and_constraints_without_values(self):
+        findings = self.engine.validate({"mode": "cluster", "member": 42}, self.schema_path)
+        self.assertEqual(["/kind", "/name"], [item["field"] for item in findings
+                                             if item["safeDetails"]["keyword"] == "required"])
+        self.assertEqual(["string"], findings[-1]["safeDetails"]["expectedTypes"])
+        self.assertNotIn("42", json.dumps(findings, ensure_ascii=False))
+        schema = dict(FEATURE_SCHEMA, additionalProperties=False)
+        self.schema_path.write_text(json.dumps(schema), encoding="utf-8")
+        findings = ENGINE.SchemaValidator(self.root).validate(
+            {"kind": "Example", "name": "", "unknown": "synthetic-private"}, self.schema_path)
+        details = {item["safeDetails"]["keyword"]: item["safeDetails"] for item in findings}
+        self.assertEqual(["unknown"], details["additionalProperties"]["extraFields"])
+        self.assertEqual(1, details["minLength"]["limit"])
+        self.assertNotIn("synthetic-private", json.dumps(findings))
+
+    def test_disabled_tcp_route_distinguishes_absent_and_empty_values(self):
+        contracts = Path(__file__).resolve().parents[2] / "contracts"
+        schema = contracts / "application-libraries/v1alpha1/application.schema.json"
+        validator = ENGINE.SchemaValidator(contracts)
+        tcp = {"enabled": False}
+        document = dict(name="demo", version="1.0.0", defaults=dict(
+            image="demo", command=["start"], endpoints=dict(tcp=tcp)))
+        self.assertEqual([], validator.validate(document, schema))
+        tcp.update(listener="", public_port="")
+        errors = validator.validate(document, schema)
+        self.assertEqual([("/defaults/endpoints/tcp/listener", "pattern"),
+                          ("/defaults/endpoints/tcp/public_port", "type")],
+                         [(item["field"], item["safeDetails"]["keyword"]) for item in errors])
+        self.assertEqual(["integer"], errors[1]["safeDetails"]["expectedTypes"])
+
     def test_unknown_external_reference_is_rejected_without_network(self):
         external = dict(FEATURE_SCHEMA)
         external["$id"] = "https://platform-installer.local/tests/external.schema.json"

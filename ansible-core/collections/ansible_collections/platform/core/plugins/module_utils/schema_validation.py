@@ -112,6 +112,22 @@ def _json_pointer(path):
     return "/" + "/".join(parts) if parts else ""
 
 
+def _schema_details(error, schema_id):
+    # ValidationError.message and instance can contain credentials.
+    keyword, rule = error.validator, error.validator_value
+    details = dict(schema=schema_id, keyword=keyword, schemaPath=_safe_schema_path(error))
+    if keyword == "type":
+        details["expectedTypes"] = rule if isinstance(rule, list) else [rule]
+    elif keyword in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+                     "minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties"):
+        details["limit"] = rule
+    elif keyword == "additionalProperties" and rule is False:
+        names = _jsonschema_utils.find_additional_properties(error.instance, error.schema)
+        details["extraFields"] = sorted(name for name in names if isinstance(name, str) and
+                                        re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.-]{0,127}", name))[:5]
+    return details
+
+
 def _safe_schema_path(error):
     return _json_pointer(error.absolute_schema_path)
 
@@ -241,9 +257,19 @@ class SchemaValidator(object):
                 "SCHEMA_VALIDATION_ENGINE_ERROR: %s" % error.__class__.__name__
             )
         findings = []
+        missing_fields = {}
         for error in errors:
             if template_sections and _deferred_template_error(error, template_sections):
                 continue
+            field = _json_pointer(error.absolute_path)
+            if error.validator == "required":
+                # jsonschema emits one error per missing property in declaration order.
+                key = (field, _safe_schema_path(error))
+                if key not in missing_fields:
+                    missing_fields[key] = iter([name for name in error.validator_value if name not in error.instance])
+                name = next(missing_fields[key], None)
+                if name is not None:
+                    field += _json_pointer([name])
             findings.append(
                 {
                     "apiVersion": "platform.installer/finding/v1alpha1",
@@ -251,13 +277,9 @@ class SchemaValidator(object):
                     "code": "SCHEMA_VALIDATION_FAILED",
                     "status": "BLOCKED",
                     "category": "schema-validation",
-                    "field": _json_pointer(error.absolute_path),
+                    "field": field,
                     "safeMessage": "Значение не соответствует опубликованной схеме",
-                    "safeDetails": {
-                        "schema": schema_id,
-                        "keyword": error.validator,
-                        "schemaPath": _safe_schema_path(error),
-                    },
+                    "safeDetails": _schema_details(error, schema_id),
                 }
             )
         return findings

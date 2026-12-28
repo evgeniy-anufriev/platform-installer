@@ -1,3 +1,5 @@
+import { secretTooLong, secretLimitMessage } from "./input-limits";
+import settingsSchema from "../../contracts/application-libraries/v1alpha1/settings.schema.json";
 import { ApplicationProvidedConnections } from "./ApplicationProvidedConnections";
 import { type ApplicationSecretSession } from "./ApplicationRuntimeSecretField";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -226,11 +228,20 @@ export function ApplicationsPage({
     secretScope,
     descriptorContext,
   ]);
+  const saveCheckedSecrets = async (input: RuntimeSecretValuesInput) => {
+    const values = [...Object.values(input.values), ...Object.values(input.applicationSourceValues ?? {})];
+    if (values.some(value => !value || secretTooLong(value))) {
+      const message = "Укажите непустое значение. " + secretLimitMessage;
+      setError(message);
+      throw new Error(message);
+    }
+    await saveSecrets!(input);
+  };
   const saveApplicationSecrets = async (input: RuntimeSecretValuesInput) => {
     ++availabilityGeneration.current;
     setSecretAvailability(undefined);
     try {
-      await saveSecrets!(input);
+      await saveCheckedSecrets(input);
       setSecretStatusVersion((version) => version + 1);
       if (loadSecretAvailability) await refreshSecretAvailability();
     } catch (error) {
@@ -733,7 +744,7 @@ export function ApplicationsPage({
             : loadApplicationSecrets,
           save: loadPendingSecrets
             ? async (input) => {
-                await saveSecrets(input);
+                await saveCheckedSecrets(input);
                 setSecretStatusVersion((version) => version + 1);
                 await loadPendingApplicationSecrets();
               }
@@ -834,6 +845,16 @@ export function ApplicationsPage({
         })),
       ),
   ];
+  const endpointSchema = settingsSchema.$defs.settings.properties;
+  const tcpFields = endpointSchema.endpoints.properties.tcp.properties;
+  const listenerPattern = new RegExp(tcpFields.listener.pattern);
+  const listeners = [...new Set(portSources.flatMap(source => Object.keys(source.ports)))]
+    .filter(name => name.length <= tcpFields.listener.maxLength && listenerPattern.test(name));
+  const endpointControls = {
+    enabled: { choices: ["false", "true"] },
+    protocol: { choices: endpointSchema.endpoint.properties.protocol.enum },
+    listener: { choices: listeners },
+  };
   return (
     <section className="applications-page">
       <header className="page-heading">
@@ -1692,10 +1713,11 @@ export function ApplicationsPage({
                           <ApplicationValueFields
                           key={selected + slot + "endpoint"}
                           label="endpoint"
+                          controls={{...endpointControls, publish_after_ready: {choices:["false","true"]}}}
                           compact
                           value={objectValue(overrides.endpoint)}
                           defaults={{ publish_after_ready: false, ...objectValue(defaults.endpoint) }}
-                          stringKeys={["backend_directive"]}
+                          stringKeys={["listener", "backend_directive"]}
                           disabled={busy}
                           onDirtyChange={(v) => markChildDirty(v, "endpoint")}
                           onSave={(value) =>
@@ -1718,6 +1740,12 @@ export function ApplicationsPage({
                             : { enabled: false, listener: "", public_port: "", ...existingRoute };
                           delete (routeDefaults as ObjectValue).endpoint_group;
                           delete (routeDefaults as ObjectValue).publish_after_ready;
+                          const missingField = (currentRoute: ObjectValue) => !listeners.includes(String(currentRoute.listener))
+                            ? "Сначала укажите listener из портов приложения."
+                            : route === "tcp" && (!Number.isInteger(currentRoute.public_port) ||
+                              Number(currentRoute.public_port) < tcpFields.public_port.minimum ||
+                              Number(currentRoute.public_port) > tcpFields.public_port.maximum)
+                              ? "Сначала укажите public_port." : undefined;
                           const label = `Маршрут ${route.toUpperCase()}`;
                           return (
                             <fieldset key={selected + slot + route}>
@@ -1726,15 +1754,25 @@ export function ApplicationsPage({
                                 label={label}
                                 compact
                                 value={authoredRoute}
+                                controls={{
+                                  ...endpointControls,
+                                  enabled: {choices:["false","true"], blockedTrue: missingField({...routeDefaults,...authoredRoute})},
+                                  public_port: tcpFields.public_port,
+                                }}
                                 defaults={routeDefaults}
-                                stringKeys={route === "https" ? ["backend_directive"] : undefined}
+                                stringKeys={["listener", "backend_directive"]}
                                 disabled={busy}
                                 onDirtyChange={(dirty) => markChildDirty(dirty, route)}
-                                onSave={(value) => {
+                                onSave={async (value) => {
                                   if (!Object.keys(value).length) return send(remove(route, "endpoints"));
                                   const setting: ObjectValue = { ...existingRoute, enabled: routeDefaults.enabled, ...value };
                                   delete setting.endpoint_group;
                                   delete setting.publish_after_ready;
+                                  const missing = setting.enabled === true && missingField(setting);
+                                  if (missing) {
+                                    setError(missing);
+                                    return false;
+                                  }
                                   return send(override(route, setting, "endpoints"));
                                 }}
                               />

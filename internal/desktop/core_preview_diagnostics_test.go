@@ -75,3 +75,29 @@ func TestCorePreviewPreservesSafeStructuredCauseAndRejectsRawErrors(t *testing.T
 		t.Fatal("raw error leaked")
 	}
 }
+
+func TestSchemaFindingSummary(t *testing.T) {
+	details := map[string]any{"schema": "https://platform-installer.local/contracts/application-libraries/v1alpha1/application.schema.json", "keyword": "type", "expectedTypes": []any{"integer"}, "libraryId": "sdku", "slotId": "gateway", "hostId": "app-1", "instance": "private-value"}
+	raw := map[string]any{"code": "SCHEMA_VALIDATION_FAILED", "status": "BLOCKED", "field": "/defaults/endpoints/tcp/public_port", "safeMessage": "private-value", "safeDetails": details}
+	findings, _ := safeVerificationFindings([]map[string]any{raw})
+	for _, part := range []string{"Ожидается целое число", "/defaults/endpoints/tcp/public_port", "application-libraries/v1alpha1/application.schema.json", "sdku", "gateway", "app-1"} {
+		if !strings.Contains(findings[0].Summary, part) {
+			t.Fatal(part)
+		}
+	}
+	if strings.Contains(findings[0].Summary, "private-value") {
+		t.Fatal("unsafe diagnostic")
+	}
+	details["keyword"] = "maximum"
+	details["limit"] = float64(65535)
+	if !strings.Contains(schemaFindingSummary(raw), "65535") {
+		t.Fatal("missing limit")
+	}
+	raw["field"] = "/private-value\n"
+	details["schema"] = "https://example.org/private-value"
+	details["extraFields"] = []any{"badKey", "private-value\n"}
+	details["keyword"] = "additionalProperties"
+	if got := schemaFindingSummary(raw); !strings.Contains(got, "badKey") || strings.Contains(got, "private-value") {
+		t.Fatal("invalid field filter")
+	}
+}
