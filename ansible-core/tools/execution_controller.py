@@ -79,7 +79,7 @@ def _operation_error_code(output):
         return "ANSIBLE_FAILURE_UNCLASSIFIED"
     if result.get("_ansible_no_log") or "censored" in result:
         return "ANSIBLE_FAILURE_REDACTED"
-    from execution_task_error import core_error_code
+    from execution_task_error import core_error_code, is_become_timeout
     core_code = core_error_code(result)
     if core_code:
         return core_code
@@ -92,8 +92,9 @@ def _operation_error_code(output):
         if diagnostic in _SAFE_TASK_DIAGNOSTIC_CODES:
             return diagnostic
     message = message.lower()
+    if is_become_timeout(message):
+        return "ANSIBLE_BECOME_TIMEOUT"
     for code, phrases in (
-        ("ANSIBLE_BECOME_TIMEOUT", ("timeout waiting for privilege escalation prompt",)),
         ("ANSIBLE_BECOME_FAILED", ("missing sudo password", "incorrect sudo password", "sudo: a password is required")),
         ("ANSIBLE_SSH_AUTH_FAILED", ("permission denied (publickey", "permission denied (password")),
         ("ANSIBLE_CONNECTION_TIMEOUT", ("connection timed out", "connection timeout")),

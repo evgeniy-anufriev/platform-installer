@@ -4,6 +4,10 @@ import json
 import re
 
 
+def is_become_timeout(message):
+    return bool(re.search(r'\btimeout(?: \([0-9]+s\))? waiting for privilege escalation prompt\b', message))
+
+
 COMPOSE_FAILURE_SUMMARIES = {
     'APPLICATION_CORE_COMPOSE_PROJECTION_INVALID': 'Не удалось обработать итоговую конфигурацию Compose',
     'APPLICATION_COMPOSE_IDENTITY_INVALID': 'Имя проекта, сервис, контейнер или образ расходится с планом',
@@ -342,7 +346,7 @@ def safe_task_error(result, no_log=False):
         ('ANSIBLE_NETWORK_UNREACHABLE', 'Узел или сеть недоступны',
          ('network is unreachable', 'no route to host')),
         ('ANSIBLE_UNDEFINED_VARIABLE', 'Undefined Ansible variable or attribute', ('is undefined', 'has no attribute', 'undefined variable')),
-        ('ANSIBLE_BECOME_TIMEOUT', 'Privilege escalation timed out', ('timeout waiting for privilege escalation prompt',)),
+        ('ANSIBLE_BECOME_TIMEOUT', 'Истекло время ожидания повышения прав. Проверьте доступность sudo и настройки учётной записи на узле.', ()),
         ('ANSIBLE_BECOME_FAILED', 'Privilege escalation requires valid credentials', ('missing sudo password', 'incorrect sudo password', 'sudo: a password is required')),
         ('ANSIBLE_SSH_AUTH_FAILED', 'SSH authentication failed', ('permission denied (publickey', 'permission denied (password')),
         ('ANSIBLE_CONNECTION_TIMEOUT', 'Превышено время ожидания соединения или ответа API', ('timed out', 'connection timeout', 'read timeout')),
@@ -354,6 +358,7 @@ def safe_task_error(result, no_log=False):
         ('ANSIBLE_TLS_VERIFY_FAILED', 'TLS certificate verification failed', ('certificate verify failed', 'certificate verification failed')),
     ):
         if (any(phrase in message for phrase in phrases) or
+                (candidate == 'ANSIBLE_BECOME_TIMEOUT' and is_become_timeout(message)) or
                 (candidate == 'ANSIBLE_TLS_HOSTNAME_MISMATCH' and 'hostname ' in message and
                  ("doesn't match" in message or 'does not match' in message))):
             code, summary = candidate, description

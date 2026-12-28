@@ -17,6 +17,20 @@ def failure(message, **extra):
 
 
 class FailureDiagnosticTests(unittest.TestCase):
+    def test_sudo_prompt_timeout_with_duration(self):
+        from execution_task_error import safe_task_error
+        for duration in ("", " (12s)", " (32s)"):
+            message = f"Timeout{duration} waiting for privilege escalation prompt: SYNTHETIC_SECRET"
+            self.assertEqual("ANSIBLE_BECOME_TIMEOUT", controller._operation_error_code(failure(message)))
+            diagnostic = safe_task_error(dict(msg=message))
+            self.assertEqual("ANSIBLE_BECOME_TIMEOUT", diagnostic["code"])
+            self.assertIn("sudo", diagnostic["summary"])
+            self.assertNotIn("SYNTHETIC_SECRET", json.dumps(diagnostic))
+        redacted = "Timeout (12s) waiting for privilege escalation prompt: "
+        self.assertEqual("ANSIBLE_FAILURE_REDACTED", controller._operation_error_code(
+            failure(redacted, _ansible_no_log=True)))
+        self.assertEqual("ANSIBLE_BECOME_FAILED", safe_task_error(dict(msg="Missing sudo password"))["code"])
+
     def test_structured_scram_failure_reaches_operation_and_journal(self):
         output = 'SYNTHETIC_PUBLIC_MODULE_OUTPUT'
         record = dict(code='APPLICATION_KAFKA_SCRAM_READ_FAILED', rc=1,
