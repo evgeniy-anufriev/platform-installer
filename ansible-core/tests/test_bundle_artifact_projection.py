@@ -79,6 +79,35 @@ class BundleArtifactProjectionTests(unittest.TestCase):
         BUILDER.write_service_catalog(self.root)
         self.assertEqual(before, (self.root / 'catalog/service-catalog.yml').read_bytes())
 
+    def test_alt_uses_one_pinned_confluent_for_both_requirements(self):
+        # Each projection normally starts from fresh manifests. Scope repeated
+        # target projections to Kafka so no other service consumes its variant.
+        original = self.root
+        self.root = original / 'kafka-only'
+        BUILDER.copy_tree(original / 'services/kafka', self.root / 'services/kafka')
+        BUILDER.copy_tree(original / 'contracts', self.root / 'contracts')
+        pin = self.read('services/kafka/artifacts.yml')['artifacts'][0]
+        path = self.inputs('kafka') / pin['filename']
+        archive(path, 'confluent-8.3.2', kafka=True, registry=True)
+        with self.assertRaisesRegex(ValueError, 'approved Confluent'):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+        with patch.object(BUILDER, 'digest_file', return_value='sha256:' + pin['sha256']):
+            for target, branch in [('altlinux', 'c10f2'), ('altlinux-p11', 'p11')]:
+                BUILDER.project_service_artifacts(self.root, PLATFORM, target)
+                defaults = self.defaults('kafka', 'kafka_kraft')
+                self.assertEqual(branch, defaults['_platform_kafka_bundle_branch'])
+                self.assertTrue(defaults['platform_kafka_schema_registry_use_kafka_distribution'])
+                meta = self.read('services/kafka/artifacts.yml')['artifacts']
+                self.assertEqual({e['id'] for e in meta}, {'kafka-binary', 'schema-registry-binary'})
+                self.assertEqual({(e['filename'], e['sha256'], e['os']) for e in meta},
+                                 {(pin['filename'], pin['sha256'], 'altlinux')})
+                service = self.read('services/kafka/service.yml')
+                self.assertEqual('altlinux', service['runtimeRequirements'][0]['os'])
+                self.assertEqual('schemaRegistryEnabled', service['artifacts'][0]['x-enabledBy'])
+            archive(path.parent / 'apache.tgz', 'kafka_2.13-4.3.1', kafka=True)
+            with self.assertRaisesRegex(ValueError, 'approved Confluent'):
+                BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+
     def test_apache_and_separate_registry_versions(self):
         directory = self.inputs('kafka')
         archive(directory / 'apache.tgz', 'kafka_2.13-4.0.0', kafka=True)

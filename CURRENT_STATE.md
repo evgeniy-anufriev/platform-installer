@@ -20,6 +20,9 @@ was tested separately on p11. The c10f2 role still needs live acceptance.
 Rootless Docker on ALT p11 passed LXC restart, reboot, container DNS,
 Compose with inherited `init: true` and mutual TLS checks. SP package pins
 match the c10f2 indexes. Live SP installation remains unverified.
+Kafka and Schema Registry share Confluent 8.3.2 on ALT. One p11 node
+passed TLS Apply, Verify and repeat Apply. KALT-D01 remains open by owner
+decision for destructive reinstallation. SP has bundle evidence only.
 Vault HA and Wails remain
 unverified. See the [ALT service matrix
 and test limits](docs/work/services/evidence/alt-c10f2-postgresql.md).

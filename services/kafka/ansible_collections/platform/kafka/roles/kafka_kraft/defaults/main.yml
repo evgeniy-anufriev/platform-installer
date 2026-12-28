@@ -28,6 +28,16 @@ platform_kafka_data_directory: "{{ platform_data_root_directory | default('/var/
 platform_kafka_user: kafka
 platform_kafka_group: kafka
 platform_kafka_java_package: java-21-openjdk-headless
+_kafka_authorities: >-
+  {{ (platform_artifact_source_authorities_by_deployment | default({})).get(platform_execution_service_deployment | default(''), {}) }}
+_platform_kafka_alt: >-
+  {{ (_kafka_authorities['kafka-binary'].requirement.os if 'kafka-binary' in _kafka_authorities
+      else (_kafka_os.stdout_lines | default([]) | first | default(''))) == 'altlinux' }}
+_kafka_branch: >-
+  {{ (platform_artifact_source_target_os if 'kafka-binary' in _kafka_authorities else _kafka_os).stdout_lines[1] | default('') }}
+_platform_kafka_alt_registry: >-
+  {{ _platform_kafka_alt and platform_kafka_phase == 'schema_registry' and
+     platform_kafka_schema_registry_enabled and _platform_kafka_registry_local | length > 0 }}
 platform_kafka_tls_profile: ""
 # Named listeners are the Kafka service baseline. Deployment and member
 # configuration may override this mapping only for non-default listener ports

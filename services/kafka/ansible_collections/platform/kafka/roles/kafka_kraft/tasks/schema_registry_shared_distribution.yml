@@ -14,6 +14,7 @@
       - {id: kafka-binary, name: kafka}
   when:
     - not platform_kafka_verify_only
+    - not (_platform_kafka_alt | default(false))
     - platform_artifact_source_authority_active | default(false) or platform_resolved_artifact_sources is defined
 
 - name: Проверка архивного источника общего дистрибутива
@@ -32,6 +33,7 @@
       - {id: kafka-binary, name: kafka}
   when:
     - not platform_kafka_verify_only
+    - not (_platform_kafka_alt | default(false)) or platform_kafka_phase == 'schema_registry'
     - platform_resolved_artifact_sources is defined
 
 - name: Выбор утверждённого общего архива

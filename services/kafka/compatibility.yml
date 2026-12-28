@@ -8,4 +8,6 @@ combinations:
     schema_registry: "8.3.2"
     source: verified-offline-bundle
     status: runtime-verified-redos73-support-01
+  - {os: altlinux, osVersion: c10f2, architecture: x86_64, confluent: "8.3.2", source: verified-offline-bundle, status: candidate}
+  - {os: altlinux, osVersion: p11, architecture: x86_64, confluent: "8.3.2", source: verified-offline-bundle, status: candidate}
 status: requires-integration-evidence

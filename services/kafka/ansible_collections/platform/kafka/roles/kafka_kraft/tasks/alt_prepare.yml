@@ -1,0 +1,91 @@
+---
+- name: Проверка существующего каталога Confluent до очистки
+  ansible.builtin.stat:
+    path: "{{ platform_kafka_install_directory }}"
+    follow: false
+    get_checksum: false
+  register: _kafka_alt_root
+
+- name: Запрет использования чужого каталога Confluent
+  ansible.builtin.assert:
+    that:
+      - >-
+        (not _kafka_alt_root.stat.exists and platform_kafka_phase != 'schema_registry') or
+        (_kafka_alt_root.stat.isdir | default(false) and _kafka_alt_root.stat.uid == 0 and
+         not _kafka_alt_root.stat.wgrp and not _kafka_alt_root.stat.woth)
+    fail_msg: KAFKA_ALT_UNSAFE_INSTALL_ROOT
+
+- name: Проверка программ уже установленного дистрибутива
+  ansible.builtin.command:
+    argv: [test, -x, "{{ platform_kafka_install_directory }}/bin/{{ item }}"]
+  loop: [kafka-storage, kafka-server-start, schema-registry-start]
+  changed_when: false
+  when: _kafka_alt_root.stat.exists
+
+- name: Проверка маркера уже установленного дистрибутива
+  ansible.builtin.stat:
+    path: "{{ platform_kafka_install_directory }}/.platform-kafka-approved-sha256"
+    follow: false
+    checksum_algorithm: sha256
+  register: _kafka_alt_marker
+  when: _kafka_alt_root.stat.exists
+
+- name: Запрет повторного использования неподтверждённого дистрибутива
+  ansible.builtin.assert:
+    that:
+      - _kafka_alt_marker.stat.isreg | default(false)
+      - _kafka_alt_marker.stat.uid == 0 and not _kafka_alt_marker.stat.wgrp and not _kafka_alt_marker.stat.woth
+      - _kafka_alt_marker.stat.checksum == (_kafka_confluent_digest | hash('sha256'))
+    fail_msg: KAFKA_ALT_INSTALL_OWNERSHIP_UNKNOWN
+  when: _kafka_alt_root.stat.exists
+
+- name: Подготовка Java 21 и OpenSSL для Confluent
+  vars:
+    _query:
+      - rpm
+      - -q
+      - --qf
+      - '%{NAME}.%{ARCH}=%{EPOCH}:%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}\n'
+      - "{{ platform_kafka_java_package }}"
+      - openssl
+    _expected:
+      - "{{ platform_kafka_java_package }}.x86_64={{ _kafka_builds.java }}"
+      - "openssl.x86_64=(none):{{ _kafka_builds.openssl }}"
+  block:
+    - name: Чтение установленных сборок
+      ansible.builtin.command:
+        argv: "{{ _query }}"
+      register: _kafka_before
+      changed_when: false
+      failed_when: _kafka_before.rc not in [0, 1, 2]
+
+    - name: Установка Java и OpenSSL из настроенного репозитория ALT
+      ansible.builtin.command:
+        argv:
+          - apt-get
+          - -y
+          - --no-remove
+          - install
+          - --
+          - "{{ platform_kafka_java_package }}={{ _kafka_builds.java.split('@')[0] }}"
+          - "openssl={{ _kafka_builds.openssl.split('@')[0] }}"
+      when: platform_kafka_phase != 'schema_registry' and _kafka_before.stdout_lines != _expected
+      register: _kafka_install
+
+    - name: Чтение сборок после установки
+      ansible.builtin.command:
+        argv: "{{ _query }}"
+      changed_when: false
+      register: _kafka_after
+      when: _kafka_install is changed
+
+    - name: Подтверждение точных сборок до очистки
+      ansible.builtin.assert:
+        that: (_kafka_after.stdout_lines | default(_kafka_before.stdout_lines)) == _expected
+        fail_msg: KAFKA_ALT_PACKAGE_BUILD_MISMATCH
+
+    - name: Проверка активной версии Java
+      ansible.builtin.command: java -version
+      changed_when: false
+      register: _kafka_alt_java
+      failed_when: _kafka_alt_java.rc != 0 or 'version "21.' not in (_kafka_alt_java.stderr ~ _kafka_alt_java.stdout)

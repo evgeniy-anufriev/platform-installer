@@ -822,7 +822,31 @@ components. Kafka archive roots, launcher and JAR markers identify Apache or
 Confluent distributions without extraction or program execution. One combined
 Confluent archive supplies both logical refs and enables the existing shared
 distribution mode in staged defaults. Apache plus separate Confluent remains
-supported. Repository source files and runtime-input are never rewritten.
+supported on RED OS. Repository source files and runtime-input are never rewritten.
+
+On ALT x86_64 select `--target-os altlinux` or `altlinux-c10f2` for SP,
+or `altlinux-p11` for p11. Supply only
+`runtime-input/artifacts/kafka/confluent-community-8.3.2.tar.gz`.
+Both logical IDs use the digest of the Confluent entry in
+`services/kafka/artifacts.yml`. Disabling Registry still requires that archive
+for Kafka. An empty bundle can serve other services. Planning Kafka without
+the archive fails the required-offline check. Java 21 headless and OpenSSL
+use the configured APT-RPM repository and branch-specific builds in the
+role's `vars/alt.yml`. The Registry-only phase requires the installed builds
+and an existing marked distribution.
+
+For standalone Ansible outside a staged bundle set the following variables
+alongside the normal Kafka inventory and TLS inputs. Supply the approved
+controller archive path in `platform_kafka_artifact_path` and its SHA-256
+with the `sha256:` prefix in `platform_kafka_artifact_checksum`.
+
+```yaml
+platform_kafka_schema_registry_use_kafka_distribution: true
+platform_kafka_version: "8.3.2"
+platform_kafka_archive_directory: confluent-8.3.2
+platform_kafka_install_directory: /opt/confluent-8.3.2
+platform_kafka_script_extension: ""
+```
 
 ClickHouse staged defaults include per-package
 `platform_clickhouse_package_releases` and

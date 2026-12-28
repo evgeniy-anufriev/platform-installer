@@ -409,6 +409,16 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
         requirements = compiled.get('artifacts', []) + compiled.get('runtimeRequirements', [])
         by_name = {item.get('name', item['id']): item for item in requirements}
         selected = {}
+        alt_kafka = service == 'kafka' and target_os in ('altlinux', 'altlinux-c10f2', 'altlinux-p11')
+        if alt_kafka:
+            pin = next(item for item in load_yaml(REPOSITORY / 'services/kafka/artifacts.yml')['artifacts']
+                       if item['id'] == 'schema-registry-binary')
+            files = list(directory.iterdir())
+            if not files:
+                continue
+            if (len(files) != 1 or files[0].name != pin['filename'] or files[0].is_symlink()
+                    or not files[0].is_file() or digest_file(files[0]) != 'sha256:' + pin['sha256']):
+                raise ValueError('ALT Kafka requires only the approved Confluent archive')
         alt_clickhouse = service == 'clickhouse' and target_os in ('altlinux', 'altlinux-c10f2')
         if alt_clickhouse:
             pins = {entry['filename']: entry for entry in load_yaml(
@@ -437,6 +447,8 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
         if len(kafka) > 1 or len(registry) > 1:
             raise ValueError('ambiguous Kafka/Confluent distributions')
         shared = not kafka and registry and registry[0]['kafka']
+        if alt_kafka and (not shared or registry[0]['version'] != pin['version'] or registry[0]['extension']):
+            raise ValueError('ALT requires Kafka and Schema Registry in one Confluent distribution')
         if kafka or shared:
             selected['kafka-binary'] = (kafka or registry)[0]
         if registry:
@@ -447,6 +459,10 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
         if len(platforms) != 1:
             raise ValueError('service artifacts require one explicit --platform OS/architecture pair')
         platform_os, architecture = next(iter(platforms))
+        if alt_kafka:
+            if architecture != 'x86_64':
+                raise ValueError('ALT Kafka requires x86_64')
+            platform_os = 'altlinux'
         if alt_clickhouse:
             if architecture != 'x86_64':
                 raise ValueError('ALT ClickHouse requires x86_64')
@@ -464,7 +480,10 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
             if key not in policies:
                 raise ValueError('undeclared service artifact: %s/%s' % (service, key))
             path = identity['path']
-            sha256 = pins[path.name]['sha256'] if alt_clickhouse else digest_file(path).removeprefix('sha256:')
+            if alt_kafka:
+                sha256 = pin['sha256']
+            else:
+                sha256 = pins[path.name]['sha256'] if alt_clickhouse else digest_file(path).removeprefix('sha256:')
             entries[key] = dict(id=key, name=policies[key].get('name', key), version=identity['version'],
                                 os=platform_os, architecture=architecture, filename=path.name,
                                 mediaType='application/x-rpm' if path.suffix == '.rpm' else 'application/gzip',
@@ -490,6 +509,17 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
             identity = selected['redis-runtime']
             defaults['platform_redis_version'] = identity['version'] + '-' + identity['release']
         if 'kafka-binary' in selected and service == 'kafka':
+            if alt_kafka:
+                java = authored['runtimeRequirements'][0]
+                if java['id'] != 'kafka-java' or java['name'] != 'java-21-openjdk-headless':
+                    raise ValueError('incompatible ALT Kafka Java requirement')
+                branch = 'p11' if target_os == 'altlinux-p11' else 'c10f2'
+                builds = load_yaml(defaults_path.parent.parent / 'vars/alt.yml')['_kafka_alt_profiles'][branch]
+                defaults['_platform_kafka_bundle_branch'] = branch
+                authored['runtimeRequirements'] = [
+                    dict(id='kafka-' + key, name=name, os='altlinux', architecture='x86_64',
+                         version=builds[key].split('-')[0].removeprefix('1:'), requiredOffline=False)
+                    for key, name in [('java', java['name']), ('openssl', 'openssl')]]
             identity = selected['kafka-binary']
             defaults.update(platform_kafka_version=identity['version'], platform_kafka_archive_directory=identity['root'],
                             platform_kafka_script_extension=identity['extension'],

@@ -60,7 +60,10 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
     compatible = bool(target_os) and target_os == source_requirement.get("os")
     clickhouse = target_os == "altlinux" and source_requirement.get("serviceType") == "clickhouse"
     # APT name/version does not attest the pinned upstream binary.
-    probe_ok = compatible and not clickhouse and returncode == 0
+    kafka_archive = (source_requirement.get("serviceType") == "kafka"
+                     and requirement["id"] in ("kafka-binary", "schema-registry-binary")
+                     and "altlinux" in (target_os, source_requirement.get("os")))
+    probe_ok = compatible and not clickhouse and not kafka_archive and returncode == 0
     if probe_ok and target_os == "altlinux" and isinstance(stdout, (str, dict)):
         repository = alt_candidate(stdout, source_requirement)
     elif probe_ok and isinstance(stdout, str):
@@ -96,6 +99,16 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
                     and re.fullmatch(r"sha256:[0-9a-f]{64}", str(offline["sha256"]))
                     and offline["type"] == "package"
                     and offline["ref"] == "runtime/artifacts/clickhouse/" + name + "-26.8.14.3.x86_64.rpm"):
+                return result
+        elif kafka_archive:
+            if not (compatible and target_branch in ("c10f2", "p11")
+                    and source_requirement.get("architecture") == "x86_64"
+                    and source_requirement.get("requiredOffline") is True
+                    and source_requirement.get("version") == "8.3.2"
+                    and source_requirement.get("digest") == offline["sha256"]
+                    and re.fullmatch(r"sha256:[0-9a-f]{64}", str(offline["sha256"]))
+                    and offline["type"] == "archive"
+                    and offline["ref"] == "runtime/artifacts/kafka/confluent-community-8.3.2.tar.gz"):
                 return result
         elif offline["type"] == "package" and (not compatible or target_os == "altlinux"):
             return result

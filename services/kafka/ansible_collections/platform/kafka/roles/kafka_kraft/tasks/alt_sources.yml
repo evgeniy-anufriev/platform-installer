@@ -1,0 +1,69 @@
+---
+- name: Загрузка сборок зависимостей Kafka
+  ansible.builtin.include_vars: alt.yml
+
+- name: Выбор профиля ALT и контрольной суммы Confluent
+  vars:
+    _metadata: "{{ lookup('ansible.builtin.file', role_path ~ '/../../../../../artifacts.yml') | from_yaml }}"
+  ansible.builtin.set_fact:
+    _kafka_builds: "{{ _kafka_alt_profiles.get(_kafka_branch, {}) }}"
+    _kafka_confluent_digest: "{{ 'sha256:' ~ (_metadata.artifacts | selectattr('id', 'equalto', 'schema-registry-binary') | first).sha256 }}"
+
+- name: Проверка архитектуры узла Kafka
+  ansible.builtin.command: uname -m
+  changed_when: false
+  register: _kafka_machine
+
+- name: Проверка совместимости общего архива Confluent с узлом ALT
+  ansible.builtin.assert:
+    that:
+      - _kafka_machine.stdout == 'x86_64'
+      - _kafka_builds | length > 0
+      - _platform_kafka_bundle_branch | default(_kafka_branch) == _kafka_branch
+      - platform_kafka_java_package == 'java-21-openjdk-headless'
+      - platform_kafka_schema_registry_use_kafka_distribution
+      - platform_kafka_version == '8.3.2' and platform_kafka_schema_registry_version == platform_kafka_version
+      - platform_kafka_archive_directory == 'confluent-8.3.2' and platform_kafka_script_extension == ''
+      - platform_kafka_install_directory == '/opt/' ~ platform_kafka_archive_directory
+      - platform_kafka_schema_registry_install_directory == platform_kafka_install_directory
+      - >-
+        ('kafka-binary' in _kafka_authorities and platform_resolved_artifact_sources is defined)
+        or (platform_artifact_source_authorities_by_deployment is not defined and
+            not (platform_artifact_source_authority_active | default(false)) and platform_resolved_artifact_sources is not defined)
+    fail_msg: KAFKA_ALT_PROFILE_MISMATCH
+
+- name: Проверка решений Core для Java и общего архива Kafka
+  ansible.builtin.assert:
+    that:
+      - platform_resolved_artifact_sources['kafka-java'].source == 'REPOSITORY'
+      - platform_resolved_artifact_sources['kafka-java'].version == _kafka_builds.java
+      - platform_resolved_artifact_sources['kafka-openssl'].source == 'REPOSITORY'
+      - platform_resolved_artifact_sources['kafka-openssl'].version == _kafka_builds.openssl
+      - >-
+        not platform_kafka_schema_registry_enabled or _platform_kafka_registry_local | length == 0 or
+        (platform_resolved_artifact_sources['schema-registry-binary'].source == 'OFFLINE_BUNDLE' and
+         platform_resolved_artifact_sources['schema-registry-binary'].artifacts == platform_resolved_artifact_sources['kafka-binary'].artifacts)
+      - platform_resolved_artifact_sources['kafka-binary'].source == 'OFFLINE_BUNDLE'
+      - platform_resolved_artifact_sources['kafka-binary'].artifacts[0].sha256 == _kafka_confluent_digest
+    fail_msg: KAFKA_ALT_SOURCE_MISMATCH
+  when: platform_resolved_artifact_sources is defined
+
+- name: Запрос Java и OpenSSL для самостоятельного запуска на ALT
+  ansible.builtin.command:
+    argv: [apt-cache, --no-all-versions, show, --, "{{ platform_kafka_java_package }}", openssl]
+  changed_when: false
+  register: _kafka_java_candidate
+  when: platform_resolved_artifact_sources is not defined
+
+- name: Проверка Java и идентификатора Confluent для самостоятельного запуска
+  ansible.builtin.assert:
+    that:
+      - platform_kafka_artifact_checksum | default('') == _kafka_confluent_digest
+      - >-
+        (_kafka_java_candidate.stdout | platform.core.alt_repository_index)[platform_kafka_java_package]
+        | selectattr('Architecture', 'equalto', 'x86_64') | map(attribute='Version') | list == [_kafka_builds.java]
+      - >-
+        (_kafka_java_candidate.stdout | platform.core.alt_repository_index)['openssl']
+        | selectattr('Architecture', 'equalto', 'x86_64') | map(attribute='Version') | list == [_kafka_builds.openssl]
+    fail_msg: KAFKA_ALT_SOURCE_MISMATCH
+  when: platform_resolved_artifact_sources is not defined

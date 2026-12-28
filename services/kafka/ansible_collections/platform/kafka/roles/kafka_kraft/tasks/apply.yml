@@ -100,6 +100,17 @@
       _platform_kafka_local_instances | length
     fail_msg: KAFKA_DATA_DIRECTORY_COLLISION
 
+- name: Определение системы и ветки для установки Kafka
+  ansible.builtin.command:
+    argv:
+      - awk
+      - -F=
+      - /^ID=/{gsub(/"/, "", $2); os=$2} /^ALT_BRANCH_ID=/{gsub(/"/, "", $2); branch=$2} END{if (!os) exit 1; print os; print branch}
+      - /etc/os-release
+  changed_when: false
+  register: _kafka_os
+  when: "'kafka-binary' not in _kafka_authorities"
+
 - name: Проверка ресурсов Schema Registry перед модификацией Kafka
   ansible.builtin.include_tasks: schema_registry_validate.yml
 
@@ -247,12 +258,18 @@
   ansible.builtin.include_role:
     name: platform.core.artifact_source_gate
   vars:
-    platform_artifact_requirements:
-      - {id: kafka-java, name: java-21-openjdk-headless}
-      - {id: kafka-binary, name: kafka}
+    platform_artifact_requirements: >-
+      {{ [{'id': 'kafka-java', 'name': 'java-21-openjdk-headless'}, {'id': 'kafka-binary', 'name': 'kafka'}]
+         + ([{'id': 'kafka-openssl', 'name': 'openssl'}] if _platform_kafka_alt else [])
+         + ([{'id': 'schema-registry-binary', 'name': 'confluent-schema-registry'}]
+            if _platform_kafka_alt and platform_kafka_schema_registry_enabled and _platform_kafka_registry_local | length > 0 else []) }}
   when:
-    - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
-    - not (platform_kafka_verify_only | bool) and platform_kafka_phase != 'schema_registry'
+    - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false)) or 'kafka-binary' in _kafka_authorities
+    - platform_kafka_phase != 'schema_registry' or _platform_kafka_alt_registry
+
+- name: Проверка источников Kafka на ALT
+  ansible.builtin.include_tasks: alt_sources.yml
+  when: _platform_kafka_alt and (platform_kafka_phase != 'schema_registry' or _platform_kafka_alt_registry)
 
 - name: Доставка выбранных автономных артефактов Kafka
   ansible.builtin.include_role:
@@ -325,6 +342,10 @@
 - name: Проверка административного контроля и определение начальной загрузки перед мутациями хоста
   ansible.builtin.include_tasks: authorization_inputs.yml
   when: _platform_kafka_scram_enabled and not (platform_kafka_verify_only | bool)
+
+- name: Проверка общего дистрибутива и подготовка Java на ALT до очистки
+  ansible.builtin.include_tasks: alt_prepare.yml
+  when: _platform_kafka_alt and ((_platform_kafka_local_instances | length > 0 and platform_kafka_phase != 'schema_registry') or _platform_kafka_alt_registry)
 
 - name: Очистка выбранного развёртывания Kafka явно по запросу
   ansible.builtin.include_tasks: clear.yml

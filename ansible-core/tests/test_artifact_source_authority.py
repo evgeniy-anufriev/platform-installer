@@ -16,6 +16,26 @@ def authority(offline=True):
 
 
 class ArtifactSourceAuthorityTests(unittest.TestCase):
+    def test_alt_confluent_is_not_an_apt_package(self):
+        for key, name in (("kafka-binary", "kafka"), ("schema-registry-binary", "confluent-schema-registry")):
+            auth = authority()
+            auth["requirement"].update(serviceType="kafka", os="altlinux", version="8.3.2", name=name,
+                                       requirementId=key, requiredOffline=True, digest=DIGEST)
+            auth["offlineBundle"]["ref"] = "runtime/artifacts/kafka/confluent-community-8.3.2.tar.gz"
+            apt = f"Package: {name}\nVersion: 8.3.2-alt1\nArchitecture: x86_64\nFilename: x.rpm"
+
+            def source(branch="c10f2", os_id="altlinux"):
+                return SOURCE.resolve_artifact_source(auth, dict(id=key, name=name), "node",
+                                                      os_id, apt, 0, branch)["source"]
+            self.assertEqual(source(), "OFFLINE_BUNDLE")
+            self.assertEqual(source("p11"), "OFFLINE_BUNDLE")
+            self.assertEqual(source("p10"), "BLOCKED")
+            self.assertEqual(source("", "redos"), "BLOCKED")
+            auth["offlineBundle"]["type"] = "package"
+            self.assertEqual(source(), "BLOCKED")
+            auth["offlineBundle"] = None
+            self.assertEqual(source(), "BLOCKED")
+
     def test_clickhouse_requires_pinned_sp_bundle_even_with_apt_candidate(self):
         auth = authority()
         name = "clickhouse-server"
