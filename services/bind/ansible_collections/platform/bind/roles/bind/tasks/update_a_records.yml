@@ -58,7 +58,9 @@
 
 - name: Применение точных изменений выбранной зоны с помощью локального аутентифицированного обновления DNS
   ansible.builtin.command:
-    argv: [nsupdate, -l, -v]
+    argv: >-
+      {{ ['nsupdate', '-l', '-v'] + (['-k', '/etc/bind/installer-session/session.key']
+         if _platform_bind_zone_read.alt_chroot | default(false) else []) }}
     stdin: "{{ _platform_bind_zone_update }}"
   register: _platform_bind_a_record_update
   changed_when: true

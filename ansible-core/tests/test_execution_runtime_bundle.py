@@ -16,6 +16,44 @@ SPEC.loader.exec_module(BUILDER)
 
 
 class ExecutionRuntimeBundleTests(unittest.TestCase):
+    def test_source_copy_omits_runtime_created_by_ansible(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "ansible-core"
+            runtime = source / ".runtime" / "session"
+            runtime.mkdir(parents=True)
+            (runtime / "marker").write_text("runtime-only")
+            (source / "ansible.cfg").write_text("[defaults]\n")
+            target = root / "copy"
+            BUILDER.copy_tree(source, target)
+            self.assertTrue((target / "ansible.cfg").is_file())
+            self.assertFalse((target / ".runtime").exists())
+
+    def test_bind_alt_pair_is_exact_and_redos_unchanged(self):
+        source = BUILDER.REPOSITORY / "services/bind/service.yml"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "services/bind/service.yml"
+            path.parent.mkdir(parents=True)
+            for target in (None, "altlinux", "altlinux-c10f2", "altlinux-p11"):
+                path.write_bytes(source.read_bytes())
+                BUILDER.project_service_artifacts(root, [], target)
+                requirements = BUILDER.load_yaml(path).get("runtimeRequirements", [])
+                self.assertEqual([("bind", "9.18.50"), ("bind-utils", "9.18.50")] if target else [],
+                                 [(r["name"], r["version"]) for r in requirements])
+            for case in ("name", "version", "id", "requiredOffline", "missing", "extra"):
+                manifest = BUILDER.load_yaml(source)
+                items = manifest["x-targetRequirements"]["altlinux"]
+                if case == "missing":
+                    items.pop()
+                elif case == "extra":
+                    items.append(dict(items[0]))
+                else:
+                    items[1][case] = True if case == "requiredOffline" else "unexpected"
+                path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, "incompatible target"):
+                    BUILDER.project_service_artifacts(root, [], "altlinux")
+
     def test_vault_alt_requires_exact_runtime_and_rotation_pair(self):
         source = BUILDER.REPOSITORY / "services/vault/service.yml"
         with tempfile.TemporaryDirectory() as temporary:

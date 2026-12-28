@@ -7,3 +7,8 @@ platforms:
     service: named
     testedVersion: 9.18.41
     testedOSVersions: ["7.3.7"]
+  altlinux:
+    packages: [bind, bind-utils]
+    service: bind
+    testedVersion: 9.18.50
+    testedOSVersions: ["p11"]

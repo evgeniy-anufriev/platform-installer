@@ -2053,8 +2053,22 @@ definitions:
         fqcn: platform.bind.bind
         variablesPrefix: platform_bind_
     artifacts: []
+    x-targetRequirements:
+      altlinux:
+      - id: bind
+        name: bind
+        version: 9.18.50
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: bind-utils
+        name: bind-utils
+        version: 9.18.50
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/bind/compatibility.yml
-    x-definitionDigest: sha256:8fc5e7f4614ea86227a87aeea167fc7fb8fba2f7402dc8cef426e75954037dbc
+    x-definitionDigest: sha256:d6601b1c693cc806acec3641885bbbd3ae69cbd92e786f8e7badf4b2da3ec3d7
     x-sourceManifest: services/bind/service.yml
   dns-client:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2250,4 +2264,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:c2437fa4effdbe98898c8a6f00d29789efa02ac46b8ec35e1f5d7d9aeb3214ca
+digest: sha256:7e83a7b8ad687441c8533c655cb628bcc26ddc11ed909d9927678d391ce6e724

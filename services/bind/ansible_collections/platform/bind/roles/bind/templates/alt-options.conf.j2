@@ -1,0 +1,12 @@
+{% set stock = _bind_stock_options.content | b64decode %}
+{% for line in stock.splitlines() %}
+{% if line == 'options {' %}
+options {
+{% if 'primary' in _bind_local_roles %}
+session-keyfile "/etc/bind/installer-session/session.key";
+{% endif %}
+{% include 'platform-installer-options.conf.j2' %}
+{% elif not (line is match('^[ \t]*(listen-on|allow-query|allow-recursion|allow-query-cache|recursion|minimal-responses)[ \t]')) %}
+{{ line }}
+{% endif %}
+{% endfor %}

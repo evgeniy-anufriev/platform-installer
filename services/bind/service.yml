@@ -42,4 +42,8 @@ roleEntrypoints:
   apply: {fqcn: platform.bind.bind, variablesPrefix: platform_bind_}
   verify: {fqcn: platform.bind.bind, variablesPrefix: platform_bind_}
 artifacts: []
+x-targetRequirements:
+  altlinux:
+    - {id: bind, name: bind, version: "9.18.50", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: bind-utils, name: bind-utils, version: "9.18.50", os: altlinux, architecture: x86_64, requiredOffline: false}
 compatibilityRef: compatibility.yml

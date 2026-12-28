@@ -1,0 +1,48 @@
+---
+- name: Чтение основного файла BIND с сохранением локальных подключений
+  ansible.builtin.slurp:
+    src: "{{ platform_bind_distribution_config }}"
+  register: _bind_stock_main
+  no_log: true
+
+- name: Подготовка отдельного графа проверки без замены активных фрагментов
+  vars:
+    current: "{{ _bind_stock_main.content | b64decode }}"
+    stock: 'include "/etc/bind/options.conf";'
+    options: 'include "{{ platform_bind_options_include_file }}";'
+    zones: 'include "{{ platform_bind_include_file }}";'
+    candidate_options: 'include "{{ platform_bind_options_include_file }}.candidate";'
+    candidate_zones: 'include "{{ platform_bind_include_file }}.candidate";'
+    active: |
+      {{ current | replace(stock, options) | trim }}
+      {% if zones not in current %}
+      {{ zones }}
+      {% endif %}
+  block:
+    - name: Проверка разметки штатного или ранее установленного файла ALT
+      ansible.builtin.assert:
+        that:
+          - >-
+            (current.splitlines().count(stock) == 1 and options not in current and zones not in current) or
+            (stock not in current and current.splitlines().count(options) == 1 and current.splitlines().count(zones) == 1)
+          - candidate_options not in current and candidate_zones not in current
+        fail_msg: BIND_CANDIDATE_INCLUDE_STRUCTURE_INVALID
+
+    - name: Запись вариантов с одинаковой структурой и разными путями подключений
+      ansible.builtin.copy:
+        content: "{{ item.content }}"
+        dest: "{{ item.path }}"
+        owner: root
+        group: named
+        mode: '0640'
+      loop:
+        - path: "{{ platform_bind_candidate_main_config }}.check"
+          content: "{{ active | replace(options, candidate_options) | replace(zones, candidate_zones) }}"
+        - path: "{{ platform_bind_candidate_main_config }}"
+          content: "{{ active }}"
+      no_log: true
+
+    - name: Проверка подготовленных подключений в штатном chroot ALT
+      ansible.builtin.command:
+        argv: ["{{ platform_bind_checkconf_binary }}", -t, /var/lib/bind, "/etc/{{ platform_bind_candidate_main_config | basename }}.check"]
+      changed_when: false

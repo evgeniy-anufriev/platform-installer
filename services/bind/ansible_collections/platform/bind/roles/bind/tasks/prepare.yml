@@ -9,7 +9,11 @@
           or platform_resolved_artifact_sources.bind.source == 'REPOSITORY' else [])
          + ([platform_bind_utils_package] if platform_resolved_artifact_sources is not defined
           or platform_resolved_artifact_sources['bind-utils'].source == 'REPOSITORY' else []) }}
-  when: _platform_bind_repository_packages | length > 0
+  when: not (_bind_alt | default(false)) and _platform_bind_repository_packages | length > 0
+
+- name: Установка точной пары RPM и подготовка штатного chroot ALT
+  ansible.builtin.include_tasks: alt_install.yml
+  when: _bind_alt | default(false)
 
 - name: Создание каталогов платформы BIND для файлов-кандидатов и файлов среды выполнения
   ansible.builtin.file:
@@ -21,6 +25,9 @@
   loop:
     - "{{ platform_bind_primary_zone_directory }}"
     - "{{ platform_bind_secondary_zone_directory }}"
+  when: >-
+    not (_bind_alt | default(false)) or
+    ('primary' if item == platform_bind_primary_zone_directory else 'secondary') in _bind_local_roles
 
 - name: Выбор локального развёртывания BIND для формирования параметров
   ansible.builtin.set_fact:
@@ -53,7 +60,7 @@
 
 - name: "Формирование файла-кандидата параметров BIND"
   ansible.builtin.template:
-    src: platform-installer-options.conf.j2
+    src: "{{ 'alt-options.conf.j2' if _bind_alt | default(false) else 'platform-installer-options.conf.j2' }}"
     dest: "{{ platform_bind_options_include_file }}.candidate"
     owner: root
     group: named
@@ -96,123 +103,130 @@
       (platform_bind_full_reconcile | default(false) | bool)
   register: _platform_bind_primary_zone_candidate
 
-- name: Проверка основных конфигураций активного и предыдущего кандидата BIND
-  ansible.builtin.stat:
-    path: "{{ item }}"
-    checksum_algorithm: sha256
-    get_mime: false
-    get_attributes: false
-  loop:
-    - "{{ platform_bind_distribution_config }}"
-    - "{{ platform_bind_candidate_main_config }}"
-  register: _platform_bind_main_config_stats
+- name: Проверка конфигурации с отдельным файлом options.conf в ALT
+  ansible.builtin.include_tasks: alt_candidate.yml
+  when: _bind_alt | default(false)
 
-- name: Определение необходимости сборки-кандидата BIND
-  ansible.builtin.set_fact:
-    platform_bind_candidate_rebuild_required: >-
-      {{ _platform_bind_options_candidate.changed or
-         _platform_bind_zones_candidate.changed or
-         (_platform_bind_primary_zone_candidate.results | default([]) | selectattr('changed') | list | length > 0) or
-         not _platform_bind_main_config_stats.results[1].stat.exists or
-         _platform_bind_main_config_stats.results[0].stat.checksum != _platform_bind_main_config_stats.results[1].stat.checksum }}
+- name: Подготовка конфигурации со встроенным блоком options
+  when: not (_bind_alt | default(false))
+  block:
+    - name: Проверка основных конфигураций активного и предыдущего кандидата BIND
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        checksum_algorithm: sha256
+        get_mime: false
+        get_attributes: false
+      loop:
+        - "{{ platform_bind_distribution_config }}"
+        - "{{ platform_bind_candidate_main_config }}"
+      register: _platform_bind_main_config_stats
 
-- name: "Копирование штатной конфигурации BIND в проверяемый набор файлов"
-  ansible.builtin.copy:
-    src: "{{ platform_bind_distribution_config }}"
-    dest: "{{ platform_bind_candidate_main_config }}"
-    remote_src: true
-    owner: root
-    group: named
-    mode: '0640'
-  when: platform_bind_candidate_rebuild_required
+    - name: Определение необходимости сборки-кандидата BIND
+      ansible.builtin.set_fact:
+        platform_bind_candidate_rebuild_required: >-
+          {{ _platform_bind_options_candidate.changed or
+             _platform_bind_zones_candidate.changed or
+             (_platform_bind_primary_zone_candidate.results | default([]) | selectattr('changed') | list | length > 0) or
+             not _platform_bind_main_config_stats.results[1].stat.exists or
+             _platform_bind_main_config_stats.results[0].stat.checksum != _platform_bind_main_config_stats.results[1].stat.checksum }}
 
-- name: Удаление устаревших недопустимых параметров верхнего уровня платформы из кандидата
-  ansible.builtin.replace:
-    path: "{{ platform_bind_candidate_main_config }}"
-    regexp: '(?ms)^// BEGIN Platform Installer NET-03 authoritative-only options.*?^// END Platform Installer NET-03 authoritative-only options\n?'
-    replace: ''
-  when: platform_bind_candidate_rebuild_required
+    - name: "Копирование штатной конфигурации BIND в проверяемый набор файлов"
+      ansible.builtin.copy:
+        src: "{{ platform_bind_distribution_config }}"
+        dest: "{{ platform_bind_candidate_main_config }}"
+        remote_src: true
+        owner: root
+        group: named
+        mode: '0640'
+      when: platform_bind_candidate_rebuild_required
 
-- name: Удаление из кандидата директив, заменённых подготовленным файлом параметров
-  ansible.builtin.replace:
-    path: "{{ platform_bind_candidate_main_config }}"
-    regexp: '(?m)^[ \t]*(listen-on port 53|allow-query|recursion)[^\n]*\n'
-    replace: ''
-  when: platform_bind_candidate_rebuild_required
+    - name: Удаление устаревших недопустимых параметров верхнего уровня платформы из кандидата
+      ansible.builtin.replace:
+        path: "{{ platform_bind_candidate_main_config }}"
+        regexp: '(?ms)^// BEGIN Platform Installer NET-03 authoritative-only options.*?^// END Platform Installer NET-03 authoritative-only options\n?'
+        replace: ''
+      when: platform_bind_candidate_rebuild_required
 
-- name: Удаление из кандидата прежних подключений параметров платформы
-  ansible.builtin.replace:
-    path: "{{ platform_bind_candidate_main_config }}"
-    regexp: '(?m)^[ \t]*include "{{ platform_bind_options_include_file | regex_escape }}(?:[.]candidate)?";[ \t]*\r?\n?'
-    replace: ''
-  when: platform_bind_candidate_rebuild_required
+    - name: Удаление из кандидата директив, заменённых подготовленным файлом параметров
+      ansible.builtin.replace:
+        path: "{{ platform_bind_candidate_main_config }}"
+        regexp: '(?m)^[ \t]*(listen-on port 53|allow-query|recursion)[^\n]*\n'
+        replace: ''
+      when: platform_bind_candidate_rebuild_required
 
-- name: Удаление предыдущих зон платформы из кандидата
-  ansible.builtin.replace:
-    path: "{{ platform_bind_candidate_main_config }}"
-    regexp: '(?m)^[ \t]*include "{{ platform_bind_include_file | regex_escape }}(?:[.]candidate)?";[ \t]*\r?\n?'
-    replace: ''
-  when: platform_bind_candidate_rebuild_required
+    - name: Удаление из кандидата прежних подключений параметров платформы
+      ansible.builtin.replace:
+        path: "{{ platform_bind_candidate_main_config }}"
+        regexp: '(?m)^[ \t]*include "{{ platform_bind_options_include_file | regex_escape }}(?:[.]candidate)?";[ \t]*\r?\n?'
+        replace: ''
+      when: platform_bind_candidate_rebuild_required
 
-- name: Проверка привязки параметров BIND в конфигурации-кандидате
-  ansible.builtin.slurp:
-    src: "{{ platform_bind_candidate_main_config }}"
-  register: _platform_bind_candidate_main
-  when: platform_bind_candidate_rebuild_required
+    - name: Удаление предыдущих зон платформы из кандидата
+      ansible.builtin.replace:
+        path: "{{ platform_bind_candidate_main_config }}"
+        regexp: '(?m)^[ \t]*include "{{ platform_bind_include_file | regex_escape }}(?:[.]candidate)?";[ \t]*\r?\n?'
+        replace: ''
+      when: platform_bind_candidate_rebuild_required
 
-- name: Проверка единственности блока options перед подключением подготовленных параметров
-  ansible.builtin.assert:
-    that:
-      - (_platform_bind_candidate_main.content | b64decode | regex_findall('(?m)^\\s*options\\s*\\{\\s*$') | length) == 1
-    fail_msg: BIND_OPTIONS_ANCHOR_INVALID
-  when: platform_bind_candidate_rebuild_required
+    - name: Проверка привязки параметров BIND в конфигурации-кандидате
+      ansible.builtin.slurp:
+        src: "{{ platform_bind_candidate_main_config }}"
+      register: _platform_bind_candidate_main
+      when: platform_bind_candidate_rebuild_required
 
-- name: "Подключение подготовленного файла параметров в блок options BIND"
-  ansible.builtin.replace:
-    path: "{{ platform_bind_candidate_main_config }}"
-    regexp: '(?m)^([ \t]*options[ \t]*\{[ \t]*)$'
-    replace: '\g<1>\n    include "{{ platform_bind_options_include_file }}.candidate";'
-  when: platform_bind_candidate_rebuild_required
+    - name: Проверка единственности блока options перед подключением подготовленных параметров
+      ansible.builtin.assert:
+        that:
+          - (_platform_bind_candidate_main.content | b64decode | regex_findall('(?m)^\\s*options\\s*\\{\\s*$') | length) == 1
+        fail_msg: BIND_OPTIONS_ANCHOR_INVALID
+      when: platform_bind_candidate_rebuild_required
 
-- name: Проверка конфигурации кандидата после включения опций
-  ansible.builtin.slurp:
-    src: "{{ platform_bind_candidate_main_config }}"
-  register: _platform_bind_candidate_with_options
+    - name: "Подключение подготовленного файла параметров в блок options BIND"
+      ansible.builtin.replace:
+        path: "{{ platform_bind_candidate_main_config }}"
+        regexp: '(?m)^([ \t]*options[ \t]*\{[ \t]*)$'
+        replace: '\g<1>\n    include "{{ platform_bind_options_include_file }}.candidate";'
+      when: platform_bind_candidate_rebuild_required
 
-- name: "Проверка подключения файла параметров непосредственно в блоке options"
-  ansible.builtin.assert:
-    that:
-      - (_platform_bind_candidate_with_options.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
-      - >-
-        (_platform_bind_candidate_with_options.content | b64decode |
-        regex_findall('(?ms)^[ \t]*options[ \t]*\{[ \t]*\n[ \t]*include "' ~
-         (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";')) | length == 1
-    fail_msg: BIND_OPTIONS_INCLUDE_CONTEXT_INVALID
+    - name: Проверка конфигурации кандидата после включения опций
+      ansible.builtin.slurp:
+        src: "{{ platform_bind_candidate_main_config }}"
+      register: _platform_bind_candidate_with_options
 
-- name: "Подключение подготовленных зон на верхнем уровне конфигурации BIND"
-  ansible.builtin.replace:
-    path: "{{ platform_bind_candidate_main_config }}"
-    regexp: '(?s)\Z'
-    replace: '\ninclude "{{ platform_bind_include_file }}.candidate";\n'
-  when: platform_bind_candidate_rebuild_required
+    - name: "Проверка подключения файла параметров непосредственно в блоке options"
+      ansible.builtin.assert:
+        that:
+          - (_platform_bind_candidate_with_options.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
+          - >-
+            (_platform_bind_candidate_with_options.content | b64decode |
+            regex_findall('(?ms)^[ \t]*options[ \t]*\{[ \t]*\n[ \t]*include "' ~
+             (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";')) | length == 1
+        fail_msg: BIND_OPTIONS_INCLUDE_CONTEXT_INVALID
 
-- name: Проверка полной структуры конфигурации-кандидата
-  ansible.builtin.slurp:
-    src: "{{ platform_bind_candidate_main_config }}"
-  register: _platform_bind_candidate_complete
+    - name: "Подключение подготовленных зон на верхнем уровне конфигурации BIND"
+      ansible.builtin.replace:
+        path: "{{ platform_bind_candidate_main_config }}"
+        regexp: '(?s)\Z'
+        replace: '\ninclude "{{ platform_bind_include_file }}.candidate";\n'
+      when: platform_bind_candidate_rebuild_required
 
-- name: Подтверждение полной структуры включения кандидата
-  ansible.builtin.assert:
-    that:
-      - (_platform_bind_candidate_complete.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
-      - (_platform_bind_candidate_complete.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
-      - _platform_bind_candidate_complete.content | b64decode is not regex('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$\\n?\\Z')
-    fail_msg: BIND_CANDIDATE_INCLUDE_STRUCTURE_INVALID
+    - name: Проверка полной структуры конфигурации-кандидата
+      ansible.builtin.slurp:
+        src: "{{ platform_bind_candidate_main_config }}"
+      register: _platform_bind_candidate_complete
 
-- name: Проверка полного графа конфигурации-кандидата BIND
-  ansible.builtin.command:
-    argv: ["{{ platform_bind_checkconf_binary }}", "{{ platform_bind_candidate_main_config }}"]
-  changed_when: false
+    - name: Подтверждение полной структуры включения кандидата
+      ansible.builtin.assert:
+        that:
+          - (_platform_bind_candidate_complete.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
+          - (_platform_bind_candidate_complete.content | b64decode | regex_findall('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$') | length) == 1
+          - _platform_bind_candidate_complete.content | b64decode is not regex('(?m)^[ \t]*include "' ~ (platform_bind_options_include_file | regex_escape) ~ '[.]candidate";[ \t]*$\\n?\\Z')
+        fail_msg: BIND_CANDIDATE_INCLUDE_STRUCTURE_INVALID
+
+    - name: Проверка полного графа конфигурации-кандидата BIND
+      ansible.builtin.command:
+        argv: ["{{ platform_bind_checkconf_binary }}", "{{ platform_bind_candidate_main_config }}"]
+      changed_when: false
 
 - name: Проверка основной зоны-кандидата BIND с помощью встроенных инструментов
   ansible.builtin.command:

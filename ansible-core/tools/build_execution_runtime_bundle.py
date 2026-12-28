@@ -37,7 +37,7 @@ SOURCE_ROOTS = (
     ("services", REPOSITORY / "services"),
     ("contracts", REPOSITORY / "contracts"),
 )
-EXCLUDED_PARTS = {"tests", "__pycache__", ".pytest_cache", ".git", "docs"}
+EXCLUDED_PARTS = {"tests", "__pycache__", ".pytest_cache", ".git", "docs", ".runtime"}
 
 
 def digest_bytes(value):
@@ -348,6 +348,13 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
                 if (authored['metadata']['id'] != service or 'runtimeRequirements' in authored
                         or variant != expected or any(r['requiredOffline'] is not False for r in variant)):
                     raise ValueError('incompatible target requirements: postgresql')
+            if service == 'bind' and os_id == 'altlinux':
+                expected = [dict(id=name, name=name, version='9.18.50', os=os_id,
+                                 architecture='x86_64', requiredOffline=False)
+                            for name in ('bind', 'bind-utils')]
+                if (authored['metadata']['id'] != service or 'runtimeRequirements' in authored
+                        or variant != expected or any(r['requiredOffline'] is not False for r in variant)):
+                    raise ValueError('incompatible target requirements: bind')
             if service == 'vault' and os_id == 'altlinux':
                 expected = [
                     dict(id='vault-runtime', name='vault', version='1.13.12', os=os_id,
@@ -361,7 +368,7 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
                     raise ValueError('incompatible target requirements: vault')
             if variant:
                 # Only the exact multi-package variants above may extend baseline IDs.
-                if service in ('postgresql', 'vault') and os_id == 'altlinux':
+                if service in ('postgresql', 'vault', 'bind') and os_id == 'altlinux':
                     expected_ids = sorted(item['id'] for item in expected)
                 elif 'runtimeRequirements' in authored:
                     expected_ids = sorted(item['id'] for item in authored['runtimeRequirements'])

@@ -1,0 +1,30 @@
+---
+- name: Проверка ветки ALT перед выбором профиля BIND
+  ansible.builtin.assert:
+    that: _bind_release | length == 2 and _bind_release[1] in ['c10f2', 'p11']
+    fail_msg: BIND_ALT_BRANCH_UNSUPPORTED
+
+- name: Запрет установки BIND на ALT без решения Core для текущего развёртывания
+  ansible.builtin.assert:
+    that: _bind_source_gate is not skipped
+    fail_msg: BIND_ALT_SOURCE_AUTHORITY_MISSING
+  when: platform_bind_phase == 'prepare' and platform_artifact_source_authorities_by_deployment is defined
+
+- name: Выбор путей BIND, доступных внутри chroot и на целевой ОС
+  vars:
+    base: "{{ (platform_name_prefix ~ '-') if (platform_name_prefix | default('')) else '' }}installer"
+  ansible.builtin.set_fact:
+    _bind_alt: true
+    _bind_local_roles: >-
+      {{ platform_desired_state.serviceDeployments | dict2items | selectattr('value.serviceType', 'equalto', 'bind')
+         | map(attribute='key') | intersect(platform_deployments | default({}) | list)
+         | map('extract', platform_deployments) | map(attribute='roles') | flatten }}
+    platform_bind_service_name: bind
+    platform_bind_checkconf_binary: /usr/bin/named-checkconf
+    platform_bind_checkzone_binary: /usr/bin/named-checkzone
+    platform_bind_distribution_config: /var/lib/bind/etc/named.conf
+    platform_bind_candidate_main_config: "/var/lib/bind/etc/{{ base }}-named.conf.candidate"
+    platform_bind_include_file: "/etc/bind/{{ base }}.conf"
+    platform_bind_options_include_file: "/etc/bind/{{ base }}-options.conf"
+    platform_bind_primary_zone_directory: "/etc/bind/zone/{{ base }}"
+    platform_bind_secondary_zone_directory: "/etc/bind/zone/slave/{{ base }}"

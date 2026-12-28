@@ -16,6 +16,22 @@ transfer, не Ansible copy.
 `advancedConfig.options.minimal-responses`; package/path/phase defaults — в
 `defaults/main.yml`.
 
+### ALT c10f2 и p11
+
+В профиле ALT нужны bind и bind-utils 9.18.50 из одной сборки x86_64.
+Роль использует настроенный APT-RPM и останавливается при несовпадении
+установленной версии с выбранной. Для работы нужен включённый штатный
+`control bind-chroot`. Служба `bind.service` использует `/var/lib/bind`.
+На secondary роль включает `control bind-slave enabled`, если запись
+вторичных зон отключена. На primary этот режим не меняется.
+
+Штатный файл `/etc/bind/options.conf` служит основой для отдельного
+управляемого фрагмента. Роль сохраняет ссылку `/etc/named.conf` и локальные
+подключения, проверяет кандидатов в chroot и активирует рабочие пути после
+проверки всех участников. На primary каталог `/etc/bind/installer-session`
+доступен только named. Для локальных обновлений и проверки wildcard
+используется `nsupdate -l -v -k /etc/bind/installer-session/session.key`.
+
 Тип зоны/files, transfer/update policy, recursion и notifications зарезервированы
 role. Не редактируйте `/etc/named.conf`, Platform includes, zone/slave/candidate
 files или generated DNS serial/fingerprint: их render/activation выполняет role.

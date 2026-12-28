@@ -1,0 +1,119 @@
+---
+- name: Чтение обоих кандидатов BIND из APT для ручного inventory
+  ansible.builtin.command:
+    argv: [apt-cache, --no-all-versions, show, --, bind, bind-utils]
+  changed_when: false
+  register: _bind_apt
+  when: platform_resolved_artifact_sources is not defined
+  no_log: true
+
+- name: Определение согласованной пары BIND из APT или решения Core
+  vars:
+    index: "{{ _bind_apt.stdout | platform.core.alt_repository_index }}"
+    sources: "{{ platform_resolved_artifact_sources | default({}) }}"
+  ansible.builtin.set_fact:
+    _bind_version: >-
+      {{ sources.bind.version if platform_resolved_artifact_sources is defined else
+         (index | platform.core.alt_candidate({'name': 'bind', 'architecture': 'x86_64', 'version': '9.18.50'})) }}
+    _bind_utils_version: >-
+      {{ sources['bind-utils'].version if platform_resolved_artifact_sources is defined else
+         (index | platform.core.alt_candidate({'name': 'bind-utils', 'architecture': 'x86_64', 'version': '9.18.50'})) }}
+
+- name: Проверка единой сборки и источника BIND
+  ansible.builtin.assert:
+    that:
+      - _bind_version is string and _bind_version == _bind_utils_version
+      - _bind_version is match('^9[.]18[.]50-alt[A-Za-z0-9.+~]+:' ~ _bind_release[1] ~ '[+][0-9.]+@[0-9]+$')
+      - >-
+        platform_resolved_artifact_sources is not defined or
+        (platform_resolved_artifact_sources[item].source == 'REPOSITORY' and
+         platform_resolved_artifact_sources[item].requirement.os == 'altlinux' and
+         platform_resolved_artifact_sources[item].requirement.architecture == 'x86_64' and
+         platform_resolved_artifact_sources[item].requirement.version == '9.18.50')
+    fail_msg: BIND_ALT_PACKAGE_INCOMPATIBLE
+  loop: [bind, bind-utils]
+
+- name: Установка только отсутствующих пакетов BIND без замены других сборок
+  vars:
+    query: [rpm, -qa, --qf, '%{NAME}.%{ARCH}=%{EPOCH}:%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}\n', bind, bind-utils]
+    expected: ["bind.x86_64=(none):{{ _bind_version }}", "bind-utils.x86_64=(none):{{ _bind_version }}"]
+    evr: "{{ _bind_version.split('@')[0] }}"
+  block:
+    - name: Проверка установленных RPM BIND
+      ansible.builtin.command:
+        argv: "{{ query }}"
+      changed_when: false
+      register: _bind_before
+      failed_when: _bind_before.rc != 0 or _bind_before.stdout_lines | difference(expected) | length > 0
+
+    - name: Установка точных версий BIND одной транзакцией
+      ansible.builtin.command:
+        argv: [apt-get, -y, --no-remove, install, --, "bind={{ evr }}", "bind-utils={{ evr }}"]
+      when: expected | difference(_bind_before.stdout_lines) | length > 0
+      register: _bind_transaction
+      no_log: true
+
+    - name: Подтверждение сборок после установки BIND
+      ansible.builtin.command:
+        argv: "{{ query }}"
+      register: _bind_after
+      changed_when: false
+      failed_when: _bind_after.rc != 0 or _bind_after.stdout_lines | sort != expected | sort
+      when: _bind_transaction is changed
+
+- name: Проверка штатной изоляции и путей BIND перед записью
+  ansible.builtin.shell: |
+    set -eu
+    test "$(control bind-chroot)" = enabled
+    test "$(readlink -f /etc/named.conf)" = /var/lib/bind/etc/named.conf
+    test "$(readlink -f /etc/bind)" = /var/lib/bind/etc
+    test "$(readlink -f /var/lib/bind/etc/bind)" = /var/lib/bind/etc
+    test "$(readlink -f /etc/bind/zone)" = /var/lib/bind/zone
+    test "$(readlink -f /etc/bind/zone/slave)" = /var/lib/bind/zone/slave
+    for path in "$PRIMARY" "$SECONDARY" /etc/bind/installer-session; do
+      test ! -L "$path"
+    done
+  environment:
+    PRIMARY: "{{ platform_bind_primary_zone_directory }}"
+    SECONDARY: "{{ platform_bind_secondary_zone_directory }}"
+  changed_when: false
+
+- name: Проверка режима записи вторичных зон ALT
+  ansible.builtin.command:
+    argv: [control, bind-slave]
+  register: _bind_slave
+  changed_when: false
+  failed_when: _bind_slave.rc != 0 or _bind_slave.stdout not in ['enabled', 'disabled']
+  when: "'secondary' in _bind_local_roles"
+
+- name: Разрешение записи вторичных зон штатным механизмом ALT
+  ansible.builtin.command:
+    argv: [control, bind-slave, enabled]
+  when: "'secondary' in _bind_local_roles and _bind_slave.stdout == 'disabled'"
+
+- name: Закрытый каталог сеансового ключа локальных обновлений в chroot ALT
+  ansible.builtin.file:
+    path: /etc/bind/installer-session
+    state: directory
+    owner: named
+    group: named
+    mode: '0700'
+  when: "'primary' in _bind_local_roles"
+
+- name: Инициализация RNDC штатным механизмом ALT до проверки конфигурации
+  ansible.builtin.command:
+    argv: [/etc/init.d/bind, rndc_keygen]
+  register: _bind_keygen
+  changed_when: _bind_keygen.stdout | length > 0
+  no_log: true
+
+- name: Чтение штатного файла настроек ALT без изменения оригинала
+  ansible.builtin.slurp:
+    src: /etc/bind/options.conf
+  register: _bind_stock_options
+  no_log: true
+
+- name: Проверка единственности блока options в ALT
+  ansible.builtin.assert:
+    that: (_bind_stock_options.content | b64decode | regex_findall('(?m)^options [{]$') | length) == 1
+    fail_msg: BIND_OPTIONS_ANCHOR_INVALID

@@ -1,5 +1,6 @@
 """Observe the exact A-record sets of a single local authoritative zone."""
 import ipaddress
+import os
 import re
 
 from ansible.module_utils.basic import AnsibleModule
@@ -78,7 +79,15 @@ def observations(records, output, force=False):
     return [results[record['owner']] for record in records]
 
 
-def distinguish_wildcard_answers(module, rows, domains):
+ALT_KEY = '/etc/bind/installer-session/session.key'
+
+
+def local_update_command():
+    # publish_source also runs independently of the BIND Apply playbook.
+    return ['nsupdate', '-l', '-v'] + (['-k', ALT_KEY] if os.path.isfile('/etc/altlinux-release') else [])
+
+
+def distinguish_wildcard_answers(module, rows, domains, command=None):
     # Authoritative A answers can be synthesized. UPDATE prerequisites inspect
     # actual owners, and the subsequent write still checks the observed state.
     candidates = [row for row in rows if row['currentAddresses']
@@ -88,7 +97,7 @@ def distinguish_wildcard_answers(module, rows, domains):
         return
     queries = ''.join('zone %s.\nprereq nxdomain %s\nsend\nanswer\n' %
                       (row['record']['zone'], row['record']['owner']) for row in candidates)
-    rc, output, _ = module.run_command(['nsupdate', '-l', '-v'], data=queries, binary_data=True,
+    rc, output, _ = module.run_command(command or local_update_command(), data=queries, binary_data=True,
                                        environ_update={'LC_ALL': 'C'})
     statuses = HEADER.findall(output)
     if (rc not in (0, 2) or len(statuses) != len(candidates) or
@@ -114,13 +123,14 @@ def main():
         if rc:
             raise ValueError('BIND_DNS_A_RECORD_READ_FAILED')
         rows = observations(records, output, module.params['force'])
-        distinguish_wildcard_answers(module, rows, module.params['wildcard_domains'])
+        command = local_update_command() if module.params['wildcard_domains'] or any(row['changed'] for row in rows) else None
+        distinguish_wildcard_answers(module, rows, module.params['wildcard_domains'], command)
         if module.params['verify'] and any(row['changed'] for row in rows):
             raise ValueError('BIND_DNS_A_RECORD_UPDATE_VERIFY_FAILED')
     except ValueError as error:
         code = str(error)
         module.fail_json(msg=code if code.startswith('BIND_DNS_') else 'BIND_DNS_A_RECORD_READ_FAILED')
-    module.exit_json(changed=False, observations=rows)
+    module.exit_json(changed=False, observations=rows, alt_chroot=bool(command and '-k' in command))
 
 
 if __name__ == '__main__':

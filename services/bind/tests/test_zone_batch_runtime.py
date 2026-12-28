@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / 'ansible_collections/platform/bind/roles/bind'
@@ -17,6 +17,22 @@ from a_record_observations import distinguish_wildcard_answers
 
 
 class ZoneBatchRuntimeTests(unittest.TestCase):
+    def test_chroot_wildcard_probe_and_write_use_same_local_key(self):
+        from ansible.parsing.dataloader import DataLoader
+        from ansible.template import Templar
+        tasks = yaml.safe_load((ROLE / 'tasks/update_a_records.yml').read_text())
+        write = next(task['ansible.builtin.command'] for task in tasks if 'ansible.builtin.command' in task)
+        for alt in (True, False):
+            module = Mock()
+            module.run_command.return_value = (0, ';; ->>HEADER<<- opcode: UPDATE, status: NOERROR, id: 1\n', '')
+            with patch('a_record_observations.os.path.isfile', return_value=alt):
+                distinguish_wildcard_answers(module, [self.observed('api.example.test.', ['192.0.2.2'])],
+                                             ['example.test'])
+            expected = ['nsupdate', '-l', '-v'] + (['-k', '/etc/bind/installer-session/session.key'] if alt else [])
+            self.assertEqual(expected, module.run_command.call_args.args[0])
+            templar = Templar(loader=DataLoader(), variables={'_platform_bind_zone_read': {'alt_chroot': alt}})
+            self.assertEqual(expected, templar.template(write['argv']))
+
     def test_verification_checks_exact_owner_even_when_wildcard_matches(self):
         tasks = yaml.safe_load((ROLE / 'tasks/update_a_records.yml').read_text())
         before, after = [task['platform.bind.a_record_observations'] for task in tasks

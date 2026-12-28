@@ -57,7 +57,9 @@
 
 - name: Проверка активной конфигурации BIND перед запуском или перечитыванием
   ansible.builtin.command:
-    argv: ["{{ platform_bind_checkconf_binary }}", "{{ platform_bind_distribution_config }}"]
+    argv: >-
+      {{ [platform_bind_checkconf_binary, '-t', '/var/lib/bind', '/etc/named.conf']
+         if _bind_alt | default(false) else [platform_bind_checkconf_binary, platform_bind_distribution_config] }}
   changed_when: false
 
 - name: Сравнение активной основной конфигурации BIND с проверенным кандидатом
