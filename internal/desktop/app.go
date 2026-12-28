@@ -269,6 +269,7 @@ type App struct {
 	recoveredRun                   *localRunRecord
 	recoveredCancelUnconfirmed     bool
 	pendingServerInformation       *serverInformationProbe
+	serverBatch                    *serverCheckBatch
 	pendingHostKey                 *pendingExecutionHostKey
 	pendingTargetHostKey           *pendingTargetHostKey
 	approvedTargetHostKeys         map[string]approvedTargetHostKey
@@ -470,6 +471,8 @@ func (a *App) OpenProject(root string) ProjectOpenResult {
 	}
 	a.pendingHostKey = nil
 	a.pendingTargetHostKey = nil
+	a.pendingServerInformation = nil
+	a.serverBatch = nil
 	clear(a.approvedTargetHostKeys)
 	a.invalidateDynamicBindingLocked()
 	a.clearProjectExportLocked()
@@ -555,6 +558,8 @@ func (a *App) CloseProject() ProjectOpenResult {
 	a.secrets.Clear()
 	a.pendingHostKey = nil
 	a.pendingTargetHostKey = nil
+	a.pendingServerInformation = nil
+	a.serverBatch = nil
 	clear(a.approvedTargetHostKeys)
 	a.invalidateDynamicBindingLocked()
 	a.execution.clear()
@@ -1946,6 +1951,8 @@ func (a *App) CommitStructuralEditPlan(sessionID, planID string) StructuralEditO
 	}
 	if result.Status == "COMMITTED" || result.Status == "COMMITTED_REFRESH_FAILED" {
 		a.pendingTargetHostKey = nil
+		a.pendingServerInformation = nil
+		a.serverBatch = nil
 		previousVerification := a.current.Verification
 		a.clearRuntimeSecretDescriptorEvidenceLocked(result.Status == "COMMITTED")
 		if !a.sessions.FinishCommit(sessionID, planID, true) {
@@ -2081,6 +2088,8 @@ func (a *App) refreshExecutionAfterSaveLocked(root string, project *projectlifec
 func (a *App) bindExecutionLocked(root string, project *projectlifecycle.Project, hosts map[string]map[string]any) {
 	a.pendingHostKey = nil
 	a.pendingTargetHostKey = nil
+	a.pendingServerInformation = nil
+	a.serverBatch = nil
 	clear(a.approvedTargetHostKeys)
 	a.invalidateDynamicBindingLocked()
 	a.clearRuntimeSecretDescriptorEvidenceLocked()

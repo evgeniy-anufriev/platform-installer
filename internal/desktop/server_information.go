@@ -3,10 +3,11 @@ package desktop
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
+	"time"
 
 	"platform-installer/internal/executionnode"
 	"platform-installer/internal/runtimesecret"
-	"time"
 )
 
 type serverInformationProbe struct {
@@ -35,7 +36,15 @@ func informationStageFailure(hostID, code string) ServerInformationResult {
 }
 
 func (a *App) ProbeServerInformation(hostID string) HostKeyProbeResult {
+	return a.probeServerInformation(hostID, "")
+}
+
+func (a *App) probeServerInformation(hostID, batchID string) HostKeyProbeResult {
 	a.editMu.Lock()
+	if batchID != "" && (!a.serverBatchCurrentLocked(batchID) || a.serverBatch.checking) {
+		a.editMu.Unlock()
+		return hostKeyProbeFailure("TARGET_HOST_KEY_APPROVAL_STALE")
+	}
 	a.pendingServerInformation = nil
 	address, port, revision, err := a.savedTargetServerLocked(hostID)
 	if err != nil {
@@ -91,7 +100,23 @@ func (a *App) ProbeServerInformation(hostID string) HostKeyProbeResult {
 		}
 		p.keyType, p.publicKey, p.fingerprint = pending.keyType, pending.publicKey, pending.fingerprint
 	}
-	a.pendingServerInformation = p
+	if batchID != "" {
+		a.pendingServerInformation = nil
+		if !a.serverBatchCurrentLocked(batchID) || a.serverBatch.checking || len(a.serverBatch.probes) >= 256 {
+			return hostKeyProbeFailure("TARGET_HOST_KEY_APPROVAL_STALE")
+		}
+		if p.execution {
+			a.pendingHostKey = nil
+		}
+		if trusted, changed := a.batchPinLocked(p); changed {
+			return hostKeyProbeFailure("SERVER_BATCH_KEY_CHANGED")
+		} else if trusted {
+			result.Status = "TRUSTED"
+		}
+		result.SafeLabel = fmt.Sprintf("%s:%d", p.address, p.port)
+		a.serverBatch.probes[p.id] = p
+		a.serverBatch.expires = time.Now().Add(2 * time.Minute)
+	}
 	return result
 }
 
@@ -113,6 +138,11 @@ func (a *App) CheckServerInformation(probeID string) ServerInformationResult {
 	a.editMu.Lock()
 	p := a.pendingServerInformation
 	a.pendingServerInformation = nil
+	return a.checkInformationLocked(p, probeID, "")
+}
+
+// Consumes the approval under editMu, releasing the lock before SSH.
+func (a *App) checkInformationLocked(p *serverInformationProbe, probeID, batchID string) ServerInformationResult {
 	if p == nil || p.id != probeID || !time.Now().Before(p.expires) || !a.serverInformationProbeCurrentLocked(p) {
 		a.editMu.Unlock()
 		return informationStageFailure("", "SERVER_INFORMATION_APPROVAL_STALE")
@@ -157,8 +187,13 @@ func (a *App) CheckServerInformation(probeID string) ServerInformationResult {
 	}
 	a.editMu.Lock()
 	defer a.editMu.Unlock()
-	if !a.serverInformationProbeCurrentLocked(p) {
+	if !a.serverInformationProbeCurrentLocked(p) || (batchID != "" && !a.serverBatchCurrentLocked(batchID)) {
 		return informationStageFailure(p.hostID, "SERVER_INFORMATION_BINDING_CHANGED")
+	}
+	if batchID != "" {
+		if _, changed := a.batchPinLocked(p); changed {
+			return informationStageFailure(p.hostID, "SERVER_BATCH_KEY_CHANGED")
+		}
 	}
 	if a.approvedTargetHostKeys == nil {
 		a.approvedTargetHostKeys = make(map[string]approvedTargetHostKey)

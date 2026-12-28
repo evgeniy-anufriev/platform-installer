@@ -1,4 +1,10 @@
 import {
+  BeginServerBatch,
+  CheckServerBatchMember,
+  EndServerBatch,
+  ProbeServerBatchMember,
+  LoadProjectPasswords,
+  SaveProjectPasswords,
   ProbeServerInformation,
   CheckServerInformation,
   AmendServiceConfigurationDraft,
@@ -569,7 +575,17 @@ export type PreparationProgress = {
   elapsedMs?: number;
 };
 
+export interface ServerBatch {
+  begin(): Promise<string>;
+  probe(id: string, host: string): Promise<HostKeyProbeResult>;
+  check(id: string, probe: string): Promise<ServerInformationResult>;
+  end(id: string): Promise<void>;
+}
+
 export interface ProjectBackend {
+  serverBatch?: ServerBatch;
+  saveProjectPasswords?(revision: string, input: {password: string; confirm: string}): Promise<string>;
+  loadProjectPasswords?(revision: string, password: string): Promise<string>;
   subscribePreparationProgress?(handler: (event: PreparationProgress) => void): () => void;
   exitApplication?(): Promise<{ status: "EXITING" | "EXIT_AFTER_RUN" }>;
   subscribeInstallationRunEvents?(
@@ -810,6 +826,14 @@ export const backend: ProjectBackend = {
     DeclineExecutionNodeHostKey() as unknown as Promise<HostKeyProbeResult>,
   probeTargetHostKey: (hostId) =>
     ProbeTargetHostKey(hostId) as unknown as Promise<HostKeyProbeResult>,
+  serverBatch: {
+    begin: () => BeginServerBatch(),
+    probe: (id, host) => ProbeServerBatchMember(id, host) as unknown as Promise<HostKeyProbeResult>,
+    check: (id, probe) => CheckServerBatchMember(id, probe) as unknown as Promise<ServerInformationResult>,
+    end: (id) => EndServerBatch(id),
+  },
+  saveProjectPasswords: (revision, input) => SaveProjectPasswords(revision, input),
+  loadProjectPasswords: (revision, password) => LoadProjectPasswords(revision, password),
   probeServerInformation: (hostId) =>
     ProbeServerInformation(hostId) as unknown as Promise<HostKeyProbeResult>,
   checkServerInformation: (probeId) =>

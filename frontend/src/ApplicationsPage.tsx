@@ -594,6 +594,7 @@ export function ApplicationsPage({
   const editableSecretSession =
     !busy && !draftActive && !dirty && intents.length === 0;
   const pendingSecretContext = JSON.stringify([
+    executionContextKey,
     selected,
     slot,
     managed?.projectRevision,

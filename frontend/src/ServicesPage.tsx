@@ -429,6 +429,7 @@ export function ServicesPage({
   onDiscard,
   onGetPendingRuntimeSecretDescriptors,
   loadSecretStatuses,
+  passwordEpoch = 0,
   onSetPendingDeploymentRuntimeSecretValues,
   onChoosePendingDeploymentRuntimeSecretFile,
 }: {
@@ -464,6 +465,7 @@ export function ServicesPage({
     serviceDeployment: string,
   ) => Promise<RuntimeSecretDescriptorOperation>;
   loadSecretStatuses?: ProjectBackend["getRuntimeSecretStatuses"];
+  passwordEpoch?: number;
   onSetPendingDeploymentRuntimeSecretValues?: (
     input: PendingRuntimeSecretValuesInput,
   ) => Promise<void>;
@@ -487,6 +489,7 @@ export function ServicesPage({
     "services",
     managed,
     secretStatusVersion,
+    String(passwordEpoch),
   )?.services;
   const [secretError, setSecretError] = useState("");
   const [inputEncryptionPassword, setInputEncryptionPassword] = useState("");

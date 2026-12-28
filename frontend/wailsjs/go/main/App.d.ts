@@ -28,6 +28,18 @@ export function CancelOrphanRun(arg1:string):Promise<desktop.OrphanRunRecoveryRe
 
 export function CheckExecutionNode():Promise<desktop.ExecutionNodeReadiness>;
 
+export function BeginServerBatch():Promise<string>;
+
+export function CheckServerBatchMember(arg1:string,arg2:string):Promise<desktop.ServerInformationResult>;
+
+export function EndServerBatch(arg1:string):Promise<void>;
+
+export function LoadProjectPasswords(arg1:string,arg2:string):Promise<string>;
+
+export function ProbeServerBatchMember(arg1:string,arg2:string):Promise<desktop.HostKeyProbeResult>;
+
+export function SaveProjectPasswords(arg1:string,arg2:desktop.OutputEncryptionPasswordInput):Promise<string>;
+
 export function CheckServerInformation(arg1:string):Promise<desktop.ServerInformationResult>;
 
 export function ChooseApplicationPackageDirectory():Promise<string>;

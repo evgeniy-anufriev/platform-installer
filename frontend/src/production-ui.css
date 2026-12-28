@@ -234,6 +234,26 @@ button.primary {
 .installation-global-status.succeeded {
   border-color: #147748;
 }
+.qol-dialog {
+  color: inherit;
+  width: min(460px, 92vw);
+  max-height: 85vh;
+  border: 1px solid #cedcea;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 16px 54px #102f5433;
+  overflow: auto;
+  text-align: left;
+  white-space: normal;
+}
+.qol-dialog::backdrop { background: #10264066; }
+.qol-dialog h2 { margin: 0 0 12px; }
+.qol-dialog label { display: grid; gap: 5px; margin: 12px 0; }
+.qol-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.qol-dialog.batch-dialog { width: min(660px, 94vw); }
+.batch-dialog progress { width: 100%; }
+.batch-rows { max-height: 46vh; overflow-y: auto; overflow-wrap: anywhere; }
+.batch-rows > div { padding: 9px 0; border-top: 1px solid #dde6ef; }
 .app-header-actions {
   grid-area: actions;
   display: flex;

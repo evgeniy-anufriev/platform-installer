@@ -328,6 +328,14 @@ export const browserBackend: ProjectBackend = {
     invoke("approveExecutionNodeHostKey", [probeId]),
   declineExecutionNodeHostKey: () => invoke("declineExecutionNodeHostKey"),
   probeTargetHostKey: (hostId) => invoke("probeTargetHostKey", [hostId]),
+  serverBatch: {
+    begin: () => invoke("beginServerBatch"),
+    probe: (id, host) => invoke("probeServerBatchMember", [id, host]),
+    check: (id, probe) => invoke("checkServerBatchMember", [id, probe]),
+    end: (id) => invoke("endServerBatch", [id]),
+  },
+  saveProjectPasswords: (revision, input) => invoke("saveProjectPasswords", [revision, input]),
+  loadProjectPasswords: (revision, password) => invoke("loadProjectPasswords", [revision, password]),
   probeServerInformation: (hostId) =>
     invoke("probeServerInformation", [hostId]),
   checkServerInformation: (probeId) =>

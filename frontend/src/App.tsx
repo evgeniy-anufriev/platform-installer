@@ -28,6 +28,7 @@ import type {
   SecretOutputDeliveryOperation,
   ServiceConfigurationPreview,
 } from "./backend";
+import { ProjectPasswords } from "./ProjectPasswords";
 import {
   backend,
   secretOutputDeliveryUnavailable,
@@ -321,6 +322,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
   const [commandCount, setCommandCount] = useState(0);
   const [intents, setIntents] = useState<StructuralIntent[]>([]);
   const [serviceFormEpoch, setServiceFormEpoch] = useState(0);
+  const [passwordEpoch, setPasswordEpoch] = useState(0);
   const [topologyTab, setTopologyTab] = useState<
     "services" | "servers" | "entryPoints"
   >("services");
@@ -1008,6 +1010,10 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
     const info = await api.checkServerInformation(probeId);
     if (binding !== informationBindingRef.current)
       throw new Error("SERVER_INFORMATION_BINDING_CHANGED");
+    recordServerInformation(info);
+    return info;
+  };
+  const recordServerInformation = (info: ServerInformationResult) => {
     if (info.hostId)
       setServerInformation((current) => ({ ...current, [info.hostId!]: info }));
     if (
@@ -1017,7 +1023,6 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
       // Runtime readiness is independent and may take longer than SSH facts.
       void checkExecutionNode().catch(() => {});
     }
-    return info;
   };
   const inspectOrphanRun = async () => {
     if (!api.inspectOrphanRun) return;
@@ -2569,6 +2574,19 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             </button>
           )}
           <div className="app-header-actions">
+            {projectOpen && managed && (
+              <ProjectPasswords
+                key={JSON.stringify([result.root, managed.projectRevision])}
+                api={api}
+                revision={managed.projectRevision}
+                disabled={editBusy || installationBusy || !!sessionId || refreshRequired || loading || creating || applicationFormDirty}
+                onLoaded={() => {
+                  setInstallationPlan(undefined);
+                  setPasswordEpoch((value) => value + 1);
+                  void api.getSessionCredentialStatus?.().then(setCredentialStatus).catch(() => setCredentialStatus(null));
+                }}
+              />
+            )}
             <button
               className="outline"
               onClick={() => setProjectDialog(true)}
@@ -2743,6 +2761,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
               onSetCredential={setSessionCredential}
               onClearCredential={clearSessionCredential}
               serverInformation={serverInformation}
+              batch={api.serverBatch && {api:api.serverBatch,binding:informationBinding,onResult:recordServerInformation}}
               onProbeServerInformation={
                 api.probeServerInformation ? probeServerInformation : undefined
               }
@@ -2927,6 +2946,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                 loadPendingSecrets={api.getPendingApplicationRuntimeSecretDescriptors}
                 loadSecretStatuses={api.getRuntimeSecretStatuses}
                 executionContextKey={JSON.stringify([
+                  passwordEpoch,
                   executionNode?.selectionKind,
                   executionNode?.selectedHostId,
                   executionNode?.runtimeDigest,
@@ -2945,6 +2965,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
             page === "services" && (
               <ServicesPage
                 key={serviceFormEpoch}
+                passwordEpoch={passwordEpoch}
                 managed={managed}
                 catalog={result.catalog}
                 effectivePreview={visibleServiceConfigurationPreview}

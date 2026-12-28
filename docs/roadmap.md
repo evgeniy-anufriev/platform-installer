@@ -907,6 +907,8 @@ Ready when:
 
 ## SERVER-INFORMATION-CHECK-01
 
+The owner also approved a batch action with one confirmation for new keys and explicit encrypted import/export of populated service, application and PKI passwords. Only fields present in the file update the session.
+
 Owner-requested unified read-only server check: confirm SSH key, direct Go informational connection, agreed host fields in the lower card region and independent Проверен status. Execution Node information works before Core; installation readiness remains separate. See [plan](work/server-information/server-information-check-plan.md) and ADR-031. This does not authorize a new full-service installation or target mutation.
 
 ## EXECUTION-NODE-PASSWORD-AUTH-01

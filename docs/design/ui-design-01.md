@@ -1113,6 +1113,10 @@ editing follow only with their backend contracts.
 Servers and Execution Node use one «Проверить сервер» action. Its modal obtains the SSH fingerprint and requires explicit confirmation; the same exact key supplies installation trust. Read-only Go observations appear in one compact, non-wrapping line below the server: hostname, OS/version/architecture, CPU/RAM, server time and last successful check in Russian Moscow time. «Проверен» is independent of «Сохранён» and runtime readiness. A failed/stale session cannot publish successful observations. This supersedes separate key/check controls in the earlier mockup; see [plan](../work/server-information/server-information-check-plan.md).
 
 
+«Проверить все серверы» открывает окно с прогрессом, прокручиваемым списком новых отпечатков и результатами. Новые ключи подтверждают вместе. Изменённый ключ блокирует подключение к этому серверу. Остановка действует между узлами.
+
+В шапке сохранённого проекта «Сохранить секреты» заменяет файл `secrets/runtime-inputs.age` только заполненными паролями приложений, сервисов и PKI. «Загрузить секреты» обновляет только поля из файла после проверки пароля шифрования и совместимости всех полей. Остальные значения сеанса сохраняются. SSH, sudo и файлы Vault не затрагиваются.
+
 ### B4 owner-approved Installation scope control (2026-10-14)
 
 After the user builds the initial plan, its services block on the Plan tab has

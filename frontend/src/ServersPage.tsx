@@ -11,6 +11,8 @@ import type {
   SessionCredentialInput,
   SessionCredentialStatus,
 } from "./backend";
+import { ServerBatchButton } from "./ServerBatchButton";
+import type { ServerBatch } from "./backend";
 import { ServerInformationDialog, ServerInformationText } from "./ServerInformationDialog";
 import {
   executionNodeCombinedStatus,
@@ -245,6 +247,7 @@ export function ServersPage({
   runRecoveryPanel,
   cachedNodeReadiness,
   serverInformation = {},
+  batch,
   onProbeServerInformation,
   onCheckServerInformation,
 }: {
@@ -285,6 +288,7 @@ export function ServersPage({
   cachedNodeReadiness?: ExecutionNodeReadiness | null;
   serverInformation?: Record<string, ServerInformationResult>;
   onProbeServerInformation?: (hostId: string) => Promise<HostKeyProbeResult>;
+  batch?: {api:ServerBatch; binding:string; onResult:(result:ServerInformationResult)=>void};
   onCheckServerInformation?: (probeId: string) => Promise<ServerInformationResult>;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -301,12 +305,17 @@ export function ServersPage({
           <h1>Серверы</h1>
           <p>Желаемая конфигурация серверов проекта.</p>
         </div>
+        <div className="actions">
+        {batch && <ServerBatchButton key={batch.binding} api={batch.api}
+          hosts={visible.map(row=>row.hostId).filter(host=>!!managed?.servers?.[host])}
+          disabled={crudDisabled||commandCount>0} onResult={batch.onResult}/>}
         <button
           onClick={() => setDialog({ mode: "add" })}
           disabled={crudDisabled || !!configError}
         >
           Добавить сервер
         </button>
+        </div>
       </section>
       {configError && (
         <section className="field-error card" role="alert">

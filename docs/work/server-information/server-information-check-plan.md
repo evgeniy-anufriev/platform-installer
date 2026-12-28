@@ -28,6 +28,16 @@ are recorded only in [CURRENT_STATE](../../../CURRENT_STATE.md).
 
 ## Проверки и статус
 
+### Массовая проверка и файл паролей, 28.12.2026
+
+В отличие от раннего макета, отпечатки и прогресс видны только в окне массовой проверки. Действие для одного сервера сохранено. В шапке добавлены согласованные кнопки для файла паролей. Go проверяет проект и все поля до обновления сеанса. Файл не входит в желаемое состояние. После смены узла выполнения требуется повторная загрузка.
+
+Проверки через React и Wails с тестовыми данными, без запуска установки и без идентификаторов выполнения
+
+- `861f4ae68da82d34ad2b59f235b85b48b6ecb7d8ba7b13fdfe480bf0cec6b04e` — одно подтверждение для RED OS, повтор без запроса, 11 отдельных ошибок недоступных узлов. При ширине 1024 пикселя шапка помещается. Двенадцать доступных серверов одновременно не проверялись.
+- `54b6495aeea12d0283e0615baeb69084aee23b7bee9a22ff43700340617a60a5` — повторное открытие, неверный пароль шифрования, восстановление приложения и PKI. Запись через junction отклонена.
+- `b90794009cd3658710d7f019f92c391794af68ffe027034e66b4799e42adea3f` — сохранён только PostgreSQL. После повторного открытия заданы Redis и PKI. Загрузка восстановила PostgreSQL и сохранила оба введённых значения по статусам. Go-тест отдельно проверяет значения полей. Секреты задавались через методы Go, сохранение и загрузка выполнялись кнопками интерфейса.
+
 План реализации разрешён владельцем; FULL PLAN review повторно требуется после owner-approved изменения прямого informational SSH boundary, предыдущие SC-01/SC-02 относятся к отвергнутому Core discovery варианту. HIGH-RISK FULL DIFF review для direct SSH/trust boundary после реализации. При BLOCK остановиться с конкретными finding IDs; автоматическое повторное ревью не выполняется.
 
 Focused Go tests: timeout/output bounds/parser, binding mismatch, expired token, changed key, credential replacement, unknown host, SSH failure, secret-safe errors; frontend flow confirm/cancel/read-only facts/status invalidation; Go test/vet и frontend tests/typecheck/lint/build. Реальная React/Wails informational target+exec проверки с действующим PEM/trust и визуальная проверка обязательны; нет authorization новой установки/сброса/подготовки targets. Core tests не нужны при отсутствии Core изменений. Обновить architecture/ADR/roadmap/UI contract с narrow owner-approved exception до acceptance. Текущие uncommitted recovery/status/date изменения сохраняются.

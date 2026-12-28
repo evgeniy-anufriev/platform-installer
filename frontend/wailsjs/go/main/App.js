@@ -46,6 +46,30 @@ export function CheckExecutionNode() {
   return window['go']['main']['App']['CheckExecutionNode']();
 }
 
+export function BeginServerBatch() {
+  return window['go']['main']['App']['BeginServerBatch']();
+}
+
+export function CheckServerBatchMember(arg1, arg2) {
+  return window['go']['main']['App']['CheckServerBatchMember'](arg1, arg2);
+}
+
+export function EndServerBatch(arg1) {
+  return window['go']['main']['App']['EndServerBatch'](arg1);
+}
+
+export function LoadProjectPasswords(arg1, arg2) {
+  return window['go']['main']['App']['LoadProjectPasswords'](arg1, arg2);
+}
+
+export function ProbeServerBatchMember(arg1, arg2) {
+  return window['go']['main']['App']['ProbeServerBatchMember'](arg1, arg2);
+}
+
+export function SaveProjectPasswords(arg1, arg2) {
+  return window['go']['main']['App']['SaveProjectPasswords'](arg1, arg2);
+}
+
 export function CheckServerInformation(arg1) {
   return window['go']['main']['App']['CheckServerInformation'](arg1);
 }
