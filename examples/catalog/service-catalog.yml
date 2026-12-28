@@ -1741,6 +1741,20 @@ definitions:
       os: redos
       architecture: x86_64
       requiredOffline: false
+    x-targetRequirements:
+      altlinux:
+      - id: vault-runtime
+        name: vault
+        version: 1.13.12
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: vault-logrotate
+        name: logrotate
+        version: 3.20.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/vault/compatibility.yml
     x-implementationStatus: core-runtime-si08-c
     x-secretOutputs:
@@ -1764,7 +1778,7 @@ definitions:
         requiredWhen: SEALED
         operations:
         - SERVICE_APPLY
-    x-definitionDigest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
+    x-definitionDigest: sha256:100c0f723b92a894eb28037b183eb6e5b4268598486faaa2fd5bd7e787d328fe
     x-sourceManifest: services/vault/service.yml
   keepalived:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2236,4 +2250,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:aafc124d293e2184a083cc15aca7e47844a20e7c064825dabd194924c820b3d8
+digest: sha256:c2437fa4effdbe98898c8a6f00d29789efa02ac46b8ec35e1f5d7d9aeb3214ca

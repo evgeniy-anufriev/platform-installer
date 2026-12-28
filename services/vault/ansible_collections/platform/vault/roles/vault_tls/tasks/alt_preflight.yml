@@ -1,0 +1,68 @@
+---
+- name: Запрет активной или включённой в автозапуск службы Vault до транзакции ALT
+  ansible.builtin.assert:
+    that:
+      - _platform_vault_default_unit.rc == 0
+      - "'ActiveState=inactive' in _platform_vault_default_unit.stdout_lines"
+      - >-
+        'LoadState=not-found' in _platform_vault_default_unit.stdout_lines or
+        ('LoadState=loaded' in _platform_vault_default_unit.stdout_lines and
+         'UnitFileState=disabled' in _platform_vault_default_unit.stdout_lines)
+    fail_msg: VAULT_DEFAULT_UNIT_CONFLICT
+
+- name: Проверка ветки ALT до установки Vault
+  ansible.builtin.assert:
+    that: _vault_release | length == 2 and _vault_release[1] in ['c10f2', 'p11']
+    fail_msg: VAULT_ALT_BRANCH_UNSUPPORTED
+
+- name: Чтение кандидатов Vault и logrotate из APT для ручного inventory
+  ansible.builtin.command:
+    argv: [apt-cache, --no-all-versions, show, --, vault, logrotate]
+  register: _vault_apt
+  changed_when: false
+  check_mode: false
+  when: platform_resolved_artifact_sources is not defined
+  no_log: true
+
+- name: Выбор точных сборок ALT из решения Core или ручного inventory
+  vars:
+    index: "{{ _vault_apt.stdout | platform.core.alt_repository_index }}"
+  ansible.builtin.set_fact:
+    _vault_alt_version: >-
+      {{ platform_resolved_artifact_sources['vault-runtime'].version if platform_resolved_artifact_sources is defined
+         else (index | platform.core.alt_candidate({'name': 'vault', 'architecture': 'x86_64', 'version': '1.13.12'})) }}
+    _vault_rotate_version: >-
+      {{ platform_resolved_artifact_sources['vault-logrotate'].version if platform_resolved_artifact_sources is defined
+         else (index | platform.core.alt_candidate({'name': 'logrotate', 'architecture': 'x86_64', 'version': '3.20.x'})) }}
+
+- name: Проверка версии, epoch, архитектуры и ветки RPM
+  ansible.builtin.assert:
+    that:
+      - item.version is string and item.version is match(item.pattern ~ '-alt[A-Za-z0-9.+~]+:' ~ _vault_release[1] ~ '[+][0-9.]+@[0-9]+$')
+      - >-
+        platform_resolved_artifact_sources is not defined or
+        (platform_resolved_artifact_sources[item.id].source == 'REPOSITORY' and
+         platform_resolved_artifact_sources[item.id].requirement.os == 'altlinux' and
+         platform_resolved_artifact_sources[item.id].requirement.architecture == 'x86_64' and
+         platform_resolved_artifact_sources[item.id].requirement.version == item.required)
+    fail_msg: VAULT_ALT_PACKAGE_INCOMPATIBLE
+  loop:
+    - {id: vault-runtime, version: "{{ _vault_alt_version }}", required: "1.13.12", pattern: "^1:1[.]13[.]12"}
+    - {id: vault-logrotate, version: "{{ _vault_rotate_version }}", required: "3.20.x", pattern: "^3[.]20[.][0-9]+"}
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: Подготовка сверки установленных сборок ALT
+  ansible.builtin.set_fact:
+    _vault_alt_query: [rpm, -qa, --qf, '%{NAME}.%{ARCH}=%{EPOCH}:%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}\n', vault, logrotate]
+    _vault_alt_expected:
+      - "vault.x86_64={{ _vault_alt_version }}"
+      - "logrotate.x86_64=(none):{{ _vault_rotate_version }}"
+
+- name: Запрет неявной смены установленной сборки Vault или logrotate
+  ansible.builtin.command:
+    argv: "{{ _vault_alt_query }}"
+  register: _vault_alt_installed
+  changed_when: false
+  check_mode: false
+  failed_when: _vault_alt_installed.rc != 0 or _vault_alt_installed.stdout_lines | difference(_vault_alt_expected) | length > 0

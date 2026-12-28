@@ -1,4 +1,8 @@
 ---
+- name: Установка подтверждённых пакетов Vault и logrotate через APT-RPM
+  ansible.builtin.include_tasks: alt_install.yml
+  when: _vault_release | first == 'altlinux'
+
 - name: Создание служебной группы и учётной записи Vault при их отсутствии
   ansible.builtin.group:
     name: "{{ platform_vault_group }}"
@@ -18,18 +22,19 @@
   vars:
     platform_artifact_delivery_requirements:
       - {id: vault-runtime, name: vault}
-  when: platform_resolved_artifact_sources is defined
+  when: _vault_release | first != 'altlinux' and platform_resolved_artifact_sources is defined
 
 - name: Установка Vault из настроенного репозитория, если он выбран
   ansible.builtin.package:
     name: vault
     state: present
-  when: platform_resolved_artifact_sources is not defined or platform_resolved_artifact_sources['vault-runtime'].source == 'REPOSITORY'
+  when: _vault_release | first != 'altlinux' and (platform_resolved_artifact_sources is not defined or platform_resolved_artifact_sources['vault-runtime'].source == 'REPOSITORY')
 
 - name: Установка стандартной утилиты ротации журналов аудита
   ansible.builtin.package:
     name: logrotate
     state: present
+  when: _vault_release | first != 'altlinux'
 
 - name: Включение автозапуска и запуск штатного таймера logrotate
   ansible.builtin.systemd:

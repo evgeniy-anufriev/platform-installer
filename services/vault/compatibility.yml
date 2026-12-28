@@ -14,5 +14,15 @@ combinations:
     source: system-repository
     status: acquired-not-runtime-validated
   - os: altlinux
-    status: deferred
+    osVersion: "c10f2"
+    architecture: x86_64
+    vault: "1:1.13.12-alt8"
+    source: system-repository
+    status: repository-and-fixture-only
+  - os: altlinux
+    osVersion: "p11"
+    architecture: x86_64
+    vault: "1:1.13.12-alt8"
+    source: system-repository
+    status: standalone-role-tested
 status: requires-service-install-08-runtime-evidence

@@ -22,6 +22,19 @@ Configure/verify also accept the existing `"0"` false representation without
 rewriting an enabled device. Unknown or true values remain fail-closed;
 no general bool coercion is used for this security option.
 
+On ALT c10f2 and p11, the role selects Vault 1.13.12 and logrotate 3.20.x
+from the configured APT-RPM repository. An installed build that differs
+from the selected build blocks installation. The package's vault.service
+must remain inactive and disabled.
+
+Each ALT member permanently sets `unsafe_allow_api_audit_creation = true`
+so the active node can create the managed file audit device through the API.
+This permission persists after repeat Apply and failover. A privileged API
+client can also configure other audit destinations, including network sinks
+and files writable by the service. The role enforces `log_raw=false` for
+the managed `file/` device only. Restrict administrative audit privileges
+accordingly. The RED OS template output omits this option.
+
 Transient lock hold/release coordinates one invocation and reports no
 desired-state change. Lock admission/readiness/contention and always-release
 remain enforced. Persistent directory creation, configuration, PKI, packages

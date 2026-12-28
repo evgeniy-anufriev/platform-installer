@@ -47,6 +47,10 @@ runtimeRequirements:
     os: redos
     architecture: x86_64
     requiredOffline: false
+x-targetRequirements:
+  altlinux:
+    - {id: vault-runtime, name: vault, version: "1.13.12", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: vault-logrotate, name: logrotate, version: "3.20.x", os: altlinux, architecture: x86_64, requiredOffline: false}
 compatibilityRef: compatibility.yml
 x-implementationStatus: core-runtime-si08-c
 x-secretOutputs:

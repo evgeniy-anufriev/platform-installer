@@ -48,14 +48,14 @@
 
     - name: Отклонение штатной службы Vault из пакета перед внесением изменений
       ansible.builtin.command:
-        argv: [systemctl, is-active, vault.service]
+        argv: [systemctl, show, vault.service, -p, LoadState, -p, ActiveState, -p, UnitFileState]
       register: _platform_vault_default_unit
       changed_when: false
       failed_when: false
 
     - name: Остановка при обнаружении постороннего экземпляра Vault под штатной службой из пакета
       ansible.builtin.assert:
-        that: _platform_vault_default_unit.stdout | trim != 'active'
+        that: "'ActiveState=active' not in _platform_vault_default_unit.stdout_lines"
         fail_msg: VAULT_DEFAULT_UNIT_CONFLICT
 
     - name: Определение и защита каталога результатов автономной инициализации
@@ -67,15 +67,42 @@
           become: false
       when: not (platform_vault_verify_only | bool)
 
+    - name: Чтение ОС Vault при запуске без полномочий Core
+      ansible.builtin.command:
+        argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); os=$2} /^ALT_BRANCH_ID=/{gsub(/"/, "", $2); branch=$2} END{print os; if (os=="altlinux") print branch}', /etc/os-release]
+      register: _vault_manual_os
+      changed_when: false
+      check_mode: false
+      when:
+        - not (platform_vault_verify_only | bool)
+        - platform_artifact_source_authorities_by_deployment is not defined
+
     - name: Проверка разрешённого источника артефакта Vault перед изменениями
       ansible.builtin.include_role:
         name: platform.core.artifact_source_gate
       vars:
-        platform_artifact_requirements:
-          - {id: vault-runtime, name: vault}
+        _vault_target_os: >-
+          {{ platform_artifact_source_authorities_by_deployment[platform_execution_service_deployment]['vault-runtime'].requirement.os
+             if platform_artifact_source_authorities_by_deployment is defined else _vault_manual_os.stdout_lines | first }}
+        platform_artifact_requirements: >-
+          {{ [{'id': 'vault-runtime', 'name': 'vault'}] +
+             ([{'id': 'vault-logrotate', 'name': 'logrotate'}] if _vault_target_os == 'altlinux' else []) }}
       when:
-        - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
         - not (platform_vault_verify_only | bool)
+        - platform_artifact_source_authorities_by_deployment is defined or platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+
+    - name: Выбор пакетной платформы Vault
+      ansible.builtin.set_fact:
+        _vault_release: >-
+          {{ (platform_artifact_source_target_os if platform_artifact_source_authorities_by_deployment is defined
+              else _vault_manual_os).stdout_lines }}
+      when: not (platform_vault_verify_only | bool)
+
+    - name: Проверка совместимости Vault и ротации аудита на ALT
+      ansible.builtin.include_tasks: alt_preflight.yml
+      when:
+        - not (platform_vault_verify_only | bool)
+        - _vault_release | first == 'altlinux'
 
     - name: Определение выбранного плана подготовки сертификата Vault API
       ansible.builtin.include_tasks: resolve_tls.yml

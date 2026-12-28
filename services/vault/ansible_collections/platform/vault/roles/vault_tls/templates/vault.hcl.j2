@@ -1,5 +1,8 @@
 ui = false
 disable_mlock = true
+{% if _vault_release | default([]) in [['altlinux', 'c10f2'], ['altlinux', 'p11']] %}
+unsafe_allow_api_audit_creation = true
+{% endif %}
 api_addr = "https://{{ vault_member.address }}:{{ vault_member.api_port }}"
 cluster_addr = "https://{{ vault_member.address }}:{{ vault_member.cluster_port }}"
 storage "raft" {

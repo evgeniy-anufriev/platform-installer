@@ -1,0 +1,31 @@
+---
+- name: Установка Vault и logrotate одной транзакцией без удаления пакетов
+  ansible.builtin.command:
+    argv:
+      - apt-get
+      - -y
+      - --no-remove
+      - install
+      - --
+      - "vault={{ _vault_alt_version.split('@')[0] }}"
+      - "logrotate={{ _vault_rotate_version.split('@')[0] }}"
+  when: _vault_alt_expected | difference(_vault_alt_installed.stdout_lines) | length > 0
+  register: _vault_alt_install
+  no_log: true
+
+- name: Подтверждение точных сборок Vault и logrotate
+  ansible.builtin.command:
+    argv: "{{ _vault_alt_query }}"
+  changed_when: false
+  register: _vault_alt_after
+  failed_when: _vault_alt_after.rc != 0 or _vault_alt_after.stdout_lines | sort != _vault_alt_expected | sort
+  when: _vault_alt_install is changed
+
+- name: Запрет параллельной штатной службы Vault на ALT
+  ansible.builtin.command:
+    argv: [systemctl, show, vault.service, -p, ActiveState, -p, UnitFileState]
+  changed_when: false
+  register: _vault_alt_unit
+  failed_when: >-
+    _vault_alt_unit.rc != 0 or 'ActiveState=inactive' not in _vault_alt_unit.stdout_lines or
+    'UnitFileState=disabled' not in _vault_alt_unit.stdout_lines

@@ -16,6 +16,33 @@ SPEC.loader.exec_module(BUILDER)
 
 
 class ExecutionRuntimeBundleTests(unittest.TestCase):
+    def test_vault_alt_requires_exact_runtime_and_rotation_pair(self):
+        source = BUILDER.REPOSITORY / "services/vault/service.yml"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "services/vault/service.yml"
+            path.parent.mkdir(parents=True)
+            for target in (None, "altlinux", "altlinux-c10f2", "altlinux-p11"):
+                path.write_bytes(source.read_bytes())
+                BUILDER.project_service_artifacts(root, [], target)
+                requirements = BUILDER.load_yaml(path)["runtimeRequirements"]
+                self.assertEqual([("vault", "1.13.12"), ("logrotate", "3.20.x")] if target else
+                                 [("vault", "1.21.2")], [(r["name"], r["version"]) for r in requirements])
+            for case in ("name", "version", "id", "requiredOffline", "missing", "extra", "baseline"):
+                manifest = BUILDER.load_yaml(source)
+                items = manifest["x-targetRequirements"]["altlinux"]
+                if case == "missing":
+                    items.pop()
+                elif case == "extra":
+                    items.append(dict(items[0]))
+                elif case == "baseline":
+                    manifest["runtimeRequirements"][0]["id"] = "other"
+                else:
+                    items[1][case] = True if case == "requiredOffline" else "unexpected"
+                path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, "incompatible target"):
+                    BUILDER.project_service_artifacts(root, [], "altlinux")
+
     def test_alt_branch_packages_and_pg_allowlist(self):
         source = BUILDER.REPOSITORY / "services/postgresql/service.yml"
         for target, major, ha, redis, proxy, vip in (

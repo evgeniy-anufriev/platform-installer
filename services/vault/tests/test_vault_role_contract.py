@@ -458,19 +458,20 @@ class VaultRoleContractTests(unittest.TestCase):
         vault_gate = next(task for task in vault_gate["block"]
                           if task["name"].startswith("Проверка разрешённого источника артефакта Vault перед изменениями"))
         expected = "platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))"
-        self.assertEqual(vault_gate["when"], [expected, "not (platform_vault_verify_only | bool)"])
+        managed = "platform_artifact_source_authorities_by_deployment is defined or " + expected
+        self.assertEqual(vault_gate["when"], ["not (platform_vault_verify_only | bool)", managed])
 
         peers = [
             ROOT / "services/keepalived/ansible_collections/platform/keepalived/roles/keepalived/tasks/main.yml",
             ROOT / "services/redis/ansible_collections/platform/redis/roles/redis_tls/tasks/main.yml",
             ROOT / "services/postgresql/ansible_collections/platform/postgresql/roles/postgresql/tasks/main.yml",
-            ROOT / "services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/main.yml",
+            ROOT / "services/kafka/ansible_collections/platform/kafka/roles/kafka_kraft/tasks/apply.yml",
         ]
         for path in peers:
             tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
             peer_gate = next(task for task in tasks if task.get("ansible.builtin.include_role", {}).get("name") == "platform.core.artifact_source_gate")
             service = path.relative_to(ROOT).parts[1]
-            self.assertIn(expected, peer_gate["when"], path.as_posix())
+            self.assertIn(managed if service in ("keepalived", "redis") else expected, peer_gate["when"], path.as_posix())
             loader = DataLoader()
             phases = ("full", "schema_registry") if service == "kafka" else (
                 ("prepare", "activate") if service == "keepalived" else ("full",))
@@ -498,11 +499,14 @@ class VaultRoleContractTests(unittest.TestCase):
         for source, allowed in ((None, True), ("REPOSITORY", True), ("OFFLINE", False), ("BLOCKED", False)):
             variables = {} if source is None else {
                 "platform_resolved_artifact_sources": {"vault-runtime": {"source": source}}}
+            variables["_vault_release"] = ["redos"]
             check = Conditional(loader=loader)
             check.when = [package["when"]]
             with self.subTest(vault_package_source=source):
                 self.assertEqual(allowed, check.evaluate_conditional(
                     Templar(loader=loader, variables=variables), variables))
+            variables["_vault_release"] = ["altlinux", "c10f2"]
+            self.assertFalse(check.evaluate_conditional(Templar(loader=loader, variables=variables), variables))
 
     def test_preflight_checks_each_owned_path_component_before_data_reads(self):
         preflight = yaml.safe_load((ROLE / "tasks/preflight.yml").read_text(encoding="utf-8"))
