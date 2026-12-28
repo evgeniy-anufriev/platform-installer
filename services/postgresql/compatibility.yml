@@ -16,5 +16,17 @@ combinations:
     source: system-repository
     status: accepted-by-postgres-01
   - os: altlinux
-    status: deferred
+    osVersion: "c10f2"
+    architecture: x86_64
+    postgresql: "15.x"
+    pg_auto_failover: "2.1"
+    source: system-repository
+    status: repository-index-checked
+  - os: altlinux
+    osVersion: "p11"
+    architecture: x86_64
+    postgresql: "16.16"
+    pg_auto_failover: "2.2"
+    source: system-repository
+    status: ha-role-failover-tested
 status: requires-postgres-01-runtime-evidence

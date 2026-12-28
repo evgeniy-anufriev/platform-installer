@@ -15,7 +15,7 @@
 
 - name: Чтение ОС для Redis без текущего запроса источников Core
   ansible.builtin.command:
-    argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); print $2; exit}', /etc/os-release]
+    argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); os=$2} /^ALT_BRANCH_ID=/{gsub(/"/, "", $2); branch=$2} END{print os; if (os=="altlinux") print branch}', /etc/os-release]
   register: _platform_redis_local_os
   changed_when: false
   check_mode: false
@@ -25,6 +25,7 @@
   ansible.builtin.assert:
     that:
       - _platform_redis_os | length > 0
+      - not _platform_redis_alt or _platform_redis_branch in ['c10f2', 'p11']
       - ansible_facts.distribution is not defined or (ansible_facts.distribution | lower == 'altlinux') == _platform_redis_alt
     fail_msg: REDIS_TARGET_OS_MISMATCH
 

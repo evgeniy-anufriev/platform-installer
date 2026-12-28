@@ -113,4 +113,17 @@ roleEntrypoints:
   apply: {fqcn: platform.postgresql.postgresql, variablesPrefix: platform_postgresql_, x-memberListVariable: platform_postgresql_instances}
   verify: {fqcn: platform.postgresql.postgresql, variablesPrefix: platform_postgresql_, x-memberListVariable: platform_postgresql_instances}
 artifacts: []
+x-targetRequirements:
+  altlinux-p11:
+    - {id: postgresql-runtime, name: postgresql16-server, version: "16.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: postgresql-client, name: postgresql16, version: "16.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: postgresql-contrib, name: postgresql16-contrib, version: "16.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: pg-auto-failover, name: postgresql16-pg-auto-failover, version: "2.2", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: postgresql-openssl, name: openssl, version: "3.x.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+  altlinux:
+    - {id: postgresql-runtime, name: postgresql15-server, version: "15.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: postgresql-client, name: postgresql15, version: "15.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: postgresql-contrib, name: postgresql15-contrib, version: "15.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: pg-auto-failover, name: postgresql15-pg-auto-failover, version: "2.1", os: altlinux, architecture: x86_64, requiredOffline: false}
+    - {id: postgresql-openssl, name: openssl, version: "1.1.x", os: altlinux, architecture: x86_64, requiredOffline: false}
 compatibilityRef: compatibility.yml

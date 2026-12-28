@@ -1226,8 +1226,71 @@ definitions:
         variablesPrefix: platform_postgresql_
         x-memberListVariable: platform_postgresql_instances
     artifacts: []
+    x-targetRequirements:
+      altlinux-p11:
+      - id: postgresql-runtime
+        name: postgresql16-server
+        version: 16.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: postgresql-client
+        name: postgresql16
+        version: 16.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: postgresql-contrib
+        name: postgresql16-contrib
+        version: 16.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: pg-auto-failover
+        name: postgresql16-pg-auto-failover
+        version: '2.2'
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: postgresql-openssl
+        name: openssl
+        version: 3.x.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      altlinux:
+      - id: postgresql-runtime
+        name: postgresql15-server
+        version: 15.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: postgresql-client
+        name: postgresql15
+        version: 15.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: postgresql-contrib
+        name: postgresql15-contrib
+        version: 15.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: pg-auto-failover
+        name: postgresql15-pg-auto-failover
+        version: '2.1'
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      - id: postgresql-openssl
+        name: openssl
+        version: 1.1.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/postgresql/compatibility.yml
-    x-definitionDigest: sha256:ea0cb2bf1c430697c1535a32a6c6ef159d7ef8f58d3f17f15b771d8f2697dda5
+    x-definitionDigest: sha256:40a146777d2dab9798db95cac6f842d72aa932abc540570b2b7a50f35c00cd40
     x-sourceManifest: services/postgresql/service.yml
   redis:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1477,12 +1540,19 @@ definitions:
       altlinux:
       - id: redis-runtime
         name: redis
+        version: 7.2.14
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      altlinux-p11:
+      - id: redis-runtime
+        name: redis
         version: 8.6.6
         os: altlinux
         architecture: x86_64
         requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:59319d23ad4a84f492ebc1da06a3d8af3374df21182499b36009601b8a5c9d14
+    x-definitionDigest: sha256:4c54d27884ced82ae825b736c39db3870e0c9de93b5d744a5fffa1699b8e5279
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1852,12 +1922,19 @@ definitions:
       altlinux:
       - id: keepalived
         name: keepalived
+        version: 2.3.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      altlinux-p11:
+      - id: keepalived
+        name: keepalived
         version: 2.4.x
         os: altlinux
         architecture: x86_64
         requiredOffline: false
     compatibilityRef: ../../services/keepalived/compatibility.yml
-    x-definitionDigest: sha256:61e5d2b61e97ee311064e9305a8ada01b2675ee2fdcd2c4e17e9b51ab28df5eb
+    x-definitionDigest: sha256:5ddaa1027313b83034e8d29c2971f2e79dd040980aea178dab42eb5fd90fdb3f
     x-sourceManifest: services/keepalived/service.yml
   bind:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2105,12 +2182,19 @@ definitions:
       altlinux:
       - id: haproxy
         name: haproxy
+        version: 2.8.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
+      altlinux-p11:
+      - id: haproxy
+        name: haproxy
         version: 3.4.x
         os: altlinux
         architecture: x86_64
         requiredOffline: false
     compatibilityRef: ../../services/haproxy/compatibility.yml
-    x-definitionDigest: sha256:8d1bef5f13bef8c9b42c95d369f89f46f124e4a4abfec6ea09aa8d65e22c6cac
+    x-definitionDigest: sha256:9a3e05a55c2cf0a1c6d577d2062199136e5301672e444397efe64a6b093c9a85
     x-sourceManifest: services/haproxy/service.yml
   etcd:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2152,4 +2236,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:a44dca743af07bcf9d61fd52f546de0ac1e8f1411691ea58f4f951eca0c5b034
+digest: sha256:aafc124d293e2184a083cc15aca7e47844a20e7c064825dabd194924c820b3d8

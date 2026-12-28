@@ -5,7 +5,7 @@ metadata:
 desiredStateContract: platform.installer/project-desired-state/v2alpha1
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a44dca743af07bcf9d61fd52f546de0ac1e8f1411691ea58f4f951eca0c5b034
+  digest: sha256:aafc124d293e2184a083cc15aca7e47844a20e7c064825dabd194924c820b3d8
   services: {}
 artifactLock:
   apiVersion: platform.installer/artifacts/v1alpha1

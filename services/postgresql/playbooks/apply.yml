@@ -4,6 +4,7 @@
 - name: Определение порядка подготовки экземпляров PostgreSQL
   hosts: platform_targets
   gather_facts: false
+  environment: &pg_tool_path "{{ {'PATH': '/usr/bin:/usr/sbin:/bin:/sbin'} if _pg_alt | default(false) else {} }}"
   any_errors_fatal: true
   tasks:
     - name: Применение конфигурации доверенной среды выполнения PostgreSQL
@@ -35,6 +36,7 @@
 
 - name: Изоляция неисправного экземпляра PostgreSQL
   hosts: platform_targets
+  environment: *pg_tool_path
   gather_facts: false
   become: true
   any_errors_fatal: true
@@ -101,6 +103,7 @@
 
 - name: Завершение PostgreSQL HA Apply
   hosts: platform_postgresql_monitor_targets
+  environment: *pg_tool_path
   gather_facts: false
   become: true
   any_errors_fatal: true

@@ -1,13 +1,15 @@
 platform_redis_mode: standalone
 platform_redis_deployment_id: "{{ platform_execution_service_deployment | default('redis', true) }}"
-platform_redis_version: "{{ '8.6.6-alt1' if _platform_redis_alt else '8.6.4-1.red80' }}"
+platform_redis_version: "{{ ('8.6.6-alt1' if _platform_redis_branch == 'p11' else '7.2.14-alt1') if _platform_redis_alt else '8.6.4-1.red80' }}"
 platform_redis_port: 6379
 platform_redis_sentinel_port: 26379
 platform_redis_user: "{{ '_redis' if _platform_redis_alt else 'redis' }}"
 platform_redis_group: "{{ '_redis' if _platform_redis_alt else 'redis' }}"
-_platform_redis_os: >-
+_platform_redis_release: >-
   {{ _platform_redis_local_os.stdout | default('') if platform_redis_verify_only | bool or
      platform_artifact_source_authorities_by_deployment is not defined else platform_artifact_source_target_os.stdout }}
+_platform_redis_os: "{{ _platform_redis_release.splitlines() | first | default('') }}"
+_platform_redis_branch: "{{ _platform_redis_release.splitlines()[1] | default('') }}"
 _platform_redis_alt: "{{ _platform_redis_os == 'altlinux' }}"
 _platform_redis_binary_directory: "{{ '/usr/sbin' if _platform_redis_alt else '/usr/bin' }}"
 _platform_redis_alt_query: [rpm, -q, --qf, '%{NAME}.%{ARCH}=%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}', redis]

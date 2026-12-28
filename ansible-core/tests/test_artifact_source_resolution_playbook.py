@@ -32,7 +32,7 @@ class ArtifactSourceResolutionPlaybookTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for name, body in {
-                "awk": 'if [ "$3" = /etc/os-release ]; then echo altlinux; else exec /usr/bin/awk "$@"; fi',
+                "awk": 'if [ "$3" = /etc/os-release ]; then echo altlinux; echo p11; else exec /usr/bin/awk "$@"; fi',
                 "apt-cache": 'echo query >> "$QA/calls"; cat "$QA/output"',
                 "rpm": 'echo "haproxy.x86_64=3.4.9-alt1:p11+1@123"',
                 "dnf": 'echo dnf >> "$QA/calls"; exit 1',
@@ -48,7 +48,8 @@ class ArtifactSourceResolutionPlaybookTests(unittest.TestCase):
             record = "Package: haproxy\nVersion: 3.4.9-alt1:p11+1@123\nArchitecture: x86_64\nFilename: ha.rpm\n"
             for managed in (True, False):
                 variables = dict(platform_alt_rpm_name="haproxy", platform_alt_rpm_id="haproxy",
-                                 platform_alt_rpm_version="3.4.x", platform_artifact_source_target_os={"stdout": "redos"})
+                                 platform_alt_rpm_version="2.8.x", platform_alt_rpm_p11_version="3.4.x",
+                                 platform_artifact_source_target_os={"stdout": "redos"})
                 tasks = []
                 if managed:
                     variables.update(platform_execution_service_deployment="test",
@@ -60,7 +61,8 @@ class ArtifactSourceResolutionPlaybookTests(unittest.TestCase):
                 play = root / "play.yml"
                 play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
                                                      vars=variables, tasks=tasks)]))
-                for output in (record, record.replace("ha.rpm", ""), record.replace("x86_64", "i586")):
+                for output in (record, record.replace("ha.rpm", ""), record.replace("x86_64", "i586"),
+                               record.replace("p11+", "c10f2+")):
                     with self.subTest(managed=managed, output=output):
                         (root / "calls").write_text("")
                         (root / "output").write_text(output)

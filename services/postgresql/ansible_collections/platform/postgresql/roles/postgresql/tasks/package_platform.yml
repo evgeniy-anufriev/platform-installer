@@ -1,0 +1,20 @@
+---
+- name: Определение ветки ALT до очистки и изоляции PostgreSQL
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/awk
+      - -F=
+      - '/^(ID|ALT_BRANCH_ID)=/{gsub(/"/, "", $2); print $1 "=" $2}'
+      - /etc/os-release
+  register: _pg_release
+  changed_when: false
+  check_mode: false
+
+- name: Выбор пакетной платформы PostgreSQL
+  ansible.builtin.set_fact:
+    _pg_alt: "{{ 'ID=altlinux' in _pg_release.stdout_lines }}"
+    _pg_sp: "{{ 'ALT_BRANCH_ID=c10f2' in _pg_release.stdout_lines }}"
+
+- name: Проверка источника и установленных пакетов PostgreSQL на ALT
+  ansible.builtin.include_tasks: alt_preflight.yml
+  when: _pg_alt

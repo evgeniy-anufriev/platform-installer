@@ -23,7 +23,8 @@
   vars:
     platform_alt_rpm_id: keepalived
     platform_alt_rpm_name: "{{ platform_keepalived_package }}"
-    platform_alt_rpm_version: "2.4.x"
+    platform_alt_rpm_version: "2.3.x"
+    platform_alt_rpm_p11_version: "2.4.x"
   when:
     - not (platform_keepalived_verify_only | bool)
     - platform_keepalived_lifecycle_phase == 'prepare'

@@ -29,5 +29,7 @@ roleEntrypoints:
 artifacts: []
 x-targetRequirements:
   altlinux:
+    - {id: haproxy, name: haproxy, version: "2.8.x", os: altlinux, architecture: x86_64, requiredOffline: false}
+  altlinux-p11:
     - {id: haproxy, name: haproxy, version: "3.4.x", os: altlinux, architecture: x86_64, requiredOffline: false}
 compatibilityRef: compatibility.yml

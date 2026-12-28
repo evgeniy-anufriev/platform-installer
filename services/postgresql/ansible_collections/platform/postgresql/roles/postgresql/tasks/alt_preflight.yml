@@ -1,0 +1,93 @@
+---
+- name: Проверка поддерживаемой ветки и путей ALT
+  ansible.builtin.assert:
+    that:
+      - _pg_sp or 'ALT_BRANCH_ID=p11' in _pg_release.stdout_lines
+      - platform_postgresql_binary_directory in ['', '/usr/bin']
+      - "'unix_socket_directories' not in platform_postgresql_advanced_config"
+    fail_msg: POSTGRES_ALT_BRANCH_OR_BINARY_DIRECTORY_UNSUPPORTED
+
+- name: Определение обязательных пакетов PostgreSQL для текущего режима
+  vars:
+    base: "{{ 'postgresql15' if _pg_sp else 'postgresql16' }}"
+    server:
+      - {id: postgresql-runtime, name: "{{ base }}-server"}
+      - {id: postgresql-client, name: "{{ base }}"}
+      - {id: postgresql-contrib, name: "{{ base }}-contrib"}
+      - {id: postgresql-openssl, name: openssl}
+    ha:
+      - {id: pg-auto-failover, name: "{{ base }}-pg-auto-failover"}
+  ansible.builtin.set_fact:
+    _pg_packages: "{{ server + (ha if platform_postgresql_mode == 'pg_auto_failover' else []) }}"
+    _pg_versions: {}
+    platform_postgresql_binary_directory: /usr/bin
+    _pg_managed: >-
+      {{ platform_artifact_source_authorities_by_deployment is defined or
+         platform_resolved_artifact_sources is defined or platform_artifact_source_authority_active | default(false) }}
+
+- name: Проверка источников ALT по требованиям текущего плана
+  ansible.builtin.include_role:
+    name: platform.core.artifact_source_gate
+  vars:
+    platform_artifact_requirements: "{{ _pg_packages }}"
+  when: _pg_managed
+
+- name: Пакетное чтение кандидатов ALT для ручного inventory
+  ansible.builtin.command:
+    argv: "{{ ['apt-cache', '--no-all-versions', 'show', '--'] + (_pg_packages | map(attribute='name') | list) }}"
+  register: _pg_apt
+  changed_when: false
+  check_mode: false
+  no_log: true
+  when: not _pg_managed
+
+- name: Сверка версии, ветки и архитектуры выбранной сборки ALT
+  vars:
+    version: >-
+      {{ ('1.1.x' if _pg_sp else '3.x.x') if item.name == 'openssl' else
+         ('2.1' if _pg_sp else '2.2') if item.id == 'pg-auto-failover' else
+         ('15.x' if _pg_sp else '16.x') }}
+    req: "{{ dict(name=item.name, architecture='x86_64', version=version) }}"
+    source: "{{ platform_resolved_artifact_sources[item.id] if _pg_managed else {} }}"
+    candidate: "{{ source.version if _pg_managed else (_pg_apt.stdout | platform.core.alt_candidate(req)) }}"
+    pattern: >-
+      ^{{ version | replace('.', '[.]') | replace('x', '[0-9]+[a-z]?' if item.name == 'openssl' else '[0-9]+') }}-alt[A-Za-z0-9.+~]+:{{ 'c10f2' if _pg_sp else 'p11' }}[+][0-9.]+@[0-9]+$
+  ansible.builtin.set_fact:
+    _pg_versions: "{{ _pg_versions | combine({item.name: candidate}) }}"
+  failed_when: >-
+    candidate is not string or candidate is not match(pattern) or
+    (_pg_managed and (source.source != 'REPOSITORY' or source.requirement.os != 'altlinux'
+      or source.requirement.architecture != 'x86_64' or source.requirement.version != version))
+  loop: "{{ _pg_packages }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Подготовка одной транзакции APT-RPM для PostgreSQL
+  ansible.builtin.set_fact:
+    _pg_rpm_query: [rpm, -qa, --qf, '%{NAME}.%{ARCH}=%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}\n', 'postgresql*', openssl]
+    _pg_rpm_expected: >-
+      {{ _pg_versions.keys() | zip(_pg_versions.values()) | map('join', '.x86_64=') | list }}
+    _pg_pins: >-
+      {{ _pg_versions.keys() | zip(_pg_versions.values()) | map('join', '=') | map('regex_replace', '@[0-9]+$', '') | list }}
+
+- name: Проверка установленных сборок PostgreSQL до изменения данных
+  ansible.builtin.command:
+    argv: "{{ _pg_rpm_query }}"
+  register: _pg_installed
+  changed_when: false
+  check_mode: false
+
+- name: Запрет неявной смены версии PostgreSQL и несовместимых сборок
+  vars:
+    # A standalone instance can share the OS with an HA instance of the same major.
+    optional_extension: >-
+      {{ '^postgresql15-pg-auto-failover[.]x86_64=2[.]1-alt[^:]+:c10f2[+]'
+         if _pg_sp else '^postgresql16-pg-auto-failover[.]x86_64=2[.]2-alt[^:]+:p11[+]' }}
+  ansible.builtin.assert:
+    that:
+      - _pg_packages[:3] | map(attribute='name') | map('extract', _pg_versions) | unique | length == 1
+      - >-
+        _pg_installed.stdout_lines | select('match', '^postgresql[0-9]*(?:-1C)?(?:-server|-contrib|-pg-auto-failover)?[.]')
+        | reject('match', optional_extension if platform_postgresql_mode == 'standalone' else '^$')
+        | difference(_pg_rpm_expected) | length == 0
+    fail_msg: POSTGRES_ALT_PACKAGE_CONFLICT

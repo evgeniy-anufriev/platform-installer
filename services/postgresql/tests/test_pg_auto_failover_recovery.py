@@ -49,6 +49,14 @@ class RecoveryDecisions(unittest.TestCase):
     def test_healthy_cluster_needs_no_recovery(self):
         self.assertEqual(self.select(), {})
 
+    def test_text_port_from_ansible_must_still_match_sql_registration(self):
+        self.probes["p"]["port"] = "5432"
+        self.assertEqual(self.select(), {})
+        for value in ("5433", "5432.0", "5432 ", None, True):
+            self.probes["p"]["port"] = value
+            with self.assertRaisesRegex(AnsibleFilterError, "MONITOR_MEMBERSHIP_UNPROVEN"):
+                self.select()
+
     def test_cold_apply_and_retry_after_starting_monitor(self):
         self.registrations.clear()
         for probe in self.probes.values():

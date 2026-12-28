@@ -1,0 +1,18 @@
+---
+- name: Установка недостающих пакетов ALT одной транзакцией без удаления
+  ansible.builtin.command:
+    argv: "{{ ['apt-get', '-y', '--no-remove', 'install', '--'] + _pg_pins }}"
+  when: _pg_rpm_expected | difference(_pg_installed.stdout_lines) | length > 0
+  register: _pg_apt_install
+  no_log: true
+
+- name: Сверка точной сборки каждого установленного RPM
+  ansible.builtin.command:
+    argv: "{{ _pg_rpm_query }}"
+  register: _pg_after
+  changed_when: false
+  failed_when: _pg_after.rc != 0 or _pg_rpm_expected | difference(_pg_after.stdout_lines) | length > 0
+  when: _pg_apt_install is changed
+
+- name: Подготовка сокета до старта реплики из базовой копии
+  ansible.builtin.include_tasks: alt_socket.yml

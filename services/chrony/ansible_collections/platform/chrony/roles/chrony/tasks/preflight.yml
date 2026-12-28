@@ -40,7 +40,7 @@
 
 - name: Определение ОС при запуске без полномочий Core на выбор пакета
   ansible.builtin.command:
-    argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); print $2; exit}', /etc/os-release]
+    argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); os=$2} /^ALT_BRANCH_ID=/{gsub(/"/, "", $2); branch=$2} END{print os; if (os=="altlinux") print branch}', /etc/os-release]
   changed_when: false
   check_mode: false
   register: _chrony_manual_os
@@ -48,7 +48,10 @@
 
 - name: Определение пакетного менеджера Chrony
   ansible.builtin.set_fact:
-    _chrony_alt: "{{ (_chrony_manual_os.stdout | default(platform_artifact_source_target_os.stdout | default(''))) == 'altlinux' }}"
+    _chrony_alt: "{{ release | first == 'altlinux' }}"
+    _chrony_branch: "{{ release[1] | default('') }}"
+  vars:
+    release: "{{ _chrony_manual_os.stdout_lines | default(platform_artifact_source_target_os.stdout_lines | default([])) }}"
 
 - name: Выбор пакета из репозитория ALT для ручного inventory
   when: _chrony_alt and platform_artifact_source_authorities_by_deployment is not defined
@@ -79,6 +82,8 @@
     - name: Проверка совместимости версии APT-RPM
       ansible.builtin.assert:
         that:
+          - _chrony_branch in ['c10f2', 'p11']
+          - (':' ~ _chrony_branch ~ '+') in (_chrony_version | default('', true))
           - _chrony_version is string and _chrony_version is match('^([0-9]+:)?4[.][0-9]+-[A-Za-z0-9.+~]+:[A-Za-z0-9.+~-]+@[0-9]+$')
           - platform_resolved_artifact_sources is not defined or platform_resolved_artifact_sources.chrony.source == 'REPOSITORY'
         fail_msg: В индексе APT-RPM нет совместимой сборки Chrony для ALT x86_64.

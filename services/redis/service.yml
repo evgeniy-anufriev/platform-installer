@@ -92,6 +92,8 @@ runtimeRequirements:
     requiredOffline: false
 x-targetRequirements:
   altlinux:
+    - {id: redis-runtime, name: redis, version: "7.2.14", os: altlinux, architecture: x86_64, requiredOffline: false}
+  altlinux-p11:
     - id: redis-runtime
       name: redis
       version: "8.6.6"

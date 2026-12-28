@@ -8,6 +8,10 @@
   'ssl_cert_file': _platform_postgresql_tls_directory ~ '/certificate.pem',
   'ssl_key_file': _platform_postgresql_tls_directory ~ '/private-key.pem'
 } %}
+{% if _pg_alt | default(false) %}
+{# pg_autoctl uses the native ALT socket. Local platform clients use the systemd directory. #}
+unix_socket_directories = '/var/run/postgresql,/tmp'
+{% endif %}
 {% for key, value in managed | dictsort %}
 {% if value is string %}
 {{ key }} = '{{ value | replace("'", "''") }}'

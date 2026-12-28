@@ -7,6 +7,11 @@ combinations:
     source: system-repository
     status: candidate
   - os: altlinux
+    osVersion: "c10f2"
+    architecture: x86_64
+    source: system-repository
+    status: repository-index-checked
+  - os: altlinux
     osVersion: "11"
     architecture: x86_64
     source: system-repository

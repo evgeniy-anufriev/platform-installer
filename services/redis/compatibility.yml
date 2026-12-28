@@ -14,6 +14,12 @@ combinations:
     source: system-repository
     status: candidate-service-install-07
   - os: altlinux
+    osVersion: "c10f2"
+    architecture: x86_64
+    redis: "7.2.14-alt1"
+    source: system-repository
+    status: repository-index-checked
+  - os: altlinux
     osVersion: "11"
     architecture: x86_64
     redis: "8.6.6-alt1"

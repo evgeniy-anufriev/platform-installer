@@ -13,6 +13,12 @@ combinations:
     source: system-repository
     status: accepted-net-02-runtime-evidence
   - os: altlinux
+    osVersion: "c10f2"
+    architecture: x86_64
+    keepalived: "2.3.2-alt1"
+    source: system-repository
+    status: repository-index-checked
+  - os: altlinux
     osVersion: "11"
     architecture: x86_64
     keepalived: "2.4.3-alt1"

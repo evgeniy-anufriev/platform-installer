@@ -1,4 +1,7 @@
 ---
+- name: Проверка источников ALT на всех узлах до изоляции и восстановления
+  ansible.builtin.include_tasks: package_platform.yml
+
 - ansible.builtin.include_tasks: resolve_instance.yml
   vars: {platform_postgresql_verify_only: false}
 
@@ -54,6 +57,14 @@
       user: "{{ platform_postgresql_user }}"
   vars: {member: "{{ _platform_postgresql_member }}"}
   register: _pg_local
+
+- name: Проверка пути управляемой службы ALT до изоляции
+  ansible.builtin.assert:
+    that:
+      - _pg_local.bin == '/usr/bin'
+      - _pg_rpm_expected | reject('match', '^openssl[.]') | difference(_pg_installed.stdout_lines) | length == 0
+    fail_msg: POSTGRES_ALT_RECOVERY_BINARY_MISMATCH
+  when: _pg_alt and _pg_local.probe.owned
 
 - name: Чтение роли, времени запуска и идентификатора базы PostgreSQL
   vars:

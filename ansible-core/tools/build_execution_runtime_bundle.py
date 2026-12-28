@@ -329,17 +329,37 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
         directory = root / 'runtime/artifacts' / service
         if target_os:
             authored = load_yaml(source)
-            variant = authored.get('x-targetRequirements', {}).get(target_os)
+            os_id = 'altlinux' if target_os in ('altlinux-c10f2', 'altlinux-p11') else target_os
+            variants = authored.get('x-targetRequirements', {})
+            variant = variants.get(target_os, variants.get(os_id))
+            if service == 'postgresql' and os_id == 'altlinux':
+                major, ha = ('16', '2.2') if target_os == 'altlinux-p11' else ('15', '2.1')
+                expected = [
+                    dict(id=key, name='postgresql' + major + suffix, version=version,
+                         os=os_id, architecture='x86_64', requiredOffline=False)
+                    for key, suffix, version in (
+                        ('postgresql-runtime', '-server', major + '.x'),
+                        ('postgresql-client', '', major + '.x'),
+                        ('postgresql-contrib', '-contrib', major + '.x'),
+                        ('pg-auto-failover', '-pg-auto-failover', ha))]
+                expected.append(dict(id='postgresql-openssl', name='openssl',
+                                     version='1.1.x' if major == '15' else '3.x.x',
+                                     os=os_id, architecture='x86_64', requiredOffline=False))
+                if (authored['metadata']['id'] != service or 'runtimeRequirements' in authored
+                        or variant != expected or any(r['requiredOffline'] is not False for r in variant)):
+                    raise ValueError('incompatible target requirements: postgresql')
             if variant:
-                # Without a baseline list only the service's own package can be added.
-                if 'runtimeRequirements' in authored:
+                # Only PostgreSQL has a reviewed multi-package exception without a baseline.
+                if service == 'postgresql' and os_id == 'altlinux':
+                    expected_ids = sorted(item['id'] for item in expected)
+                elif 'runtimeRequirements' in authored:
                     expected_ids = sorted(item['id'] for item in authored['runtimeRequirements'])
                 else:
                     expected_ids = [service]
                     if authored['metadata']['id'] != service or any(item['name'] != service for item in variant):
                         raise ValueError('incompatible target package: %s' % service)
                 if (any(directory.glob('*.rpm')) or authored.get('artifacts')
-                        or any(item['os'] != target_os for item in variant)
+                        or any(item['os'] != os_id for item in variant)
                         or sorted(item['id'] for item in variant) != expected_ids):
                     raise ValueError('incompatible target requirements or RPMs: %s' % service)
                 authored['runtimeRequirements'] = variant
@@ -657,7 +677,8 @@ def main():
                         help='index an existing Docker-save archive, relative to runtime-input; repeat per image')
     parser.add_argument('--application-images-file', type=Path, metavar='FILE',
                         help='UTF-8 list of IMAGE RUNTIME_ARCHIVE pairs, one per line')
-    parser.add_argument("--target-os", choices=["altlinux"], help="select declared service target variants")
+    parser.add_argument("--target-os", choices=["altlinux", "altlinux-c10f2", "altlinux-p11"],
+                        help="ALT targets default to c10f2. Select altlinux-p11 for p11.")
     parser.add_argument("--platform", action="append", default=[], metavar="OS:VERSION:ARCH",
                         help="explicit platform; repeat for multiple targets, otherwise infer populated packages or Linux os-release")
     args = parser.parse_args()

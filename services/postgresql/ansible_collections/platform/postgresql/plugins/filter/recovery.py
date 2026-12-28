@@ -37,7 +37,15 @@ def registered_replica(registry, recovery):
 # Пустой словарь означает, что роль продолжит обычную установку без восстановления.
 def plan_recovery(members, probes, registrations, checkpoint):
     monitor, = [m["host"] for m in members if "monitor" in m["roles"]]
-    data = {m["host"]: (m["address"], probes[m["host"]]["port"]) for m in members if "database" in m["roles"]}
+    # Ansible can render a nested module argument as text, while SQL returns an integer.
+    data = {}
+    for member in members:
+        if "database" in member["roles"]:
+            host = member["host"]
+            port = str(probes[host]["port"])
+            if not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
+                fail("MONITOR_MEMBERSHIP_UNPROVEN")
+            data[host] = (member["address"], int(port))
     if len(data) != 2 or len(probes) != 3:
         fail("TOPOLOGY_UNSUPPORTED")
     monitor_probe = probes[monitor]

@@ -9,7 +9,7 @@ artifactLock:
   digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 catalogLock:
   apiVersion: platform.installer/catalog/v1alpha1
-  digest: sha256:a44dca743af07bcf9d61fd52f546de0ac1e8f1411691ea58f4f951eca0c5b034
+  digest: sha256:aafc124d293e2184a083cc15aca7e47844a20e7c064825dabd194924c820b3d8
   services:
     bind:
       definitionVersion: 1.0.0-alpha.2
@@ -19,16 +19,16 @@ catalogLock:
       digest: sha256:f09810de24bfa152f65054265769df876a2797ba8f0beebf83ab64f728333aca
     haproxy:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:8d1bef5f13bef8c9b42c95d369f89f46f124e4a4abfec6ea09aa8d65e22c6cac
+      digest: sha256:9a3e05a55c2cf0a1c6d577d2062199136e5301672e444397efe64a6b093c9a85
     kafka:
       definitionVersion: 1.0.0-alpha.3
       digest: sha256:51998e05ad852d2c2f14fc620a69f95c25e9fa1755ab12f7755800546f0a3992
     keepalived:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:61e5d2b61e97ee311064e9305a8ada01b2675ee2fdcd2c4e17e9b51ab28df5eb
+      digest: sha256:5ddaa1027313b83034e8d29c2971f2e79dd040980aea178dab42eb5fd90fdb3f
     vault:
       definitionVersion: 1.0.0-alpha.2
       digest: sha256:56a20469e72099c3b7b052e54198533582ffe76c134081317986e8ae76bb3c88
     postgresql:
       definitionVersion: 1.0.0-alpha.1
-      digest: sha256:ea0cb2bf1c430697c1535a32a6c6ef159d7ef8f58d3f17f15b771d8f2697dda5
+      digest: sha256:40a146777d2dab9798db95cac6f842d72aa932abc540570b2b7a50f35c00cd40

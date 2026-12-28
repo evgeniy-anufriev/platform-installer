@@ -16,6 +16,47 @@ SPEC.loader.exec_module(BUILDER)
 
 
 class ExecutionRuntimeBundleTests(unittest.TestCase):
+    def test_alt_branch_packages_and_pg_allowlist(self):
+        source = BUILDER.REPOSITORY / "services/postgresql/service.yml"
+        for target, major, ha, redis, proxy, vip in (
+                ("altlinux", 15, "2.1", "7.2.14", "2.8.x", "2.3.x"),
+                ("altlinux-c10f2", 15, "2.1", "7.2.14", "2.8.x", "2.3.x"),
+                ("altlinux-p11", 16, "2.2", "8.6.6", "3.4.x", "2.4.x")):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                for service in ("postgresql", "redis", "haproxy", "keepalived", "chrony"):
+                    path = root / "services" / service / "service.yml"
+                    path.parent.mkdir(parents=True)
+                    path.write_bytes((BUILDER.REPOSITORY / "services" / service / "service.yml").read_bytes())
+                BUILDER.project_service_artifacts(root, [], target)
+                for service, version in (("redis", redis), ("haproxy", proxy), ("keepalived", vip), ("chrony", "4.x")):
+                    requirement = BUILDER.load_yaml(root / "services" / service / "service.yml")["runtimeRequirements"][0]
+                    self.assertEqual((version, "altlinux"), (requirement["version"], requirement["os"]))
+                pg = BUILDER.load_yaml(root / "services/postgresql/service.yml")["runtimeRequirements"]
+                self.assertEqual({f"postgresql{major}": f"{major}.x", f"postgresql{major}-server": f"{major}.x",
+                                  f"postgresql{major}-contrib": f"{major}.x", f"postgresql{major}-pg-auto-failover": ha,
+                                  "openssl": "1.1.x" if major == 15 else "3.x.x"},
+                                 {r["name"]: r["version"] for r in pg})
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "services/postgresql/service.yml"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(source.read_bytes())
+            BUILDER.project_service_artifacts(root, [])
+            self.assertEqual(source.read_bytes(), path.read_bytes())
+            for case in ("name", "version", "architecture", "duplicate", "missing", "requiredOffline"):
+                manifest = BUILDER.load_yaml(source)
+                items = manifest["x-targetRequirements"]["altlinux"]
+                if case == "duplicate":
+                    items.append(dict(items[0]))
+                elif case == "missing":
+                    items.pop()
+                else:
+                    items[0][case] = True if case == "requiredOffline" else "unexpected"
+                path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, "incompatible target"):
+                    BUILDER.project_service_artifacts(root, [], "altlinux")
+
     def test_alt_target_keeps_execution_platform_and_rejects_local_chrony_rpm(self):
         path = BUILDER.REPOSITORY / "services/chrony/service.yml"
         original = path.read_bytes()

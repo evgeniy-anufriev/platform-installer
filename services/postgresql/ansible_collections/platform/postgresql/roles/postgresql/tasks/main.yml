@@ -20,6 +20,12 @@
     - not (platform_postgresql_verify_only | bool)
     - platform_postgresql_tls_profile | length > 0
 
+- name: Проверка пакетной платформы при запуске без предварительной проверки HA
+  ansible.builtin.include_tasks: package_platform.yml
+  when:
+    - not (platform_postgresql_verify_only | bool)
+    - not (_pg_instance_resolved | default(false) | bool)
+
 - name: Проверка разрешенных источников артефактов PostgreSQL перед изменением
   ansible.builtin.include_role:
     name: platform.core.artifact_source_gate
@@ -27,6 +33,7 @@
     platform_artifact_requirements:
       - {id: postgresql-runtime, name: postgresql}
   when:
+    - not (_pg_alt | default(false))
     - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
     - not (platform_postgresql_verify_only | bool)
 
@@ -37,6 +44,7 @@
     platform_artifact_requirements:
       - {id: pg-auto-failover, name: pg_auto_failover}
   when:
+    - not (_pg_alt | default(false))
     - platform_resolved_artifact_sources is defined
     - platform_postgresql_mode == 'pg_auto_failover'
     - not (platform_postgresql_verify_only | bool)
@@ -50,6 +58,7 @@
           ([{'id': 'pg-auto-failover', 'name': 'pg_auto_failover'}]
            if platform_postgresql_mode == 'pg_auto_failover' else [])) }}
   when:
+    - not (_pg_alt | default(false))
     - platform_resolved_artifact_sources is defined
     - not (platform_postgresql_verify_only | bool)
 

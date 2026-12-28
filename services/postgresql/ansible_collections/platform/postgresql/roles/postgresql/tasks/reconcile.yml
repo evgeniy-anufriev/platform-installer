@@ -4,9 +4,14 @@
     that: platform_postgresql_verify_only is sameas false
     fail_msg: POSTGRES_APPLY_REQUIRED
 
+- name: Установка выбранных сборок PostgreSQL на ALT
+  ansible.builtin.include_tasks: alt_install.yml
+  when: _pg_alt | default(false)
+
 - name: Определение точных пакетов репозитория PostgreSQL перед установкой
   ansible.builtin.include_tasks: resolve_packages.yml
   when:
+    - not (_pg_alt | default(false))
     - ansible_facts.pkg_mgr | default('') == 'dnf'
     - platform_resolved_artifact_sources is not defined or
       platform_resolved_artifact_sources['postgresql-runtime'].source == 'REPOSITORY' or
@@ -29,7 +34,9 @@
           if ansible_facts.pkg_mgr | default('') == 'dnf'
           else ['pg_auto_failover-' ~ platform_postgresql_pg_auto_failover_version] }}
   register: _platform_postgresql_package_install
-  when: _platform_postgresql_repository_selected | bool or (platform_postgresql_mode == 'pg_auto_failover' and _platform_postgresql_failover_repository_selected | bool)
+  when:
+    - not (_pg_alt | default(false))
+    - _platform_postgresql_repository_selected | bool or (platform_postgresql_mode == 'pg_auto_failover' and _platform_postgresql_failover_repository_selected | bool)
 
 - name: "Определение каталога исполняемых файлов PostgreSQL после установки пакета"
   ansible.builtin.include_tasks: resolve_binary_directory.yml

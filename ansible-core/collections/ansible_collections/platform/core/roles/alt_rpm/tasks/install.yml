@@ -4,6 +4,7 @@
     that:
       - platform_alt_rpm_name is match('^[a-z][a-z0-9-]*$')
       - platform_alt_rpm_name == platform_alt_rpm_id
+      - _platform_package_branch in ['c10f2', 'p11']
       - >-
         platform_resolved_artifact_sources is not defined or
         (platform_resolved_artifact_sources[platform_alt_rpm_id].source == 'REPOSITORY' and
@@ -26,11 +27,13 @@
       {{ platform_resolved_artifact_sources[platform_alt_rpm_id].version
          if platform_artifact_source_authorities_by_deployment is defined
          else (_platform_manual_apt.stdout | platform.core.alt_candidate(
-            {'name': platform_alt_rpm_name, 'architecture': 'x86_64', 'version': platform_alt_rpm_version})) }}
+            {'name': platform_alt_rpm_name, 'architecture': 'x86_64', 'version': (platform_alt_rpm_p11_version if _platform_package_branch == 'p11' else platform_alt_rpm_version)})) }}
 
 - name: Проверка наличия точной сборки ALT
   ansible.builtin.assert:
-    that: _platform_alt_rpm_version is string and _platform_alt_rpm_version is match('^[0-9.]+-alt[A-Za-z0-9.+~]+:[A-Za-z0-9.+~-]+@[0-9]+$')
+    that:
+      - (':' ~ _platform_package_branch ~ '+') in (_platform_alt_rpm_version | default('', true))
+      - _platform_alt_rpm_version is string and _platform_alt_rpm_version is match('^[0-9.]+-alt[A-Za-z0-9.+~]+:[A-Za-z0-9.+~-]+@[0-9]+$')
     fail_msg: ALT_RPM_CANDIDATE_MISSING
 
 - name: Проверка и установка выбранной сборки ALT

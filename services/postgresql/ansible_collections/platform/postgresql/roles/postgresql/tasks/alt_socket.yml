@@ -1,0 +1,26 @@
+---
+- name: Проверка каталога сокетов перед первым запуском pg_autoctl
+  ansible.builtin.stat:
+    path: /run/postgresql
+    follow: false
+    get_attributes: false
+    get_checksum: false
+    get_mime: false
+  register: _pg_socket_path
+
+- name: Запрет замены чужого каталога сокетов PostgreSQL
+  ansible.builtin.assert:
+    that: >-
+      not _pg_socket_path.stat.exists or
+      (_pg_socket_path.stat.isdir and _pg_socket_path.stat.pw_name == platform_postgresql_user
+       and not _pg_socket_path.stat.woth and not _pg_socket_path.stat.wgrp)
+    fail_msg: POSTGRES_ALT_SOCKET_DIRECTORY_UNSAFE
+
+- name: Создание каталога сокетов до первого запуска службы systemd
+  ansible.builtin.file:
+    path: /run/postgresql
+    state: directory
+    owner: "{{ platform_postgresql_user }}"
+    group: "{{ platform_postgresql_group }}"
+    mode: '0755'
+  when: not _pg_socket_path.stat.exists
