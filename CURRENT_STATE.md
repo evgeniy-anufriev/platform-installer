@@ -13,7 +13,9 @@ PostgreSQL HA failover and rejoin were exercised on three p11 VMs. The SP
 profile has repository and fixture evidence only. Vault standalone on p11
 passed initialization and audit creation with the owner-approved permanent
 ALT API setting. BIND primary and secondary on p11 passed zone transfer,
-authenticated update, repeat Apply and Verify. Vault HA and Wails remain
+authenticated update, repeat Apply and Verify. The ALT DNS client on p11
+passed split routing and reboot checks with resolved and networkd.
+Vault HA and Wails remain
 unverified. See the [ALT service matrix
 and test limits](docs/work/services/evidence/alt-c10f2-postgresql.md).
 

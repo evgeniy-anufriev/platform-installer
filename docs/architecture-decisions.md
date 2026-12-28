@@ -1052,3 +1052,14 @@ machine contract. No second output store or raw process/command interface is
 introduced. Existing role `no_log` values are unchanged. Effective task/module
 no_log and censored nested results remain hidden; secret-bearing role tasks
 must continue to declare no_log. New results only; old events are not rewritten.
+
+### ALT split DNS and ownership of the resolved link
+
+For ALT c10f2 and p11 the owner approved a narrow exception to
+[NET-03.1](work/network/net-03-1.md). The resolved uplink file lists DNS
+servers directly and lets applications bypass routing domains. The target
+adapter may switch that specific root-owned symlink to the resolved stub
+after proving its listener and upstream route. A networkd drop-in preserves
+the default DNS route on the unique uplink. The operation has to restore
+prior state on failure and must refuse foreign files and links. The Core
+projection remains the sole source of the project zone and DNS addresses.

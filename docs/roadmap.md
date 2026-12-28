@@ -505,6 +505,9 @@ Historical checkpoint: [source record](history/roadmap-checkpoints-20261012.md#n
 
 ### NET-03.1: DNS Client / Split DNS Runtime Adapters
 
+The [ALT resolved and networkd adapter](work/network/net-03-1.md#alt-exception-for-c10f2-and-p11)
+uses the existing host-resolver contract.
+
 Historical checkpoint: [source record](history/roadmap-checkpoints-20261012.md#net-031-dns-client--split-dns-runtime-adapters). Current status is in [CURRENT_STATE](../CURRENT_STATE.md).
 
 ### NET-04: HAProxy

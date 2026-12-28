@@ -6,3 +6,7 @@ platforms:
     packages: []
     adapters: [systemd-resolved, NetworkManager]
     testedOSVersions: ["7.3.7"]
+  altlinux:
+    packages: []
+    adapters: [systemd-resolved]
+    testedOSVersions: ["p11"]

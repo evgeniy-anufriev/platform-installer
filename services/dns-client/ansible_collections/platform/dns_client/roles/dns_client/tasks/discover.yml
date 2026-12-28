@@ -34,8 +34,11 @@
   register: _platform_dns_client_resolv_conf
 
 - name: "Чтение символической ссылки конфигурации DNS-резолвера без изменений"
-  ansible.builtin.command:
-    argv: [readlink, /etc/resolv.conf]
+  ansible.builtin.shell: |
+    if ! test -f /etc/altlinux-release; then exec readlink /etc/resolv.conf; fi
+    readlink /etc/resolv.conf || exit 1
+    awk -F= '/^ID=/{gsub(/"/,"",$2); id=$2} /^ALT_BRANCH_ID=/{gsub(/"/,"",$2); branch=$2}
+      END {if (id!="altlinux") exit 1; print id; print branch}' /etc/os-release
   register: _platform_dns_client_resolv_link
   changed_when: false
   failed_when: false
@@ -43,6 +46,7 @@
 
 - name: Выбор детерминированного клиентского сервера DNS
   ansible.builtin.set_fact:
+    _dns_alt_resolved: "{{ (_platform_dns_client_resolv_link.stdout_lines | default([]))[1:2] == ['altlinux'] }}"
     platform_dns_client_backend: >-
       {{ 'systemd-resolved'
          if _platform_dns_client_resolved_unit.stdout | trim == 'loaded'
@@ -61,7 +65,9 @@
   ansible.builtin.assert:
     that:
       - _platform_dns_client_resolv_conf.stat.islnk | default(false)
-      - _platform_dns_client_resolv_link.stdout | trim in ['../run/systemd/resolve/stub-resolv.conf', '../run/systemd/resolve/resolv.conf', '/run/systemd/resolve/stub-resolv.conf', '/run/systemd/resolve/resolv.conf']
+      - _platform_dns_client_resolv_link.rc == 0
+      - _platform_dns_client_resolv_link.stdout_lines[0] in ['../run/systemd/resolve/stub-resolv.conf', '../run/systemd/resolve/resolv.conf', '/run/systemd/resolve/stub-resolv.conf', '/run/systemd/resolve/resolv.conf']
+      - not _dns_alt_resolved or _platform_dns_client_resolv_link.stdout_lines[2:] in [['c10f2'], ['p11']]
     fail_msg: DNS_CLIENT_RESOLV_CONF_CONFLICT
   when: platform_dns_client_backend == 'systemd-resolved'
 

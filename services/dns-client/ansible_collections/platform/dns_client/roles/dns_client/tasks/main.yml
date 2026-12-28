@@ -50,6 +50,16 @@
   when:
     - platform_dns_client_phase == 'apply'
     - platform_dns_client_backend == 'systemd-resolved'
+    - not _dns_alt_resolved
+
+- name: Настройка или проверка раздельной маршрутизации DNS на ALT
+  platform.dns_client.alt_split_dns:
+    servers: "{{ platform_dns_client_local.servers }}"
+    zone: "{{ platform_dns_client_local.managedZone }}"
+    host: "{{ platform_dns_client_local.hostRecord }}"
+    prefix: "{{ platform_name_prefix | default('') }}"
+    verify: "{{ platform_dns_client_phase == 'verify' }}"
+  when: platform_dns_client_backend == 'systemd-resolved' and _dns_alt_resolved
 
 - name: Применение настроек раздельного DNS через NetworkManager
   ansible.builtin.include_tasks: networkmanager.yml
@@ -59,4 +69,4 @@
 
 - name: Проверка работы DNS-клиента без изменений
   ansible.builtin.include_tasks: verify.yml
-  when: platform_dns_client_phase == 'verify'
+  when: platform_dns_client_phase == 'verify' and not (platform_dns_client_backend == 'systemd-resolved' and _dns_alt_resolved)
