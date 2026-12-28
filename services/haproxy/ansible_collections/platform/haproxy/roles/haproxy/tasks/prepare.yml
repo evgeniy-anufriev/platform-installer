@@ -17,6 +17,7 @@
     state: present
   when:
     - (platform_haproxy_partial_deployment_id is not defined and platform_haproxy_partial_deployment_ids is not defined)
+    - not _platform_package_is_alt
     - >-
       platform_resolved_artifact_sources is not defined or
       platform_resolved_artifact_sources.haproxy.source == 'REPOSITORY'
@@ -43,7 +44,7 @@
     dest: "{{ platform_haproxy_pki_directory }}/{{ item.bundle }}"
     remote_src: true
     owner: root
-    group: haproxy
+    group: "{{ platform_haproxy_system_group }}"
     mode: "{{ item.mode }}"
   loop:
     - {name: certificate.pem, bundle: '01-certificate.pem', mode: '0640'}
@@ -74,7 +75,7 @@
     dest: "{{ platform_haproxy_pki_directory }}/haproxy.pem"
     regexp: '^(01-certificate|02-ca-chain|03-private-key)[.]pem$'
     owner: root
-    group: haproxy
+    group: "{{ platform_haproxy_system_group }}"
     mode: '0640'
   no_log: true
   register: _platform_haproxy_pem_bundle

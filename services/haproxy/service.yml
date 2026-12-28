@@ -27,4 +27,7 @@ roleEntrypoints:
   apply: {fqcn: platform.haproxy.haproxy, variablesPrefix: platform_haproxy_}
   verify: {fqcn: platform.haproxy.haproxy, variablesPrefix: platform_haproxy_}
 artifacts: []
+x-targetRequirements:
+  altlinux:
+    - {id: haproxy, name: haproxy, version: "3.4.x", os: altlinux, architecture: x86_64, requiredOffline: false}
 compatibilityRef: compatibility.yml

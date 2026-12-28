@@ -74,8 +74,16 @@ definitions:
       os: redos
       architecture: x86_64
       requiredOffline: false
+    x-targetRequirements:
+      altlinux:
+      - id: chrony
+        name: chrony
+        version: 4.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/chrony/compatibility.yml
-    x-definitionDigest: sha256:e26f2f611627a5170d040d94f2ca56f6831906a1139eb73bdcf8d417b000e35f
+    x-definitionDigest: sha256:c6e87673d0e7ead795fdf819344b1a1bee630d2ade49e8c3bc85ed634d9d1c9b
     x-sourceManifest: services/chrony/service.yml
   clickhouse:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1465,8 +1473,16 @@ definitions:
       os: redos
       architecture: x86_64
       requiredOffline: false
+    x-targetRequirements:
+      altlinux:
+      - id: redis-runtime
+        name: redis
+        version: 8.6.6
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/redis/compatibility.yml
-    x-definitionDigest: sha256:43981659bd8656b592ee753eba5450958adcb912ddff02c0fb430521ff41a586
+    x-definitionDigest: sha256:59319d23ad4a84f492ebc1da06a3d8af3374df21182499b36009601b8a5c9d14
     x-sourceManifest: services/redis/service.yml
   vault:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -1832,8 +1848,16 @@ definitions:
       os: redos
       architecture: x86_64
       requiredOffline: false
+    x-targetRequirements:
+      altlinux:
+      - id: keepalived
+        name: keepalived
+        version: 2.4.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/keepalived/compatibility.yml
-    x-definitionDigest: sha256:5ae9b15a2ba1bc4a09a93aca8d1b6712920843e7d90c729e5951b9bb8c31e8dd
+    x-definitionDigest: sha256:61e5d2b61e97ee311064e9305a8ada01b2675ee2fdcd2c4e17e9b51ab28df5eb
     x-sourceManifest: services/keepalived/service.yml
   bind:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2077,8 +2101,16 @@ definitions:
         fqcn: platform.haproxy.haproxy
         variablesPrefix: platform_haproxy_
     artifacts: []
+    x-targetRequirements:
+      altlinux:
+      - id: haproxy
+        name: haproxy
+        version: 3.4.x
+        os: altlinux
+        architecture: x86_64
+        requiredOffline: false
     compatibilityRef: ../../services/haproxy/compatibility.yml
-    x-definitionDigest: sha256:4858523111bfa2844e2eb6869b5506a79315e6f894b0382d57bd2eb180c9cdb0
+    x-definitionDigest: sha256:8d1bef5f13bef8c9b42c95d369f89f46f124e4a4abfec6ea09aa8d65e22c6cac
     x-sourceManifest: services/haproxy/service.yml
   etcd:
     apiVersion: platform.installer/service-manifest/v1alpha1
@@ -2120,4 +2152,4 @@ definitions:
     x-conformanceOnly: true
     x-definitionDigest: sha256:3cb015e5af12cb6b27b6264a61dd903c4327dc9b3aec5ec22cc2c6bb960a90d0
     x-sourceManifest: examples/catalog/manifests/etcd.yml
-digest: sha256:32d3fdea8f6c36911ae3aa72febbb98c2380498edbb8c30e81300ade6e823e69
+digest: sha256:a44dca743af07bcf9d61fd52f546de0ac1e8f1411691ea58f4f951eca0c5b034

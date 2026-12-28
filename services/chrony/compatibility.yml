@@ -6,4 +6,9 @@ combinations:
     architecture: x86_64
     source: system-repository
     status: candidate
+  - os: altlinux
+    osVersion: "11"
+    architecture: x86_64
+    source: system-repository
+    status: candidate
 status: requires-chrony-runtime-evidence

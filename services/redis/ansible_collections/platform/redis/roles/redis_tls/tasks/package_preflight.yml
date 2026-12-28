@@ -1,7 +1,11 @@
 ---
+- name: Проверка источника и сборки Redis для ALT
+  ansible.builtin.include_tasks: alt_preflight.yml
+  when: _platform_redis_alt
+
 - name: Чтение установленной версии пакета Redis
   ansible.builtin.command:
-    argv: [rpm, -q, --qf, "%{VERSION}-%{RELEASE}", redis]
+    argv: "{{ _platform_redis_alt_query if _platform_redis_alt else ['rpm', '-q', '--qf', '%{VERSION}-%{RELEASE}', 'redis'] }}"
   changed_when: false
   failed_when: false
   register: _platform_redis_installed_package
@@ -25,7 +29,8 @@
 - name: Отклонение активных служб или автозапуска штатных служб из пакета Redis
   ansible.builtin.assert:
     that:
-      - _platform_redis_installed_package.rc != 0 or _platform_redis_installed_package.stdout == platform_redis_version
+      - _platform_redis_installed_package.rc in [0, 1]
+      - _platform_redis_installed_package.rc != 0 or _platform_redis_installed_package.stdout == (_platform_redis_alt_expected if _platform_redis_alt else platform_redis_version)
       - _platform_redis_default_service_state.results[0].stdout | trim != 'active'
       - _platform_redis_default_service_state.results[1].stdout | trim not in ['enabled', 'enabled-runtime']
       - _platform_redis_default_sentinel_state.results[0].stdout | trim != 'active'

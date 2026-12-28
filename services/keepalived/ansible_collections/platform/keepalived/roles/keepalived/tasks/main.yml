@@ -10,7 +10,21 @@
     platform_artifact_requirements:
       - {id: keepalived, name: keepalived}
   when:
-    - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+    - platform_artifact_source_authorities_by_deployment is defined or platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+    - not (platform_keepalived_verify_only | bool)
+    - platform_keepalived_lifecycle_phase == 'prepare'
+
+- name: Проверка входных данных роли Keepalived
+  ansible.builtin.include_tasks: validate.yml
+
+- name: Выбор пакетного менеджера и установка Keepalived на ALT
+  ansible.builtin.include_role:
+    name: platform.core.alt_rpm
+  vars:
+    platform_alt_rpm_id: keepalived
+    platform_alt_rpm_name: "{{ platform_keepalived_package }}"
+    platform_alt_rpm_version: "2.4.x"
+  when:
     - not (platform_keepalived_verify_only | bool)
     - platform_keepalived_lifecycle_phase == 'prepare'
 
@@ -25,9 +39,6 @@
     - platform_resolved_artifact_sources.keepalived.source == 'OFFLINE_BUNDLE'
     - not (platform_keepalived_verify_only | bool)
     - platform_keepalived_lifecycle_phase == 'prepare'
-
-- name: Проверка входных данных роли Keepalived
-  ansible.builtin.include_tasks: validate.yml
 
 - name: Подготовка и проверка кандидата Keepalived
   ansible.builtin.include_tasks: prepare.yml

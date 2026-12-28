@@ -2,6 +2,10 @@ apiVersion: platform.installer/service-compatibility/v1alpha1
 kind: ServiceCompatibility
 metadata: {id: haproxy, version: "1.0.0-alpha.1"}
 platforms:
+  altlinux:
+    packages: [haproxy]
+    service: haproxy
+    status: candidate
   redos:
     packages: [haproxy]
     service: haproxy

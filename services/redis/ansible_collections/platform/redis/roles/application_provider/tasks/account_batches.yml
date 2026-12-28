@@ -11,6 +11,8 @@
     fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
   no_log: true
 
+- ansible.builtin.import_tasks: target_identity.yml
+
 - name: Пакетная обработка учётных записей Redis и Sentinel
   block:
     - name: Обработка группы учётных записей Redis или Sentinel
@@ -39,7 +41,10 @@
       delegate_to: "{{ redis_batch.target.hostId }}"
       connection: ssh
       become: true
-      become_user: "{{ hostvars[redis_batch.target.hostId].platform_redis_user | default(platform_redis_user) }}"
+      become_user: >-
+        {{ hostvars[redis_batch.target.hostId].platform_redis_user | default(
+           '_redis' if hostvars[redis_batch.target.hostId].ansible_facts.distribution | default('') | lower == 'altlinux'
+           else platform_redis_user) }}
       loop: "{{ platform_redis_application_job.accounts | platform.redis.application_preflight_batches }}"
       loop_control:
         loop_var: redis_batch

@@ -60,7 +60,8 @@ class HAProxySystemdRuntimeDirectoryTests(unittest.TestCase):
         self.assertIn("RuntimeDirectory=haproxy", dropin)
         self.assertIn("RuntimeDirectoryMode=0755", dropin)
         self.assertEqual("/run/haproxy/admin.sock", defaults["platform_haproxy_runtime_socket_path"])
-        self.assertEqual(4, len(start_tasks))
+        self.assertEqual(5, len(start_tasks))
+        self.assertEqual("check_tcp_listeners.yml", start_tasks[4]["ansible.builtin.include_tasks"])
         self.assertTrue(start_tasks[1]["ansible.builtin.template"]["src"].endswith("runtime-directory.conf.j2"))
         service_task = start_tasks[2]["ansible.builtin.systemd"]
         self.assertTrue(service_task["daemon_reload"])

@@ -2,6 +2,7 @@
 from __future__ import absolute_import, division, print_function
 import copy
 import json
+import re
 
 
 def _version_matches(required, actual):
@@ -9,6 +10,35 @@ def _version_matches(required, actual):
         return True
     left, right = required.split("."), actual.split(".")
     return len(left) == len(right) and all(item.lower() == "x" or item == candidate for item, candidate in zip(left, right))
+
+
+def alt_repository_index(output):
+    """APT-RPM show includes installed-only records without a repository file."""
+    index = {}
+    for record in output.split("\n\n"):
+        fields = {}
+        for line in record.splitlines():
+            key, sep, value = line.partition(":")
+            if sep and key in ("Package", "Architecture", "Version", "Filename"):
+                if key in fields:
+                    return {}
+                fields[key] = value.strip()
+        name = fields.get("Package")
+        if name and fields.get("Filename"):
+            index.setdefault(name, []).append(fields)
+    return index
+
+
+def alt_candidate(output, requirement):
+    index = alt_repository_index(output) if isinstance(output, str) else output
+    found = []
+    for fields in index.get(requirement["name"], []):
+        version = fields.get("Version", "")
+        match = re.fullmatch(r"(?:\d+:)?([\w.+~]+)-([\w.+~]+)(?::[\w.+@~-]+)?", version, re.ASCII)
+        if (match and fields.get("Architecture") == requirement["architecture"]
+                and _version_matches(requirement["version"], match.group(1))):
+            found.append(version)
+    return found[0] if len(found) == 1 else None
 
 
 def resolve_artifact_source(authority, requirement, target, target_os="", stdout="", returncode=1):
@@ -26,7 +56,11 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
             source_requirement.get("name") != requirement.get("name")):
         raise ValueError("ARTIFACT_SOURCE_AUTHORITY_INVALID")
     repository = False
-    if target_os == source_requirement.get("os") and returncode == 0 and isinstance(stdout, str):
+    compatible = bool(target_os) and target_os == source_requirement.get("os")
+    probe_ok = compatible and returncode == 0
+    if probe_ok and target_os == "altlinux" and isinstance(stdout, (str, dict)):
+        repository = alt_candidate(stdout, source_requirement)
+    elif probe_ok and isinstance(stdout, str):
         for line in stdout.splitlines():
             parts = line.split("\t")
             if len(parts) == 3 and parts[0] == source_requirement.get("name") and parts[2] == source_requirement.get("architecture") and _version_matches(source_requirement.get("version", ""), parts[1]):
@@ -42,9 +76,13 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
         "reason": "REPOSITORY_COMPATIBLE" if repository else "BUNDLE_MISSING_OR_INCOMPATIBLE",
     }
     if repository:
+        if target_os == "altlinux":
+            result["version"] = repository
         return result
     offline = authority.get("offlineBundle")
     if isinstance(offline, dict) and set(offline) == {"kind", "bundleDigest", "ref", "sha256", "size", "type"} and offline.get("kind") == "OFFLINE_BUNDLE":
+        if offline["type"] == "package" and (not compatible or target_os == "altlinux"):
+            return result
         result.update({"source": "OFFLINE_BUNDLE", "reason": "BUNDLE_COMPATIBLE", "artifactRef": source_requirement.get("requirementId"), "artifacts": [{"ref": offline["ref"], "sha256": offline["sha256"], "size": offline["size"], "type": offline["type"]}]})
     return result
 
@@ -80,4 +118,5 @@ def resolve_image_source(authority, requirement, target, platform, stdout, retur
 
 class FilterModule(object):
     def filters(self):
-        return {"platform_resolve_artifact_source": resolve_artifact_source}
+        return {"platform_resolve_artifact_source": resolve_artifact_source,
+                "alt_candidate": alt_candidate, "alt_repository_index": alt_repository_index}

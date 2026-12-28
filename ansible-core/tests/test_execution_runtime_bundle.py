@@ -16,6 +16,62 @@ SPEC.loader.exec_module(BUILDER)
 
 
 class ExecutionRuntimeBundleTests(unittest.TestCase):
+    def test_alt_target_keeps_execution_platform_and_rejects_local_chrony_rpm(self):
+        path = BUILDER.REPOSITORY / "services/chrony/service.yml"
+        original = path.read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runtime = root / "runtime"
+            directory = runtime / "artifacts/chrony"
+            directory.mkdir(parents=True)
+            output = root / "bundle"
+            platforms = ["redos:8.0:x86_64"]
+            BUILDER.build(output, runtime, "1.0.0", "0.1.0", platforms, target_os="altlinux")
+            catalog = BUILDER.load_yaml(output / "catalog/service-catalog.yml")
+            self.assertEqual("altlinux", catalog["definitions"]["chrony"]["runtimeRequirements"][0]["os"])
+            for name in ("redis", "keepalived", "haproxy"):
+                definition = catalog["definitions"][name]
+                self.assertEqual("altlinux", definition["runtimeRequirements"][0]["os"])
+                self.assertEqual(name, definition["runtimeRequirements"][0]["name"])
+                self.assertNotIn("x-targetRequirements", definition)
+            self.assertEqual(original, path.read_bytes())
+            manifest = BUILDER.load_yaml(output / "manifest.yaml")
+            self.assertEqual(BUILDER.runtime_platforms(runtime, platforms), manifest["platforms"])
+            self.assertEqual(BUILDER.catalog_digest(output), manifest["catalogDigest"])
+            (directory / "chrony.rpm").touch()
+            with self.assertRaisesRegex(ValueError, "incompatible target"):
+                BUILDER.build(root / "bad", runtime, "1.0.1", "0.1.0", platforms, target_os="altlinux")
+
+    def test_alt_service_without_baseline_can_only_declare_its_own_package(self):
+        source = BUILDER.REPOSITORY / "services/haproxy/service.yml"
+        original = BUILDER.load_yaml(source)
+        self.assertNotIn("runtimeRequirements", original)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "services/haproxy/service.yml"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(source.read_bytes())
+            BUILDER.project_service_artifacts(root, ["redos:8.0:x86_64"])
+            self.assertEqual(original, BUILDER.load_yaml(path))
+            for case in ("name", "id", "metadata", "extra", "empty", "rpm"):
+                value = BUILDER.load_yaml(source)
+                requirements = value["x-targetRequirements"]["altlinux"]
+                if case in ("name", "id"):
+                    requirements[0][case] = "other"
+                elif case == "metadata":
+                    value["metadata"]["id"] = "other"
+                elif case == "extra":
+                    requirements.append(dict(requirements[0]))
+                elif case == "empty":
+                    value["runtimeRequirements"] = []
+                else:
+                    directory = root / "runtime/artifacts/haproxy"
+                    directory.mkdir(parents=True)
+                    (directory / "local.rpm").touch()
+                path.write_text(yaml.safe_dump(value), encoding="utf-8")
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, "incompatible target"):
+                    BUILDER.project_service_artifacts(root, ["redos:8.0:x86_64"], "altlinux")
+
     def test_current_application_closure_is_copied_and_fingerprinted(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

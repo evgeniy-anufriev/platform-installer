@@ -36,7 +36,52 @@
   vars:
     platform_artifact_requirements:
       - {id: chrony, name: chrony}
-  when: platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+  when: platform_artifact_source_authorities_by_deployment is defined or platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+
+- name: Определение ОС при запуске без полномочий Core на выбор пакета
+  ansible.builtin.command:
+    argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); print $2; exit}', /etc/os-release]
+  changed_when: false
+  check_mode: false
+  register: _chrony_manual_os
+  when: platform_artifact_source_authorities_by_deployment is not defined
+
+- name: Определение пакетного менеджера Chrony
+  ansible.builtin.set_fact:
+    _chrony_alt: "{{ (_chrony_manual_os.stdout | default(platform_artifact_source_target_os.stdout | default(''))) == 'altlinux' }}"
+
+- name: Выбор пакета из репозитория ALT для ручного inventory
+  when: _chrony_alt and platform_artifact_source_authorities_by_deployment is not defined
+  block:
+    - name: Чтение кандидата Chrony из APT-RPM
+      ansible.builtin.command:
+        argv: [apt-cache, --no-all-versions, show, --, chrony]
+      register: _chrony_apt
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: Определение версии Chrony для ручной установки
+      vars:
+        _chrony_manual_requirement: {name: chrony, architecture: x86_64, version: "4.x"}
+      ansible.builtin.set_fact:
+        _chrony_manual_version: "{{ _chrony_apt.stdout | platform.core.alt_candidate(_chrony_manual_requirement) }}"
+
+- name: Проверка выбранной сборки Chrony для ALT
+  when: _chrony_alt
+  block:
+    - name: Получение версии из текущего решения
+      ansible.builtin.set_fact:
+        _chrony_version: >-
+          {{ platform_resolved_artifact_sources.chrony.version
+             if platform_artifact_source_authorities_by_deployment is defined else _chrony_manual_version }}
+
+    - name: Проверка совместимости версии APT-RPM
+      ansible.builtin.assert:
+        that:
+          - _chrony_version is string and _chrony_version is match('^([0-9]+:)?4[.][0-9]+-[A-Za-z0-9.+~]+:[A-Za-z0-9.+~-]+@[0-9]+$')
+          - platform_resolved_artifact_sources is not defined or platform_resolved_artifact_sources.chrony.source == 'REPOSITORY'
+        fail_msg: В индексе APT-RPM нет совместимой сборки Chrony для ALT x86_64.
 
 - name: Сбор сведений о службах времени
   ansible.builtin.service_facts:

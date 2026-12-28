@@ -43,4 +43,12 @@ runtimeRequirements:
     os: redos
     architecture: x86_64
     requiredOffline: false
+x-targetRequirements:
+  altlinux:
+    - id: chrony
+      name: chrony
+      version: "4.x"
+      os: altlinux
+      architecture: x86_64
+      requiredOffline: false
 compatibilityRef: compatibility.yml

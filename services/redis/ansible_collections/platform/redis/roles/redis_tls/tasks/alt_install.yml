@@ -1,0 +1,13 @@
+---
+# The ALT server RPM requires the matching redis-cli build.
+- name: Установка выбранной сборки Redis с зависимостями без удаления пакетов
+  ansible.builtin.command:
+    argv: [apt-get, -y, --no-remove, install, --, "redis={{ _platform_redis_alt_version.split('@')[0] }}"]
+  no_log: true
+
+- name: Проверка версии, сборки и архитектуры установленного Redis
+  ansible.builtin.command:
+    argv: "{{ _platform_redis_alt_query }}"
+  changed_when: false
+  register: _platform_redis_alt_installed
+  failed_when: _platform_redis_alt_installed.rc != 0 or _platform_redis_alt_installed.stdout != _platform_redis_alt_expected

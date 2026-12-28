@@ -1,0 +1,60 @@
+---
+- name: Проверка соответствия источника пакету ALT
+  ansible.builtin.assert:
+    that:
+      - platform_alt_rpm_name is match('^[a-z][a-z0-9-]*$')
+      - platform_alt_rpm_name == platform_alt_rpm_id
+      - >-
+        platform_resolved_artifact_sources is not defined or
+        (platform_resolved_artifact_sources[platform_alt_rpm_id].source == 'REPOSITORY' and
+         platform_resolved_artifact_sources[platform_alt_rpm_id].requirement.os == 'altlinux' and
+         platform_resolved_artifact_sources[platform_alt_rpm_id].requirement.architecture == 'x86_64')
+    fail_msg: ALT_RPM_SOURCE_INCOMPATIBLE
+
+- name: Чтение кандидата APT-RPM для ручной установки
+  ansible.builtin.command:
+    argv: [apt-cache, --no-all-versions, show, --, "{{ platform_alt_rpm_name }}"]
+  register: _platform_manual_apt
+  changed_when: false
+  check_mode: false
+  no_log: true
+  when: platform_artifact_source_authorities_by_deployment is not defined
+
+- name: Выбор версии пакета ALT
+  ansible.builtin.set_fact:
+    _platform_alt_rpm_version: >-
+      {{ platform_resolved_artifact_sources[platform_alt_rpm_id].version
+         if platform_artifact_source_authorities_by_deployment is defined
+         else (_platform_manual_apt.stdout | platform.core.alt_candidate(
+            {'name': platform_alt_rpm_name, 'architecture': 'x86_64', 'version': platform_alt_rpm_version})) }}
+
+- name: Проверка наличия точной сборки ALT
+  ansible.builtin.assert:
+    that: _platform_alt_rpm_version is string and _platform_alt_rpm_version is match('^[0-9.]+-alt[A-Za-z0-9.+~]+:[A-Za-z0-9.+~-]+@[0-9]+$')
+    fail_msg: ALT_RPM_CANDIDATE_MISSING
+
+- name: Проверка и установка выбранной сборки ALT
+  vars:
+    _rpm_query: [rpm, -q, --qf, '%{NAME}.%{ARCH}=%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}', "{{ platform_alt_rpm_name }}"]
+    _rpm_expected: "{{ platform_alt_rpm_name }}.x86_64={{ _platform_alt_rpm_version }}"
+  block:
+    - name: Чтение установленной сборки ALT
+      ansible.builtin.command:
+        argv: "{{ _rpm_query }}"
+      changed_when: false
+      register: _rpm_before
+      failed_when: _rpm_before.rc not in [0, 1]
+
+    - name: Установка пакета через APT-RPM без удаления пакетов
+      ansible.builtin.command:
+        argv: [apt-get, -y, --no-remove, install, --, "{{ platform_alt_rpm_name }}={{ _platform_alt_rpm_version.split('@')[0] }}"]
+      no_log: true
+      when: _rpm_before.stdout != _rpm_expected
+
+    - name: Сверка установленной сборки и архитектуры ALT
+      ansible.builtin.command:
+        argv: "{{ _rpm_query }}"
+      register: _rpm_after
+      changed_when: false
+      failed_when: _rpm_after.rc != 0 or _rpm_after.stdout != _rpm_expected
+      when: _rpm_before.stdout != _rpm_expected

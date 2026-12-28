@@ -322,11 +322,31 @@ def rpm_identity(path):
     return dict(name=parts[0], version=parts[1], release=parts[2], path=path)
 
 
-def project_service_artifacts(root, declared_platforms):
+def project_service_artifacts(root, declared_platforms, target_os=None):
     """Only rewrite staged metadata/defaults, before derived catalog hashing."""
     for source in sorted((root / 'services').glob('*/service.yml')):
         service = source.parent.name
         directory = root / 'runtime/artifacts' / service
+        if target_os:
+            authored = load_yaml(source)
+            variant = authored.get('x-targetRequirements', {}).get(target_os)
+            if variant:
+                # Without a baseline list only the service's own package can be added.
+                if 'runtimeRequirements' in authored:
+                    expected_ids = sorted(item['id'] for item in authored['runtimeRequirements'])
+                else:
+                    expected_ids = [service]
+                    if authored['metadata']['id'] != service or any(item['name'] != service for item in variant):
+                        raise ValueError('incompatible target package: %s' % service)
+                if (any(directory.glob('*.rpm')) or authored.get('artifacts')
+                        or any(item['os'] != target_os for item in variant)
+                        or sorted(item['id'] for item in variant) != expected_ids):
+                    raise ValueError('incompatible target requirements or RPMs: %s' % service)
+                authored['runtimeRequirements'] = variant
+                del authored['x-targetRequirements']
+                source.write_text(yaml.safe_dump(authored, allow_unicode=True, sort_keys=False),
+                                  encoding='utf-8', newline='\n')
+                continue
         if not directory.is_dir():
             continue
         authored = load_yaml(source)
@@ -566,7 +586,7 @@ def extend_bundle(base, images_dir, output, version, validator):
         staged.rename(output)
 
 
-def build(output, runtime, bundle_version, core_version, platforms=None, application_images=None):
+def build(output, runtime, bundle_version, core_version, platforms=None, application_images=None, target_os=None):
     output = output.resolve()
     if output.exists():
         raise ValueError("output already exists: %s" % output)
@@ -580,7 +600,7 @@ def build(output, runtime, bundle_version, core_version, platforms=None, applica
         copy_tree(runtime, temporary / "runtime")
         for directory in ("packages", "python"):
             (temporary / "runtime" / directory).mkdir(parents=True, exist_ok=True)
-        project_service_artifacts(temporary, platforms)
+        project_service_artifacts(temporary, platforms, target_os)
         write_service_catalog(temporary)
         validate_catalog_layout(temporary)
         write_ui_static_defaults(temporary)
@@ -637,6 +657,7 @@ def main():
                         help='index an existing Docker-save archive, relative to runtime-input; repeat per image')
     parser.add_argument('--application-images-file', type=Path, metavar='FILE',
                         help='UTF-8 list of IMAGE RUNTIME_ARCHIVE pairs, one per line')
+    parser.add_argument("--target-os", choices=["altlinux"], help="select declared service target variants")
     parser.add_argument("--platform", action="append", default=[], metavar="OS:VERSION:ARCH",
                         help="explicit platform; repeat for multiple targets, otherwise infer populated packages or Linux os-release")
     args = parser.parse_args()
@@ -644,7 +665,7 @@ def main():
         if args.base_bundle:
             if not args.images_dir or not args.validator:
                 parser.error("--base-bundle requires --images-dir and --validator")
-            if args.platform or args.core_version is not None or args.application_image or args.application_images_file:
+            if args.target_os or args.platform or args.core_version is not None or args.application_image or args.application_images_file:
                 parser.error("--base-bundle inherits platform and Core settings and reads tags from --images-dir")
             extend_bundle(args.base_bundle, args.images_dir, args.output, args.bundle_version, args.validator.resolve())
         else:
@@ -653,7 +674,7 @@ def main():
             if args.application_images_file:
                 args.application_image.extend(read_application_images(args.application_images_file))
             build(args.output, args.runtime_input.resolve(), args.bundle_version,
-                  args.core_version if args.core_version is not None else "0.1.0", args.platform, args.application_image)
+                  args.core_version if args.core_version is not None else "0.1.0", args.platform, args.application_image, args.target_os)
     except (ValueError, OSError, yaml.YAMLError) as error:
         print("execution runtime bundle blocked: %s" % error, file=sys.stderr)
         return 2

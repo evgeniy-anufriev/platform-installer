@@ -22,7 +22,19 @@
       - {id: haproxy, name: haproxy}
   when:
     - (platform_haproxy_partial_deployment_id is not defined and platform_haproxy_partial_deployment_ids is not defined)
-    - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+    - platform_haproxy_phase == 'prepare'
+    - platform_artifact_source_authorities_by_deployment is defined or platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+
+- name: Выбор пакетного менеджера и установка HAProxy на ALT
+  ansible.builtin.include_role:
+    name: platform.core.alt_rpm
+  vars:
+    platform_alt_rpm_id: haproxy
+    platform_alt_rpm_name: "{{ platform_haproxy_package }}"
+    platform_alt_rpm_version: "3.4.x"
+  when:
+    - platform_haproxy_phase == 'prepare'
+    - platform_haproxy_partial_deployment_id is not defined and platform_haproxy_partial_deployment_ids is not defined
 
 - name: Доставка выбранных автономных артефактов HAProxy
   ansible.builtin.include_role:
@@ -33,6 +45,7 @@
   when:
     - (platform_haproxy_partial_deployment_id is not defined and platform_haproxy_partial_deployment_ids is not defined)
     - platform_resolved_artifact_sources is defined
+    - platform_resolved_artifact_sources.haproxy.source == 'OFFLINE_BUNDLE'
     - platform_haproxy_phase == 'prepare'
 
 - name: Подготовка и проверка полного кандидата HAProxy

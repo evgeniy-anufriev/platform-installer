@@ -12,6 +12,8 @@
     fail_msg: APPLICATION_PROVIDER_SECRET_FILE_INVALID
   no_log: true
 
+- ansible.builtin.import_tasks: target_identity.yml
+
 - name: "Проверка или настройка учётных записей Redis и Sentinel за один вызов"
   platform.redis.application_account:
     address: "{{ item.1.address }}"
@@ -36,6 +38,9 @@
   delegate_to: "{{ item.1.hostId }}"
   connection: ssh
   become: true
-  become_user: "{{ hostvars[item.1.hostId].platform_redis_user | default(platform_redis_user) }}"
+  become_user: >-
+    {{ hostvars[item.1.hostId].platform_redis_user | default(
+       '_redis' if hostvars[item.1.hostId].ansible_facts.distribution | default('') | lower == 'altlinux'
+       else platform_redis_user) }}
   loop: "{{ platform_redis_application_job.accounts | subelements('candidates') }}"
   no_log: true

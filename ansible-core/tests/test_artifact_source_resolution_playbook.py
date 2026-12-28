@@ -19,6 +19,56 @@ def authority(requirement_id, name, offline):
 
 @unittest.skipUnless(shutil.which("ansible-playbook"), "requires Ansible")
 class ArtifactSourceResolutionPlaybookTests(unittest.TestCase):
+    def test_alt_install_uses_one_current_probe_and_rejects_unavailable_builds(self):
+        for service, task_file in (("haproxy", "lifecycle.yml"), ("keepalived", "main.yml")):
+            package = ROOT / "services" / service
+            requirement = yaml.safe_load((package / "service.yml").read_text())["x-targetRequirements"]["altlinux"][0]
+            tasks = yaml.safe_load(next(package.glob("**/roles/" + service + "/tasks/" + task_file)).read_text())
+            variables = next(t["vars"] for t in tasks if t.get("ansible.builtin.include_role", {}).get("name")
+                             == "platform.core.alt_rpm")
+            self.assertEqual(requirement["version"], variables["platform_alt_rpm_version"])
+            self.assertEqual(requirement["id"], variables["platform_alt_rpm_id"])
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, body in {
+                "awk": 'if [ "$3" = /etc/os-release ]; then echo altlinux; else exec /usr/bin/awk "$@"; fi',
+                "apt-cache": 'echo query >> "$QA/calls"; cat "$QA/output"',
+                "rpm": 'echo "haproxy.x86_64=3.4.9-alt1:p11+1@123"',
+                "dnf": 'echo dnf >> "$QA/calls"; exit 1',
+                "apt-get": 'echo install >> "$QA/calls"; exit 1',
+            }.items():
+                tool = root / name
+                tool.write_text("#!/bin/sh\n" + body + "\n")
+                tool.chmod(0o700)
+            env = dict(os.environ, QA=temporary, ANSIBLE_COLLECTIONS_PATH=str(ROOT / "ansible-core/collections"),
+                       PATH=temporary + os.pathsep + os.environ["PATH"])
+            auth = authority("haproxy", "haproxy", False)
+            auth["requirement"].update(os="altlinux", version="3.4.x")
+            record = "Package: haproxy\nVersion: 3.4.9-alt1:p11+1@123\nArchitecture: x86_64\nFilename: ha.rpm\n"
+            for managed in (True, False):
+                variables = dict(platform_alt_rpm_name="haproxy", platform_alt_rpm_id="haproxy",
+                                 platform_alt_rpm_version="3.4.x", platform_artifact_source_target_os={"stdout": "redos"})
+                tasks = []
+                if managed:
+                    variables.update(platform_execution_service_deployment="test",
+                                     platform_artifact_source_authorities_by_deployment={"test": {"haproxy": auth}},
+                                     platform_artifact_requirements=[dict(id="haproxy", name="haproxy")])
+                    tasks.append({"include_role": {"name": "platform.core.artifact_source_gate"}})
+                tasks.append({"include_role": {"name": "platform.core.alt_rpm"}})
+                tasks.append({"assert": {"that": "_platform_package_is_alt"}})
+                play = root / "play.yml"
+                play.write_text(yaml.safe_dump([dict(hosts="localhost", connection="local", gather_facts=False,
+                                                     vars=variables, tasks=tasks)]))
+                for output in (record, record.replace("ha.rpm", ""), record.replace("x86_64", "i586")):
+                    with self.subTest(managed=managed, output=output):
+                        (root / "calls").write_text("")
+                        (root / "output").write_text(output)
+                        result = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play)],
+                                                env=env, capture_output=True, text=True, timeout=60)
+                        self.assertEqual(0 if output == record else 2, result.returncode, result.stdout + result.stderr)
+                        self.assertEqual(["query"], (root / "calls").read_text().splitlines())
+
     def test_batch_query_keeps_per_requirement_policy_and_failed_batch_fallback(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

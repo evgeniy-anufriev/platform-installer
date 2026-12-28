@@ -13,6 +13,17 @@ TASKS = Path(__file__).resolve().parents[1] / "ansible_collections/platform/redi
 
 
 class RedisUnitOwnershipRuntimeTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ansible-playbook"), "Ansible runtime required")
+    def test_current_os_must_agree_with_distribution_before_redis_apply(self):
+        guard = next(task for task in yaml.safe_load((TASKS.parent / "main.yml").read_text())
+                     if task.get("ansible.builtin.assert", {}).get("fail_msg") == "REDIS_TARGET_OS_MISMATCH")
+        with tempfile.TemporaryDirectory() as directory:
+            defaults, _, play = self.placement_play(directory)
+            defaults.update(platform_artifact_source_authorities_by_deployment={},
+                            platform_artifact_source_target_os={"stdout": "altlinux"})
+            self.check_play(play, defaults, [{"set_fact": {"ansible_facts": {"distribution": "RedOS"}}},
+                                             guard], "REDIS_TARGET_OS_MISMATCH")
+
     def placement_play(self, directory):
         defaults = yaml.safe_load((TASKS.parent.parent / "defaults/main.yml").read_text())
         fixture = Path(directory) / "fixture"

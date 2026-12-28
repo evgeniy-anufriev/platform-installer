@@ -2,4 +2,19 @@
 # NET-04.1: bounded local HAProxy readiness; no network or state mutation.
 set -eu
 systemctl is-active --quiet haproxy
+{% if _platform_package_is_alt | default(false) %}
+# ALT p11 does not pull socat in with HAProxy or Keepalived.
+exec timeout 2 python3 -I - <<'PY'
+import socket
+import sys
+
+with socket.socket(socket.AF_UNIX) as client:
+    client.settimeout(1)
+    client.connect("/run/haproxy/admin.sock")
+    client.sendall(b"show info\n")
+    with client.makefile("rb") as response:
+        sys.exit(0 if response.readline(256).startswith(b"Name:") else 1)
+PY
+{% else %}
 timeout 2 sh -c 'printf "show info\n" | socat -T 1 - UNIX-CONNECT:/run/haproxy/admin.sock | grep -qm1 "^Name:"'
+{% endif %}

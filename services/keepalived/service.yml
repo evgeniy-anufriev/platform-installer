@@ -66,4 +66,7 @@ runtimeRequirements:
     os: redos
     architecture: x86_64
     requiredOffline: false
+x-targetRequirements:
+  altlinux:
+    - {id: keepalived, name: keepalived, version: "2.4.x", os: altlinux, architecture: x86_64, requiredOffline: false}
 compatibilityRef: compatibility.yml

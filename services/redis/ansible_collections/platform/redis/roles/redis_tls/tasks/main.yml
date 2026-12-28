@@ -10,8 +10,23 @@
     platform_artifact_requirements:
       - {id: redis-runtime, name: redis}
   when:
-    - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
+    - platform_artifact_source_authorities_by_deployment is defined or platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
     - not (platform_redis_verify_only | bool)
+
+- name: Чтение ОС для Redis без текущего запроса источников Core
+  ansible.builtin.command:
+    argv: [awk, '-F=', '/^ID=/{gsub(/"/, "", $2); print $2; exit}', /etc/os-release]
+  register: _platform_redis_local_os
+  changed_when: false
+  check_mode: false
+  when: platform_redis_verify_only | bool or platform_artifact_source_authorities_by_deployment is not defined
+
+- name: Проверка соответствия ОС Redis собранным фактам
+  ansible.builtin.assert:
+    that:
+      - _platform_redis_os | length > 0
+      - ansible_facts.distribution is not defined or (ansible_facts.distribution | lower == 'altlinux') == _platform_redis_alt
+    fail_msg: REDIS_TARGET_OS_MISMATCH
 
 - name: Проверка входных данных Redis и топологии экземпляра
   ansible.builtin.include_tasks: validate.yml
@@ -59,8 +74,16 @@
     name: "redis-{{ platform_redis_version }}"
     state: present
   when:
+    - not _platform_redis_alt
     - not (platform_redis_verify_only | bool)
     - platform_resolved_artifact_sources is not defined or platform_resolved_artifact_sources['redis-runtime'].source == 'REPOSITORY'
+
+- name: Установка Redis и зависимого redis-cli через APT-RPM
+  ansible.builtin.include_tasks: alt_install.yml
+  when:
+    - not (platform_redis_verify_only | bool)
+    - _platform_redis_alt
+    - _platform_redis_package_absent_before_apply
 
 - name: Отключение штатных служб Redis при первой установке пакета
   ansible.builtin.include_tasks: package_units.yml

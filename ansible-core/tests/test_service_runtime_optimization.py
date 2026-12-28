@@ -11,7 +11,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ROLES = {"bind": "bind", "keepalived": "keepalived", "vault": "vault_tls",
+ROLES = {"bind": "bind", "keepalived": "keepalived", "haproxy": "haproxy", "vault": "vault_tls",
          "kafka": "kafka_kraft", "clickhouse": "clickhouse_tls", "docker": "docker_rootless",
          "postgresql": "postgresql", "redis": "redis_tls"}
 
@@ -35,21 +35,28 @@ class ServiceRuntimeOptimizationTests(unittest.TestCase):
 
     def test_verify_skips_source_resolution_but_apply_rejects_missing_authority(self):
         for service in ROLES:
-            source = self.source(service, "main.yml")
+            source = self.source(service, {"kafka": "apply.yml", "haproxy": "lifecycle.yml"}.get(service, "main.yml"))
             if service == "vault":
                 source = next(task["block"] for task in source if "block" in task)
             gates = [task for task in source if task.get("ansible.builtin.include_role", {}).get("name")
                      == "platform.core.artifact_source_gate"]
-            variables = {f"platform_{service}_verify_only": True,
+            self.assertTrue(gates, service)
+            variables = {f"platform_{service}_verify_only": True, "platform_kafka_phase": "apply",
+                "platform_haproxy_phase": "verify",
                 "platform_bind_phase": "verify", "platform_keepalived_lifecycle_phase": "prepare",
                 "platform_postgresql_mode": "pg_auto_failover", "platform_artifact_source_authority_active": True,
                 "platform_resolved_artifact_sources": {}}
             with self.subTest(service=service, phase="verify"):
                 output = self.run_play(gates, variables)
                 self.assertNotIn("Проверка разрешённого источника каждого требуемого артефакта сервиса", output)
-            variables.update({f"platform_{service}_verify_only": False, "platform_bind_phase": "prepare"})
+            variables.update({f"platform_{service}_verify_only": False, "platform_bind_phase": "prepare",
+                              "platform_haproxy_phase": "prepare"})
             with self.subTest(service=service, phase="apply"):
                 self.run_play(gates, variables, expected=2)
+            if service == "haproxy":
+                self.run_play(gates, dict(variables, platform_haproxy_partial_deployment_id="partial"))
+                for phase in ("activate", "start"):
+                    self.run_play(gates, dict(variables, platform_haproxy_phase=phase))
             if service in ("bind", "keepalived"):
                 variables.update({"platform_bind_phase": "activate", "platform_keepalived_lifecycle_phase": "activate"})
                 with self.subTest(service=service, phase="activate"):

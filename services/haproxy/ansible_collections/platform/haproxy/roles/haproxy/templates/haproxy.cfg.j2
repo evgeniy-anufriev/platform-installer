@@ -3,7 +3,7 @@ global
     log {{ log.address }} {{ log.facility }}{% if log.level | default('') | length > 0 %} {{ log.level }}{% endif %}{{ '\n' }}
 {% endfor %}
     maxconn {{ platform_haproxy_global.maxconn }}
-    stats socket {{ platform_haproxy_runtime_socket_path }} level operator mode 0660 user haproxy group haproxy
+    stats socket {{ platform_haproxy_runtime_socket_path }} level operator mode 0660 user {{ platform_haproxy_system_user | default('haproxy') }} group {{ platform_haproxy_system_group | default('haproxy') }}
 
 defaults
     mode {{ platform_haproxy_defaults.mode }}

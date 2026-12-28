@@ -148,7 +148,12 @@ class RedisContractTests(unittest.TestCase):
         self.assertEqual(value["runtimeRequirements"][0]["version"], "8.6.4")
         defaults = (ROOT / "services" / "redis" / "ansible_collections" / "platform" / "redis" / "roles" / "redis_tls" / "defaults" / "main.yml").read_text(encoding="utf-8")
         package_source = (ROOT / "services" / "redis" / "artifacts.yml").read_text(encoding="utf-8")
-        self.assertIn('platform_redis_version: "8.6.4-1.red80"', defaults)
+        version = yaml.safe_load(defaults)["platform_redis_version"]
+        self.assertIn("8.6.4-1.red80", version)
+        alt = value["x-targetRequirements"]["altlinux"][0]
+        self.assertEqual("redis-runtime", alt["id"])
+        self.assertEqual("altlinux", alt["os"])
+        self.assertIn(alt["version"] + "-alt1", version)
         self.assertIn("platform_data_root_directory | default('/var/lib')", defaults)
         self.assertIn('platform_redis_config_root: "/etc/{{ platform_redis_name }}"', defaults)
         self.assertIn('platform_redis_log_root: "/var/log/{{ platform_redis_name }}"', defaults)

@@ -1,7 +1,7 @@
 ---
 - name: Проверка Chrony при непосредственном вызове роли
   ansible.builtin.include_tasks: preflight.yml
-  when: _platform_chrony_role is not defined
+  when: _platform_chrony_role is not defined or _chrony_alt is not defined
 
 - name: Доставка Chrony из утверждённого бандла
   ansible.builtin.include_role:
@@ -17,9 +17,37 @@
   ansible.builtin.package:
     name: chrony
     state: present
-  when: >-
-    platform_resolved_artifact_sources is not defined
-    or platform_resolved_artifact_sources.chrony.source == 'REPOSITORY'
+  when:
+    - not _chrony_alt
+    - platform_resolved_artifact_sources is not defined or platform_resolved_artifact_sources.chrony.source == 'REPOSITORY'
+
+- name: Установка Chrony на ALT
+  when: _chrony_alt
+  vars:
+    _chrony_query: [rpm, -q, --qf, '%{NAME}.%{ARCH}=%{EPOCH}:%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}', chrony]
+    _chrony_expected: "chrony.x86_64={{ _chrony_version }}"
+  block:
+    - name: Чтение установленной сборки Chrony
+      ansible.builtin.command:
+        argv: "{{ _chrony_query }}"
+      changed_when: false
+      register: _chrony_before
+      failed_when: _chrony_before.rc not in [0, 1]
+
+    - name: Установка выбранной версии из APT-RPM
+      ansible.builtin.command:
+        argv: [apt-get, -y, --no-remove, install, --, "chrony={{ _chrony_version.split('@')[0] }}"]
+      when: _chrony_before.stdout | replace('(none):', '') != _chrony_expected
+      no_log: true
+      notify: Перезапуск chronyd
+
+    - name: Сверка версии, сборки и архитектуры Chrony после установки
+      ansible.builtin.command:
+        argv: "{{ _chrony_query }}"
+      register: _chrony_after
+      changed_when: false
+      failed_when: _chrony_after.rc != 0 or _chrony_after.stdout | replace('(none):', '') != _chrony_expected
+      when: _chrony_before.stdout | replace('(none):', '') != _chrony_expected
 
 - name: Проверка и запись конфигурации Chrony
   ansible.builtin.template:

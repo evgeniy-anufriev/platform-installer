@@ -1,0 +1,15 @@
+---
+# Application jobs run on the controller. Cache only the delegated host's distribution.
+- name: Определение системного пользователя Redis на целевых узлах без явной настройки
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', distribution]
+    filter: ansible_distribution
+  delegate_to: "{{ redis_target }}"
+  delegate_facts: true
+  connection: ssh
+  loop: "{{ platform_redis_application_job.accounts | map(attribute='candidates') | flatten | map(attribute='hostId') | unique | list }}"
+  loop_control:
+    loop_var: redis_target
+  when:
+    - hostvars[redis_target].platform_redis_user is not defined
+    - hostvars[redis_target].ansible_facts.distribution is not defined

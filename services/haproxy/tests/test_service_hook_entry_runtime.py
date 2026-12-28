@@ -30,7 +30,8 @@ class ServiceHookEntryTests(unittest.TestCase):
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / path, target)
-            for path in ('ansible-core/playbooks/validate-infrastructure.yml',
+            for path in ('ansible-core/playbooks/check-service-placement.yml',
+                         'ansible-core/playbooks/validate-infrastructure.yml',
                          'ansible-core/playbooks/pki-apply.yml',
                          'services/bind/playbooks/integrate.yml'):
                 write(path, [dict(hosts='localhost', gather_facts=False, tasks=[])])
@@ -83,7 +84,8 @@ class ServiceHookEntryTests(unittest.TestCase):
 
             write('inventory.yml', {'all': {'vars': {'ansible_connection': 'local',
                 'ansible_become': False, 'platform_execution_service_deployment': source_id,
-                'platform_endpoint_verify_only': verify}, 'children': {'platform_targets': {
+                'platform_endpoint_verify_only': verify}, 'children': {
+                'platform_service_targets': {'hosts': {'node3': {}}}, 'platform_targets': {
                     'hosts': {host: {} for host in ('node1', 'node2', 'node3')}}},
                 'hosts': {'localhost': {}}}})
             result = subprocess.run(['ansible-playbook', '-i', str(root / 'inventory.yml'),

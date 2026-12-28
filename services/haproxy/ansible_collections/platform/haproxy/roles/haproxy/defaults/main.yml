@@ -1,5 +1,7 @@
 platform_haproxy_package: haproxy
 platform_haproxy_service_name: haproxy
+platform_haproxy_system_user: "{{ '_haproxy' if _platform_package_is_alt else 'haproxy' }}"
+platform_haproxy_system_group: "{{ platform_haproxy_system_user }}"
 platform_haproxy_binary: /usr/sbin/haproxy
 platform_haproxy_config_directory: /etc/haproxy
 platform_haproxy_main_config: /etc/haproxy/haproxy.cfg
