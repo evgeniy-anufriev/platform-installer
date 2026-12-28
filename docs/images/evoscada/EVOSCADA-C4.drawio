@@ -1,0 +1,412 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device" compressed="false">
+  <diagram name="ЭВОСКАДА · C4 · Контейнеры" id="evoscada-containers">
+    <mxGraphModel dx="2100" dy="1485" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2100" pageHeight="1485" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="id-1" parent="1" value="ЭВОСКАДА" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=49;fontColor=#102D4C;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="46" y="23.53" width="285" height="66.15" />
+        </mxCell>
+        <mxCell id="id-2" parent="1" value="" style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=0;fillColor=#B2C3D4;strokeWidth=1;strokeColor=none;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="362" y="31" width="2" height="50" />
+        </mxCell>
+        <mxCell id="id-3" parent="1" value="Диаграмма контейнеров" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=41;fontColor=#102D4C;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="393" y="29.77" width="507" height="55.35" />
+        </mxCell>
+        <mxCell id="id-4" parent="1" value="C4   /   Уровень 2" style="text;html=0;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#184F96;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="1813" y="41.19" width="239" height="36.45" />
+        </mxCell>
+        <mxCell id="system" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=44;whiteSpace=wrap;html=0;fillColor=#FAFCFF;strokeWidth=2.4;strokeColor=#6987A7;dashed=1;dashPattern=5.0 4.166666666666667;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="40" y="129" width="2020" height="962" />
+        </mxCell>
+        <mxCell id="id-5" parent="1" value="" style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeWidth=1;strokeColor=none;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="67" y="110" width="394" height="37" />
+        </mxCell>
+        <mxCell id="id-6" parent="1" value="Программная система ЭВОСКАДА" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=21;fontColor=#3E5C7C;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="78" y="114.37" width="371" height="28.35" />
+        </mxCell>
+        <mxCell id="integration-band" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=28;whiteSpace=wrap;html=0;fillColor=#DBEAFD;strokeWidth=1;strokeColor=none;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="57" y="865" width="1986" height="209" />
+        </mxCell>
+        <mxCell id="integration-heading" parent="1" value="Точки интеграции с внешними системами" style="text;html=0;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=22;fontColor=#184F96;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="810.0" y="1041.34" width="480" height="29.700000000000003" />
+        </mxCell>
+        <mxCell id="alarm" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="76" y="166" width="360" height="158" />
+        </mxCell>
+        <mxCell id="icon-alarm" parent="alarm" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iOTYgMTc4IDMyIDMyIj48cG9seWxpbmUgcG9pbnRzPSIxMDEsMjAxIDEwNCwxOTYgMTA0LDE5MiAxMDUsMTg4IDEwOCwxODUgMTEyLDE4NCAxMTYsMTg1IDExOSwxODggMTIwLDE5MiAxMjAsMTk2IDEyMywyMDEgMTAxLDIwMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjExMiwxODEgMTEyLDE4NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjEwOSwyMDQgMTEwLDIwNiAxMTQsMjA2IDExNSwyMDQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-alarm" parent="alarm" value="КОНТЕЙНЕР   /   Java" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="180" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-alarm" parent="alarm" value="alarm-service" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="184" height="36.45" />
+        </mxCell>
+        <mxCell id="description-alarm" parent="alarm" value="Определяет тревоги&#10;по значениям сигналов." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="327" height="52" />
+        </mxCell>
+        <mxCell id="av" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="472" y="166" width="360" height="158" />
+        </mxCell>
+        <mxCell id="icon-av" parent="av" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iNDkyIDE3OCAzMiAzMiI+PHBvbHlsaW5lIHBvaW50cz0iNDk2LDE4NSA0OTgsMTg3IDUwMiwxODMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSI1MDYsMTg1IDUyMCwxODUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSI0OTYsMTkzIDQ5OCwxOTUgNTAyLDE5MSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjUwNiwxOTMgNTIwLDE5MyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjQ5NiwyMDEgNDk4LDIwMyA1MDIsMTk5IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iNTA2LDIwMSA1MjAsMjAxIiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-av" parent="av" value="КОНТЕЙНЕР   /   Java" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="180" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-av" parent="av" value="alarm-view-service" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="255" height="36.45" />
+        </mxCell>
+        <mxCell id="description-av" parent="av" value="Готовит список тревог&#10;и принимает квитирования." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="327" height="52" />
+        </mxCell>
+        <mxCell id="scheduler" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1600" y="879" width="424" height="158" />
+        </mxCell>
+        <mxCell id="icon-scheduler" parent="scheduler" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMTYyMCA4OTEgMzIgMzIiPjxjaXJjbGUgY3g9IjE2MzYiIGN5PSI5MDciIHI9IjEyIiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxNjM2LDg5OSAxNjM2LDkwNyAxNjQyLDkxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-scheduler" parent="scheduler" value="КОНТЕЙНЕР   /   Java" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="180" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-scheduler" parent="scheduler" value="evo-scheduler" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="192" height="36.45" />
+        </mxCell>
+        <mxCell id="description-scheduler" parent="scheduler" value="Запускает задания&#10;по расписанию." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="391" height="52" />
+        </mxCell>
+        <mxCell id="pg" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#006C67;strokeWidth=2;strokeColor=#006C67;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1042" y="166" width="380" height="158" />
+        </mxCell>
+        <mxCell id="icon-pg" parent="pg" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMTA2MiAxNzggMzIgMzIiPjxwb2x5bGluZSBwb2ludHM9IjEwNjcsMTg2IDEwNjksMTgzIDEwNzQsMTgyIDEwODIsMTgyIDEwODcsMTgzIDEwODksMTg2IDEwODcsMTg5IDEwODIsMTkwIDEwNzQsMTkwIDEwNjksMTg5IDEwNjcsMTg2IDEwNjcsMjAyIDEwNjksMjA1IDEwNzQsMjA2IDEwODIsMjA2IDEwODcsMjA1IDEwODksMjAyIDEwODksMTg2IiBmaWxsPSJub25lIiBzdHJva2U9IiNDQ0Y5RUQiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iMTA2NywxOTQgMTA2OSwxOTcgMTA3NCwxOTggMTA4MiwxOTggMTA4NywxOTcgMTA4OSwxOTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-pg" parent="pg" value="КОНТЕЙНЕР   /   PostgreSQL" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#CCF9ED;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="238" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-pg" parent="pg" value="База данных модели" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#FFFFFF;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="294" height="36.45" />
+        </mxCell>
+        <mxCell id="description-pg" parent="pg" value="Хранит описания объектов&#10;и их сигналов." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#EFFEF9;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="347" height="52" />
+        </mxCell>
+        <mxCell id="kafka" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#006C67;strokeWidth=2;strokeColor=#006C67;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="76" y="423" width="756" height="158" />
+        </mxCell>
+        <mxCell id="icon-kafka" parent="kafka" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iOTYgNDM1IDMyIDMyIj48Y2lyY2xlIGN4PSIxMDQiIGN5PSI0NTEiIHI9IjQuNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQ0NGOUVEIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMTA2IiBjeT0iNDQwIiByPSIyLjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjEwNiIgY3k9IjQ2MiIgcj0iMi41IiBmaWxsPSJub25lIiBzdHJva2U9IiNDQ0Y5RUQiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48Y2lyY2xlIGN4PSIxMTkiIGN5PSI0NDQiIHI9IjMuOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQ0NGOUVEIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMTE5IiBjeT0iNDU4IiByPSIzLjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjEwNC41LDQ0Ni4zIDEwNS41LDQ0Mi41IiBmaWxsPSJub25lIiBzdHJva2U9IiNDQ0Y5RUQiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iMTA0LjUsNDU1LjcgMTA1LjUsNDU5LjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxMDguMiw0NDkgMTE1LjUsNDQ1LjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxMDguMiw0NTMgMTE1LjUsNDU2LjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-kafka" parent="kafka" value="КОНТЕЙНЕРЫ   /   Apache Kafka" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#CCF9ED;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="269" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-kafka" parent="kafka" value="Топики сигналов, команд и тревог" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=29;fontColor=#FFFFFF;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="47.13" width="517" height="39.150000000000006" />
+        </mxCell>
+        <mxCell id="description-kafka" parent="kafka" value="Хранят значения сигналов, команды записи, события тревог&#10;и сообщения о квитировании." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#EFFEF9;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="723" height="52" />
+        </mxCell>
+        <mxCell id="hmi" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1042" y="423" width="380" height="158" />
+        </mxCell>
+        <mxCell id="icon-hmi" parent="hmi" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMTA2MiA0MzUgMzIgMzIiPjxwb2x5bGluZSBwb2ludHM9IjEwNjUsNDQyIDEwOTEsNDQyIDEwOTEsNDU5IDEwNjUsNDU5IDEwNjUsNDQyIiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iMTA2OSw0NTEgMTA3Myw0NTEgMTA3Niw0NDYgMTA4MCw0NTUgMTA4Myw0NTAgMTA4Nyw0NTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxMDczLDQ2MyAxMDgzLDQ2MyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjEwNzgsNDU5IDEwNzgsNDYzIiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-hmi" parent="hmi" value="КОНТЕЙНЕР   /   API на Java" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="236" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-hmi" parent="hmi" value="hmi-backend" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="180" height="36.45" />
+        </mxCell>
+        <mxCell id="description-hmi" parent="hmi" value="Преобразует сообщения Kafka&#10;в понятные пользователю теги." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="347" height="52" />
+        </mxCell>
+        <mxCell id="dm" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1634" y="166" width="390" height="158" />
+        </mxCell>
+        <mxCell id="icon-dm" parent="dm" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMTY1NCAxNzggMzIgMzIiPjxwb2x5bGluZSBwb2ludHM9IjE2NjYsMTgyIDE2NzQsMTgyIDE2NzQsMTg4IDE2NjYsMTg4IDE2NjYsMTgyIiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iMTY1NywyMDAgMTY2NSwyMDAgMTY2NSwyMDYgMTY1NywyMDYgMTY1NywyMDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxNjc1LDIwMCAxNjgzLDIwMCAxNjgzLDIwNiAxNjc1LDIwNiAxNjc1LDIwMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjE2NzAsMTg4IDE2NzAsMTk0IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iMTY2MSwyMDAgMTY2MSwxOTQgMTY3OSwxOTQgMTY3OSwyMDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-dm" parent="dm" value="КОНТЕЙНЕР   /   Java" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="180" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-dm" parent="dm" value="data-manager" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="193" height="36.45" />
+        </mxCell>
+        <mxCell id="description-dm" parent="dm" value="Управляет моделью объектов&#10;и их сигналов." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="357" height="52" />
+        </mxCell>
+        <mxCell id="client" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="76" y="879" width="424" height="158" />
+        </mxCell>
+        <mxCell id="icon-client" parent="client" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iOTYgODkxIDMyIDMyIj48cG9seWxpbmUgcG9pbnRzPSI5OSw5MDggMTA0LDkwOCAxMDgsODk3IDExMyw5MTcgMTE4LDkwMyAxMjEsOTA4IDEyNSw5MDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-client" parent="client" value="КОНТЕЙНЕР   /   OPC UA" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="209" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-client" parent="client" value="OPC UA Client" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="195" height="36.45" />
+        </mxCell>
+        <mxCell id="description-client" parent="client" value="Публикует значения сигналов&#10;и выполняет команды записи." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="391" height="52" />
+        </mxCell>
+        <mxCell id="efstore" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#006C67;strokeWidth=2;strokeColor=#006C67;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="472" y="650" width="360" height="158" />
+        </mxCell>
+        <mxCell id="icon-efstore" parent="efstore" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iNDkyIDY2MiAzMiAzMiI+PHBvbHlsaW5lIHBvaW50cz0iNDk3LDY3MCA0OTksNjY3IDUwNCw2NjYgNTEyLDY2NiA1MTcsNjY3IDUxOSw2NzAgNTE3LDY3MyA1MTIsNjc0IDUwNCw2NzQgNDk5LDY3MyA0OTcsNjcwIDQ5Nyw2ODYgNDk5LDY4OSA1MDQsNjkwIDUxMiw2OTAgNTE3LDY4OSA1MTksNjg2IDUxOSw2NzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0NDRjlFRCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSI0OTcsNjc4IDQ5OSw2ODEgNTA0LDY4MiA1MTIsNjgyIDUxNyw2ODEgNTE5LDY3OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQ0NGOUVEIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-efstore" parent="efstore" value="КОНТЕЙНЕР   /   PostgreSQL" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#CCF9ED;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="238" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-efstore" parent="efstore" value="ef-store" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#FFFFFF;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="112" height="36.45" />
+        </mxCell>
+        <mxCell id="description-efstore" parent="efstore" value="Хранит экранные формы&#10;и связанные с ними данные." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#EFFEF9;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="327" height="52" />
+        </mxCell>
+        <mxCell id="ef" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="838" y="879" width="424" height="158" />
+        </mxCell>
+        <mxCell id="icon-ef" parent="ef" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iODU4IDg5MSAzMiAzMiI+PHBvbHlsaW5lIHBvaW50cz0iODY4LDkwMCA4NjEsOTA3IDg2OCw5MTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFBNTU5QiIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSI4ODAsOTAwIDg4Nyw5MDcgODgwLDkxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9Ijg3Nyw4OTYgODcxLDkxOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-ef" parent="ef" value="КОНТЕЙНЕР   /   Java" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="180" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-ef" parent="ef" value="ef-backend" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="156" height="36.45" />
+        </mxCell>
+        <mxCell id="description-ef" parent="ef" value="Загружает и сохраняет формы&#10;для SVG-редактора." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="391" height="52" />
+        </mxCell>
+        <mxCell id="editor" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="934" y="650" width="380" height="158" />
+        </mxCell>
+        <mxCell id="icon-editor" parent="editor" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iOTU0IDY2MiAzMiAzMiI+PHBvbHlsaW5lIHBvaW50cz0iOTU5LDY4OSA5NjEsNjgyIDk3Niw2NjcgOTc4LDY2NiA5ODIsNjcwIDk4MSw2NzIgOTY2LDY4NyA5NTksNjg5IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iOTczLDY3MCA5NzgsNjc1IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iOTYxLDY4MiA5NjYsNjg3IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iOTcxLDY4OSA5ODIsNjg5IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-editor" parent="editor" value="КОНТЕЙНЕР   /   Веб-приложение" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="288" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-editor" parent="editor" value="hmi-frontend-svg-editor" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=26;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="50.22" width="319" height="35.1" />
+        </mxCell>
+        <mxCell id="description-editor" parent="editor" value="Позволяет создавать и менять&#10;мнемосхемы в формате SVG." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="347" height="52" />
+        </mxCell>
+        <mxCell id="viewer" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1461" y="650" width="354" height="158" />
+        </mxCell>
+        <mxCell id="icon-viewer" parent="viewer" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMTQ4MSA2NjIgMzIgMzIiPjxwb2x5bGluZSBwb2ludHM9IjE0ODQsNjc4IDE0ODksNjcyIDE0OTMsNjcwIDE0OTcsNjY5IDE1MDEsNjcwIDE1MDUsNjcyIDE1MTAsNjc4IDE1MDUsNjg0IDE1MDEsNjg2IDE0OTcsNjg3IDE0OTMsNjg2IDE0ODksNjg0IDE0ODQsNjc4IiBmaWxsPSJub25lIiBzdHJva2U9IiMxQTU1OUIiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMTQ5NyIgY3k9IjY3OCIgcj0iNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE1NTlCIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-viewer" parent="viewer" value="КОНТЕЙНЕР   /   Веб-приложение" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#1A559B;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="288" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-viewer" parent="viewer" value="hmi-frontend-viewer" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#102F56;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="283" height="36.45" />
+        </mxCell>
+        <mxCell id="description-viewer" parent="viewer" value="Отображает мнемосхемы&#10;со значениями сигналов." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#1E416A;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="321" height="52" />
+        </mxCell>
+        <mxCell id="server" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EDEFF3;strokeWidth=2;strokeColor=#96A4B5;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="76" y="1210" width="360" height="158" />
+        </mxCell>
+        <mxCell id="icon-server" parent="server" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iOTYgMTIyMiAzMiAzMiI+PHBvbHlsaW5lIHBvaW50cz0iMTAwLDEyMjcgMTI0LDEyMjcgMTI0LDEyMzYgMTAwLDEyMzYgMTAwLDEyMjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ0NTk2RCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxMDQsMTIzMS41IDEwNSwxMjMxLjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ0NTk2RCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxMTQsMTIzMS41IDEyMCwxMjMxLjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ0NTk2RCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxMDAsMTI0MCAxMjQsMTI0MCAxMjQsMTI0OSAxMDAsMTI0OSAxMDAsMTI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDQ1OTZEIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjEwNCwxMjQ0LjUgMTA1LDEyNDQuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDQ1OTZEIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjExNCwxMjQ0LjUgMTIwLDEyNDQuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDQ1OTZEIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-server" parent="server" value="ВНЕШНЯЯ СИСТЕМА" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#44596D;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="179" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-server" parent="server" value="OPC UA Server" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#192F43;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="202" height="36.45" />
+        </mxCell>
+        <mxCell id="description-server" parent="server" value="Даёт доступ к сигналам&#10;для чтения и записи." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#334D64;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="327" height="52" />
+        </mxCell>
+        <mxCell id="nav" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=26;whiteSpace=wrap;html=0;fillColor=#EDEFF3;strokeWidth=2;strokeColor=#96A4B5;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1634" y="1210" width="390" height="158" />
+        </mxCell>
+        <mxCell id="icon-nav" parent="nav" value="" style="shape=image;html=0;imageAspect=0;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;connectable=0;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMTY1NCAxMjIyIDMyIDMyIj48cG9seWxpbmUgcG9pbnRzPSIxNjU3LDEyMjggMTY4MywxMjI4IDE2ODMsMTI0OCAxNjU3LDEyNDggMTY1NywxMjI4IiBmaWxsPSJub25lIiBzdHJva2U9IiM0NDU5NkQiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBvbHlsaW5lIHBvaW50cz0iMTY1NywxMjM0IDE2ODMsMTIzNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDQ1OTZEIiBzdHJva2Utd2lkdGg9IjIuMjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwb2x5bGluZSBwb2ludHM9IjE2NjEsMTIzMSAxNjYyLDEyMzEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ0NTk2RCIgc3Ryb2tlLXdpZHRoPSIyLjI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cG9seWxpbmUgcG9pbnRzPSIxNjY2LDEyMzEgMTY2NywxMjMxIiBmaWxsPSJub25lIiBzdHJva2U9IiM0NDU5NkQiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+;" vertex="1">
+          <mxGeometry as="geometry" x="20" y="12" width="32" height="32" />
+        </mxCell>
+        <mxCell id="kind-nav" parent="nav" value="ВНЕШНЯЯ СИСТЕМА" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=17;fontColor=#44596D;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="62" y="16.49" width="179" height="22.950000000000003" />
+        </mxCell>
+        <mxCell id="title-nav" parent="nav" value="Навигатор / браузер" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=27;fontColor=#192F43;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="22" y="49.19" width="289" height="36.45" />
+        </mxCell>
+        <mxCell id="description-nav" parent="nav" value="Показывает оператору&#10;мнемосхемы ЭВОСКАДА." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Segoe UI;fontSize=20.5;fontColor=#334D64;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="23" y="92" width="357" height="52" />
+        </mxCell>
+        <mxCell id="alarm-to-kafka" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;События&lt;br/&gt;тревог&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.0722222;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0343915;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="alarm" target="kafka">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="55.25" y="-0.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kafka-to-alarm" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Значения&lt;br/&gt;сигналов&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.2460317;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5166667;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="kafka" target="alarm">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="58.77" y="-0.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="av-to-kafka" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Квитирования&lt;br/&gt;тревог&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.0444444;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5449735;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="av" target="kafka">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="80.58" y="-0.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kafka-to-av" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Состояния&lt;br/&gt;тревог&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.792328;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5638889;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="kafka" target="av">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="63.26" y="-0.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="client-to-kafka" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Значения&lt;br/&gt;сигналов&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.0613208;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0343915;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="client" target="kafka">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="58.77" y="0.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kafka-to-client" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Команды&lt;br/&gt;записи&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.2460317;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4386792;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="kafka" target="client">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="57.75" y="0.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kafka-to-hmi" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:center;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Сигналы и тревоги&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=1.0;exitY=0.335443;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.335443;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="kafka" target="hmi">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0.0" y="-26.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="hmi-to-kafka" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:center;line-height:1.26;font-weight:600;font-size:19px;&quot;&gt;Сообщения HMI&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;exitX=0.0;exitY=0.6518987;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0;entryY=0.6518987;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="hmi" target="kafka">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0.0" y="27.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="scheduler-to-dm" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Запрашивает&lt;br/&gt;данные модели&lt;br/&gt;&lt;span style=&quot;font-size:17.5px;font-weight:400;&quot;&gt;Веб-API&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;exitX=0.6014151;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5666667;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="scheduler" target="dm">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="89.71" y="-1.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="hmi-to-dm" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:center;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Запрашивает&lt;br/&gt;модель объектов&lt;br/&gt;&lt;span style=&quot;font-size:17.5px;font-weight:400;&quot;&gt;HTTPS&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;exitX=1.0;exitY=0.5316456;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2051282;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="hmi" target="dm">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1714" y="507" />
+            </Array>
+            <mxPoint as="offset" x="-94.5" y="-57.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="dm-to-pg" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:center;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Читает и меняет&lt;br/&gt;данные модели&lt;br/&gt;&lt;span style=&quot;font-size:17.5px;font-weight:400;&quot;&gt;JDBC&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;exitX=0.0;exitY=0.6772152;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0;entryY=0.6772152;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="dm" target="pg">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="0.0" y="-56.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ef-to-efstore" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:center;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Читает и сохраняет формы&lt;br/&gt;&lt;span style=&quot;font-size:17.5px;font-weight:400;&quot;&gt;JDBC&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;exitX=0.0;exitY=0.5379747;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.175;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="ef" target="efstore">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="535" y="964" />
+            </Array>
+            <mxPoint as="offset" x="74.5" y="-44.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="editor-to-hmi" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Работает с тегами&lt;br/&gt;&lt;span style=&quot;font-size:17.5px;font-weight:400;&quot;&gt;REST / WebSocket&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;exitX=0.4447368;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1605263;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="editor" target="hmi">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="102.35" y="0.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="client-to-server" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Читает и записывает&lt;br/&gt;значения сигналов&lt;br/&gt;&lt;span style=&quot;font-size:17.5px;font-weight:400;&quot;&gt;OPC UA&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;exitX=0.1037736;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1222222;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="client" target="server">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="114.54" y="26.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ef-to-editor" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:left;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Экранные формы&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#704496;strokeWidth=3.8;fontColor=#704496;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=open;endFill=0;endSize=12;exitX=0.625;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4447368;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="ef" target="editor">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="102.29" y="-1.5" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="editor-to-viewer" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:center;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Мнемосхема&lt;br/&gt;SVG&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#704496;strokeWidth=3.8;fontColor=#704496;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=open;endFill=0;endSize=12;exitX=1.0;exitY=0.5759494;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.5759494;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="editor" target="viewer">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="offset" x="-0.5" y="-40.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="viewer-to-nav" value="&lt;div style=&quot;font-family:Segoe UI,Arial;text-align:right;line-height:1.26;font-weight:600;font-size:19.5px;&quot;&gt;Мнемосхема&lt;br/&gt;для просмотра&lt;/div&gt;" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#704496;strokeWidth=3.8;fontColor=#704496;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=open;endFill=0;endSize=12;exitX=0.1327684;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1538462;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="viewer" target="nav">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1508" y="1152" />
+              <mxPoint x="1694" y="1152" />
+            </Array>
+            <mxPoint as="offset" x="-87.21" y="-136.0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="id-7" parent="1" value="Условные обозначения" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=26;fontColor=#102D4C;fontStyle=1;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="512" y="1111.22" width="318" height="35.1" />
+        </mxCell>
+        <mxCell id="legend-req" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#244F89;strokeWidth=3.8;fontColor=#244F89;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;" edge="1" parent="1">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="514" y="1177" />
+            <mxPoint as="targetPoint" x="592" y="1177" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="id-8" parent="1" value="Запрос и ответ. Стрелка направлена от инициатора запроса к получателю." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=20;fontColor=#102D4C;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="616" y="1163.4" width="719" height="27.0" />
+        </mxCell>
+        <mxCell id="legend-event" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#00716C;strokeWidth=3.8;fontColor=#00716C;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=block;endFill=1;endSize=5.5;dashed=1;dashPattern=2.63 2.11;" edge="1" parent="1">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="514" y="1223" />
+            <mxPoint as="targetPoint" x="592" y="1223" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="id-9" parent="1" value="Сообщение Kafka. Стрелка к топику означает публикацию, от топика — чтение." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=20;fontColor=#102D4C;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="616" y="1209.4" width="765" height="27.0" />
+        </mxCell>
+        <mxCell id="legend-data" style="edgeStyle=none;noEdgeStyle=1;rounded=0;html=1;strokeColor=#704496;strokeWidth=3.8;fontColor=#704496;fontSize=19;fontFamily=Segoe UI Semibold;align=center;verticalAlign=middle;labelBackgroundColor=none;startArrow=none;endArrow=open;endFill=0;endSize=12;" edge="1" parent="1">
+          <mxGeometry as="geometry" relative="1">
+            <mxPoint as="sourcePoint" x="514" y="1269" />
+            <mxPoint as="targetPoint" x="592" y="1269" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="id-10" parent="1" value="Поток данных. Стрелка направлена от источника к получателю." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=20;fontColor=#102D4C;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="616" y="1255.4" width="614" height="27.0" />
+        </mxCell>
+        <mxCell id="id-11" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#EAF3FF;strokeWidth=2;strokeColor=#80A9DF;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="514" y="1320" width="38" height="25" />
+        </mxCell>
+        <mxCell id="id-12" parent="1" value="Приложение" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=20;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="567" y="1319.4" width="135" height="27.0" />
+        </mxCell>
+        <mxCell id="id-13" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#006C67;strokeWidth=2;strokeColor=#006C67;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="833" y="1320" width="38" height="25" />
+        </mxCell>
+        <mxCell id="id-14" parent="1" value="Хранилище данных" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=20;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="886" y="1319.4" width="200" height="27.0" />
+        </mxCell>
+        <mxCell id="id-15" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#EDEFF3;strokeWidth=2;strokeColor=#96A4B5;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="1243" y="1320" width="38" height="25" />
+        </mxCell>
+        <mxCell id="id-16" parent="1" value="Внешняя система" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI Semibold;fontSize=20;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="1296" y="1319.4" width="178" height="27.0" />
+        </mxCell>
+        <mxCell id="id-17" parent="1" value="" style="rounded=0;absoluteArcSize=1;arcSize=0;whiteSpace=wrap;html=0;fillColor=#CBD6E1;strokeWidth=1;strokeColor=none;container=0;recursiveResize=1;" vertex="1">
+          <mxGeometry as="geometry" x="48" y="1398" width="2004" height="1.7" />
+        </mxCell>
+        <mxCell id="id-18" parent="1" value="HMI — человеко-машинный интерфейс" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=18.5;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="54" y="1412.94" width="359" height="24.975" />
+        </mxCell>
+        <mxCell id="id-19" parent="1" value="OPC UA — протокол промышленного обмена данными" style="text;html=0;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=18.5;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="778.0" y="1412.94" width="498" height="24.975" />
+        </mxCell>
+        <mxCell id="id-20" parent="1" value="SVG — формат векторной графики" style="text;html=0;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=18.5;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="1730" y="1412.94" width="316" height="24.975" />
+        </mxCell>
+        <mxCell id="id-21" parent="1" value="API — программный интерфейс приложения" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=18.5;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="54" y="1443.94" width="405" height="24.975" />
+        </mxCell>
+        <mxCell id="id-22" parent="1" value="JDBC — интерфейс Java для доступа к базам данных" style="text;html=0;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=18.5;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="794.0" y="1443.94" width="466" height="24.975" />
+        </mxCell>
+        <mxCell id="id-23" parent="1" value="REST — архитектурный стиль веб-API" style="text;html=0;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Segoe UI;fontSize=18.5;fontColor=#465F76;fontStyle=0;spacing=0;resizable=1;connectable=0;" vertex="1">
+          <mxGeometry as="geometry" x="1711" y="1443.94" width="335" height="24.975" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
