@@ -1,292 +1,433 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1485" viewBox="0 0 2100 1485" role="img" aria-labelledby="title description" xml:lang="ru">
+<svg xmlns="http://www.w3.org/2000/svg" width="2520" height="1881" viewBox="0 0 2520 1881" role="img" aria-labelledby="title description" xml:lang="ru">
 <title id="title">ЭВОСКАДА. Диаграмма контейнеров C4</title>
-<desc id="description">Три точки интеграции с внешними системами расположены в нижнем ряду — OPC UA Client, ef-backend и evo-scheduler. Клиент OPC UA получает сигналы с внешнего сервера. Сервисы ЭВОСКАДА обмениваются сообщениями через топики Apache Kafka. Редактор передаёт мнемосхему модулю просмотра, который отображает её в навигаторе или браузере.</desc>
+<desc id="description">Три точки интеграции с внешними системами расположены в нижнем ряду — OPC UA Client, ef-backend и evo-scheduler. Клиент OPC UA получает сигналы с внешнего сервера. Сервисы ЭВОСКАДА обмениваются сообщениями через топики Apache Kafka. Браузер независимо открывает тревоги, модель данных, тренды и SVG-редактор. Навигатор запускает Viewer, который открывает выбранный веб-модуль. Редактор передаёт мнемосхему модулю просмотра, который отображает её в навигаторе или браузере.</desc>
 <style>text{font-family:"Segoe UI",Arial,sans-serif} .sem{font-family:"Segoe UI Semibold","Segoe UI",Arial,sans-serif;font-weight:600} .bold{font-weight:700}</style>
 <rect width="100%" height="100%" fill="white"/>
-<text x="46" y="74" font-size="49" class="bold" text-anchor="start" fill="#102D4C">ЭВОСКАДА</text>
-<rect x="362" y="31" width="2" height="50" rx="0" fill="#B2C3D4" />
-<text x="393" y="72" font-size="41" class="sem" text-anchor="start" fill="#102D4C">Диаграмма контейнеров</text>
-<text x="2052" y="69" font-size="27" class="bold" text-anchor="end" fill="#184F96">C4   /   Уровень 2</text>
-<rect x="40" y="129" width="2020" height="962" rx="22" fill="#FAFCFF" stroke="#6987A7" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="12 10"/>
-<rect x="67" y="110" width="394" height="37" rx="0" fill="#FFFFFF" />
-<text x="78" y="136" font-size="21" class="bold" text-anchor="start" fill="#3E5C7C">Программная система ЭВОСКАДА</text>
-<rect x="57" y="865" width="1986" height="209" rx="14" fill="#DBEAFD" />
-<text x="1050" y="1064" font-size="22" class="bold" text-anchor="middle" fill="#184F96">Точки интеграции с внешними системами</text>
-<g id="alarm"><title>alarm-service · КОНТЕЙНЕР   /   Java. Определяет тревоги по значениям сигналов.</title>
-<rect x="76" y="166" width="360" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="101,201 104,196 104,192 105,188 108,185 112,184 116,185 119,188 120,192 120,196 123,201 101,201" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="112,181 112,184" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="109,204 110,206 114,206 115,204" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="138" y="200" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
-<text x="98" y="243" font-size="27" class="bold" text-anchor="start" fill="#102F56">alarm-service</text>
-<text x="99" y="278" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Определяет тревоги</text>
-<text x="99" y="304" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">по значениям сигналов.</text>
+<text x="56" y="92" font-size="53" class="bold" text-anchor="start" fill="#102D4C">ЭВОСКАДА</text>
+<text x="57" y="151" font-size="40" class="sem" text-anchor="start" fill="#102D4C">Диаграмма контейнеров</text>
+<text x="2463" y="92" font-size="32" class="bold" text-anchor="end" fill="#184F96">C4   /   Уровень 2</text>
+<text x="2463" y="150" font-size="25" class="reg" text-anchor="end" fill="#465F76">Запуск модулей и обмен данными</text>
+<rect x="40" y="344" width="2440" height="1192" rx="22" fill="#FAFCFF" stroke="#6987A7" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="12 10"/>
+<rect x="416" y="324" width="396" height="39" rx="0" fill="#FFFFFF" />
+<text x="427" y="351" font-size="21" class="bold" text-anchor="start" fill="#3E5C7C">Программная система ЭВОСКАДА</text>
+<rect x="57" y="1309" width="2406" height="210" rx="14" fill="#DBEAFD" />
+<text x="1260" y="1507" font-size="23" class="bold" text-anchor="middle" fill="#184F96">Точки интеграции с внешними системами</text>
+<g id="browser"><title>Браузер · ВНЕШНЯЯ СИСТЕМА   /   Прямой запуск. </title>
+<rect x="790" y="21" width="979" height="102" rx="13" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="813,39 839,39 839,59 813,59 813,39" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="813,45 839,45" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="817,42 818,42" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="822,42 823,42" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="852" y="55" font-size="17" class="sem" text-anchor="start" fill="#44596D">ВНЕШНЯЯ СИСТЕМА   /   Прямой запуск</text>
+<text x="812" y="100" font-size="27" class="bold" text-anchor="start" fill="#192F43">Браузер</text>
+<text x="1262" y="65" font-size="20" class="sem" text-anchor="start" fill="#334D64">Тревоги, модель данных, тренды и SVG-редактор</text>
+<text x="1262" y="95" font-size="20" class="reg" text-anchor="start" fill="#334D64">можно открывать независимо друг от друга.</text>
+</g>
+<g id="nav"><title>Навигатор · ВНЕШНЯЯ СИСТЕМА   /   Через Viewer. </title>
+<rect x="1040" y="176" width="440" height="102" rx="13" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1063,194 1089,194 1089,214 1063,214 1063,194" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1063,200 1089,200" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1067,197 1068,197" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1072,197 1073,197" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1102" y="210" font-size="17" class="sem" text-anchor="start" fill="#44596D">ВНЕШНЯЯ СИСТЕМА   /   Через Viewer</text>
+<text x="1062" y="255" font-size="27" class="bold" text-anchor="start" fill="#192F43">Навигатор</text>
+</g>
+<g id="viewer"><title>hmi-frontend-viewer · КОНТЕЙНЕР   /   Веб-приложение. Показывает мнемосхемы и открывает модули по запросу Навигатора.</title>
+<rect x="1030" y="384" width="460" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1053,412 1058,406 1062,404 1066,403 1070,404 1074,406 1079,412 1074,418 1070,420 1066,421 1062,420 1058,418 1053,412" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1066" cy="412" r="4" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1092" y="418" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
+<text x="1052" y="461" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-viewer</text>
+<text x="1053" y="496" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Показывает мнемосхемы и открывает</text>
+<text x="1053" y="522" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">модули по запросу Навигатора.</text>
+</g>
+<g id="uiAlarms"><title>hmi-frontend-alarms · КОНТЕЙНЕР   /   Веб-приложение. Показывает список тревог и позволяет их квитировать.</title>
+<rect x="76" y="384" width="420" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,402 124,402 124,422 100,422 100,402" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,407 124,407" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="112,410 112,415" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="418" r="0.5" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="138" y="418" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
+<text x="98" y="461" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-alarms</text>
+<text x="99" y="496" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Показывает список тревог</text>
+<text x="99" y="522" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и позволяет их квитировать.</text>
+</g>
+<g id="para"><title>hmi-frontend-para · КОНТЕЙНЕР   /   Веб-приложение. Позволяет просматривать и менять модель данных ЭВОСКАДА.</title>
+<rect x="2024" y="384" width="420" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2048,403 2053,403" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="2056" cy="403" r="3" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2059,403 2072,403" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2048,412 2062,412" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="2065" cy="412" r="3" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2068,412 2072,412" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2048,421 2051,421" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="2054" cy="421" r="3" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2057,421 2072,421" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2086" y="418" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
+<text x="2046" y="461" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-para</text>
+<text x="2047" y="496" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Позволяет просматривать и менять</text>
+<text x="2047" y="522" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">модель данных ЭВОСКАДА.</text>
 </g>
 <g id="av"><title>alarm-view-service · КОНТЕЙНЕР   /   Java. Готовит список тревог и принимает квитирования.</title>
-<rect x="472" y="166" width="360" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="496,185 498,187 502,183" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="506,185 520,185" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="496,193 498,195 502,191" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="506,193 520,193" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="496,201 498,203 502,199" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="506,201 520,201" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="534" y="200" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
-<text x="494" y="243" font-size="27" class="bold" text-anchor="start" fill="#102F56">alarm-view-service</text>
-<text x="495" y="278" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Готовит список тревог</text>
-<text x="495" y="304" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и принимает квитирования.</text>
+<rect x="76" y="666" width="360" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,685 102,687 106,683" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="110,685 124,685" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,693 102,695 106,691" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="110,693 124,693" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,701 102,703 106,699" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="110,701 124,701" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="138" y="700" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
+<text x="98" y="743" font-size="27" class="bold" text-anchor="start" fill="#102F56">alarm-view-service</text>
+<text x="99" y="778" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Готовит список тревог</text>
+<text x="99" y="804" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и принимает квитирования.</text>
 </g>
-<g id="scheduler"><title>evo-scheduler · КОНТЕЙНЕР   /   Java. Запускает задания по расписанию.</title>
-<rect x="1600" y="879" width="424" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="1636" cy="907" r="12" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1636,899 1636,907 1642,910" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1662" y="913" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
-<text x="1622" y="956" font-size="27" class="bold" text-anchor="start" fill="#102F56">evo-scheduler</text>
-<text x="1623" y="991" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Запускает задания</text>
-<text x="1623" y="1017" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">по расписанию.</text>
-</g>
-<g id="pg"><title>База данных модели · КОНТЕЙНЕР   /   PostgreSQL. Хранит описания объектов и их сигналов.</title>
-<rect x="1042" y="166" width="380" height="158" rx="13" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1067,186 1069,183 1074,182 1082,182 1087,183 1089,186 1087,189 1082,190 1074,190 1069,189 1067,186 1067,202 1069,205 1074,206 1082,206 1087,205 1089,202 1089,186" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1067,194 1069,197 1074,198 1082,198 1087,197 1089,194" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1104" y="200" font-size="17" class="sem" text-anchor="start" fill="#CCF9ED">КОНТЕЙНЕР   /   PostgreSQL</text>
-<text x="1064" y="243" font-size="27" class="bold" text-anchor="start" fill="#FFFFFF">База данных модели</text>
-<text x="1065" y="278" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">Хранит описания объектов</text>
-<text x="1065" y="304" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">и их сигналов.</text>
-</g>
-<g id="kafka"><title>Топики сигналов, команд и тревог · КОНТЕЙНЕРЫ   /   Apache Kafka. Хранят значения сигналов, команды записи, события тревог и сообщения о квитировании.</title>
-<rect x="76" y="423" width="756" height="158" rx="13" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="104" cy="451" r="4.7" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="106" cy="440" r="2.5" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="106" cy="462" r="2.5" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="119" cy="444" r="3.8" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="119" cy="458" r="3.8" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="104.5,446.3 105.5,442.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="104.5,455.7 105.5,459.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="108.2,449 115.5,445.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="108.2,453 115.5,456.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="138" y="457" font-size="17" class="sem" text-anchor="start" fill="#CCF9ED">КОНТЕЙНЕРЫ   /   Apache Kafka</text>
-<text x="98" y="500" font-size="29" class="bold" text-anchor="start" fill="#FFFFFF">Топики сигналов, команд и тревог</text>
-<text x="99" y="535" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">Хранят значения сигналов, команды записи, события тревог</text>
-<text x="99" y="561" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">и сообщения о квитировании.</text>
-</g>
-<g id="hmi"><title>hmi-backend · КОНТЕЙНЕР   /   API на Java. Преобразует сообщения Kafka в понятные пользователю теги.</title>
-<rect x="1042" y="423" width="380" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1065,442 1091,442 1091,459 1065,459 1065,442" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1069,451 1073,451 1076,446 1080,455 1083,450 1087,450" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1073,463 1083,463" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1078,459 1078,463" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1104" y="457" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   API на Java</text>
-<text x="1064" y="500" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-backend</text>
-<text x="1065" y="535" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Преобразует сообщения Kafka</text>
-<text x="1065" y="561" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">в понятные пользователю теги.</text>
-</g>
-<g id="dm"><title>data-manager · КОНТЕЙНЕР   /   Java. Управляет моделью объектов и их сигналов.</title>
-<rect x="1634" y="166" width="390" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1666,182 1674,182 1674,188 1666,188 1666,182" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1657,200 1665,200 1665,206 1657,206 1657,200" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1675,200 1683,200 1683,206 1675,206 1675,200" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1670,188 1670,194" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1661,200 1661,194 1679,194 1679,200" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1696" y="200" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
-<text x="1656" y="243" font-size="27" class="bold" text-anchor="start" fill="#102F56">data-manager</text>
-<text x="1657" y="278" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Управляет моделью объектов</text>
-<text x="1657" y="304" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и их сигналов.</text>
-</g>
-<g id="client"><title>OPC UA Client · КОНТЕЙНЕР   /   OPC UA. Публикует значения сигналов и выполняет команды записи.</title>
-<rect x="76" y="879" width="424" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="99,908 104,908 108,897 113,917 118,903 121,908 125,908" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="138" y="913" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   OPC UA</text>
-<text x="98" y="956" font-size="27" class="bold" text-anchor="start" fill="#102F56">OPC UA Client</text>
-<text x="99" y="991" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Публикует значения сигналов</text>
-<text x="99" y="1017" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и выполняет команды записи.</text>
-</g>
-<g id="efstore"><title>ef-store · КОНТЕЙНЕР   /   PostgreSQL. Хранит экранные формы и связанные с ними данные.</title>
-<rect x="472" y="650" width="360" height="158" rx="13" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="497,670 499,667 504,666 512,666 517,667 519,670 517,673 512,674 504,674 499,673 497,670 497,686 499,689 504,690 512,690 517,689 519,686 519,670" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="497,678 499,681 504,682 512,682 517,681 519,678" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="534" y="684" font-size="17" class="sem" text-anchor="start" fill="#CCF9ED">КОНТЕЙНЕР   /   PostgreSQL</text>
-<text x="494" y="727" font-size="27" class="bold" text-anchor="start" fill="#FFFFFF">ef-store</text>
-<text x="495" y="762" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">Хранит экранные формы</text>
-<text x="495" y="788" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">и связанные с ними данные.</text>
-</g>
-<g id="ef"><title>ef-backend · КОНТЕЙНЕР   /   Java. Загружает и сохраняет формы для SVG-редактора.</title>
-<rect x="838" y="879" width="424" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="868,900 861,907 868,914" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="880,900 887,907 880,914" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="877,896 871,918" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="900" y="913" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
-<text x="860" y="956" font-size="27" class="bold" text-anchor="start" fill="#102F56">ef-backend</text>
-<text x="861" y="991" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Загружает и сохраняет формы</text>
-<text x="861" y="1017" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">для SVG-редактора.</text>
+<g id="alarm"><title>alarm-service · КОНТЕЙНЕР   /   Java. Определяет тревоги по значениям сигналов.</title>
+<rect x="472" y="666" width="360" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="497,701 500,696 500,692 501,688 504,685 508,684 512,685 515,688 516,692 516,696 519,701 497,701" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="508,681 508,684" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="505,704 506,706 510,706 511,704" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="534" y="700" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
+<text x="494" y="743" font-size="27" class="bold" text-anchor="start" fill="#102F56">alarm-service</text>
+<text x="495" y="778" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Определяет тревоги</text>
+<text x="495" y="804" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">по значениям сигналов.</text>
 </g>
 <g id="editor"><title>hmi-frontend-svg-editor · КОНТЕЙНЕР   /   Веб-приложение. Позволяет создавать и менять мнемосхемы в формате SVG.</title>
-<rect x="934" y="650" width="380" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="959,689 961,682 976,667 978,666 982,670 981,672 966,687 959,689" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="973,670 978,675" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="961,682 966,687" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="971,689 982,689" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="996" y="684" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
-<text x="956" y="727" font-size="26" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-svg-editor</text>
-<text x="957" y="762" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Позволяет создавать и менять</text>
-<text x="957" y="788" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">мнемосхемы в формате SVG.</text>
+<rect x="903" y="666" width="380" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="928,705 930,698 945,683 947,682 951,686 950,688 935,703 928,705" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="942,686 947,691" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="930,698 935,703" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="940,705 951,705" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="965" y="700" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
+<text x="925" y="743" font-size="26" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-svg-editor</text>
+<text x="926" y="778" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Позволяет создавать и менять</text>
+<text x="926" y="804" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">мнемосхемы в формате SVG.</text>
 </g>
-<g id="viewer"><title>hmi-frontend-viewer · КОНТЕЙНЕР   /   Веб-приложение. Отображает мнемосхемы со значениями сигналов.</title>
-<rect x="1461" y="650" width="354" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1484,678 1489,672 1493,670 1497,669 1501,670 1505,672 1510,678 1505,684 1501,686 1497,687 1493,686 1489,684 1484,678" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="1497" cy="678" r="4" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1523" y="684" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
-<text x="1483" y="727" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-viewer</text>
-<text x="1484" y="762" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Отображает мнемосхемы</text>
-<text x="1484" y="788" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">со значениями сигналов.</text>
+<g id="trends"><title>hmi-frontend-trends · КОНТЕЙНЕР   /   Веб-приложение. Строит графики изменения значений сигналов во времени.</title>
+<rect x="1414" y="666" width="380" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1438,682 1438,705 1463,705" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1442,699 1448,692 1453,696 1462,685" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1456,685 1462,685 1462,691" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1476" y="700" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Веб-приложение</text>
+<text x="1436" y="743" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-frontend-trends</text>
+<text x="1437" y="778" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Строит графики изменения</text>
+<text x="1437" y="804" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">значений сигналов во времени.</text>
+</g>
+<g id="dm"><title>data-manager · КОНТЕЙНЕР   /   Java. Управляет моделью объектов и их сигналов.</title>
+<rect x="2024" y="666" width="390" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2056,682 2064,682 2064,688 2056,688 2056,682" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2047,700 2055,700 2055,706 2047,706 2047,700" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2065,700 2073,700 2073,706 2065,706 2065,700" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2060,688 2060,694" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2051,700 2051,694 2069,694 2069,700" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2086" y="700" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
+<text x="2046" y="743" font-size="27" class="bold" text-anchor="start" fill="#102F56">data-manager</text>
+<text x="2047" y="778" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Управляет моделью объектов</text>
+<text x="2047" y="804" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и их сигналов.</text>
+</g>
+<g id="kafka"><title>Топики сигналов, команд и тревог · КОНТЕЙНЕРЫ   /   Apache Kafka. Хранят значения сигналов, команды записи, события тревог и сообщения о квитировании.</title>
+<rect x="76" y="950" width="756" height="158" rx="13" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="978" r="4.7" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="106" cy="967" r="2.5" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="106" cy="989" r="2.5" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="119" cy="971" r="3.8" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="119" cy="985" r="3.8" fill="none" stroke="#CCF9ED" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="104.5,973.3 105.5,969.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="104.5,982.7 105.5,986.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="108.2,976 115.5,972.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="108.2,980 115.5,983.5" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="138" y="984" font-size="17" class="sem" text-anchor="start" fill="#CCF9ED">КОНТЕЙНЕРЫ   /   Apache Kafka</text>
+<text x="98" y="1027" font-size="29" class="bold" text-anchor="start" fill="#FFFFFF">Топики сигналов, команд и тревог</text>
+<text x="99" y="1062" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">Хранят значения сигналов, команды записи, события тревог</text>
+<text x="99" y="1088" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">и сообщения о квитировании.</text>
+</g>
+<g id="hmi"><title>hmi-backend · КОНТЕЙНЕР   /   API на Java. Преобразует сообщения Kafka в понятные пользователю теги.</title>
+<rect x="1330" y="950" width="464" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1353,969 1379,969 1379,986 1353,986 1353,969" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1357,978 1361,978 1364,973 1368,982 1371,977 1375,977" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1361,990 1371,990" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1366,986 1366,990" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1392" y="984" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   API на Java</text>
+<text x="1352" y="1027" font-size="27" class="bold" text-anchor="start" fill="#102F56">hmi-backend</text>
+<text x="1353" y="1062" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Преобразует сообщения Kafka</text>
+<text x="1353" y="1088" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">в понятные пользователю теги.</text>
+</g>
+<g id="pg"><title>База данных модели · КОНТЕЙНЕР   /   PostgreSQL. Хранит описания объектов и их сигналов.</title>
+<rect x="1846" y="950" width="390" height="158" rx="13" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1871,970 1873,967 1878,966 1886,966 1891,967 1893,970 1891,973 1886,974 1878,974 1873,973 1871,970 1871,986 1873,989 1878,990 1886,990 1891,989 1893,986 1893,970" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1871,978 1873,981 1878,982 1886,982 1891,981 1893,978" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1908" y="984" font-size="17" class="sem" text-anchor="start" fill="#CCF9ED">КОНТЕЙНЕР   /   PostgreSQL</text>
+<text x="1868" y="1027" font-size="27" class="bold" text-anchor="start" fill="#FFFFFF">База данных модели</text>
+<text x="1869" y="1062" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">Хранит описания объектов</text>
+<text x="1869" y="1088" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">и их сигналов.</text>
+</g>
+<g id="efstore"><title>ef-store · КОНТЕЙНЕР   /   PostgreSQL. Хранит экранные формы и связанные с ними данные.</title>
+<rect x="472" y="1134" width="360" height="158" rx="13" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="497,1154 499,1151 504,1150 512,1150 517,1151 519,1154 517,1157 512,1158 504,1158 499,1157 497,1154 497,1170 499,1173 504,1174 512,1174 517,1173 519,1170 519,1154" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="497,1162 499,1165 504,1166 512,1166 517,1165 519,1162" fill="none" stroke="#CCF9ED" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="534" y="1168" font-size="17" class="sem" text-anchor="start" fill="#CCF9ED">КОНТЕЙНЕР   /   PostgreSQL</text>
+<text x="494" y="1211" font-size="27" class="bold" text-anchor="start" fill="#FFFFFF">ef-store</text>
+<text x="495" y="1246" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">Хранит экранные формы</text>
+<text x="495" y="1272" font-size="20.5" class="reg" text-anchor="start" fill="#EFFEF9">и связанные с ними данные.</text>
+</g>
+<g id="client"><title>OPC UA Client · КОНТЕЙНЕР   /   OPC UA. Публикует значения сигналов и выполняет команды записи.</title>
+<rect x="76" y="1323" width="424" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="99,1352 104,1352 108,1341 113,1361 118,1347 121,1352 125,1352" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="138" y="1357" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   OPC UA</text>
+<text x="98" y="1400" font-size="27" class="bold" text-anchor="start" fill="#102F56">OPC UA Client</text>
+<text x="99" y="1435" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Публикует значения сигналов</text>
+<text x="99" y="1461" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">и выполняет команды записи.</text>
+</g>
+<g id="ef"><title>ef-backend · КОНТЕЙНЕР   /   Java. Загружает и сохраняет формы для SVG-редактора.</title>
+<rect x="1030" y="1323" width="460" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1060,1344 1053,1351 1060,1358" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1072,1344 1079,1351 1072,1358" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1069,1340 1063,1362" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1092" y="1357" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
+<text x="1052" y="1400" font-size="27" class="bold" text-anchor="start" fill="#102F56">ef-backend</text>
+<text x="1053" y="1435" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Загружает и сохраняет формы</text>
+<text x="1053" y="1461" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">для SVG-редактора.</text>
+</g>
+<g id="scheduler"><title>evo-scheduler · КОНТЕЙНЕР   /   Java. Запускает задания по расписанию.</title>
+<rect x="2020" y="1323" width="424" height="158" rx="13" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="2056" cy="1351" r="12" fill="none" stroke="#1A559B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="2056,1343 2056,1351 2062,1354" fill="none" stroke="#1A559B" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2082" y="1357" font-size="17" class="sem" text-anchor="start" fill="#1A559B">КОНТЕЙНЕР   /   Java</text>
+<text x="2042" y="1400" font-size="27" class="bold" text-anchor="start" fill="#102F56">evo-scheduler</text>
+<text x="2043" y="1435" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">Запускает задания</text>
+<text x="2043" y="1461" font-size="20.5" class="reg" text-anchor="start" fill="#1E416A">по расписанию.</text>
 </g>
 <g id="server"><title>OPC UA Server · ВНЕШНЯЯ СИСТЕМА. Даёт доступ к сигналам для чтения и записи.</title>
-<rect x="76" y="1210" width="360" height="158" rx="13" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="100,1227 124,1227 124,1236 100,1236 100,1227" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="104,1231.5 105,1231.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="114,1231.5 120,1231.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="100,1240 124,1240 124,1249 100,1249 100,1240" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="104,1244.5 105,1244.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="114,1244.5 120,1244.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="138" y="1244" font-size="17" class="sem" text-anchor="start" fill="#44596D">ВНЕШНЯЯ СИСТЕМА</text>
-<text x="98" y="1287" font-size="27" class="bold" text-anchor="start" fill="#192F43">OPC UA Server</text>
-<text x="99" y="1322" font-size="20.5" class="reg" text-anchor="start" fill="#334D64">Даёт доступ к сигналам</text>
-<text x="99" y="1348" font-size="20.5" class="reg" text-anchor="start" fill="#334D64">для чтения и записи.</text>
-</g>
-<g id="nav"><title>Навигатор / браузер · ВНЕШНЯЯ СИСТЕМА. Показывает оператору мнемосхемы ЭВОСКАДА.</title>
-<rect x="1634" y="1210" width="390" height="158" rx="13" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1657,1228 1683,1228 1683,1248 1657,1248 1657,1228" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1657,1234 1683,1234" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1661,1231 1662,1231" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1666,1231 1667,1231" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1696" y="1244" font-size="17" class="sem" text-anchor="start" fill="#44596D">ВНЕШНЯЯ СИСТЕМА</text>
-<text x="1656" y="1287" font-size="27" class="bold" text-anchor="start" fill="#192F43">Навигатор / браузер</text>
-<text x="1657" y="1322" font-size="20.5" class="reg" text-anchor="start" fill="#334D64">Показывает оператору</text>
-<text x="1657" y="1348" font-size="20.5" class="reg" text-anchor="start" fill="#334D64">мнемосхемы ЭВОСКАДА.</text>
-</g>
-<g id="alarm-to-kafka"><title>alarm-service → Топики сигналов, команд и тревог. События тревог</title>
-<polyline points="102,324 102,410" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="94,406 102,421 110,406" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="118" y="367.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">События</text>
-<text x="118" y="392.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">тревог</text>
-</g>
-<g id="kafka-to-alarm"><title>Топики сигналов, команд и тревог → alarm-service. Значения сигналов</title>
-<polyline points="262,423 262,337" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="270,341 262,326 254,341" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="278" y="367.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Значения</text>
-<text x="278" y="392.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">сигналов</text>
+<rect x="76" y="1639" width="424" height="158" rx="13" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,1656 124,1656 124,1665 100,1665 100,1656" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="104,1660.5 105,1660.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="114,1660.5 120,1660.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="100,1669 124,1669 124,1678 100,1678 100,1669" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="104,1673.5 105,1673.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="114,1673.5 120,1673.5" fill="none" stroke="#44596D" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="138" y="1673" font-size="17" class="sem" text-anchor="start" fill="#44596D">ВНЕШНЯЯ СИСТЕМА</text>
+<text x="98" y="1716" font-size="27" class="bold" text-anchor="start" fill="#192F43">OPC UA Server</text>
+<text x="99" y="1751" font-size="20.5" class="reg" text-anchor="start" fill="#334D64">Даёт доступ к сигналам</text>
+<text x="99" y="1777" font-size="20.5" class="reg" text-anchor="start" fill="#334D64">для чтения и записи.</text>
 </g>
 <g id="av-to-kafka"><title>alarm-view-service → Топики сигналов, команд и тревог. Квитирования тревог</title>
-<polyline points="488,324 488,410" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="480,406 488,421 496,406" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="504" y="367.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Квитирования</text>
-<text x="504" y="392.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">тревог</text>
+<polyline points="100,824 100,937" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="92,933 100,948 108,933" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="115" y="881.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Квитирования</text>
+<text x="115" y="906.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">тревог</text>
 </g>
 <g id="kafka-to-av"><title>Топики сигналов, команд и тревог → alarm-view-service. Состояния тревог</title>
-<polyline points="675,423 675,337" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="683,341 675,326 667,341" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="691" y="367.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Состояния</text>
-<text x="691" y="392.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">тревог</text>
+<polyline points="280,950 280,837" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="288,841 280,826 272,841" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="296" y="881.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Состояния</text>
+<text x="296" y="906.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">тревог</text>
+</g>
+<g id="alarm-to-kafka"><title>alarm-service → Топики сигналов, команд и тревог. События тревог</title>
+<polyline points="495,824 495,937" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="487,933 495,948 503,933" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="511" y="881.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">События</text>
+<text x="511" y="906.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">тревог</text>
+</g>
+<g id="kafka-to-alarm"><title>Топики сигналов, команд и тревог → alarm-service. Значения сигналов</title>
+<polyline points="663,950 663,837" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="671,841 663,826 655,841" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="679" y="881.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Значения</text>
+<text x="679" y="906.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">сигналов</text>
 </g>
 <g id="client-to-kafka"><title>OPC UA Client → Топики сигналов, команд и тревог. Значения сигналов</title>
-<polyline points="102,879 102,594" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="110,598 102,583 94,598" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="118" y="724.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Значения</text>
-<text x="118" y="749.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">сигналов</text>
+<polyline points="102,1323 102,1121" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="110,1125 102,1110 94,1125" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="118" y="1210.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Значения</text>
+<text x="118" y="1235.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">сигналов</text>
 </g>
 <g id="kafka-to-client"><title>Топики сигналов, команд и тревог → OPC UA Client. Команды записи</title>
-<polyline points="262,581 262,866" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="254,862 262,877 270,862" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="278" y="724.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Команды</text>
-<text x="278" y="749.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">записи</text>
+<polyline points="269,1108 269,1310" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="261,1306 269,1321 277,1306" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="285" y="1210.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">Команды</text>
+<text x="285" y="1235.15" font-size="19" class="sem" text-anchor="start" fill="#00716C">записи</text>
 </g>
 <g id="kafka-to-hmi"><title>Топики сигналов, команд и тревог → hmi-backend. Сигналы и тревоги</title>
-<polyline points="832,476 1029,476" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="1025,484 1040,476 1025,468" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="937" y="456.65" font-size="19" class="sem" text-anchor="middle" fill="#00716C">Сигналы и тревоги</text>
+<polyline points="832,1029 1317,1029" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="1313,1037 1328,1029 1313,1021" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="951" y="1009.65" font-size="19" class="sem" text-anchor="middle" fill="#00716C">Сигналы и тревоги</text>
 </g>
 <g id="hmi-to-kafka"><title>hmi-backend → Топики сигналов, команд и тревог. Сообщения HMI</title>
-<polyline points="1042,526 845,526" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="849,518 834,526 849,534" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="937" y="559.65" font-size="19" class="sem" text-anchor="middle" fill="#00716C">Сообщения HMI</text>
+<polyline points="1330,1078 845,1078" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="849,1070 834,1078 849,1086" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="951" y="1109.65" font-size="19" class="sem" text-anchor="middle" fill="#00716C">Сообщения HMI</text>
+</g>
+<g id="uiAlarms-to-av"><title>hmi-frontend-alarms → alarm-view-service. Получает и квитирует тревоги · REST / WebSocket</title>
+<polyline points="154,542 154,653" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="146,649 154,664 162,649" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="174" y="598.825" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Получает и квитирует тревоги</text>
+<text x="174" y="624.0" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">REST / WebSocket</text>
+</g>
+<g id="para-to-dm"><title>hmi-frontend-para → data-manager. Читает и меняет модель · Веб-API</title>
+<polyline points="2134,542 2134,653" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2126,649 2134,664 2142,649" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2154" y="597.825" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Читает и меняет модель</text>
+<text x="2154" y="623.0" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">Веб-API</text>
+</g>
+<g id="para-to-hmi"><title>hmi-frontend-para → hmi-backend. Работает с тегами · REST / WebSocket</title>
+<polyline points="2053,542 2053,615 1353,615 1353,937" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1345,933 1353,948 1361,933" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1876" y="572.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Работает с тегами</text>
+<text x="1876" y="598.0" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">REST / WebSocket</text>
+</g>
+<g id="para-to-scheduler"><title>hmi-frontend-para → evo-scheduler. Запрашивает задания · Веб-API</title>
+<polyline points="2431,542 2431,1310" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2423,1306 2431,1321 2439,1306" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2413" y="988.325" font-size="19.5" class="sem" text-anchor="end" fill="#244F89">Запрашивает</text>
+<text x="2413" y="1013.325" font-size="19.5" class="sem" text-anchor="end" fill="#244F89">задания</text>
+<text x="2413" y="1038.5" font-size="17.5" class="reg" text-anchor="end" fill="#244F89">Веб-API</text>
+</g>
+<g id="trends-to-hmi"><title>hmi-frontend-trends → hmi-backend. Запрашивает значения тегов · REST / WebSocket</title>
+<polyline points="1514,824 1514,937" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1506,933 1514,948 1522,933" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1533" y="868.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Запрашивает</text>
+<text x="1533" y="893.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">значения тегов</text>
+<text x="1533" y="918.5" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">REST / WebSocket</text>
+</g>
+<g id="trends-to-dm"><title>hmi-frontend-trends → data-manager. Получает описания сигналов · Веб-API</title>
+<polyline points="1794,767 2011,767" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2007,775 2022,767 2007,759" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1909" y="693.325" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Получает описания</text>
+<text x="1909" y="718.325" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">сигналов</text>
+<text x="1909" y="743.5" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">Веб-API</text>
+</g>
+<g id="viewer-to-uiAlarms"><title>hmi-frontend-viewer → hmi-frontend-alarms. Открывает список тревог</title>
+<polyline points="1030,472 509,472" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="513,464 498,472 513,480" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="696" y="450.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Открывает список тревог</text>
+</g>
+<g id="viewer-to-para"><title>hmi-frontend-viewer → hmi-frontend-para. Открывает модель данных</title>
+<polyline points="1490,472 2011,472" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2007,480 2022,472 2007,464" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1865" y="450.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Открывает модель данных</text>
+</g>
+<g id="viewer-to-trends"><title>hmi-frontend-viewer → hmi-frontend-trends. Открывает тренды</title>
+<polyline points="1596,610 1596,620" fill="none" stroke="#FAFCFF" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1450,542 1450,563 1596,563 1596,653" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1588,649 1596,664 1604,649" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1489" y="647.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Открывает тренды</text>
 </g>
 <g id="scheduler-to-dm"><title>evo-scheduler → data-manager. Запрашивает данные модели · Веб-API</title>
-<polyline points="1855,879 1855,337" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="1863,341 1855,326 1847,341" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1872" y="581.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Запрашивает</text>
-<text x="1872" y="606.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">данные модели</text>
-<text x="1872" y="631.5" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">Веб-API</text>
+<polyline points="2274,1323 2274,837" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2282,841 2274,826 2266,841" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2251" y="1210.825" font-size="19.5" class="sem" text-anchor="end" fill="#244F89">Запрашивает данные модели</text>
+<text x="2251" y="1236.0" font-size="17.5" class="reg" text-anchor="end" fill="#244F89">Веб-API</text>
 </g>
-<g id="hmi-to-dm"><title>hmi-backend → data-manager. Запрашивает модель объектов · HTTPS</title>
-<polyline points="1422,507 1714,507 1714,337" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="1722,341 1714,326 1706,341" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1565" y="431.325" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Запрашивает</text>
-<text x="1565" y="456.325" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">модель объектов</text>
-<text x="1565" y="481.5" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">HTTPS</text>
+<g id="hmi-to-dm"><title>hmi-backend → data-manager. Запрашивает модель · HTTPS</title>
+<polyline points="1752,950 1752,901 2061,901 2061,837" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2069,841 2061,826 2053,841" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1906" y="853.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Запрашивает модель</text>
+<text x="1906" y="879.0" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">HTTPS</text>
 </g>
 <g id="dm-to-pg"><title>data-manager → База данных модели. Читает и меняет данные модели · JDBC</title>
-<polyline points="1634,273 1435,273" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="1439,265 1424,273 1439,281" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1528" y="198.325" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Читает и меняет</text>
-<text x="1528" y="223.325" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">данные модели</text>
-<text x="1528" y="248.5" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">JDBC</text>
+<polyline points="2087,824 2087,937" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2079,933 2087,948 2095,933" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="2105" y="869.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Читает и меняет</text>
+<text x="2105" y="894.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">данные модели</text>
+<text x="2105" y="919.5" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">JDBC</text>
 </g>
 <g id="ef-to-efstore"><title>ef-backend → ef-store. Читает и сохраняет формы · JDBC</title>
-<polyline points="838,964 535,964 535,821" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="543,825 535,810 527,825" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="683" y="913.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Читает и сохраняет формы</text>
-<text x="683" y="939.0" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">JDBC</text>
+<polyline points="1030,1382 907,1382 907,1219 845,1219" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="849,1211 834,1219 849,1227" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="702" y="1338.825" font-size="19.5" class="sem" text-anchor="middle" fill="#244F89">Читает и сохраняет формы</text>
+<text x="702" y="1364.0" font-size="17.5" class="reg" text-anchor="middle" fill="#244F89">JDBC</text>
 </g>
 <g id="editor-to-hmi"><title>hmi-frontend-svg-editor → hmi-backend. Работает с тегами · REST / WebSocket</title>
-<polyline points="1103,650 1103,594" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="1111,598 1103,583 1095,598" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1123" y="609.825" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Работает с тегами</text>
-<text x="1123" y="635.0" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">REST / WebSocket</text>
+<polyline points="1262,824 1262,972 1317,972" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1313,980 1328,972 1313,964" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1244" y="878.825" font-size="19.5" class="sem" text-anchor="end" fill="#244F89">Работает с тегами</text>
+<text x="1244" y="904.0" font-size="17.5" class="reg" text-anchor="end" fill="#244F89">REST / WebSocket</text>
 </g>
 <g id="client-to-server"><title>OPC UA Client → OPC UA Server. Читает и записывает значения сигналов · OPC UA</title>
-<polyline points="120,1037 120,1197" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="112,1193 120,1208 128,1193" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="139" y="1131.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Читает и записывает</text>
-<text x="139" y="1156.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">значения сигналов</text>
-<text x="139" y="1181.5" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">OPC UA</text>
+<polyline points="120,1481 120,1626" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="112,1622 120,1637 128,1622" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="139" y="1570.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Читает и записывает</text>
+<text x="139" y="1595.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">значения сигналов</text>
+<text x="139" y="1620.5" font-size="17.5" class="reg" text-anchor="start" fill="#244F89">OPC UA</text>
 </g>
 <g id="ef-to-editor"><title>ef-backend → hmi-frontend-svg-editor. Экранные формы</title>
-<polyline points="1103,879 1103,812" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1111,825 1103,810 1095,825" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1123" y="848.825" font-size="19.5" class="sem" text-anchor="start" fill="#704496">Экранные формы</text>
+<polyline points="1064,1024 1064,1034" fill="none" stroke="#FAFCFF" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1064,1073 1064,1083" fill="none" stroke="#FAFCFF" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1064,1323 1064,828" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1072,841 1064,826 1056,841" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1084" y="1225.825" font-size="19.5" class="sem" text-anchor="start" fill="#704496">Экранные формы</text>
 </g>
-<g id="editor-to-viewer"><title>hmi-frontend-svg-editor → hmi-frontend-viewer. Мнемосхема SVG</title>
-<polyline points="1314,741 1457,741" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1444,749 1459,741 1444,733" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1387" y="695.325" font-size="19.5" class="sem" text-anchor="middle" fill="#704496">Мнемосхема</text>
-<text x="1387" y="720.325" font-size="19.5" class="sem" text-anchor="middle" fill="#704496">SVG</text>
+<g id="editor-to-viewer"><title>hmi-frontend-svg-editor → hmi-frontend-viewer. Схема SVG</title>
+<polyline points="1260,666 1260,546" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1268,559 1260,544 1252,559" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1275" y="599.325" font-size="19.5" class="sem" text-anchor="start" fill="#704496">Схема</text>
+<text x="1275" y="624.325" font-size="19.5" class="sem" text-anchor="start" fill="#704496">SVG</text>
 </g>
-<g id="viewer-to-nav"><title>hmi-frontend-viewer → Навигатор / браузер. Мнемосхема для просмотра</title>
-<polyline points="1508,808 1508,1152 1694,1152 1694,1206" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1686,1193 1694,1208 1702,1193" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1490" y="960.325" font-size="19.5" class="sem" text-anchor="end" fill="#704496">Мнемосхема</text>
-<text x="1490" y="985.325" font-size="19.5" class="sem" text-anchor="end" fill="#704496">для просмотра</text>
+<g id="viewer-to-editor"><title>hmi-frontend-viewer → hmi-frontend-svg-editor. Открывает SVG-редактор</title>
+<polyline points="1048,542 1048,653" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1040,649 1048,664 1056,649" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1066" y="598.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">Открывает</text>
+<text x="1066" y="623.325" font-size="19.5" class="sem" text-anchor="start" fill="#244F89">SVG-редактор</text>
 </g>
-<text x="512" y="1138" font-size="26" class="bold" text-anchor="start" fill="#102D4C">Условные обозначения</text>
-<polyline points="514,1177 579,1177" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="575,1185 590,1177 575,1169" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="616" y="1184" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Запрос и ответ. Стрелка направлена от инициатора запроса к получателю.</text>
-<polyline points="514,1223 579,1223" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
-<polygon points="575,1231 590,1223 575,1215" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="616" y="1230" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Сообщение Kafka. Стрелка к топику означает публикацию, от топика — чтение.</text>
-<polyline points="514,1269 588,1269" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="575,1277 590,1269 575,1261" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="616" y="1276" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Поток данных. Стрелка направлена от источника к получателю.</text>
-<rect x="514" y="1320" width="38" height="25" rx="5" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="567" y="1340" font-size="20" class="sem" text-anchor="start" fill="#465F76">Приложение</text>
-<rect x="833" y="1320" width="38" height="25" rx="5" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="886" y="1340" font-size="20" class="sem" text-anchor="start" fill="#465F76">Хранилище данных</text>
-<rect x="1243" y="1320" width="38" height="25" rx="5" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1296" y="1340" font-size="20" class="sem" text-anchor="start" fill="#465F76">Внешняя система</text>
-<rect x="48" y="1398" width="2004" height="1.7" rx="0" fill="#CBD6E1" />
-<text x="54" y="1432" font-size="18.5" class="reg" text-anchor="start" fill="#465F76">HMI — человеко-машинный интерфейс</text>
-<text x="1027" y="1432" font-size="18.5" class="reg" text-anchor="middle" fill="#465F76">OPC UA — протокол промышленного обмена данными</text>
-<text x="2046" y="1432" font-size="18.5" class="reg" text-anchor="end" fill="#465F76">SVG — формат векторной графики</text>
-<text x="54" y="1463" font-size="18.5" class="reg" text-anchor="start" fill="#465F76">API — программный интерфейс приложения</text>
-<text x="1027" y="1463" font-size="18.5" class="reg" text-anchor="middle" fill="#465F76">JDBC — интерфейс Java для доступа к базам данных</text>
-<text x="2046" y="1463" font-size="18.5" class="reg" text-anchor="end" fill="#465F76">REST — архитектурный стиль веб-API</text>
+<g id="nav-to-viewer"><title>Навигатор → hmi-frontend-viewer. Запускает Viewer</title>
+<polyline points="1155,278 1155,371" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1147,367 1155,382 1163,367" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1137" y="318.825" font-size="19.5" class="sem" text-anchor="end" fill="#244F89">Запускает Viewer</text>
+</g>
+<g id="viewer-to-nav"><title>hmi-frontend-viewer → Навигатор. Мнемосхема SVG</title>
+<polyline points="1417,384 1417,282" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1425,295 1417,280 1409,295" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1432" y="318.825" font-size="19.5" class="sem" text-anchor="start" fill="#704496">Мнемосхема SVG</text>
+</g>
+<g id="browser-to-uiAlarms"><title>Браузер → hmi-frontend-alarms. Открывает тревоги напрямую</title>
+<polyline points="820,123 820,216 218,216 218,371" fill="none" stroke="#A34814" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="210,367 218,382 226,367" fill="#A34814" stroke="#A34814" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="519" y="191.825" font-size="19.5" class="sem" text-anchor="middle" fill="#A34814">Открывает тревоги напрямую</text>
+</g>
+<g id="browser-to-para"><title>Браузер → hmi-frontend-para. Открывает модель данных напрямую</title>
+<polyline points="1740,123 1740,216 2240,216 2240,371" fill="none" stroke="#A34814" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="2232,367 2240,382 2248,367" fill="#A34814" stroke="#A34814" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1990" y="196.825" font-size="19.5" class="sem" text-anchor="middle" fill="#A34814">Открывает модель данных напрямую</text>
+</g>
+<g id="browser-to-editor"><title>Браузер → hmi-frontend-svg-editor. Открывает редактор напрямую</title>
+<polyline points="930,467 930,477" fill="none" stroke="#FAFCFF" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="930,123 930,653" fill="none" stroke="#A34814" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="922,649 930,664 938,649" fill="#A34814" stroke="#A34814" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="914" y="597.325" font-size="19.5" class="sem" text-anchor="end" fill="#A34814">Открывает редактор</text>
+<text x="914" y="622.325" font-size="19.5" class="sem" text-anchor="end" fill="#A34814">напрямую</text>
+</g>
+<g id="browser-to-trends"><title>Браузер → hmi-frontend-trends. Открывает тренды напрямую</title>
+<polyline points="1702,467 1702,477" fill="none" stroke="#FAFCFF" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1702,610 1702,620" fill="none" stroke="#FAFCFF" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1702,123 1702,653" fill="none" stroke="#A34814" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1694,649 1702,664 1710,649" fill="#A34814" stroke="#A34814" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1686" y="234.325" font-size="19.5" class="sem" text-anchor="end" fill="#A34814">Открывает тренды</text>
+<text x="1686" y="259.325" font-size="19.5" class="sem" text-anchor="end" fill="#A34814">напрямую</text>
+</g>
+<text x="596" y="1588" font-size="26" class="bold" text-anchor="start" fill="#102D4C">Условные обозначения</text>
+<polyline points="598,1621 663,1621" fill="none" stroke="#A34814" stroke-width="4.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="659,1629 674,1621 659,1613" fill="#A34814" stroke="#A34814" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="700" y="1628" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Прямой запуск из браузера. Viewer не требуется.</text>
+<polyline points="598,1659 663,1659" fill="none" stroke="#244F89" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="659,1667 674,1659 659,1651" fill="#244F89" stroke="#244F89" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="700" y="1666" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Вызов. Стрелка идёт от инициатора к получателю запроса.</text>
+<polyline points="598,1697 663,1697" fill="none" stroke="#00716C" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8"/>
+<polygon points="659,1705 674,1697 659,1689" fill="#00716C" stroke="#00716C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="700" y="1704" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Сообщение Kafka. К топику — публикация, от топика — чтение.</text>
+<polyline points="598,1735 672,1735" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="659,1743 674,1735 659,1727" fill="none" stroke="#704496" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="700" y="1742" font-size="20" class="reg" text-anchor="start" fill="#102D4C">Поток данных. Стрелка идёт от источника к получателю.</text>
+<rect x="598" y="1779" width="38" height="25" rx="5" fill="#EAF3FF" stroke="#80A9DF" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="651" y="1799" font-size="20" class="sem" text-anchor="start" fill="#465F76">Приложение</text>
+<rect x="862" y="1779" width="38" height="25" rx="5" fill="#006C67" stroke="#006C67" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="915" y="1799" font-size="20" class="sem" text-anchor="start" fill="#465F76">Хранилище данных</text>
+<rect x="1175" y="1779" width="38" height="25" rx="5" fill="#EDEFF3" stroke="#96A4B5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1228" y="1799" font-size="20" class="sem" text-anchor="start" fill="#465F76">Внешняя система</text>
+<text x="1545" y="1588" font-size="26" class="bold" text-anchor="start" fill="#102D4C">Технологии и обозначения</text>
+<text x="1545" y="1636" font-size="20" class="reg" text-anchor="start" fill="#465F76">HMI — человеко-машинный интерфейс</text>
+<text x="1545" y="1673" font-size="20" class="reg" text-anchor="start" fill="#465F76">OPC UA — протокол промышленного обмена данными</text>
+<text x="1545" y="1710" font-size="20" class="reg" text-anchor="start" fill="#465F76">SVG — формат векторной графики</text>
+<text x="1545" y="1747" font-size="20" class="reg" text-anchor="start" fill="#465F76">JDBC — интерфейс Java для доступа к базам данных</text>
+<text x="1545" y="1784" font-size="20" class="reg" text-anchor="start" fill="#465F76">REST — архитектурный стиль веб-API</text>
+<rect x="48" y="1821" width="2424" height="1.7" rx="0" fill="#CBD6E1" />
+<text x="54" y="1859" font-size="19.5" class="reg" text-anchor="start" fill="#465F76">API — программный интерфейс приложения</text>
+<text x="2466" y="1859" font-size="19.5" class="reg" text-anchor="end" fill="#465F76">Пересечение линий не обозначает соединение.</text>
 </svg>
