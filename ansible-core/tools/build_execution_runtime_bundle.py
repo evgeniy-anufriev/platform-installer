@@ -366,9 +366,26 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
                         or baseline[0]['id'] != 'vault-runtime' or baseline[0]['name'] != 'vault'
                         or variant != expected or any(r['requiredOffline'] is not False for r in variant)):
                     raise ValueError('incompatible target requirements: vault')
+            if service == 'docker' and os_id == 'altlinux':
+                # The same package pins drive standalone Ansible and the staged catalog.
+                profile = 'p11' if target_os == 'altlinux-p11' else 'c10f2'
+                pins = load_yaml(source.parent / 'ansible_collections/platform/docker/roles/docker_rootless/vars/alt.yml')
+                packages = pins['_docker_alt_profiles'][profile]
+                names = 'docker-engine docker-cli docker-engine-rootless docker-compose rootlesskit shadow-submap fuse-overlayfs lxc-net lxc-runtime dnsmasq'.split()
+                ids = 'docker-engine docker-cli docker-rootless docker-compose docker-rootlesskit docker-submap docker-fuse-overlayfs docker-lxc docker-lxc-runtime docker-dnsmasq'.split()
+                expected = [dict(id=key, name=name, os=os_id, requiredOffline=False,
+                                 architecture='noarch' if name == 'lxc-net' else 'x86_64',
+                                 version=item['version']) for key, name, item in zip(ids, names, packages)]
+                if (authored['metadata']['id'] != service or variant is not None or len(packages) != len(ids)
+                        or any(item['id'] != req['id'] or item['name'] != req['name']
+                               or item['architecture'] != req['architecture']
+                               or item['build'].removeprefix('1:').split('-')[0] != req['version']
+                               for item, req in zip(packages, expected))):
+                    raise ValueError('incompatible target requirements: docker')
+                variant = expected
             if variant:
                 # Only the exact multi-package variants above may extend baseline IDs.
-                if service in ('postgresql', 'vault', 'bind') and os_id == 'altlinux':
+                if service in ('postgresql', 'vault', 'bind', 'docker') and os_id == 'altlinux':
                     expected_ids = sorted(item['id'] for item in expected)
                 elif 'runtimeRequirements' in authored:
                     expected_ids = sorted(item['id'] for item in authored['runtimeRequirements'])
@@ -381,7 +398,7 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
                         or sorted(item['id'] for item in variant) != expected_ids):
                     raise ValueError('incompatible target requirements or RPMs: %s' % service)
                 authored['runtimeRequirements'] = variant
-                del authored['x-targetRequirements']
+                authored.pop('x-targetRequirements', None)
                 source.write_text(yaml.safe_dump(authored, allow_unicode=True, sort_keys=False),
                                   encoding='utf-8', newline='\n')
                 continue

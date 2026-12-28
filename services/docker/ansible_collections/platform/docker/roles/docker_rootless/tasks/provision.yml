@@ -1,4 +1,8 @@
 ---
+- name: Установка пакетов ALT с поддержкой диапазонов UID и GID
+  ansible.builtin.include_tasks: alt_install.yml
+  when: _docker_alt
+
 - name: Подготовка выбранной учётной записи Docker и проверка пароля
   ansible.builtin.include_tasks: account.yml
 
@@ -7,6 +11,7 @@
     name: "{{ platform_docker_packages }}"
     state: present
     update_cache: false
+  when: not _docker_alt
 
 - name: "Проверка того, что установка пакетов не запустила Docker с правами root"
   ansible.builtin.command:
@@ -22,7 +27,7 @@
 
 - name: Проверка владения установленным помощником RootlessKit LXC
   ansible.builtin.stat:
-    path: /usr/libexec/lxc/lxc-user-nic
+    path: "{{ _docker_lxc_dir }}/lxc-user-nic"
     follow: false
     get_mime: false
     get_attributes: false
@@ -35,7 +40,9 @@
       - _platform_docker_lxc_helper.stat.isreg
       - not _platform_docker_lxc_helper.stat.islnk
       - _platform_docker_lxc_helper.stat.pw_name == 'root'
-      - _platform_docker_lxc_helper.stat.mode in ['4755', '4750']
+      - >-
+        (_platform_docker_lxc_helper.stat.mode == '4710' and _platform_docker_lxc_helper.stat.gr_name == 'vmusers')
+        if _docker_alt else _platform_docker_lxc_helper.stat.mode in ['4755', '4750']
     fail_msg: DOCKER_LXC_HELPER_UNSAFE
 
 - name: Проверка необходимых исполняемых файлов Docker без прав root
@@ -45,7 +52,7 @@
     get_mime: false
     get_attributes: false
     get_checksum: false
-  loop: [/usr/bin/dockerd-rootless.sh, /usr/bin/rootlesskit, /usr/bin/newuidmap, /usr/bin/newgidmap, /usr/libexec/docker/cli-plugins/docker-compose]
+  loop: [/usr/bin/dockerd-rootless.sh, /usr/bin/rootlesskit, /usr/bin/newuidmap, /usr/bin/newgidmap, "{{ '/usr/lib/docker/cli-plugins/docker-compose' if _docker_alt else '/usr/libexec/docker/cli-plugins/docker-compose' }}"]
   register: _platform_docker_binaries
 
 - name: Проверка наличия всех исполняемых файлов Docker без прав root и Compose
@@ -75,6 +82,10 @@
         (((_platform_docker_subid_files.results[1].content | b64decode).splitlines()
           | select('match', '^' ~ platform_docker_account_name ~ ':') | first).split(':')[2] | int) >= 65536
     fail_msg: DOCKER_SUBID_ALLOCATION_REQUIRED
+
+- name: Настройка прав только для пользователя Docker на ALT
+  ansible.builtin.include_tasks: alt_access.yml
+  when: _docker_alt
 
 - name: Проверка общего адресата пользовательской сети LXC перед изменением
   ansible.builtin.include_tasks: guard_root_destination.yml
@@ -224,6 +235,7 @@
     _platform_docker_lxc_dnsmasq_reference_change is changed
 
 - name: Проверка того, что сеть LXC включена и активна до Docker
+  environment: "{{ {'SYSTEMCTL_SKIP_SYSV': '1'} if _docker_alt else {} }}"
   ansible.builtin.systemd:
     name: lxc-net.service
     enabled: true
@@ -404,17 +416,25 @@
   register: _platform_docker_user_disable
   changed_when: "'Removed' in _platform_docker_user_disable.stdout or 'Removed' in _platform_docker_user_disable.stderr"
 
+- name: Проверка доступа к LXC из работающего менеджера пользователя ALT
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ platform_docker_account_name }}", --, env, "XDG_RUNTIME_DIR=/run/user/{{ _platform_docker_uid }}", systemd-run, --user, --wait, --pipe, --collect, /usr/bin/test, -x, /usr/lib/lxc/lxc-user-nic]
+  changed_when: false
+  when: _docker_alt
+
 - name: Включение и активация цели при каждом запуске сети LXC
   ansible.builtin.systemd:
     name: "{{ platform_docker_name }}-lxc-ready.target"
     enabled: true
     state: started
 
+# При изменении конфигурации обработчик сам запустит неактивную службу.
+# Если сначала выполнить started, первая установка сразу остановит новый Docker.
+- name: Выполнение отложенного перезапуска Docker после подготовки зависимых служб
+  ansible.builtin.meta: flush_handlers
+
 - name: Включение автозапуска и запуск системной службы пользовательского Docker после готовности LXC
   ansible.builtin.systemd:
     name: "{{ platform_docker_name }}-rootless-{{ platform_docker_account_name }}.service"
     enabled: true
     state: started
-
-- name: Выполнение отложенного перезапуска Docker после подготовки зависимых служб
-  ansible.builtin.meta: flush_handlers

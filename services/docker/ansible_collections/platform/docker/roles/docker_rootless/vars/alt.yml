@@ -1,0 +1,24 @@
+---
+_docker_alt_profiles:
+  c10f2:
+    - {id: docker-engine, name: docker-engine, architecture: x86_64, version: "29.9.1", build: "29.9.1-alt1:c10f2+441963.600.1.1@1795378363"}
+    - {id: docker-cli, name: docker-cli, architecture: x86_64, version: "29.9.1", build: "29.9.1-alt1:c10f2+441963.500.1.1@1795378283"}
+    - {id: docker-rootless, name: docker-engine-rootless, architecture: x86_64, version: "29.9.1", build: "29.9.1-alt1:c10f2+441963.600.1.1@1795378363"}
+    - {id: docker-compose, name: docker-compose, architecture: x86_64, version: "5.6.0", build: "5.6.0-alt0.c10f2.1:c10f2+441963.1200.6.1@1795696816"}
+    - {id: docker-rootlesskit, name: rootlesskit, architecture: x86_64, version: "2.1.0", build: "2.1.0-alt1:c10f2+407771.1700.1.1@1771594277"}
+    - {id: docker-submap, name: shadow-submap, architecture: x86_64, version: "4.5", build: "1:4.5-alt11:c10f2+350484.100.2.1@1718715297"}
+    - {id: docker-fuse-overlayfs, name: fuse-overlayfs, architecture: x86_64, version: "1.1.2.3.800011b", build: "1.1.2.3.800011b-alt1:c10f1+321066.100.2.1@1684768111"}
+    - {id: docker-lxc, name: lxc-net, architecture: noarch, version: "4.0.10", build: "4.0.10-alt1:p10+285543.100.3.1@1632928852"}
+    - {id: docker-lxc-runtime, name: lxc-runtime, architecture: x86_64, version: "4.0.10", build: "4.0.10-alt1:p10+285543.100.3.1@1632928852"}
+    - {id: docker-dnsmasq, name: dnsmasq, architecture: x86_64, version: "2.90", build: "2.90-alt2.p10.3:c10f2+426590.100.1.1@1784914854"}
+  p11:
+    - {id: docker-engine, name: docker-engine, architecture: x86_64, version: "29.10.1", build: "29.10.1-alt1:p11+443722.600.2.1@1797842428"}
+    - {id: docker-cli, name: docker-cli, architecture: x86_64, version: "29.10.1", build: "29.10.1-alt1:p11+443722.500.2.1@1797842335"}
+    - {id: docker-rootless, name: docker-engine-rootless, architecture: x86_64, version: "29.10.1", build: "29.10.1-alt1:p11+443722.600.2.1@1797842428"}
+    - {id: docker-compose, name: docker-compose, architecture: x86_64, version: "5.8.1", build: "5.8.1-alt1:p11+443722.700.2.1@1797842490"}
+    - {id: docker-rootlesskit, name: rootlesskit, architecture: x86_64, version: "2.3.5", build: "2.3.5-alt1:p11+392228.100.1.1@1754922836"}
+    - {id: docker-submap, name: shadow-submap, architecture: x86_64, version: "4.17.5", build: "1:4.17.5-alt2:p11+444961.200.3.1@1797588303"}
+    - {id: docker-fuse-overlayfs, name: fuse-overlayfs, architecture: x86_64, version: "1.10", build: "1.10-alt1:sisyphus+317301.100.3.1@1686313081"}
+    - {id: docker-lxc, name: lxc-net, architecture: noarch, version: "6.0.5", build: "6.0.5-alt3:p11+401904.200.3.1@1765521892"}
+    - {id: docker-lxc-runtime, name: lxc-runtime, architecture: x86_64, version: "6.0.5", build: "6.0.5-alt3:p11+401904.200.3.1@1765521892"}
+    - {id: docker-dnsmasq, name: dnsmasq, architecture: x86_64, version: "2.93", build: "2.93-alt1:p11+420824.100.2.1@1781854263"}

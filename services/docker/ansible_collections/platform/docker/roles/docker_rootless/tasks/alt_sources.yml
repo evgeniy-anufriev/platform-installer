@@ -1,0 +1,63 @@
+---
+- name: Загрузка утверждённых сборок Docker для ALT
+  ansible.builtin.include_vars: alt.yml
+
+- name: Выбор профиля по ветке целевого узла
+  ansible.builtin.set_fact:
+    _docker_branch: >-
+      {{ (_platform_docker_os_release.content | b64decode |
+          regex_findall('(?m)^ALT_BRANCH_ID="?(c10f2|p11)"?$') | first) | default('') }}
+
+- name: Запрет неизвестной ветки или отсутствующего плана Core
+  ansible.builtin.assert:
+    that:
+      - _docker_branch in _docker_alt_profiles
+      - >-
+        (platform_artifact_source_authorities_by_deployment is defined and
+         platform_execution_service_deployment | default('') in platform_artifact_source_authorities_by_deployment)
+        or (platform_artifact_source_authorities_by_deployment is not defined and
+            not (platform_artifact_source_authority_active | default(false)) and
+            platform_resolved_artifact_sources is not defined)
+    fail_msg: DOCKER_ALT_SOURCE_REQUIRED
+
+- name: Выбор пакетов и ожидаемых идентификаторов RPM
+  ansible.builtin.set_fact:
+    _docker_pins: "{{ _docker_alt_profiles[_docker_branch] }}"
+
+- name: Разрешение пакетов Docker через Core
+  ansible.builtin.include_role:
+    name: platform.core.artifact_source_gate
+  vars:
+    platform_artifact_requirements: "{{ _docker_pins }}"
+  when: platform_artifact_source_authorities_by_deployment is defined
+
+- name: Запрос кандидатов APT для автономного запуска
+  ansible.builtin.command:
+    argv: "{{ ['apt-cache', '--no-all-versions', 'show', '--'] + (_docker_pins | map(attribute='name') | list) }}"
+  register: _docker_apt
+  changed_when: false
+  check_mode: false
+  when: platform_artifact_source_authorities_by_deployment is not defined
+
+- name: Индекс кандидатов автономного запуска
+  ansible.builtin.set_fact:
+    _docker_index: "{{ _docker_apt.stdout | platform.core.alt_repository_index }}"
+  when: platform_artifact_source_authorities_by_deployment is not defined
+
+- name: Проверка всех сборок до изменений на узле
+  ansible.builtin.assert:
+    that:
+      - >-
+        ((_docker_index | platform.core.alt_candidate(item)) == item.build)
+        if platform_artifact_source_authorities_by_deployment is not defined else
+        (_auth.requirement.serviceDeployment == platform_execution_service_deployment and
+         _auth.requirement.serviceType == 'docker' and _source.source == 'REPOSITORY' and
+         _source.requirement.os == 'altlinux' and _source.requirement.architecture == item.architecture and
+         _source.version == item.build)
+    fail_msg: "DOCKER_ALT_BUILD_REQUIRED {{ item.name }}={{ item.build }}"
+  vars:
+    _auth: "{{ platform_artifact_source_authorities_by_deployment[platform_execution_service_deployment][item.id] }}"
+    _source: "{{ platform_resolved_artifact_sources[item.id] }}"
+  loop: "{{ _docker_pins }}"
+  loop_control:
+    label: "{{ item.name }}"

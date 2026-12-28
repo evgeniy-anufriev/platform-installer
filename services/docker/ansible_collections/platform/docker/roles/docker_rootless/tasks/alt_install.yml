@@ -1,0 +1,55 @@
+---
+- name: Установка точных сборок Docker и LXC
+  vars:
+    _query: >-
+      {{ ['rpm', '-q', '--qf', '%{NAME}.%{ARCH}=%{VERSION}-%{RELEASE}:%{DISTTAG}@%{BUILDTIME}\n']
+         + (_docker_pins | map(attribute='name') | list) + ['lxc-core'] }}
+    _expected: >-
+      {%- set packages = [] -%}
+      {%- for p in _docker_pins -%}
+      {%- set _ = packages.append(p.name ~ '.' ~ p.architecture ~ '=' ~ (p.build | regex_replace('^1:', ''))) -%}
+      {%- if p.name == 'lxc-net' -%}{%- set _ = packages.append('lxc-core.x86_64=' ~ p.build) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ packages | sort }}
+    _install: >-
+      {%- set args = ['apt-get', '-y', '--no-remove', 'install', '--'] -%}
+      {%- for p in _docker_pins -%}
+      {%- set _ = args.append(p.name ~ '=' ~ p.build.split('@')[0]) -%}
+      {%- endfor -%}
+      {{ args }}
+  block:
+    - name: Чтение установленных версий Docker и LXC
+      ansible.builtin.command:
+        argv: "{{ _query }}"
+      register: _before
+      changed_when: false
+      failed_when: _before.rc < 0 or _before.rc > 11
+
+    - name: Установка комплекта Docker одной транзакцией APT
+      ansible.builtin.command:
+        argv: "{{ _install }}"
+      when: _before.stdout_lines | sort != _expected
+      register: _transaction
+
+    - name: Подтверждение фактических версий пакетов ALT
+      ansible.builtin.command:
+        argv: "{{ _query }}"
+      register: _after
+      changed_when: false
+      failed_when: _after.rc != 0 or _after.stdout_lines | sort != _expected
+      when: _transaction is changed
+
+- name: Проверка владельцев исполняемых файлов и настроек LXC
+  ansible.builtin.command:
+    argv: [rpm, -qf, --qf, '%{NAME}\n', /usr/lib/lxc/lxc-user-nic, /etc/sysconfig/lxc-net, /usr/lib/lxc/lxc-net]
+  register: _lxc_owners
+  changed_when: false
+  failed_when: _lxc_owners.stdout_lines != ['lxc-runtime', 'lxc-core', 'lxc-net']
+
+- name: Запрет автоматического запуска системного Docker после перезагрузки
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, "{{ item }}"]
+  loop: [docker.service, docker.socket]
+  register: _rootful_boot
+  changed_when: false
+  failed_when: _rootful_boot.stdout not in ['disabled', 'masked', 'not-found']

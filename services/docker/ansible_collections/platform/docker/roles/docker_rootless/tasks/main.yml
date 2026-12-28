@@ -6,6 +6,10 @@
 - name: Проверка настроек Docker без прав root и совместимости целевого узла
   ansible.builtin.include_tasks: validate.yml
 
+- name: Проверка пакетов Docker в репозитории ALT
+  ansible.builtin.include_tasks: alt_sources.yml
+  when: not (platform_docker_verify_only | bool) and _docker_alt
+
 - name: Проверка утвержденных источников пакета Docker
   ansible.builtin.include_role:
     name: platform.core.artifact_source_gate
@@ -20,6 +24,7 @@
   when:
     - platform_resolved_artifact_sources is defined or (platform_artifact_source_authority_active | default(false))
     - not (platform_docker_verify_only | bool)
+    - not _docker_alt
 
 - name: Выбор PKI-файлов Docker
   ansible.builtin.include_tasks: resolve_tls.yml

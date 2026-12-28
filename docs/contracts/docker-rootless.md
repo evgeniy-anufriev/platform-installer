@@ -6,7 +6,7 @@ Current status is recorded in [CURRENT_STATE](../../CURRENT_STATE.md).
 ## Goal and boundaries
 
 Install standalone Docker Engine in rootless mode and the Docker Compose CLI
-plugin on RED OS. No Swarm, rootful Docker daemon, registry login, container
+plugin on RED OS and ALT x86_64. No Swarm, rootful Docker daemon, registry login, container
 deployment, or workstation-to-target Docker control is introduced. The service
 remains usable by autonomous Ansible with documented inventory variables;
 Installer/Core/Go/Wails use the existing service-manifest, PKI and runtime
@@ -67,8 +67,34 @@ existing repository-first/offline-bundle policy; the role never downloads
 from the Internet. Compatibility is proven on the exact RED OS target before
 applying, not inferred from package names.
 
+On ALT choose `--target-os altlinux` (c10f2) or `--target-os altlinux-p11`.
+The bundle builder projects ten requirements from the Docker role's
+`vars/alt.yml`. Apply requires the exact builds from that branch's approved
+APT-RPM index, including inherited builds and the noarch lxc-net package.
+The host must already have OpenSSL for certificate checks. Keep the approved
+index current. The role neither adds repositories nor refreshes the index.
+
+ALT supplies `/usr/lib/lxc/lxc-user-nic` and the Compose plugin under
+`/usr/lib/docker/cli-plugins`. The role adds the selected account to
+`vmusers` without removing other groups. A running user manager with stale
+groups must be restarted by the administrator. The role checks helper access
+in that manager. A new account named docker uses the users group because
+the system engine package reserves the docker group.
+
+On initial installation ALT RootlessKit sets newuidmap and newgidmap
+to the public control profile. Local users can invoke these tools subject
+to subordinate ID allocations. The role leaves their ACLs and capabilities
+alone. After package installation the role runs `unshare -Ur true` as the
+Docker account. Failure stops Apply with `DOCKER_ALT_USERNS_UNAVAILABLE`
+before adding the account to vmusers. The role leaves kernel settings and
+sysctl configuration to the distribution and the administrator.
+
+On ALT the daemon uses `--init-path=/usr/bin/tini` for Compose services
+with `init: true`. The ALT tini package on p11 provides docker-init as an
+RPM capability but installs the executable under its own name.
+
 RootlessKit uses `lxc-user-nic` as network driver and `builtin` as port driver.
-The LXC package provides `/usr/libexec/lxc/lxc-user-nic` and
+On RED OS the LXC package provides `/usr/libexec/lxc/lxc-user-nic` and
 `lxc-net.service`. The role validates the installed helper owner/mode and
 the bridge before use, configures only the managed account's entry in
 `/etc/lxc/lxc-usernet`, and uses the actual helper path in RootlessKit's

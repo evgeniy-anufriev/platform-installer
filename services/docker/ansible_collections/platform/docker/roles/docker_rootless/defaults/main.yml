@@ -12,6 +12,9 @@ platform_docker_api_bind_address: 0.0.0.0
 platform_docker_api_port: 2376
 platform_docker_internal_api_port: 12376
 platform_docker_verify_only: false
+_docker_alt: >-
+  {{ (_platform_docker_os_release.content | default('') | b64decode) is search('(?m)^ID="?altlinux"?$') }}
+_docker_lxc_dir: "{{ '/usr/lib/lxc' if _docker_alt else '/usr/libexec/lxc' }}"
 platform_docker_lxc_bridge: lxcbr0
 platform_docker_lxc_veth_limit: 10
 platform_docker_lxc_dns_server: ''

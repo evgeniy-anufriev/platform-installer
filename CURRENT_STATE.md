@@ -15,6 +15,9 @@ passed initialization and audit creation with the owner-approved permanent
 ALT API setting. BIND primary and secondary on p11 passed zone transfer,
 authenticated update, repeat Apply and Verify. The ALT DNS client on p11
 passed split routing and reboot checks with resolved and networkd.
+Rootless Docker on ALT p11 passed LXC restart, reboot, container DNS,
+Compose with inherited `init: true` and mutual TLS checks. SP package pins
+match the c10f2 indexes. Live SP installation remains unverified.
 Vault HA and Wails remain
 unverified. See the [ALT service matrix
 and test limits](docs/work/services/evidence/alt-c10f2-postgresql.md).

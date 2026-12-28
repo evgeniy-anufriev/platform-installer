@@ -30,7 +30,7 @@
 - name: Проверка предпосылок установки Docker
   when: not (platform_docker_verify_only | bool)
   block:
-    - name: Проверка целевого идентификатора RED OS
+    - name: Проверка целевого идентификатора ОС
       ansible.builtin.slurp:
         src: /etc/os-release
       register: _platform_docker_os_release
@@ -41,10 +41,10 @@
       register: _platform_docker_architecture
       changed_when: false
 
-    - name: Проверка поддерживаемой архитектуры RED OS
+    - name: Проверка поддерживаемой ОС и архитектуры
       ansible.builtin.assert:
         that:
-          - ( _platform_docker_os_release.content | b64decode ) is search('(?m)^ID=\"?redos\"?$')
+          - ( _platform_docker_os_release.content | b64decode ) is search('(?m)^ID=\"?(redos|altlinux)\"?$')
           - _platform_docker_architecture.stdout == 'x86_64'
         fail_msg: DOCKER_ROOTLESS_UNSUPPORTED_TARGET
 

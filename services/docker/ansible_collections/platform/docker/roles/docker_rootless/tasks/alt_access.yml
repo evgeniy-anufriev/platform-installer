@@ -1,0 +1,27 @@
+---
+- name: Проверка доступа к штатным инструментам UID и GID без изменения их прав
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ platform_docker_account_name }}", --, test, -x, "{{ item }}"]
+  loop: [/usr/bin/newuidmap, /usr/bin/newgidmap]
+  changed_when: false
+
+- name: Проверка создания пространства имён от выбранной учётной записи
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ platform_docker_account_name }}", --, unshare, -Ur, "true"]
+  changed_when: false
+  register: _docker_userns
+  failed_when: false
+
+- name: Проверка возможности запуска Docker без прав root
+  ansible.builtin.assert:
+    that: _docker_userns.rc == 0
+    fail_msg: >-
+      DOCKER_ALT_USERNS_UNAVAILABLE. Пользователь {{ platform_docker_account_name }}
+      не смог создать пространство имён (unshare -Ur, код {{ _docker_userns.rc }}).
+      Проверьте политику пользовательских пространств имён на узле ALT.
+
+- name: Разрешение пользователю Docker использовать штатный помощник LXC
+  ansible.builtin.user:
+    name: "{{ platform_docker_account_name }}"
+    groups: vmusers
+    append: true

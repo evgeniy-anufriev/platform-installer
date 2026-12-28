@@ -13,7 +13,14 @@
 
 - name: Создание отсутствующей учётной записи Docker
   ansible.builtin.command:
-    argv: [useradd, --create-home, --user-group, --shell, /bin/bash, "{{ platform_docker_account_name }}"]
+    argv:
+      - useradd
+      - --create-home
+      # ALT's engine RPM already owns the privileged docker group.
+      - "{{ '--gid=users' if _docker_alt | default(false) and platform_docker_account_name == 'docker' else '--user-group' }}"
+      - --shell
+      - /bin/bash
+      - "{{ platform_docker_account_name }}"
   register: _platform_docker_created_account
   when: _platform_docker_existing_account.rc == 2
 

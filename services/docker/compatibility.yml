@@ -12,5 +12,13 @@ combinations:
     source: system-repository
     status: candidate-service-install-10
   - os: altlinux
-    status: deferred
+    osVersion: "c10f2"
+    architecture: x86_64
+    source: system-repository
+    status: candidate
+  - os: altlinux
+    osVersion: "p11"
+    architecture: x86_64
+    source: system-repository
+    status: rootless-role-verified
 status: requires-service-install-10-runtime-evidence
