@@ -63,16 +63,22 @@
     - item.content | b64decode is search('(?m)^[ \t]*user[ \t]+default[ \t]+')
   no_log: true
 
-- name: Сохранение именованных пользователей и подготовка ACL по умолчанию под блокировкой экземпляра
-  platform.redis.acl_file:
-    directory: "{{ redis_member.config_directory }}"
-    listener: "{{ item }}"
-    phase: prepare
-    username: "{{ (platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).username | default('default') }}"
-    password: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[(platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef], rstrip=false) }}"
-    overwrite_default: "{{ _platform_redis_acl_overwrite_allowed | default(false) | bool }}"
-  become: true
-  become_user: "{{ platform_redis_user }}"
-  loop: "{{ redis_member.roles }}"
-  register: _platform_redis_acl_file
-  no_log: true
+- name: Подготовка ACL экземпляра Redis или Sentinel
+  block:
+    - name: Сохранение именованных пользователей и подготовка ACL по умолчанию под блокировкой экземпляра
+      platform.redis.acl_file:
+        directory: "{{ redis_member.config_directory }}"
+        listener: "{{ item }}"
+        phase: prepare
+        username: "{{ (platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).username | default('default') }}"
+        password: "{{ lookup('ansible.builtin.file', platform_redis_secret_files[(platform_redis_credential if item == 'redis' else platform_redis_sentinel_credential).passwordSecretRef], rstrip=false) }}"
+        overwrite_default: "{{ _platform_redis_acl_overwrite_allowed | default(false) | bool }}"
+      become: true
+      become_user: "{{ platform_redis_user }}"
+      loop: "{{ redis_member.roles }}"
+      register: _platform_redis_acl_file
+      no_log: true
+  rescue:
+    - name: Причина ошибки подготовки ACL Redis или Sentinel
+      ansible.builtin.fail:
+        msg: "{{ ansible_failed_result | platform.redis.acl_prepare_failure }}"

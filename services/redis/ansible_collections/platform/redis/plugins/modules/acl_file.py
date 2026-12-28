@@ -1,5 +1,6 @@
 #!/usr/bin/python
 """Preserve named users while locking infrastructure ACL writes with app hooks."""
+import errno
 import hashlib
 import os
 import re
@@ -87,23 +88,29 @@ def main():
         'username': {'type': 'str', 'default': 'default'},
         'address': {'type': 'str'}, 'port': {'type': 'int'}, 'timeout': {'type': 'int', 'default': 15}})
     args, client, changed = module.params, None, False
+    stage = 'inputs'
     try:
         username = args['username']
         if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,62}', username):
             raise ACLFailure('REDIS_ACL_USERNAME_INVALID')
         directory = args['directory']
+        stage = 'lock'
         with member_lock(directory, args['timeout']):
+            stage = 'inspect'
             path = os.path.join(directory, args['listener'] + '.users.acl')
             exists = os.path.lexists(path)
             content = ''
             if exists:
                 private_info(path)
+                stage = 'read'
                 content = read_file(path)
+                stage = 'validate'
                 checked_lines(content, args['password'], args['phase'] == 'prepare' and args['overwrite_default'], username)
             elif args['phase'] != 'prepare':
                 raise ACLFailure('REDIS_ACL_FILE_INVALID')
             if args['phase'] == 'prepare':
                 if not exists or args['overwrite_default']:
+                    stage = 'compose'
                     admin = 'user ' + username + ' on #' + hashlib.sha256(args['password'].encode()).hexdigest() + ' ~* &* +@all'
                     for line in content.splitlines():
                         tokens = shlex.split(line)
@@ -115,17 +122,24 @@ def main():
                     # ACL SAVE orders users itself and adds default-user flags.
                     # Keep that serialization when the effective ACL is unchanged.
                     if not exists or comparable(checked_lines(proposed, args['password'], username=username), username) != comparable(checked_lines(content, args['password'], True, username), username):
+                        stage = 'create'
                         descriptor, temporary = tempfile.mkstemp(prefix='.users-acl-', dir=directory)
                         try:
+                            stage = 'write'
                             with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
                                 stream.write(proposed)
                                 stream.flush()
+                                stage = 'sync'
                                 os.fsync(stream.fileno())
+                            stage = 'replace'
                             os.replace(temporary, path)
                         finally:
                             if os.path.exists(temporary):
+                                previous_stage, stage = stage, 'cleanup'
                                 os.unlink(temporary)
+                                stage = previous_stage
                         changed = True
+                stage = 'unlock'
             else:
                 client = Client(args['address'], args['port'], directory + '/pki/ca-chain.pem',
                                 directory + '/pki/certificate.pem', directory + '/pki/private-key.pem', args['timeout'])
@@ -146,10 +160,27 @@ def main():
                         raise ACLFailure('REDIS_ACL_PERSISTENCE_DRIFT')
                     changed = True
         module.exit_json(changed=changed)
-    except ACLFailure as error:
-        module.fail_json(msg=str(error))
-    except (ValueError, OSError, TypeError, KeyError):
-        module.fail_json(msg='REDIS_ACL_OPERATION_FAILED')
+    except Exception as error:
+        if args['phase'] != 'prepare':
+            if isinstance(error, ACLFailure):
+                module.fail_json(msg=str(error))
+            if isinstance(error, (OSError, ValueError, TypeError, KeyError)):
+                module.fail_json(msg='REDIS_ACL_OPERATION_FAILED')
+            raise
+        # Do not serialize exception text, traceback, file names or arguments.
+        number = error.errno if isinstance(error, OSError) else None
+        code = {
+            errno.EACCES: 'REDIS_ACL_PERMISSION_DENIED',
+            errno.EPERM: 'REDIS_ACL_PERMISSION_DENIED',
+            errno.EROFS: 'REDIS_ACL_READ_ONLY',
+            errno.ENOSPC: 'REDIS_ACL_DISK_FULL',
+            errno.EDQUOT: 'REDIS_ACL_DISK_FULL',
+            errno.ENOENT: 'REDIS_ACL_PATH_MISSING',
+            errno.ENOTDIR: 'REDIS_ACL_PATH_MISSING',
+        }.get(number, 'REDIS_ACL_OPERATION_FAILED')
+        if isinstance(error, ACLFailure):
+            code = str(error)
+        module.fail_json(msg=code, acl_stage=stage, acl_exception=type(error).__name__, acl_errno=number)
     finally:
         if client:
             client.close()
