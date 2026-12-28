@@ -13,3 +13,17 @@
   when:
     - platform_keepalived_active_install.changed | default(false)
     - not (platform_keepalived_service.changed | default(false))
+
+# При старте все участники BACKUP. Master_Down_Interval равен трём
+# интервалам объявлений плюс смещение, меньшее ещё одного интервала.
+- name: Ожидание выборов VRRP после запуска или изменения конфигурации
+  ansible.builtin.wait_for:
+    timeout: "{{ 4 * (_keepalived_intervals | map('int') | max) }}"
+  vars:
+    _keepalived_intervals: >-
+      {{ platform_desired_state.serviceDeployments | dict2items
+         | selectattr('value.serviceType', 'equalto', 'keepalived')
+         | selectattr('key', 'in', platform_deployments)
+         | map(attribute='value.configuration.advertInterval', default=platform_keepalived_advert_interval)
+         | list }}
+  when: platform_keepalived_service is changed or platform_keepalived_active_install is changed

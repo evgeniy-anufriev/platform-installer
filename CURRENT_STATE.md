@@ -15,16 +15,18 @@ passed initialization and audit creation with the owner-approved permanent
 ALT API setting. BIND primary and secondary on p11 passed zone transfer,
 authenticated update, repeat Apply and Verify. The ALT DNS client on p11
 passed split routing and reboot checks with resolved and networkd.
-ClickHouse c10f2 uses the pinned Runtime Bundle trio. The RPM transaction
-was tested separately on p11. The c10f2 role still needs live acceptance.
+ClickHouse c10f2 and p11 use separate profiles with the same pinned
+Runtime Bundle trio. Live SP acceptance remains open.
 Rootless Docker on ALT p11 passed LXC restart, reboot, container DNS,
 Compose with inherited `init: true` and mutual TLS checks. SP package pins
 match the c10f2 indexes. Live SP installation remains unverified.
-Kafka and Schema Registry share Confluent 8.3.2 on ALT. One p11 node
-passed TLS Apply, Verify and repeat Apply. KALT-D01 remains open by owner
-decision for destructive reinstallation. SP has bundle evidence only.
-Vault HA and Wails remain
-unverified. See the [ALT service matrix
+Kafka and Schema Registry share Confluent 8.3.2 on ALT. KALT-D01 remains
+open by owner decision for destructive reinstallation.
+Three clean p11 VMs passed all 23 standalone operations in one run,
+including PostgreSQL HA, Keepalived, ClickHouse with Keeper, Vault HA
+and Kafka with Schema Registry. The execution process used the test BIND
+servers for endpoint DNS. Wails acceptance remains open.
+See the [ALT service matrix
 and test limits](docs/work/services/evidence/alt-c10f2-postgresql.md).
 
 Library installation scenarios, owner-authorized branch

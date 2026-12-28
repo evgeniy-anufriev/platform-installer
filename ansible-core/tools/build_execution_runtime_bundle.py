@@ -419,7 +419,7 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
             if (len(files) != 1 or files[0].name != pin['filename'] or files[0].is_symlink()
                     or not files[0].is_file() or digest_file(files[0]) != 'sha256:' + pin['sha256']):
                 raise ValueError('ALT Kafka requires only the approved Confluent archive')
-        alt_clickhouse = service == 'clickhouse' and target_os in ('altlinux', 'altlinux-c10f2')
+        alt_clickhouse = service == 'clickhouse' and target_os in ('altlinux', 'altlinux-c10f2', 'altlinux-p11')
         if alt_clickhouse:
             pins = {entry['filename']: entry for entry in load_yaml(
                 REPOSITORY / 'services/clickhouse/artifacts.yml')['artifacts']}
@@ -501,6 +501,8 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
             raise ValueError('role defaults path escapes bundle staging')
         defaults = load_yaml(defaults_path)
         if service == 'clickhouse':
+            if alt_clickhouse:
+                defaults['_clickhouse_bundle_branch'] = 'p11' if target_os == 'altlinux-p11' else 'c10f2'
             defaults['platform_clickhouse_package_version'] = next(iter(selected.values()))['version']
             defaults['platform_clickhouse_package_releases'] = {key: entry['release'] for key, entry in selected.items()}
             defaults['platform_clickhouse_package_architecture'] = architecture

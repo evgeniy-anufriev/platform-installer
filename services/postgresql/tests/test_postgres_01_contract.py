@@ -232,6 +232,14 @@ class PostgreSQLHaLifecycleContractTests(unittest.TestCase):
         arguments = reload_handler["ansible.builtin.command"]["argv"]
         self.assertTrue(arguments[0].endswith("/pg_ctl"))
         self.assertEqual(["reload", "-D", "{{ platform_postgresql_data_directory }}"], arguments[1:])
+        handlers = yaml.safe_load(self.handlers)
+        wait = next(task for task in handlers if task.get("listen") == reload_handler["name"])
+        self.assertLess(handlers.index(wait), handlers.index(reload_handler))
+        self.assertEqual([arguments[0], "status", *arguments[2:]], wait["ansible.builtin.command"]["argv"])
+        self.assertEqual(wait["until"], wait["register"] + ".rc == 0")
+        probe = next(t for t in yaml.safe_load(self.main)
+                     if t.get("register") == "_platform_postgresql_serving_leaf_before_reload")
+        self.assertEqual(probe["until"], probe["register"] + ".rc == 0")
         self.assertLess(
             self.main.index("Применение изменённых TLS-файлов PostgreSQL перед проверкой учётных данных"),
             self.main.index("Проверка учетных данных для мониторинга данных через TLS"),

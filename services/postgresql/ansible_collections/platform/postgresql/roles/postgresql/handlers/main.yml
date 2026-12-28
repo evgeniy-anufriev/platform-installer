@@ -1,4 +1,15 @@
 ---
+- name: Ожидание запуска экземпляра PostgreSQL перед перечитыванием TLS
+  listen: Перечитывание конфигурации PostgreSQL для применения TLS-файлов
+  ansible.builtin.command:
+    argv: ["{{ platform_postgresql_binary_directory }}/pg_ctl", status, -D, "{{ platform_postgresql_data_directory }}"]
+  become_user: "{{ platform_postgresql_user }}"
+  register: _pg_tls_process
+  changed_when: false
+  retries: 20
+  delay: 1
+  until: _pg_tls_process.rc == 0
+
 - name: Перечитывание конфигурации PostgreSQL для применения TLS-файлов
   ansible.builtin.command:
     argv: ["{{ platform_postgresql_binary_directory }}/pg_ctl", reload, -D, "{{ platform_postgresql_data_directory }}"]

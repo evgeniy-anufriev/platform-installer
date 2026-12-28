@@ -130,12 +130,18 @@ class BundleArtifactProjectionTests(unittest.TestCase):
             BUILDER.project_service_artifacts(self.root, PLATFORM)
 
     def test_alt_clickhouse_rejects_modified_inputs(self):
+        self.check_modified_clickhouse('altlinux')
+
+    def test_p11_clickhouse_rejects_modified_inputs(self):
+        self.check_modified_clickhouse('altlinux-p11')
+
+    def check_modified_clickhouse(self, target):
         directory = self.inputs('clickhouse')
         entry = self.read('services/clickhouse/artifacts.yml')['artifacts'][0]
         path = directory / entry['filename']
         path.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'unapproved ClickHouse'):
-            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+            BUILDER.project_service_artifacts(self.root, PLATFORM, target)
 
     def test_alt_clickhouse_rejects_partial_inputs(self):
         entry = self.read('services/clickhouse/artifacts.yml')['artifacts'][0]

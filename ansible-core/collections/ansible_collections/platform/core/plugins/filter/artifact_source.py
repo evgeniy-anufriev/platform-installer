@@ -89,7 +89,7 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
     if isinstance(offline, dict) and set(offline) == {"kind", "bundleDigest", "ref", "sha256", "size", "type"} and offline.get("kind") == "OFFLINE_BUNDLE":
         if clickhouse:
             name = source_requirement.get("name")
-            if not (compatible and target_branch == "c10f2"
+            if not (compatible and target_branch in ("c10f2", "p11")
                     and name in ("clickhouse-common-static", "clickhouse-server", "clickhouse-client")
                     and source_requirement["requirementId"] == name
                     and source_requirement.get("architecture") == "x86_64"

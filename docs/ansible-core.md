@@ -854,8 +854,9 @@ ClickHouse staged defaults include per-package
 checks consume these instead of a hard-coded `-1.x86_64`. Manual inventories
 on RED OS without these variables retain the previous `1`/`x86_64` defaults.
 
-For ClickHouse on ALT c10f2 x86_64, build with `--target-os altlinux` or
-`--target-os altlinux-c10f2` and supply the three upstream 26.8.14.3-1 RPMs
+For ClickHouse on ALT x86_64, select `--target-os altlinux` or
+`--target-os altlinux-c10f2` for SP and `--target-os altlinux-p11` for p11.
+Supply the three upstream 26.8.14.3-1 RPMs
 under `runtime-input/artifacts/clickhouse/`. The builder checks their exact
 names and SHA-256 against the service metadata before staging ALT artifact
 identities. The Execution Node still uses its own `--platform`. A bundle
@@ -865,8 +866,8 @@ APT version matching cannot establish compatibility with those pinned bytes.
 Under REPOSITORY_THEN_OFFLINE only the verified bundle qualifies here.
 Apply checks the current deployment, branch, architecture and manifest digest,
 then verifies each delivered RPM. The role tests all missing packages in one
-local RPM transaction before installing. Direct paths, a repository fallback
-and p11 are excluded from this profile. Existing TLS and Keeper checks apply.
+local RPM transaction before installing. An absent branch defaults to c10f2.
+Direct paths and a repository fallback are excluded. Existing TLS and Keeper checks apply.
 
 ### Automatic application image metadata
 

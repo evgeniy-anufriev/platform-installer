@@ -50,7 +50,9 @@ class ArtifactSourceAuthorityTests(unittest.TestCase):
                                                   apt, 0, branch)["source"]
 
         self.assertEqual("OFFLINE_BUNDLE", resolve())
-        self.assertEqual("BLOCKED", resolve("p11"))
+        self.assertEqual("OFFLINE_BUNDLE", resolve("p11"))
+        self.assertEqual("BLOCKED", resolve("p10"))
+        self.assertEqual("BLOCKED", resolve(""))
         for key, value in (("sha256", "sha256:" + "b" * 64), ("type", "archive"), ("ref", "runtime/other.rpm")):
             original = auth["offlineBundle"][key]
             auth["offlineBundle"][key] = value

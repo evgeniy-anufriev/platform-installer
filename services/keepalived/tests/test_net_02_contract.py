@@ -124,6 +124,10 @@ class Net02KeepalivedContractTests(unittest.TestCase):
         self.assertIn("--config-test", activate)
         self.assertIn("platform_keepalived_active_validation_rc", activate)
         self.assertEqual(2, reconcile.count("ansible.builtin.systemd:"))
+        self.assertGreater(reconcile.index("ansible.builtin.wait_for:"), reconcile.index("state: reloaded"))
+        self.assertIn("4 * (_keepalived_intervals | map('int') | max)", reconcile)
+        self.assertIn("value.configuration.advertInterval', default=platform_keepalived_advert_interval", reconcile)
+        self.assertIn("platform_keepalived_service is changed or platform_keepalived_active_install is changed", reconcile)
         self.assertEqual(2, reconcile.count('name: "{{ platform_keepalived_service_name }}"'))
 
     def test_prepare_collects_native_failure_without_service_action(self):

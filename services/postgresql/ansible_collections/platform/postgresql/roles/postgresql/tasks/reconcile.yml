@@ -195,6 +195,9 @@
     executable: /bin/bash
   register: _platform_postgresql_serving_leaf_before_reload
   changed_when: false
+  retries: 20
+  delay: 1
+  until: _platform_postgresql_serving_leaf_before_reload.rc == 0
 
 - name: Перечитывание TLS-конфигурации PostgreSQL при несовпадении сертификата
   ansible.builtin.command:

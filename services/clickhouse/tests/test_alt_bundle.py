@@ -41,7 +41,13 @@ class AltBundleTests(unittest.TestCase):
                              platform_offline_artifact_paths={n: ['/' + n + '.rpm'] for n in names})
             trace = root / 'calls'
             tasks = [dict(include_tasks=str(ROLE / 'tasks/alt_sources.yml'))]
+            p11 = dict(stdout_lines=['altlinux', 'p11'])
+            tasks.append(dict(include_tasks=str(ROLE / 'tasks/alt_sources.yml'),
+                              vars=dict(_clickhouse_bundle_branch='p11', platform_artifact_source_target_os=p11)))
             for overrides in [
+                dict(_clickhouse_bundle_branch='p11'),
+                dict(_clickhouse_bundle_branch='c10f2', platform_artifact_source_target_os=p11),
+                dict(_clickhouse_bundle_branch='p10', platform_artifact_source_target_os=dict(stdout_lines=['altlinux', 'p10'])),
                 dict(platform_artifact_source_target_os=dict(stdout_lines=['altlinux', 'p11'])),
                 dict(platform_clickhouse_rpm_paths={'clickhouse-server': '/tmp/untrusted.rpm'}),
                 dict(platform_execution_service_deployment='missing'),
