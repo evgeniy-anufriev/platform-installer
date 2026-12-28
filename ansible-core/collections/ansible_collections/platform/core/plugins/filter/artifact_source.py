@@ -41,7 +41,8 @@ def alt_candidate(output, requirement):
     return found[0] if len(found) == 1 else None
 
 
-def resolve_artifact_source(authority, requirement, target, target_os="", stdout="", returncode=1):
+def resolve_artifact_source(authority, requirement, target, target_os="", stdout="", returncode=1,
+                            target_branch=""):
     """Apply the only approved policy: compatible repository, then offline."""
     if not isinstance(authority, dict) or not isinstance(requirement, dict) or not isinstance(target, str):
         raise ValueError("ARTIFACT_SOURCE_AUTHORITY_INVALID")
@@ -57,7 +58,9 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
         raise ValueError("ARTIFACT_SOURCE_AUTHORITY_INVALID")
     repository = False
     compatible = bool(target_os) and target_os == source_requirement.get("os")
-    probe_ok = compatible and returncode == 0
+    clickhouse = target_os == "altlinux" and source_requirement.get("serviceType") == "clickhouse"
+    # APT name/version does not attest the pinned upstream binary.
+    probe_ok = compatible and not clickhouse and returncode == 0
     if probe_ok and target_os == "altlinux" and isinstance(stdout, (str, dict)):
         repository = alt_candidate(stdout, source_requirement)
     elif probe_ok and isinstance(stdout, str):
@@ -81,7 +84,20 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
         return result
     offline = authority.get("offlineBundle")
     if isinstance(offline, dict) and set(offline) == {"kind", "bundleDigest", "ref", "sha256", "size", "type"} and offline.get("kind") == "OFFLINE_BUNDLE":
-        if offline["type"] == "package" and (not compatible or target_os == "altlinux"):
+        if clickhouse:
+            name = source_requirement.get("name")
+            if not (compatible and target_branch == "c10f2"
+                    and name in ("clickhouse-common-static", "clickhouse-server", "clickhouse-client")
+                    and source_requirement["requirementId"] == name
+                    and source_requirement.get("architecture") == "x86_64"
+                    and source_requirement.get("version") == "26.8.14.3"
+                    and source_requirement.get("requiredOffline") is True
+                    and source_requirement.get("digest") == offline["sha256"]
+                    and re.fullmatch(r"sha256:[0-9a-f]{64}", str(offline["sha256"]))
+                    and offline["type"] == "package"
+                    and offline["ref"] == "runtime/artifacts/clickhouse/" + name + "-26.8.14.3.x86_64.rpm"):
+                return result
+        elif offline["type"] == "package" and (not compatible or target_os == "altlinux"):
             return result
         result.update({"source": "OFFLINE_BUNDLE", "reason": "BUNDLE_COMPATIBLE", "artifactRef": source_requirement.get("requirementId"), "artifacts": [{"ref": offline["ref"], "sha256": offline["sha256"], "size": offline["size"], "type": offline["type"]}]})
     return result

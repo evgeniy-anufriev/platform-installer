@@ -409,8 +409,18 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
         requirements = compiled.get('artifacts', []) + compiled.get('runtimeRequirements', [])
         by_name = {item.get('name', item['id']): item for item in requirements}
         selected = {}
+        alt_clickhouse = service == 'clickhouse' and target_os in ('altlinux', 'altlinux-c10f2')
+        if alt_clickhouse:
+            pins = {entry['filename']: entry for entry in load_yaml(
+                REPOSITORY / 'services/clickhouse/artifacts.yml')['artifacts']}
         for path in sorted(directory.glob('*.rpm')):
+            if alt_clickhouse and (path.name not in pins or path.is_symlink() or
+                                   digest_file(path) != 'sha256:' + pins[path.name]['sha256']):
+                raise ValueError('unapproved ClickHouse RPM for ALT')
             identity = rpm_identity(path)
+            if alt_clickhouse and (identity['name'] != pins[path.name]['name'] or
+                                   identity['version'] != '26.8.14.3' or identity['release'] != '1'):
+                raise ValueError('incompatible ClickHouse RPM for ALT')
             requirement = by_name.get(identity['name'])
             if requirement is None:
                 continue  # dependency closure stays in components
@@ -437,6 +447,10 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
         if len(platforms) != 1:
             raise ValueError('service artifacts require one explicit --platform OS/architecture pair')
         platform_os, architecture = next(iter(platforms))
+        if alt_clickhouse:
+            if architecture != 'x86_64':
+                raise ValueError('ALT ClickHouse requires x86_64')
+            platform_os = 'altlinux'
         if service == 'clickhouse' and (set(selected) != {'clickhouse-common-static', 'clickhouse-client', 'clickhouse-server'} or
                                        len({entry['version'] for entry in selected.values()}) != 1):
             raise ValueError('ClickHouse requires a complete RPM trio with one VERSION')
@@ -450,10 +464,11 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
             if key not in policies:
                 raise ValueError('undeclared service artifact: %s/%s' % (service, key))
             path = identity['path']
+            sha256 = pins[path.name]['sha256'] if alt_clickhouse else digest_file(path).removeprefix('sha256:')
             entries[key] = dict(id=key, name=policies[key].get('name', key), version=identity['version'],
                                 os=platform_os, architecture=architecture, filename=path.name,
                                 mediaType='application/x-rpm' if path.suffix == '.rpm' else 'application/gzip',
-                                sha256=digest_file(path).removeprefix('sha256:'))
+                                sha256=sha256)
         # Preserve policies in their authored order and retain one authority per ID.
         authored['apiVersion'] = 'platform.installer/service-manifest/v1alpha2'
         authored['artifacts'] = [dict(artifactRef=item['id'], **{key: value for key, value in item.items()

@@ -1,0 +1,48 @@
+---
+- name: Требование плана Core и ветки СП для ClickHouse
+  ansible.builtin.assert:
+    that:
+      - platform_execution_service_deployment | default('') in (platform_artifact_source_authorities_by_deployment | default({}))
+      - platform_artifact_source_target_os.stdout_lines == ['altlinux', 'c10f2']
+      - platform_execution_bundle_root is defined
+      - platform_clickhouse_rpm_paths | length == 0
+      - platform_clickhouse_package_version == '26.8.14.3'
+      - platform_clickhouse_package_architecture == 'x86_64'
+    fail_msg: CLICKHOUSE_ALT_BUNDLE_REQUIRED
+
+- name: Проверка архитектуры узла ClickHouse
+  ansible.builtin.command:
+    argv: [uname, -m]
+  register: _clickhouse_arch
+  changed_when: false
+  check_mode: false
+
+- name: Контрольная сумма манифеста текущего Runtime Bundle на Execution Node
+  ansible.builtin.stat:
+    path: "{{ platform_execution_bundle_root }}/manifest.yaml"
+    checksum_algorithm: sha256
+    get_attributes: false
+    get_mime: false
+  delegate_to: localhost
+  become: false
+  register: _clickhouse_manifest
+
+- name: Сверка всех трёх RPM с решением текущего развёртывания
+  ansible.builtin.assert:
+    that:
+      - _clickhouse_arch.stdout == 'x86_64'
+      - _clickhouse_manifest.stat.isreg
+      - _authority.requirement.serviceDeployment == platform_execution_service_deployment
+      - _authority.requirement.serviceType == 'clickhouse'
+      - _authority.offlineBundle.bundleDigest == 'sha256:' ~ _clickhouse_manifest.stat.checksum
+      - _authority.offlineBundle.sha256 == 'sha256:' ~ platform_clickhouse_expected_rpm_digests[item]
+      - platform_clickhouse_package_releases[item] == '1'
+      - _decision.source == 'OFFLINE_BUNDLE'
+      - _decision.artifacts | length == 1
+      - _decision.artifacts[0].sha256 == _authority.offlineBundle.sha256
+      - _decision.artifacts[0].ref == 'runtime/artifacts/clickhouse/' ~ item ~ '-26.8.14.3.x86_64.rpm'
+    fail_msg: CLICKHOUSE_ALT_BUNDLE_MISMATCH
+  vars:
+    _authority: "{{ platform_artifact_source_authorities_by_deployment[platform_execution_service_deployment][item] }}"
+    _decision: "{{ platform_resolved_artifact_sources[item] }}"
+  loop: [clickhouse-common-static, clickhouse-server, clickhouse-client]

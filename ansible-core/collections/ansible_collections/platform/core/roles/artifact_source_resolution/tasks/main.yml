@@ -89,7 +89,8 @@
           item.item.id: (platform_artifact_source_authorities_by_deployment[platform_execution_service_deployment][item.item.id]
             | platform.core.platform_resolve_artifact_source(item.item, inventory_hostname,
                 platform_artifact_source_target_os.stdout_lines | default([]) | first | default(''),
-                item.stdout | default(''), item.rc | default(1)))
+                item.stdout | default(''), item.rc | default(1),
+                (platform_artifact_source_target_os.stdout_lines | default([]))[1] | default('')))
         }) }}
   loop: "{{ platform_artifact_source_repository_probes.results | default([]) }}"
   loop_control:

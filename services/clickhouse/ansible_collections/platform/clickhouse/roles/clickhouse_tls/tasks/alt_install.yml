@@ -1,0 +1,18 @@
+---
+- name: Проверка зависимостей и установка отсутствующих пакетов одной транзакцией RPM
+  vars:
+    _names: [clickhouse-common-static, clickhouse-server, clickhouse-client]
+    _installed: "{{ _platform_clickhouse_installed_packages.stdout_lines | map('split', '\t') | map('first') | list }}"
+    _paths: >-
+      {{ _names | reject('in', _installed) | map('extract', platform_offline_artifact_paths)
+         | map('last') | list }}
+  when: _paths | length > 0
+  block:
+    - name: Проверка локальной транзакции без изменения узла
+      ansible.builtin.command:
+        argv: "{{ ['rpm', '-i', '--test', '--'] + _paths }}"
+      changed_when: false
+
+    - name: Установка проверенных RPM без обращения к сети
+      ansible.builtin.command:
+        argv: "{{ ['rpm', '-i', '--'] + _paths }}"

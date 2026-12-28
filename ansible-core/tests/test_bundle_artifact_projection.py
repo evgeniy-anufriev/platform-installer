@@ -100,6 +100,24 @@ class BundleArtifactProjectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ambiguous'):
             BUILDER.project_service_artifacts(self.root, PLATFORM)
 
+    def test_alt_clickhouse_rejects_modified_inputs(self):
+        directory = self.inputs('clickhouse')
+        entry = self.read('services/clickhouse/artifacts.yml')['artifacts'][0]
+        path = directory / entry['filename']
+        path.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'unapproved ClickHouse'):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+
+    def test_alt_clickhouse_rejects_partial_inputs(self):
+        entry = self.read('services/clickhouse/artifacts.yml')['artifacts'][0]
+        path = self.inputs('clickhouse') / entry['filename']
+        path.write_bytes(b'partial')
+        with patch.object(BUILDER, 'digest_file', return_value='sha256:' + entry['sha256']), \
+                patch.object(BUILDER, 'rpm_identity', return_value=dict(
+                    path=path, name=entry['name'], version=entry['version'], release='1')):
+            with self.assertRaisesRegex(ValueError, 'complete RPM trio'):
+                BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux-c10f2')
+
     def test_clickhouse_release_two_is_projected_without_restriction(self):
         directory = self.inputs('clickhouse')
         names = ['clickhouse-common-static', 'clickhouse-client', 'clickhouse-server']

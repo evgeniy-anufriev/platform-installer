@@ -16,6 +16,29 @@ def authority(offline=True):
 
 
 class ArtifactSourceAuthorityTests(unittest.TestCase):
+    def test_clickhouse_requires_pinned_sp_bundle_even_with_apt_candidate(self):
+        auth = authority()
+        name = "clickhouse-server"
+        auth["requirement"].update(serviceType="clickhouse", os="altlinux", version="26.8.14.3",
+                                   requirementId=name, name=name, digest=DIGEST, requiredOffline=True)
+        auth["offlineBundle"].update(type="package",
+                                     ref="runtime/artifacts/clickhouse/clickhouse-server-26.8.14.3.x86_64.rpm")
+        apt = "Package: clickhouse-server\nVersion: 26.8.14.3-alt1\nArchitecture: x86_64\nFilename: x.rpm"
+
+        def resolve(branch="c10f2"):
+            return SOURCE.resolve_artifact_source(auth, dict(id=name, name=name), "db", "altlinux",
+                                                  apt, 0, branch)["source"]
+
+        self.assertEqual("OFFLINE_BUNDLE", resolve())
+        self.assertEqual("BLOCKED", resolve("p11"))
+        for key, value in (("sha256", "sha256:" + "b" * 64), ("type", "archive"), ("ref", "runtime/other.rpm")):
+            original = auth["offlineBundle"][key]
+            auth["offlineBundle"][key] = value
+            self.assertEqual("BLOCKED", resolve())
+            auth["offlineBundle"][key] = original
+        auth["offlineBundle"] = None
+        self.assertEqual("BLOCKED", resolve())
+
     def test_alt_repository_requires_matching_downloadable_candidate(self):
         service = Path(__file__).resolve().parents[2] / "services/chrony"
         manifest = yaml.safe_load((service / "service.yml").read_text(encoding="utf-8"))

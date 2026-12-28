@@ -14,5 +14,9 @@ combinations:
     source: verified-offline-bundle
     status: acquired-not-runtime-validated
   - os: altlinux
-    status: deferred
+    osVersion: "c10f2"
+    architecture: x86_64
+    clickhouse: "26.8.14.3-1"
+    source: verified-offline-bundle
+    status: acquired-not-runtime-validated
 status: requires-service-install-09-runtime-evidence

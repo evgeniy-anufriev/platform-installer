@@ -22,6 +22,9 @@ platform_clickhouse_log_root: "/var/log/{{ platform_clickhouse_name }}"
 platform_clickhouse_user: "{{ platform_clickhouse_name }}"
 platform_clickhouse_group: "{{ platform_clickhouse_name }}"
 platform_clickhouse_package_version: 26.8.14.3
+_clickhouse_alt: >-
+  {{ (_clickhouse_direct_os if _clickhouse_direct_os is not skipped
+      else platform_artifact_source_target_os).stdout_lines | first == 'altlinux' }}
 platform_clickhouse_expected_rpm_digests:
   clickhouse-common-static: b98cfaa7e82a563c0a21276c3dd0a637bf8976f1b65bd7a71f1d625f231954e9
   clickhouse-server: 3d72d3e909f4dcca5378faeb7d3dd9fbf0741038f7309ff87965fe0efb70e4ee
