@@ -49,6 +49,7 @@ import {
 } from "./TopologyPage";
 import { type ConfigurationIntent, ServicesPage } from "./ServicesPage";
 import { InstallationPage } from "./InstallationPage";
+import { DiagnosticsPage } from "./DiagnosticsPage";
 import { UtilityPages } from "./UtilityPages";
 import {
   beginRunProgress,
@@ -73,6 +74,7 @@ type Page =
   | "services"
   | "installation"
   | "logs"
+  | "diagnostics"
   | "help"
   | "about"
   | "settings";
@@ -121,7 +123,7 @@ const retainResolvedPreviewValues = (previous: PreviewValues = {}, next: Preview
   ...Object.fromEntries(Object.entries(next).filter(([key, item]) =>
     item.state === "RESOLVED" && item.value !== undefined || previous[key]?.state !== "RESOLVED" || previous[key]?.value === undefined)),
 });
-const navigation: Array<{ id: Page | string; label: string; icon: string }> = [
+const navigation: Array<{ id: Page; label: string; icon: string }> = [
   { id: "project", icon: "M2 6h8l2 3h10v11H2z", label: "Проект" },
   {
     id: "servers",
@@ -157,6 +159,11 @@ const navigation: Array<{ id: Page | string; label: string; icon: string }> = [
     id: "logs",
     icon: "M5 2h14v20H5z M8 7h8 M8 12h8 M8 17h5",
     label: "Журналы",
+  },
+  {
+    id: "diagnostics",
+    icon: "M2 12h5l3-9 4 18 3-9h5",
+    label: "Диагностика",
   },
   {
     id: "help",
@@ -2413,91 +2420,62 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
         </div>
       <aside className="app-sidebar">
         <nav aria-label="Основная навигация">
-          {navigation
-            .filter((item) =>
-              [
-                "project",
-                "servers",
-                "topology",
-                "certificates",
-                "services",
-                "applications",
-                "installation",
-                "logs",
-                "help",
-                "about",
-                "settings",
-              ].includes(item.id),
-            )
-            .map((item) => {
-              const enabled =
-                (!["services", "applications", "installation"].includes(
-                  item.id,
-                ) ||
-                  corePagesAvailable) &&
-                (item.id === "project" ||
-                  (item.id === "servers" && projectOpen) ||
-                  (item.id === "topology" && topologyAvailable) ||
-                  (item.id === "certificates" && topologyAvailable) ||
-                  (item.id === "services" && topologyAvailable) ||
-                  (item.id === "applications" && projectOpen) ||
-                  (item.id === "installation" && projectOpen) ||
-                  item.id === "logs" ||
-                  item.id === "help" ||
-                  item.id === "about" ||
-                  item.id === "settings");
-              return (
-                <button
-                  key={item.id}
-                  className={
-                    item.id === page ? "active" : enabled ? undefined : "future"
-                  }
-                  disabled={!enabled}
-                  title={
-                    !enabled &&
-                    ["services", "applications", "installation"].includes(
-                      item.id,
+          {navigation.map((item) => {
+            const enabled =
+              (!["services", "applications", "installation"].includes(
+                item.id,
+              ) ||
+                corePagesAvailable) &&
+              (item.id === "project" ||
+                (item.id === "servers" && projectOpen) ||
+                (item.id === "topology" && topologyAvailable) ||
+                (item.id === "certificates" && topologyAvailable) ||
+                (item.id === "services" && topologyAvailable) ||
+                (item.id === "applications" && projectOpen) ||
+                (item.id === "installation" && projectOpen) ||
+                item.id === "logs" ||
+                item.id === "diagnostics" ||
+                item.id === "help" ||
+                item.id === "about" ||
+                item.id === "settings");
+            return (
+              <button
+                key={item.id}
+                className={
+                  item.id === page ? "active" : enabled ? undefined : "future"
+                }
+                disabled={!enabled}
+                title={
+                  !enabled &&
+                  ["services", "applications", "installation"].includes(
+                    item.id,
+                  )
+                    ? item.label + " · " + serviceConfigurationPreviewNotice
+                    : item.label
+                }
+                aria-label={item.label}
+                aria-current={item.id === page ? "page" : undefined}
+                onClick={() => {
+                  if (
+                    page === "applications" &&
+                    applicationFormDirty &&
+                    !window.confirm(
+                      "Отбросить несохранённый ввод формы приложения?",
                     )
-                      ? item.label + " · " + serviceConfigurationPreviewNotice
-                      : item.label
-                  }
-                  aria-label={item.label}
-                  aria-current={item.id === page ? "page" : undefined}
-                  onClick={() => {
-                    if (
-                      item.id !== "project" &&
-                      item.id !== "servers" &&
-                      item.id !== "topology" &&
-                      item.id !== "certificates" &&
-                      item.id !== "services" &&
-                      item.id !== "applications" &&
-                      item.id !== "installation" &&
-                      item.id !== "logs" &&
-                      item.id !== "help" &&
-                      item.id !== "about" &&
-                      item.id !== "settings"
-                    )
-                      return;
-                    if (
-                      page === "applications" &&
-                      applicationFormDirty &&
-                      !window.confirm(
-                        "Отбросить несохранённый ввод формы приложения?",
-                      )
-                    )
-                      return;
-                    setApplicationFormDirty(false);
-                    setPage(item.id as Page);
-                    if (item.id === "services") setServicesView("list");
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d={item.icon} />
-                  </svg>
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+                  )
+                    return;
+                  setApplicationFormDirty(false);
+                  setPage(item.id);
+                  if (item.id === "services") setServicesView("list");
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d={item.icon} />
+                </svg>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
       </aside>
       <header className="app-header">
@@ -3157,6 +3135,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
                 onCancel={cancelInstallationRun}
               />
             )}
+          <DiagnosticsPage active={page === "diagnostics"} />
           {!loading && !creating && (
             <UtilityPages
               page={page}

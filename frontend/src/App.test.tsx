@@ -761,7 +761,7 @@ async function openCertificates(
   await userEvent.click(screen.getByRole("button", { name: "Сертификаты" }));
 }
 
-it("restores Logs, Help, About and Settings navigation without requiring an open project", async () => {
+it("opens global pages including Diagnostics without requiring an open project", async () => {
   render(<App api={api()} />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Журналы" }));
@@ -769,6 +769,12 @@ it("restores Logs, Help, About and Settings navigation without requiring an open
   expect(
     screen.getByText("События появятся здесь после запуска плана."),
   ).toBeTruthy();
+
+  const diagnostics = screen.getByRole("button", { name: "Диагностика" });
+  await userEvent.click(diagnostics);
+  expect(diagnostics.getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("heading", { name: "Диагностика" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /Kafka/ }));
 
   await userEvent.click(screen.getByRole("button", { name: "Справка" }));
   expect(screen.getByRole("heading", { name: "Справка" })).toBeTruthy();
@@ -795,6 +801,8 @@ it("restores Logs, Help, About and Settings navigation without requiring an open
   expect(
     screen.getByText(/Учётные данные сеанса и секреты не сохраняются/),
   ).toBeTruthy();
+  await userEvent.click(diagnostics);
+  expect(screen.getByRole("table", { name: "Метрики: Kafka" })).toBeTruthy();
 });
 
 it("highlights project settings staged in the shared draft and keeps them visible across navigation", async () => {
@@ -828,6 +836,9 @@ it("highlights project settings staged in the shared draft and keeps them visibl
     "project-setting-field--changed",
   );
 
+  await userEvent.click(screen.getByRole("button", { name: "Диагностика" }));
+  expect(screen.getByText("Демо")).toBeTruthy();
+  expect(screen.getByText("Есть несохранённые изменения")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Проект" }));
   await userEvent.click(screen.getByRole("button", { name: "Настройки" }));
   expect(

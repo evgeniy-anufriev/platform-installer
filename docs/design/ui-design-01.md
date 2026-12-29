@@ -485,6 +485,7 @@ Execution Node panel. Its primary items are:
 | Applications (C proposal) | library deployments, recipe slots, bindings, placement and authored overrides; execution remains on Installation |
 | Installation | current-revision readiness summary, plan and deployment lifecycle; it does not prepare the Execution Node |
 | Logs | historical runs, audit and sanitized diagnostics |
+| Diagnostics (Диагностика) | always available, including before opening a project. The Demo view displays sample metrics. Its separate monitoring server dialog keeps entries in the current window and makes no network requests. |
 | Help | offline help and troubleshooting entry point |
 | About | version and compatibility information |
 | Settings | portable project data-root and resource-name prefix through Review/Save, plus separate application-local information; staged project values are highlighted and say that project Save is still required |
