@@ -102,6 +102,8 @@ export function GetPendingApplicationRuntimeSecretDescriptors(arg1:desktop.Pendi
 
 export function GetPendingRuntimeSecretDescriptors(arg1:string):Promise<desktop.RuntimeSecretDescriptorOperation>;
 
+export function GetRuntimeBundleInfo():Promise<desktop.RuntimeBundleInfo>;
+
 export function GetRuntimeSecretDescriptors():Promise<desktop.RuntimeSecretDescriptorOperation>;
 
 export function GetRuntimeSecretStatuses(arg1:string):Promise<desktop.RuntimeSecretStatuses>;

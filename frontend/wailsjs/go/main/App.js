@@ -194,6 +194,10 @@ export function GetPendingRuntimeSecretDescriptors(arg1) {
   return window['go']['main']['App']['GetPendingRuntimeSecretDescriptors'](arg1);
 }
 
+export function GetRuntimeBundleInfo() {
+  return window['go']['main']['App']['GetRuntimeBundleInfo']();
+}
+
 export function GetRuntimeSecretDescriptors() {
   return window['go']['main']['App']['GetRuntimeSecretDescriptors']();
 }

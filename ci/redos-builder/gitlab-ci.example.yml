@@ -9,6 +9,7 @@ variables:
   NPM_ARCHIVE: "$CI_PROJECT_DIR/npm-deps.tar.gz"
   RUNTIME_INPUT: "$CI_PROJECT_DIR/.runtime/runtime-input"
   RUNTIME_BUNDLE_VERSION: "ci-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA"
+  UI_VERSION: "ci-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA"
   RELEASE_VERSION: "0.1.$CI_PIPELINE_IID"
 
 # Independent of frontend dependencies and application compilation.

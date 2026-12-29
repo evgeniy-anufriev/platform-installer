@@ -805,6 +805,38 @@ it("opens global pages including Diagnostics without requiring an open project",
   expect(screen.getByRole("table", { name: "Метрики: Kafka" })).toBeTruthy();
 });
 
+it("shows UI build metadata and refreshes the current bundle on each About visit", async () => {
+  const getRuntimeBundleInfo = vi.fn()
+    .mockResolvedValueOnce({ version: "bundle-11", builtAt: "2026-12-28T19:07:03Z" })
+    .mockResolvedValueOnce({ version: "legacy" })
+    .mockRejectedValueOnce(new Error("unavailable"));
+  vi.stubEnv("UI_VERSION", "ui-42");
+  vi.stubEnv("UI_BUILT_AT", "2026-12-29T12:23:34Z");
+  try {
+    render(<App api={api({ getRuntimeBundleInfo })} />);
+    const visit = async (label: string) =>
+      userEvent.click(screen.getByRole("button", { name: label }));
+    expect(getRuntimeBundleInfo).not.toHaveBeenCalled();
+    await visit("О программе");
+    expect(await screen.findByText("bundle-11")).toBeTruthy();
+    expect(screen.getByText("ui-42")).toBeTruthy();
+    expect(screen.getByText("29.12.2026, 12:23:34 UTC")).toBeTruthy();
+    expect(screen.getByText("28.12.2026, 19:07:03 UTC")).toBeTruthy();
+    await visit("Проект");
+    await visit("О программе");
+    expect(await screen.findByText("legacy")).toBeTruthy();
+    expect(screen.getByText("Дата не указана")).toBeTruthy();
+    expect(screen.queryByText("bundle-11")).toBeNull();
+    await visit("Проект");
+    await visit("О программе");
+    expect(await screen.findByText("Недоступна")).toBeTruthy();
+    expect(screen.getByText("ui-42")).toBeTruthy();
+    expect(getRuntimeBundleInfo).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("highlights project settings staged in the shared draft and keeps them visible across navigation", async () => {
   const value = api();
   value.chooseProject.mockResolvedValue(project as unknown as OpenResult);

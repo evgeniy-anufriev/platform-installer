@@ -114,6 +114,7 @@ func browserOperations() map[string]browserOperation {
 		"attachOrphanRun":                   oneBrowserArg((*App).AttachOrphanRun),
 		"cancelOrphanRun":                   oneBrowserArg((*App).CancelOrphanRun),
 		"getApplicationConfig":              noBrowserArgs((*App).GetApplicationConfig),
+		"getRuntimeBundleInfo":              noBrowserArgs((*App).GetRuntimeBundleInfo),
 		"currentProject":                    noBrowserArgs((*App).CurrentProject),
 		"openProject":                       oneBrowserArg((*App).OpenProject),
 		"createProject":                     oneBrowserArg((*App).CreateProject),

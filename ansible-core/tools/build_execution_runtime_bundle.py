@@ -7,6 +7,7 @@ then supplied here as a local input.
 """
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -626,7 +627,22 @@ def container_images(root, declarations):
     return image_index(images)
 
 
-def write_manifest(root, manifest):
+def build_timestamp():
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    try:
+        instant = (datetime.now(timezone.utc) if epoch is None
+                   else datetime.fromtimestamp(int(epoch), timezone.utc))
+    except (ValueError, OverflowError, OSError) as error:
+        raise ValueError("invalid SOURCE_DATE_EPOCH") from error
+    return instant.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def write_manifest(root, manifest, *, built_at=None):
+    if built_at is not None:
+        # Keep the optional release metadata in the header, even for an older base.
+        manifest = dict(manifest, builtAt=built_at)
+        header = {key: manifest.pop(key) for key in ("apiVersion", "kind", "bundleVersion", "builtAt")}
+        manifest = {**header, **manifest}
     (root / "manifest.yaml").write_text(
         yaml.safe_dump(manifest, allow_unicode=True, default_flow_style=False, sort_keys=False),
         encoding="utf-8", newline="\n",
@@ -683,12 +699,13 @@ def extend_bundle(base, images_dir, output, version, validator):
         manifest["components"].sort(key=lambda component: component["path"])
         manifest["containerImages"] = image_index(entries)
         manifest["bundleVersion"] = version
-        write_manifest(staged, manifest)
+        write_manifest(staged, manifest, built_at=build_timestamp())
         validate_bundle(validator, staged)
         staged.rename(output)
 
 
-def build(output, runtime, bundle_version, core_version, platforms=None, application_images=None, target_os=None):
+def build(output, runtime, bundle_version, core_version, platforms=None, application_images=None, target_os=None,
+          *, built_at=None):
     output = output.resolve()
     if output.exists():
         raise ValueError("output already exists: %s" % output)
@@ -721,7 +738,7 @@ def build(output, runtime, bundle_version, core_version, platforms=None, applica
         images = container_images(temporary, application_images)
         if images:
             manifest['containerImages'] = images
-        write_manifest(temporary, manifest)
+        write_manifest(temporary, manifest, built_at=built_at)
         temporary.replace(output)
     except Exception:
         shutil.rmtree(temporary, ignore_errors=True)
@@ -777,7 +794,8 @@ def main():
             if args.application_images_file:
                 args.application_image.extend(read_application_images(args.application_images_file))
             build(args.output, args.runtime_input.resolve(), args.bundle_version,
-                  args.core_version if args.core_version is not None else "0.1.0", args.platform, args.application_image, args.target_os)
+                  args.core_version if args.core_version is not None else "0.1.0", args.platform, args.application_image,
+                  args.target_os, built_at=build_timestamp())
     except (ValueError, OSError, yaml.YAMLError) as error:
         print("execution runtime bundle blocked: %s" % error, file=sys.stderr)
         return 2

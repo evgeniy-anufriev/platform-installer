@@ -22,6 +22,7 @@ import {
   CreateProject,
   DiscardEditSession,
   GetApplicationConfig,
+  GetRuntimeBundleInfo,
   GetServiceConfigurationPreview,
   GetEndpointPreview,
   GetVerifiedPKIView,
@@ -179,6 +180,7 @@ export type OpenResult = desktop.ProjectOpenResult & {
   verification?: VerificationStatus;
 };
 export type RuntimeBundleUpdate = desktop.RuntimeBundleUpdateResult;
+export type RuntimeBundleInfo = desktop.RuntimeBundleInfo;
 export type OrphanRunRecovery = Omit<
   desktop.OrphanRunRecoveryResult,
   "convertValues"
@@ -601,6 +603,7 @@ export interface ProjectBackend {
   attachOrphanRun?(recoveryId: string): Promise<InstallationRunOperation>;
   cancelOrphanRun?(recoveryId: string): Promise<OrphanRunRecovery>;
   getApplicationConfig(): Promise<ConfigResult>;
+  getRuntimeBundleInfo?(): Promise<RuntimeBundleInfo>;
   chooseProject(): Promise<OpenResult>;
   openProject(root: string): Promise<OpenResult>;
   getCurrentProject?(): Promise<OpenResult>;
@@ -740,6 +743,7 @@ export const backend: ProjectBackend = {
   attachOrphanRun: AttachOrphanRun,
   cancelOrphanRun: CancelOrphanRun,
   getApplicationConfig: GetApplicationConfig,
+  getRuntimeBundleInfo: GetRuntimeBundleInfo,
   chooseProject: () => ChooseProject() as unknown as Promise<OpenResult>,
   openProject: (root) => OpenProject(root) as unknown as Promise<OpenResult>,
   getCurrentProject: () => CurrentProject() as unknown as Promise<OpenResult>,

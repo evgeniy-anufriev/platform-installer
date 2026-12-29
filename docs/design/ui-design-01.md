@@ -487,7 +487,7 @@ Execution Node panel. Its primary items are:
 | Logs | historical runs, audit and sanitized diagnostics |
 | Diagnostics (Диагностика) | always available, including before opening a project. The Demo view displays sample metrics. Its separate monitoring server dialog keeps entries in the current window and makes no network requests. |
 | Help | offline help and troubleshooting entry point |
-| About | version and compatibility information |
+| About | UI build version and date, version and build date of the currently selected Runtime Bundle, application configuration schema and server types. Dates use UTC. A missing bundle date stays unknown. |
 | Settings | portable project data-root and resource-name prefix through Review/Save, plus separate application-local information; staged project values are highlighted and say that project Save is still required |
 
 Installation has local navigation: **Summary**, **Plan**, **Execution**,

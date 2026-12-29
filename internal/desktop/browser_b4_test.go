@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+func TestBrowserRuntimeBundleInfoUsesSelectedBundle(t *testing.T) {
+	app := NewApp(unavailableProjectReader{}, nil, WithAvailableExecutionBundle(rebindTestBundle(t, "ci-42")))
+	read := browserOperations()["getRuntimeBundleInfo"]
+	got, err := read(app, []byte(`[]`))
+	if err != nil || got != (RuntimeBundleInfo{Version: "ci-42"}) {
+		t.Fatalf("bundle info=%+v err=%v", got, err)
+	}
+	if _, err := read(app, []byte(`["other-bundle"]`)); err == nil {
+		t.Fatal("caller supplied a bundle path")
+	}
+}
+
 func TestB4BrowserRoutesReuseModeLifecycle(t *testing.T) {
 	app, _, client := installationPlanApp(t, false)
 	app.infrastructureVerificationRoot = t.TempDir()

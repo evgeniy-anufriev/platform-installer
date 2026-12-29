@@ -25,6 +25,7 @@ type Manifest struct {
 	APIVersion        string      `yaml:"apiVersion" json:"apiVersion"`
 	Kind              string      `yaml:"kind" json:"kind"`
 	BundleVersion     string      `yaml:"bundleVersion" json:"bundleVersion"`
+	BuiltAt           string      `yaml:"builtAt,omitempty" json:"builtAt,omitempty"`
 	BootstrapProtocol string      `yaml:"bootstrapProtocol" json:"bootstrapProtocol"`
 	CoreVersion       string      `yaml:"coreVersion" json:"coreVersion"`
 	CatalogDigest     string      `yaml:"catalogDigest" json:"catalogDigest"`

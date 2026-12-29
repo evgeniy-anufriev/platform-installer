@@ -1,5 +1,7 @@
 import importlib.util
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,6 +18,31 @@ SPEC.loader.exec_module(BUILDER)
 
 
 class ExecutionRuntimeBundleTests(unittest.TestCase):
+    def test_release_time_is_reproducible_utc_and_replaces_base_metadata(self):
+        with patch.dict(os.environ, {"SOURCE_DATE_EPOCH": "1704067200"}):
+            built_at = BUILDER.build_timestamp()
+        self.assertEqual("2024-01-01T00:00:00Z", built_at)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            base = {"apiVersion": "v1", "kind": "ExecutionRuntimeBundle",
+                    "bundleVersion": "demo-offline", "components": []}
+            BUILDER.write_manifest(root, base, built_at=built_at)
+            path = root / "manifest.yaml"
+            original = path.read_bytes()
+            manifest = yaml.safe_load(original)
+            self.assertEqual(built_at, manifest["builtAt"])
+            self.assertEqual(["apiVersion", "kind", "bundleVersion", "builtAt", "components"], list(manifest))
+            BUILDER.write_manifest(root, dict(base, builtAt="2023-01-01T00:00:00Z"), built_at=built_at)
+            self.assertEqual(original, path.read_bytes())
+
+    def test_release_time_without_epoch_and_invalid_override(self):
+        with patch.dict(os.environ):
+            os.environ.pop("SOURCE_DATE_EPOCH", None)
+            self.assertRegex(BUILDER.build_timestamp(), r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+            os.environ["SOURCE_DATE_EPOCH"] = "invalid"
+            with self.assertRaisesRegex(ValueError, "SOURCE_DATE_EPOCH"):
+                BUILDER.build_timestamp()
+
     def test_source_copy_omits_runtime_created_by_ansible(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -261,7 +288,13 @@ class ExecutionRuntimeBundleTests(unittest.TestCase):
             runtime = root / "input"
             runtime.mkdir()
             output = root / "bundle"
-            BUILDER.build(output, runtime, "empty-test", "0.1.0", ["redos:8.0:x86_64"])
+            command = ["builder", "--runtime-input", str(runtime), "--bundle-version", "empty-test",
+                       "--platform", "redos:8.0:x86_64", "--output", str(output)]
+            with patch.object(sys, "argv", command), patch.dict(os.environ, {"SOURCE_DATE_EPOCH": "1704067200"}):
+                self.assertEqual(0, BUILDER.main())
+            manifest = BUILDER.load_yaml(output / "manifest.yaml")
+            self.assertEqual("empty-test", manifest["bundleVersion"])
+            self.assertEqual("2024-01-01T00:00:00Z", manifest["builtAt"])
             self.assertTrue((output / "runtime/packages").is_dir())
             self.assertTrue((output / "runtime/python").is_dir())
             self.assertEqual([], list(runtime.iterdir()))

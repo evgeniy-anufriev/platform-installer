@@ -64,6 +64,42 @@ func rebindTestApp(t *testing.T) (*App, string, string) {
 	return app, root, created.Project.Source.BundleDigest
 }
 
+func TestRuntimeBundleInfoBeforeOpeningProject(t *testing.T) {
+	root := rebindTestBundle(t, "ci-97-abc123")
+	path := filepath.Join(root, "manifest.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := NewApp(unavailableProjectReader{}, nil, WithAvailableExecutionBundle(root))
+	for _, tc := range []struct{ field, want string }{
+		{"", ""},
+		{"builtAt: '2026-12-29T11:22:33+03:00'\n", "2026-12-29T08:22:33Z"},
+		{"builtAt: 'unknown'\n", ""},
+	} {
+		if err := os.WriteFile(path, append(data, tc.field...), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := app.GetRuntimeBundleInfo(); got.Version != "ci-97-abc123" || got.BuiltAt != tc.want {
+			t.Fatalf("field %q: %+v", tc.field, got)
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.GetRuntimeBundleInfo(); got != (RuntimeBundleInfo{}) {
+		t.Fatalf("unavailable bundle: %+v", got)
+	}
+}
+
+func TestRuntimeBundleInfoRequiresProjectMatch(t *testing.T) {
+	app, _, _ := rebindTestApp(t)
+	app.availableBundleRoot = rebindTestBundle(t, "different")
+	if got := app.GetRuntimeBundleInfo(); got != (RuntimeBundleInfo{}) {
+		t.Fatalf("unbound bundle exposed: %+v", got)
+	}
+}
+
 func placeRebindTestBundle(t *testing.T, root string) {
 	t.Helper()
 	newBundleRoot := rebindTestBundle(t, "updated")
@@ -162,9 +198,15 @@ func TestRuntimeBundleConfirmBindsOnlyThePreviewedDigest(t *testing.T) {
 	if preview.Status != "PREVIEW" {
 		t.Fatalf("preview=%+v", preview)
 	}
+	if got := app.GetRuntimeBundleInfo(); got.Version != "old" {
+		t.Fatalf("unexpected bundle during preview: %+v", got)
+	}
 	result := app.ConfirmRuntimeBundleUpdate(preview.PreviewID)
 	if result.Status != "UPDATED" {
 		t.Fatalf("confirm=%+v error=%+v", result, result.Error)
+	}
+	if got := app.GetRuntimeBundleInfo(); got.Version != "updated" {
+		t.Fatalf("stale bundle after update: %+v", got)
 	}
 	lock, err := installer.ReadRuntimeLockSet(root)
 	if err != nil || lock.ArtifactDigest != preview.NewArtifactDigest || lock.ArtifactDigest == oldDigest || lock.CatalogDigest != preview.NewCatalogDigest {

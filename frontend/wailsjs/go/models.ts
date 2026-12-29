@@ -1794,6 +1794,20 @@ export namespace desktop {
     }
   }
 
+  export class RuntimeBundleInfo {
+    version: string;
+    builtAt?: string;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeBundleInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.version = source["version"];
+      this.builtAt = source["builtAt"];
+    }
+  }
   export class RuntimeBundleUpdateResult {
     status: string;
     previewId?: string;

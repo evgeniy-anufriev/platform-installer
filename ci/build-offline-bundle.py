@@ -373,7 +373,13 @@ def build(args):
         verify_archive(archive, manifest)
         manifest["imageArchive"] = dict(path=IMAGE_ARCHIVE, size=archive.stat().st_size,
                                         sha256="sha256:" + sha256(archive))
-        builder["write_manifest"](base, manifest)
+        if "build_timestamp" in builder:
+            builder["write_manifest"](base, manifest, built_at=builder["build_timestamp"]())
+        else:
+            # Older base artifacts carry a two-argument manifest writer.
+            manifest["builtAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            header = {key: manifest.pop(key) for key in ("apiVersion", "kind", "bundleVersion", "builtAt")}
+            builder["write_manifest"](base, {**header, **manifest})
         base.rename(release / "execution-bundle")
         release.rename(output)
     print(f"Created {output / 'execution-bundle'} ({version})")

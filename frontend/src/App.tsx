@@ -3146,6 +3146,7 @@ export function App({ api = backend }: { api?: ProjectBackend }) {
               events={installationEvents}
               runId={installationRun?.run?.runId}
               configVersion={applicationConfigVersion}
+              getRuntimeBundleInfo={api.getRuntimeBundleInfo}
               serverTypes={serverTypes}
               configError={configError}
               onNavigate={setPage}

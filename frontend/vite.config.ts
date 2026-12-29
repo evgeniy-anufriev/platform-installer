@@ -2,7 +2,16 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 
+const builtAt = new Date().toISOString();
+const uiVersion =
+  process.env.UI_VERSION?.trim() ||
+  `local-${builtAt.slice(0, 19).replace(/\D/g, "")}`;
+
 export default defineConfig(({ command }) => ({
+  define: {
+    "import.meta.env.UI_VERSION": JSON.stringify(uiVersion),
+    "import.meta.env.UI_BUILT_AT": JSON.stringify(builtAt),
+  },
   build: {
     rollupOptions: {
       input: {

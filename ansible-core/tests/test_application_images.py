@@ -69,7 +69,7 @@ class ApplicationImagesTests(unittest.TestCase):
             runtime = root / 'input'
             runtime.mkdir()
             base = root / 'execution-bundle'
-            BUILDER.build(base, runtime, 'ci', '0.1.0', ['redos:8.0:x86_64'])
+            BUILDER.build(base, runtime, 'ci', '0.1.0', ['redos:8.0:x86_64'], built_at='2024-01-01T00:00:00Z')
             artifact = root / 'execution-runtime-bundle.tar.gz'
             with tarfile.open(artifact, 'w:gz') as stream:
                 stream.add(base, arcname=base.name)
@@ -81,9 +81,11 @@ class ApplicationImagesTests(unittest.TestCase):
             self.archive(images / 'db.tar', reference='example.test/db:2')
             script = ROOT / 'ci/build-offline-bundle.py'
             subprocess.run([sys.executable, script, '--images-dir', images, '--min-free-gb', '0'],
-                           cwd=root, check=True, stdout=subprocess.DEVNULL)
+                           cwd=root, check=True, stdout=subprocess.DEVNULL,
+                           env=dict(os.environ, SOURCE_DATE_EPOCH='1704153600'))
             result = root / 'offline/execution-bundle'
             manifest = yaml.safe_load((result / 'manifest.yaml').read_bytes())
+            self.assertEqual('2024-01-02T00:00:00Z', manifest['builtAt'])
             self.assertTrue((result / 'ansible-core').is_dir())
             self.assertFalse((result / 'runtime/artifacts/offline-images').exists())
             self.assertEqual('offline-images.tar.gz', manifest['imageArchive']['path'])
@@ -132,13 +134,14 @@ class ApplicationImagesTests(unittest.TestCase):
             extra.write_text('unexpected')
             blocked('unlisted')
             extra.unlink()
-            subprocess.run(command, cwd=root, check=True)
+            subprocess.run(command, cwd=root, check=True, env=dict(os.environ, SOURCE_DATE_EPOCH='1704153600'))
             self.assertEqual(original, (base / 'manifest.yaml').read_bytes())
             before = yaml.safe_load(original)
             after = yaml.safe_load((output / 'manifest.yaml').read_bytes())
             self.assertEqual(before['components'], BUILDER.components(base))
             self.assertEqual(after['components'], BUILDER.components(output))
             self.assertEqual('offline', after['bundleVersion'])
+            self.assertEqual('2024-01-02T00:00:00Z', after['builtAt'])
             self.assertEqual(['example.test/api:1', 'example.test/app:1', 'example.test/worker:2'],
                              [entry['reference'] for entry in after['containerImages']])
             self.assertEqual(['0001.tar', '0002.tar', '0003.tar.gz'],

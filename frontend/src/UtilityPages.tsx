@@ -3,6 +3,8 @@ import type {
   EditResult,
   InstallationEventView,
   ManagedProjectView,
+  ProjectBackend,
+  RuntimeBundleInfo,
 } from "./backend";
 import { eventTimestampLabel, taskNameWithoutRole } from "./event-format";
 import "./utility-pages.css";
@@ -1122,6 +1124,7 @@ type Props = {
   events: InstallationEventView[];
   runId?: string;
   configVersion?: number;
+  getRuntimeBundleInfo?: ProjectBackend["getRuntimeBundleInfo"];
   serverTypes: Array<{ id: string; displayName: string }>;
   configError: string | null;
   onNavigate?: (page: HelpPageId) => void;
@@ -1377,6 +1380,47 @@ function HelpPage({ onNavigate }: { onNavigate?: (page: HelpPageId) => void }) {
   );
 }
 
+function buildDate(value?: string) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Дата не указана";
+  return new Date(value).toLocaleString("ru-RU", { timeZone: "UTC" }) + " UTC";
+}
+
+function BuildDetails({
+  getRuntimeBundleInfo,
+}: Pick<Props, "getRuntimeBundleInfo">) {
+  const [bundle, setBundle] = useState<RuntimeBundleInfo | null>();
+  useEffect(() => {
+    let active = true;
+    async function readBundle() {
+      try {
+        const info = await getRuntimeBundleInfo?.();
+        if (active) setBundle(info ?? null);
+      } catch {
+        if (active) setBundle(null);
+      }
+    }
+    void readBundle();
+    return () => {
+      active = false;
+    };
+  }, [getRuntimeBundleInfo]);
+
+  return (
+    <>
+      <dt>Версия сборки UI</dt>
+      <dd>{import.meta.env.UI_VERSION}</dd>
+      <dt>Дата сборки UI</dt>
+      <dd>{buildDate(import.meta.env.UI_BUILT_AT)}</dd>
+      <dt>Версия бандла</dt>
+      <dd>
+        {bundle === undefined ? "Загрузка…" : bundle?.version || "Недоступна"}
+      </dd>
+      <dt>Дата сборки бандла</dt>
+      <dd>{bundle?.version ? buildDate(bundle.builtAt) : "—"}</dd>
+    </>
+  );
+}
+
 export function UtilityPages({
   page,
   managed,
@@ -1386,6 +1430,7 @@ export function UtilityPages({
   events,
   runId,
   configVersion,
+  getRuntimeBundleInfo,
   serverTypes,
   configError,
   onNavigate,
@@ -1450,39 +1495,37 @@ export function UtilityPages({
     );
 
   if (page === "about")
-    if (page === "about")
-      return (
-        <section className="utility-page" aria-labelledby="about-title">
-          <header className="utility-page-title">
-            <div>
-              <h1 id="about-title">О программе</h1>
-              <p>Установщик платформы ЭВОСКАДА</p>
-            </div>
-          </header>
-          <section className="utility-card">
-            <h2>Сведения о программе</h2>
-            <dl className="about-details">
-              <dt>Продукт</dt>
-              <dd>Установщик платформы ЭВОСКАДА</dd>
-              <dt>Интерфейс</dt>
-              <dd>Wails · React</dd>
-              <dt>Схема конфигурации приложения</dt>
-              <dd>
-                {configVersion === undefined
-                  ? "Недоступна"
-                  : `v${configVersion}`}
-              </dd>
-              <dt>Типы серверов</dt>
-              <dd>
-                {serverTypes.length
-                  ? serverTypes.map((item) => item.displayName).join(", ")
-                  : "Недоступны"}
-              </dd>
-            </dl>
-            {configError && <p role="status">{configError}</p>}
-          </section>
+    return (
+      <section className="utility-page" aria-labelledby="about-title">
+        <header className="utility-page-title">
+          <div>
+            <h1 id="about-title">О программе</h1>
+            <p>Установщик платформы ЭВОСКАДА</p>
+          </div>
+        </header>
+        <section className="utility-card">
+          <h2>Сведения о программе</h2>
+          <dl className="about-details">
+            <dt>Продукт</dt>
+            <dd>Установщик платформы ЭВОСКАДА</dd>
+            <dt>Интерфейс</dt>
+            <dd>Wails · React</dd>
+            <BuildDetails getRuntimeBundleInfo={getRuntimeBundleInfo} />
+            <dt>Схема конфигурации приложения</dt>
+            <dd>
+              {configVersion === undefined ? "Недоступна" : `v${configVersion}`}
+            </dd>
+            <dt>Типы серверов</dt>
+            <dd>
+              {serverTypes.length
+                ? serverTypes.map((item) => item.displayName).join(", ")
+                : "Недоступны"}
+            </dd>
+          </dl>
+          {configError && <p role="status">{configError}</p>}
         </section>
-      );
+      </section>
+    );
 
   if (page === "settings")
     return (

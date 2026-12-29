@@ -258,6 +258,7 @@ export const browserBackend: ProjectBackend = {
   attachOrphanRun: (recoveryId) => invoke("attachOrphanRun", [recoveryId]),
   cancelOrphanRun: (recoveryId) => invoke("cancelOrphanRun", [recoveryId]),
   getApplicationConfig: () => invoke("getApplicationConfig"),
+  getRuntimeBundleInfo: () => invoke("getRuntimeBundleInfo"),
   chooseProject: async () => {
     const root = promptExecutionNodePath("Открыть существующий проект");
     return root ? invoke("openProject", [root]) : invoke("currentProject");

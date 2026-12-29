@@ -159,6 +159,11 @@ type ApplicationConfigResult struct {
 	Error  *ProjectOpenError `json:"error,omitempty"`
 }
 
+type RuntimeBundleInfo struct {
+	Version string `json:"version"`
+	BuiltAt string `json:"builtAt,omitempty"`
+}
+
 type RuntimeSecretDescriptorView struct {
 	DeploymentBound     bool     `json:"deploymentBound,omitempty"`
 	RequirementRef      string   `json:"requirementRef"`
@@ -352,6 +357,31 @@ func (a *App) GetApplicationConfig() ApplicationConfigResult {
 	}
 	config := a.config
 	return ApplicationConfigResult{Status: "READY", Config: &config}
+}
+
+// GetRuntimeBundleInfo reads only the selected manifest for About. A pending
+// bundle update and a bundle incompatible with the open project are not active.
+func (a *App) GetRuntimeBundleInfo() RuntimeBundleInfo {
+	a.editMu.Lock()
+	defer a.editMu.Unlock()
+	if a.availableBundleRoot == "" {
+		return RuntimeBundleInfo{}
+	}
+	var info executionbundle.ManifestInfo
+	var err error
+	if a.current.Project != nil {
+		info, err = a.selectedBundleManifestLocked()
+	} else {
+		info, err = executionbundle.InspectManifest(a.availableBundleRoot)
+	}
+	if err != nil {
+		return RuntimeBundleInfo{}
+	}
+	result := RuntimeBundleInfo{Version: info.Manifest.BundleVersion}
+	if built, err := time.Parse(time.RFC3339, info.Manifest.BuiltAt); err == nil {
+		result.BuiltAt = built.UTC().Format(time.RFC3339)
+	}
+	return result
 }
 
 func (a *App) serverTypeDiagnostics(snapshot *coreadapter.Snapshot) []ApplicationDiagnostic {

@@ -250,7 +250,7 @@ def acquire(args):
                   for item in manifest.get("containerImages", [])]
         candidate = work / "bundle"
         builder.build(candidate, runtime, args.bundle_version, manifest["coreVersion"],
-                      ["redos:" + identity["VERSION_ID"] + ":x86_64"], images)
+                      ["redos:" + identity["VERSION_ID"] + ":x86_64"], images, built_at=builder.build_timestamp())
         result = validate_bundle(args.installer_cli, candidate)
         # No incomplete/unchecked bundle is placed at the requested output.
         candidate.rename(output)
