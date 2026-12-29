@@ -87,6 +87,25 @@ def _artifact_requirements(deployments, definitions, execution_configuration=Non
     for deployment_id, deployment in sorted(deployments.items()):
         service_type = deployment.get("serviceType") if isinstance(deployment, dict) else None
         definition = definitions.get(service_type, {}) if isinstance(definitions, dict) else {}
+        if isinstance(definition, dict) and 'x-targetProfiles' in definition:
+            variants = definition['x-targetProfiles']
+            if not isinstance(variants, dict) or set(variants) - {'c10f2', 'p11'}:
+                raise ValueError('ARTIFACT_TARGET_PROFILE_INVALID')
+            for profile, variant in [('redos', definition), *sorted(variants.items())]:
+                if not isinstance(variant, dict):
+                    raise ValueError('ARTIFACT_TARGET_PROFILE_INVALID')
+                scoped = {key: variant.get(key, []) for key in ('artifacts', 'runtimeRequirements')}
+                scoped['configuration'] = definition.get('configuration', {})
+                rows = _artifact_requirements({deployment_id: deployment}, {service_type: scoped}, execution_configuration)
+                seen = set()
+                for row in rows:
+                    if (row['os'] != ('redos' if profile == 'redos' else 'altlinux')
+                            or row['requirementId'] in seen):
+                        raise ValueError('ARTIFACT_TARGET_PROFILE_INVALID')
+                    seen.add(row['requirementId'])
+                    row['id'] = '%s:%s:%s' % (deployment_id, profile, row['requirementId'])
+                    requirements.append(row)
+            continue
         for artifact in definition.get("artifacts", []) if isinstance(definition, dict) else []:
             enabled_by = artifact.get("x-enabledBy") if isinstance(artifact, dict) else None
             if enabled_by:

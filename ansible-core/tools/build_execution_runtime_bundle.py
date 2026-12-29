@@ -323,8 +323,66 @@ def rpm_identity(path):
     return dict(name=parts[0], version=parts[1], release=parts[2], path=path)
 
 
-def project_service_artifacts(root, declared_platforms, target_os=None):
+def project_universal_artifacts(root, declared_platforms):
+    """Keep the original RED OS declarations and compile ALT alternatives alongside them."""
+    platforms = [parse_platform(item) for item in declared_platforms or []]
+    if not platforms or any((p['os'], p['architecture']) != ('redos', 'x86_64') for p in platforms):
+        raise ValueError('universal requires a RED OS x86_64 Execution Node')
+    shared = ('clickhouse', 'kafka')
+    for service in shared:
+        pins = load_yaml(REPOSITORY / 'services' / service / 'artifacts.yml')['artifacts']
+        expected = {p['filename'] for p in pins if service == 'clickhouse' or p['id'] == 'schema-registry-binary'}
+        directory = root / 'runtime/artifacts' / service
+        if service == 'kafka':
+            # Older RED OS inputs carry a second, Apache-only distribution.
+            # Drop only its exact pinned copy from the private staging tree.
+            apache = next(p for p in pins if p['id'] == 'kafka-binary')
+            old = directory / apache['filename']
+            if old.is_file() and not old.is_symlink() and digest_file(old) == 'sha256:' + apache['sha256']:
+                old.unlink()
+        if not directory.is_dir() or {p.name for p in directory.iterdir()} != expected:
+            raise ValueError('universal requires the pinned shared files for ' + service)
+
+    variants = {}
+    # Only profile-specific metadata is writable. Large shared payloads have
+    # one physical copy and RED OS package directories stay outside ALT.
+    for branch in ('c10f2', 'p11'):
+        with tempfile.TemporaryDirectory(dir=root.parent) as scratch:
+            stage = Path(scratch)
+            for name in ('services', 'contracts'):
+                copy_tree(root / name, stage / name)
+            for service in shared:
+                directory = stage / 'runtime/artifacts' / service
+                directory.mkdir(parents=True)
+                for path in (root / 'runtime/artifacts' / service).iterdir():
+                    os.link(path, directory / path.name)
+            project_service_artifacts(stage, declared_platforms, 'altlinux-' + branch)
+            for path in sorted((stage / 'services').glob('*/service.yml')):
+                name = path.parent.name
+                definition = expand_artifact_references(load_yaml(path), path, stage)
+                variant = {k: definition.get(k, []) for k in ('artifacts', 'runtimeRequirements')}
+                entries = variant['artifacts'] + variant['runtimeRequirements']
+                if (entries and all(entry['os'] == 'altlinux' for entry in entries)) or name == 'dns-client':
+                    variants.setdefault(name, {})[branch] = variant
+
+    project_service_artifacts(root, declared_platforms, shared_defaults=True)
+    for source in sorted((root / 'services').glob('*/service.yml')):
+        authored = load_yaml(source)
+        name = source.parent.name
+        authored.pop('x-targetRequirements', None)
+        if name == 'haproxy' and not authored.get('runtimeRequirements') and not authored.get('artifacts'):
+            authored['runtimeRequirements'] = [dict(id='haproxy', name='haproxy', version='',
+                                                     os='redos', architecture='x86_64', requiredOffline=False)]
+        authored['x-targetProfiles'] = variants.get(name, {})
+        if name in ('postgresql', 'redis', 'vault', 'clickhouse', 'kafka', 'keepalived', 'bind'):
+            authored['x-requireUniformTargetProfile'] = True
+        source.write_text(yaml.safe_dump(authored, allow_unicode=True, sort_keys=False), encoding='utf-8')
+
+
+def project_service_artifacts(root, declared_platforms, target_os=None, *, shared_defaults=False):
     """Only rewrite staged metadata/defaults, before derived catalog hashing."""
+    if target_os == 'universal':
+        return project_universal_artifacts(root, declared_platforms)
     for source in sorted((root / 'services').glob('*/service.yml')):
         service = source.parent.name
         directory = root / 'runtime/artifacts' / service
@@ -510,7 +568,11 @@ def project_service_artifacts(root, declared_platforms, target_os=None):
             defaults['platform_clickhouse_expected_rpm_digests'] = {key: entries[key]['sha256'] for key in selected}
         if service == 'redis' and 'redis-runtime' in selected:
             identity = selected['redis-runtime']
-            defaults['platform_redis_version'] = identity['version'] + '-' + identity['release']
+            version = identity['version'] + '-' + identity['release']
+            if shared_defaults:
+                defaults['_platform_redis_redos_build'] = version
+            else:
+                defaults['platform_redis_version'] = version
         if 'kafka-binary' in selected and service == 'kafka':
             if alt_kafka:
                 java = authored['runtimeRequirements'][0]
@@ -568,7 +630,12 @@ def artifact_sources(root):
                 if key in by_identity:
                     raise ValueError("duplicate service artifact metadata: %s" % service_type)
                 by_identity[key] = entry
-        for requirement in definition.get("artifacts", []) if isinstance(definition.get("artifacts"), list) else []:
+        artifacts = list(definition.get("artifacts", []))
+        for variant in definition.get('x-targetProfiles', {}).values():
+            for item in variant['artifacts']:
+                if item not in artifacts:
+                    artifacts.append(item)
+        for requirement in artifacts:
             if not isinstance(requirement, dict):
                 continue
             key = (requirement.get("id"), str(requirement.get("version", "")), requirement.get("digest"))
@@ -597,7 +664,9 @@ def artifact_sources(root):
                 "size": path.stat().st_size,
                 "type": artifact_type(media_type),
             })
-    return sorted(result, key=lambda item: (item["serviceType"], item["requirementId"], item["ref"]))
+    order = ('serviceType', 'requirementId', 'name', 'version', 'os', 'architecture',
+             'digest', 'ref', 'sha256', 'size', 'type')
+    return sorted(result, key=lambda item: tuple(str(item[k]) for k in order))
 
 
 def image_index(entries):
@@ -776,8 +845,8 @@ def main():
                         help='index an existing Docker-save archive, relative to runtime-input; repeat per image')
     parser.add_argument('--application-images-file', type=Path, metavar='FILE',
                         help='UTF-8 list of IMAGE RUNTIME_ARCHIVE pairs, one per line')
-    parser.add_argument("--target-os", choices=["altlinux", "altlinux-c10f2", "altlinux-p11"],
-                        help="ALT targets default to c10f2. Select altlinux-p11 for p11.")
+    parser.add_argument("--target-os", choices=["universal", "altlinux", "altlinux-c10f2", "altlinux-p11"],
+                        help="universal supports RED OS and ALT c10f2/p11. Single ALT builds default to c10f2.")
     parser.add_argument("--platform", action="append", default=[], metavar="OS:VERSION:ARCH",
                         help="explicit platform; repeat for multiple targets, otherwise infer populated packages or Linux os-release")
     args = parser.parse_args()

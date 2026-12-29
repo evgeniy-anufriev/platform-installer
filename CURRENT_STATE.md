@@ -8,7 +8,11 @@ new destructive operation still requires explicit owner authorization.
 
 ## Active work and acceptance
 
-ALT targets use c10f2 as the baseline and p11 as a separate build profile.
+CI builds one [universal Runtime Bundle](docs/work/runtime-bundle/universal-targets.md)
+for RED OS 8, ALT c10f2 and p11. The RED OS Execution Node checks targets
+before installation. Mixed Docker hosts and separate PostgreSQL clusters
+are covered by automated checks. Live mixed Wails installation remains open.
+The following service evidence comes from the earlier single-profile builds.
 PostgreSQL HA failover and rejoin were exercised on three p11 VMs. The SP
 profile has repository and fixture evidence only. Vault standalone on p11
 passed initialization and audit creation with the owner-approved permanent

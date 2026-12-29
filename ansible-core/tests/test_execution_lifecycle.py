@@ -43,6 +43,129 @@ def runtime_evidence():
 
 
 class ExecutionLifecycleTests(unittest.TestCase):
+    def test_profile_failure_precedes_infrastructure_and_pki(self):
+        ops = [dict(operation='PKI_APPLY', operationId='pki:apply'),
+               dict(operation='SERVICE_APPLY', operationId='apply:pg', serviceDeployment='pg',
+                    serviceType='postgresql', targets=['node1', 'node2'])]
+        check = dict(operation='TARGET_PROFILE_CHECK', operationId='check:target-profiles', phaseId='services')
+        definitions = {'postgresql': {'x-targetProfiles': {'p11': {}}, 'x-requireUniformTargetProfile': True}}
+        for line, code in [('altlinux:11:p11', 'CLUSTER_TARGET_PROFILE_MISMATCH'),
+                           ('untrusted-marker', 'TARGET_PROFILE_UNSUPPORTED')]:
+            with tempfile.TemporaryDirectory() as root:
+                journal = Journal(root, 'run-1')
+                journal.initialize(metadata())
+                path = Path(journal.directory) / 'probe'
+                path.write_text(json.dumps({'node1': ['redos:8:', 'x86_64'], 'node2': [line, 'x86_64']}))
+                path.chmod(0o600)
+                probe = ((check, ['probe']), definitions, ops[1]['targets'], str(path))
+                c = execution_controller
+                with mock.patch.object(c, '_profile_preflight', return_value=probe), \
+                        mock.patch.object(c, '_operation_commands', return_value=[(op, ['mutate']) for op in ops]), \
+                        mock.patch.object(c.execution_target_trust, 'verify'), \
+                        mock.patch.object(c.execution_secret_lease, 'ansible_connection_credentials_for_run', return_value=None), \
+                        mock.patch.object(c.infra, 'begin') as begin, mock.patch.object(c.infra, 'tracked', return_value=True), \
+                        mock.patch.object(c.subprocess, 'Popen') as launch, mock.patch.object(c, '_wait_for_operation', return_value=(0, '', None)), \
+                        mock.patch.object(journal, 'event') as event:
+                    with self.assertRaisesRegex(LifecycleError, code):
+                        c._dispatch(root, journal, dict(operations=ops), [False])
+                    begin.assert_not_called()
+                    self.assertEqual(1, launch.call_count)
+                    self.assertEqual(['probe'], launch.call_args.args[0])
+                    self.assertEqual('node2', event.call_args.kwargs['host'])
+                    self.assertNotIn(line, str(event.call_args_list))
+                    if code == 'CLUSTER_TARGET_PROFILE_MISMATCH':
+                        self.assertEqual('pg', event.call_args.kwargs['serviceDeployment'])
+
+    def test_one_profile_probe_for_overlapping_services_and_verify(self):
+        with tempfile.TemporaryDirectory() as root:
+            journal = Journal(root, 'run-1')
+            journal.initialize(metadata())
+            directory = Path(root) / 'catalog'
+            directory.mkdir()
+            catalog = dict(definitions={'docker': {'x-targetProfiles': {'p11': {}}}})
+            catalog['digest'] = digest(catalog)
+            (directory / 'service-catalog.yml').write_text(json.dumps(catalog))
+            operations = [dict(operation=kind, serviceType='docker', targets=['node1', 'node2'])
+                          for kind in ('SERVICE_APPLY', 'SERVICE_VERIFY')]
+            operations.append(dict(operation='SERVICE_VERIFY', serviceType='docker', targets=['node2', 'node3']))
+            manifest = dict(runtimeRelease=dict(catalogDigest=catalog['digest']), operations=operations)
+            (op, cmd), _, hosts, _ = execution_controller._profile_preflight(root, journal, manifest)
+            self.assertEqual('TARGET_PROFILE_CHECK', op['operation'])
+            self.assertEqual(['node1', 'node2', 'node3'], hosts)
+            self.assertEqual('node1:node2:node3', cmd[cmd.index('--limit') + 1])
+            self.assertIsNone(execution_controller._profile_preflight(root, journal, dict(operations=[dict(operation='PKI_APPLY')])))
+            manifest['runtimeRelease']['catalogDigest'] = 'changed'
+            with self.assertRaisesRegex(LifecycleError, 'EXECUTION_CATALOG_MISMATCH'):
+                execution_controller._profile_preflight(root, journal, manifest)
+
+    @unittest.skipUnless(shutil.which('ansible-playbook'), 'requires Ansible')
+    def test_per_host_profile_projection_and_verify_without_sources(self):
+        hosts = dict(red='redos', sp='c10f2', newer='p11')
+        ops = [dict(operation='SERVICE_APPLY', operationId='apply:engine', serviceType='docker',
+                    serviceDeployment='engine', targets=sorted(hosts), roleVariablesPrefix='platform_docker_',
+                    requiresArtifactSources=True)]
+        requirements = [dict(id='engine:' + profile + ':docker-engine',
+                             serviceDeployment='engine', requirementId='docker-engine',
+                             os='redos' if profile == 'redos' else 'altlinux',
+                             name='docker-ce' if profile == 'redos' else 'docker-engine')
+                        for profile in hosts.values()]
+        for verify in (False, True):
+            with tempfile.TemporaryDirectory() as root:
+                journal = Journal(root, 'run-1')
+                if verify:
+                    ops[0].update(operation='SERVICE_VERIFY', operationId='verify:engine')
+                    requirements = []
+                manifest = dict(operations=ops, artifactRequirements=requirements,
+                                artifactSourceAuthorities=[dict(requirement=r) for r in requirements],
+                                pkiMaterializationPlans=[])
+                current = dict(metadata(), manifestDigest=digest(manifest))
+                journal.initialize(current)
+                execution_controller._materialize_runtime_projection(journal, current, manifest)
+                directory = Path(journal.directory)
+                projection = next(directory.glob('.runtime-projection-*.json'))
+                playbook = directory / 'probe.yml'
+                playbook.write_text("""---
+- hosts: all
+  gather_facts: false
+  tasks:
+    - assert:
+        that:
+          - (platform_artifact_source_authority_active | bool) == (not verify)
+          - verify or platform_artifact_source_authorities_by_deployment.engine['docker-engine'].requirement.id == 'engine:' ~ platform_target_profiles[inventory_hostname] ~ ':docker-engine'
+          - not verify or platform_artifact_source_authorities_by_deployment == {}
+""")
+                extra = dict(execution_controller._profile_variables(hosts), verify=verify,
+                             platform_execution_service_deployment='engine')
+                result = subprocess.run(['ansible-playbook', '-i', ','.join(hosts) + ',', '-c', 'local',
+                                         str(playbook), '-e', '@' + str(projection), '-e', json.dumps(extra)],
+                                        text=True, capture_output=True, timeout=45)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_universal_profile_selection(self):
+        hosts = ['alt', 'red']
+        observed = {'alt': ['altlinux:10.2:c10f2', 'x86_64'], 'red': ['redos:8.0.3:', 'x86_64']}
+        variants = {'x-targetProfiles': {'c10f2': {}, 'p11': {}}}
+        definitions = {'docker': variants, 'postgresql': dict(variants, **{'x-requireUniformTargetProfile': True})}
+        operations = [dict(operation='SERVICE_APPLY', serviceType='docker', targets=hosts)]
+        for host in hosts:
+            operations.append(dict(operation='SERVICE_VERIFY', serviceType='postgresql', targets=[host]))
+        select = execution_controller._select_target_profiles
+        self.assertEqual({'alt':'c10f2', 'red':'redos'}, select(operations, definitions, hosts, observed))
+        for bad in ({}, dict(observed, alt=['altlinux:10:p10', 'x86_64']),
+                    dict(observed, red=['redos:8:', 'i686'])):
+            with self.assertRaises(LifecycleError):
+                select(operations, definitions, hosts, bad)
+        operations[1]['targets'] = hosts
+        with self.assertRaisesRegex(LifecycleError, 'CLUSTER_TARGET_PROFILE_MISMATCH'):
+            select(operations, definitions, hosts, observed)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'observations'
+            path.write_text(json.dumps(observed))
+            path.chmod(0o600)
+            with self.assertRaisesRegex(LifecycleError, 'CLUSTER_TARGET_PROFILE_MISMATCH'):
+                execution_controller._read_target_profiles((None, definitions, hosts, str(path)), operations)
+            self.assertFalse(path.exists())
+
     def test_deployment_plan_order_request_is_versioned_and_closed(self):
         base = {
             "apiVersion": "platform.installer/execution-runtime/v1alpha2",

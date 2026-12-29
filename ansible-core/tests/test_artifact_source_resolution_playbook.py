@@ -52,7 +52,7 @@ class ArtifactSourceResolutionPlaybookTests(unittest.TestCase):
                                  platform_artifact_source_target_os={"stdout": "redos"})
                 tasks = []
                 if managed:
-                    variables.update(platform_execution_service_deployment="test",
+                    variables.update(platform_execution_service_deployment="test", platform_target_profile="p11",
                                      platform_artifact_source_authorities_by_deployment={"test": {"haproxy": auth}},
                                      platform_artifact_requirements=[dict(id="haproxy", name="haproxy")])
                     tasks.append({"include_role": {"name": "platform.core.artifact_source_gate"}})
@@ -115,6 +115,11 @@ class ArtifactSourceResolutionPlaybookTests(unittest.TestCase):
                     calls = [json.loads(line) for line in (root / "calls").read_text().splitlines()]
                     self.assertEqual(sorted(names), calls[0])
                     self.assertEqual(5 if failed_batch else 1, len(calls))
+            (root / "calls").write_text("")
+            changed = subprocess.run(["ansible-playbook", "-i", "localhost,", str(play), "-e", "platform_target_profile=c10f2"],
+                                     env=environment, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(0, changed.returncode)
+            self.assertEqual("", (root / "calls").read_text())
 
     def test_delivery_root_uses_bundle_with_manual_override_and_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as temporary:

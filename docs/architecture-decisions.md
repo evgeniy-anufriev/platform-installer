@@ -1014,6 +1014,16 @@ verified file. This changes authoring/build compilation, not source-selection,
 execution authorization, desired-project or Go infrastructure ownership.
 See [plan/evidence](work/runtime-bundle/artifact-input-projection-plan.md).
 
+### Universal service dependencies
+
+The universal build keeps one digest-bound catalog. Its RED OS definitions
+and compiled `x-targetProfiles` alternatives share immutable artifact bytes.
+The plan fingerprints every candidate. Execution checks selected servers
+once before mutation and selects requirements per host. A deployment with
+`x-requireUniformTargetProfile` must use one profile across its members.
+Separate deployments remain independent. Verify-only has no installation
+authority. The Execution Node remains RED OS. No operator OS setting is stored.
+
 ### Library endpoint inheritance and UI deletion (2026-11-02)
 
 The owner requested one library endpoint selection inherited by its applications.

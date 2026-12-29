@@ -20,7 +20,11 @@
       - /etc/os-release
   register: platform_artifact_source_target_os
   changed_when: false
-  failed_when: false
+  failed_when: >-
+    platform_target_profile is defined and
+    (platform_artifact_source_target_os.rc != 0 or
+     platform_artifact_source_target_os.stdout_lines !=
+       (['redos'] if platform_target_profile == 'redos' else ['altlinux', platform_target_profile]))
   no_log: true
 
 - name: Пакетная проверка настроенного репозитория целевого узла

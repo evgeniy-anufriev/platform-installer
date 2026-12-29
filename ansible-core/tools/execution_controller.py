@@ -762,6 +762,7 @@ def _materialize_runtime_projection(journal, metadata, manifest):
     if not isinstance(operations, list) or not isinstance(requirements, list) or not isinstance(authorities, list) or not isinstance(secret_requirements, list):
         raise LifecycleError("EXECUTION_MANIFEST_INVALID")
     by_deployment = {}
+    by_profile = {key: {} for key in ('redos', 'c10f2', 'p11')}
     for authority in authorities:
         requirement = authority.get("requirement") if isinstance(authority, dict) else None
         if not isinstance(requirement, dict):
@@ -769,7 +770,15 @@ def _materialize_runtime_projection(journal, metadata, manifest):
         deployment, requirement_id = requirement.get("serviceDeployment"), requirement.get("requirementId")
         if not isinstance(deployment, str) or not isinstance(requirement_id, str) or not deployment or not requirement_id:
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
-        scoped = by_deployment.setdefault(deployment, {})
+        target = by_deployment
+        parts = requirement.get("id", "").split(":")
+        if len(parts) == 3:
+            owner, profile, key = parts
+            if (owner != deployment or key != requirement_id or profile not in by_profile or
+                    requirement.get('os') != ('redos' if profile == 'redos' else 'altlinux')):
+                raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+            target = by_profile[profile]
+        scoped = target.setdefault(deployment, {})
         if requirement_id in scoped:
             raise LifecycleError("EXECUTION_MANIFEST_INVALID")
         scoped[requirement_id] = authority
@@ -782,8 +791,12 @@ def _materialize_runtime_projection(journal, metadata, manifest):
         required_deployments.add(requirement["serviceDeployment"])
     for operation in operations:
         if isinstance(operation, dict) and operation.get("operation") in ("SERVICE_APPLY", "SERVICE_VERIFY") and operation.get("requiresArtifactSources") is True:
-            if operation.get("serviceDeployment") in required_deployments and operation.get("serviceDeployment") not in by_deployment:
+            if (operation.get("serviceDeployment") in required_deployments
+                    and operation.get("serviceDeployment") not in by_deployment
+                    and not any(operation.get("serviceDeployment") in group for group in by_profile.values())):
                 raise LifecycleError("EXECUTION_MANIFEST_INVALID")
+    if any(by_profile.values()) and by_deployment:
+        raise LifecycleError("EXECUTION_MANIFEST_INVALID")
     secret_files = {}
     service_secret_files = {}
     target_username = execution_secret_lease.target_username_for_run(journal.root, journal.run_id)
@@ -883,6 +896,9 @@ def _materialize_runtime_projection(journal, metadata, manifest):
             if not isinstance(prefix, str) or re.fullmatch(r"platform_[a-z0-9_]{1,96}_", prefix) is None or not isinstance(deployment, str) or not isinstance(operation_id, str):
                 raise LifecycleError("EXECUTION_MANIFEST_INVALID")
             scoped = dict(payload)
+            if any(by_profile.values()):
+                scoped['platform_profile_sources'] = by_profile
+                scoped['platform_artifact_source_authorities_by_deployment'] = '{{ platform_profile_sources[platform_target_profile] }}'
             scoped["platform_execution_service_targets"] = operation.get("targets", [])
             scoped["platform_execution_integration_targets"] = operation.get("integrationTargets", [])
             scoped[prefix + "secret_files"] = service_secret_files.get(deployment, {})
@@ -1143,6 +1159,101 @@ def _materialize_application_projection(journal, manifest):
             json.dump(scoped, stream, ensure_ascii=True, sort_keys=True, separators=(',', ':'))
 
 
+def _profile_preflight(release, journal, manifest):
+    operations = [op for op in manifest["operations"] if op["operation"] in ("SERVICE_APPLY", "SERVICE_VERIFY")]
+    if not operations:
+        return None
+    import yaml
+    path = os.path.join(release, "catalog", "service-catalog.yml")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            catalog = yaml.load(stream, Loader=getattr(yaml, 'CSafeLoader', yaml.SafeLoader))
+    except (OSError, yaml.YAMLError):
+        raise LifecycleError("EXECUTION_CATALOG_UNAVAILABLE") from None
+    definitions = catalog['definitions']
+    # The catalog digest uses UTF-8 rather than the journal's ASCII serialization.
+    expected = manifest['runtimeRelease']['catalogDigest']
+    if (catalog.pop('digest', None) != expected or
+            'sha256:' + hashlib.sha256(json.dumps(catalog, sort_keys=True, ensure_ascii=False,
+                                                  separators=(',', ':')).encode()).hexdigest() != expected):
+        raise LifecycleError("EXECUTION_CATALOG_MISMATCH")
+    if not any('x-targetProfiles' in definition for definition in definitions.values()):
+        return None
+    hosts = set()
+    for op in operations:
+        hosts.update(_service_targets(op))
+        hosts.update(op.get('integrationTargets', []))
+    targets = _service_targets({'targets': sorted(hosts)})
+    result = os.path.join(journal.directory, '.target-platforms.json')
+    if os.path.lexists(result):
+        raise LifecycleError("TARGET_PROFILE_RESULT_INVALID")
+    command = ['ansible-playbook', '-i', os.path.join(journal.directory, 'project/inventory/hosts.yml'),
+               os.path.join(release, 'ansible-core/playbooks/target-profiles.yml'),
+               '--limit', ':'.join(targets), '-e', '@' + os.path.join(journal.directory, 'runtime-projection.json'),
+               '-e', json.dumps(dict(platform_profile_targets=targets, platform_profile_result=result))]
+    operation = dict(operation='TARGET_PROFILE_CHECK', operationId='check:target-profiles', phaseId='services')
+    return (operation, command), definitions, targets, result
+
+
+def _select_target_profiles(operations, definitions, targets, observations, journal=None):
+    def reject(code, host=None, deployment=None):
+        # Only IDs from validated operation targets reach the journal.
+        if journal is not None:
+            journal.event('DIAGNOSTIC', 'FAILED', code, phaseId='services',
+                          actionId='check:target-profiles', host=host, serviceDeployment=deployment)
+        raise LifecycleError(code)
+
+    if not isinstance(observations, dict) or set(observations) != set(targets):
+        missing = [host for host in targets if not isinstance(observations, dict) or host not in observations]
+        reject('TARGET_PROFILE_INCOMPLETE', missing[0] if missing else None)
+    profiles = {}
+    for host, lines in observations.items():
+        if not isinstance(lines, list) or len(lines) != 2 or lines[1] != 'x86_64' or not isinstance(lines[0], str):
+            reject('TARGET_PROFILE_UNSUPPORTED', host)
+        if re.fullmatch(r'redos:8(?:[.]\d+)*:', lines[0]):
+            profiles[host] = 'redos'
+        elif re.fullmatch(r'altlinux:[A-Za-z0-9._-]*:(c10f2|p11)', lines[0]):
+            profiles[host] = lines[0].split(':')[-1]
+        else:
+            reject('TARGET_PROFILE_UNSUPPORTED', host)
+    for op in operations:
+        if op['operation'] not in ('SERVICE_APPLY', 'SERVICE_VERIFY'):
+            continue
+        definition = definitions.get(op['serviceType'], {})
+        allowed = definition.get('x-targetProfiles')
+        first = profiles[op['targets'][0]]
+        for host in op['targets']:
+            profile = profiles[host]
+            if not isinstance(allowed, dict) or (profile != 'redos' and profile not in allowed):
+                reject('SERVICE_TARGET_PROFILE_UNSUPPORTED', host, op.get('serviceDeployment'))
+            if profile != first and definition.get('x-requireUniformTargetProfile', False):
+                reject('CLUSTER_TARGET_PROFILE_MISMATCH', host, op.get('serviceDeployment'))
+    return profiles
+
+
+def _profile_variables(profiles):
+    return dict(platform_target_profiles=profiles,
+                platform_target_profile="{{ platform_target_profiles[inventory_hostname] }}",
+                platform_artifact_source_authority_active="{{ platform_execution_service_deployment in platform_artifact_source_authorities_by_deployment }}")
+
+
+def _read_target_profiles(preflight, operations, journal=None):
+    _, definitions, targets, result = preflight
+    try:
+        info = os.lstat(result)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077 or info.st_size > 65536):
+            raise LifecycleError('TARGET_PROFILE_RESULT_INVALID')
+        with open(result, encoding='utf-8') as stream:
+            observations = json.load(stream)
+    except (ValueError, OSError):
+        raise LifecycleError('TARGET_PROFILE_RESULT_INVALID') from None
+    finally:
+        if os.path.isfile(result) and not os.path.islink(result):
+            os.unlink(result)
+    return _select_target_profiles(operations, definitions, targets, observations, journal)
+
+
 def _dispatch(release, journal, manifest, stopped):
     operations = manifest.get("operations")
     if not isinstance(operations, list) or not operations:
@@ -1156,13 +1267,19 @@ def _dispatch(release, journal, manifest, stopped):
         release, journal, manifest.get("projectIdentity"))
     commands = _operation_commands(release, journal, manifest)
     validate_application_manifest(manifest)
+    preflight = _profile_preflight(release, journal, manifest)
+    profiles = None
+    if preflight:
+        commands.insert(0, preflight[0])
     output_deployments = {item["serviceDeployment"] for item in _secret_output_declarations(manifest)}
     pki_applied_in_run = False
     infrastructure_started = False
     for operation, command in commands:
         if stopped[0]:
             return "CANCELLED"
-        if not infrastructure_started and (manifest.get('apiVersion') in (infra.MANIFEST_VERSION, infra.SKIP_MANIFEST_VERSION, 'platform.installer/execution-manifest/v1alpha7', 'platform.installer/execution-manifest/v1alpha8', 'platform.installer/execution-manifest/v1alpha9') or
+        if profiles and operation['operation'] in ('SERVICE_APPLY', 'SERVICE_VERIFY'):
+            command = command + ['-e', json.dumps(_profile_variables(profiles))]
+        if operation['operation'] != 'TARGET_PROFILE_CHECK' and not infrastructure_started and (manifest.get('apiVersion') in (infra.MANIFEST_VERSION, infra.SKIP_MANIFEST_VERSION, 'platform.installer/execution-manifest/v1alpha7', 'platform.installer/execution-manifest/v1alpha8', 'platform.installer/execution-manifest/v1alpha9') or
                 (operation['operation'] in ('SERVICE_APPLY', 'PKI_APPLY', 'PKI_REISSUE') and
                  infra.tracked(journal.root, manifest.get('projectIdentity')))):
             infra.begin(journal, manifest)
@@ -1174,7 +1291,7 @@ def _dispatch(release, journal, manifest, stopped):
                 raise LifecycleError('APPLICATION_RUNTIME_PREPARATION_FAILED') from None
             if stopped[0]:
                 return 'CANCELLED'
-        if operation.get("operation") in ("PKI_REISSUE", "PKI_APPLY", "SERVICE_APPLY", "SERVICE_VERIFY", 'APPLICATION_LIBRARIES_APPLY', 'APPLICATION_LIBRARIES_VERIFY'):
+        if operation.get("operation") in ("TARGET_PROFILE_CHECK", "PKI_REISSUE", "PKI_APPLY", "SERVICE_APPLY", "SERVICE_VERIFY", 'APPLICATION_LIBRARIES_APPLY', 'APPLICATION_LIBRARIES_VERIFY'):
             execution_target_trust.verify(journal.root, journal.run_id, manifest)
         if (manifest.get('executionMode') == 'INFRASTRUCTURE_VERIFY_ONLY' or
                 (manifest.get('executionMode') == 'APPLICATION_LIBRARIES_ONLY' and
@@ -1254,6 +1371,8 @@ def _dispatch(release, journal, manifest, stopped):
                 _write_private_failure_output(journal, operation, raw_failure_output)
             journal.emit_operation_failure_diagnostic(error_code, phaseId=operation.get("phaseId"), actionId=operation["operationId"], serviceDeployment=operation.get("serviceDeployment"))
             raise LifecycleError("EXECUTION_OPERATION_FAILED")
+        if operation["operation"] == "TARGET_PROFILE_CHECK":
+            profiles = _read_target_profiles(preflight, operations, journal)
         if operation["operation"] == "SERVICE_APPLY" and deployment in output_deployments:
             try:
                 if _capture_secret_outputs(journal, manifest, release, deployment):

@@ -3,8 +3,8 @@
   ansible.builtin.assert:
     that:
       - platform_execution_service_deployment | default('') in (platform_artifact_source_authorities_by_deployment | default({}))
-      - _clickhouse_bundle_branch | default('c10f2') in ['c10f2', 'p11']
-      - platform_artifact_source_target_os.stdout_lines == ['altlinux', _clickhouse_bundle_branch | default('c10f2')]
+      - _clickhouse_bundle_branch | default(platform_target_profile | default('c10f2')) in ['c10f2', 'p11']
+      - platform_artifact_source_target_os.stdout_lines == ['altlinux', _clickhouse_bundle_branch | default(platform_target_profile | default('c10f2'))]
       - platform_execution_bundle_root is defined
       - platform_clickhouse_rpm_paths | length == 0
       - platform_clickhouse_package_version == '26.8.14.3'

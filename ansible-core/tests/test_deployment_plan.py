@@ -122,6 +122,24 @@ class DeploymentPlanTests(unittest.TestCase):
                 self.assertIsNone(result["executionManifest"])
                 self.assertIn("SERVICE_TARGETS_UNAVAILABLE", [item["code"] for item in result["deploymentPlan"]["findings"]])
 
+    def test_profile_authorities_are_separate_and_fingerprinted(self):
+        value = catalog()
+        definitions = value.get('platform_service_catalog', value)['definitions']
+        consumer = definitions['consumer']
+        variant = dict(artifacts=[dict(consumer['artifacts'][0], os='altlinux')])
+        consumer['x-targetProfiles'] = {'c10f2': variant, 'p11': variant}
+        result = PLAN.build_deployment_plan(snapshot(), value, runtime(), bundle_artifact_sources=sources())
+        self.assertIsNone(result.get('executionManifest'))
+        inputs = sources() + [dict(sources()[0], os='altlinux')]
+        result = PLAN.build_deployment_plan(snapshot(), value, runtime(), bundle_artifact_sources=inputs)
+        rows = result['executionManifest']['artifactSourceAuthorities']
+        self.assertEqual([r['requirement']['id'] for r in rows],
+                         ['consumer:redos:consumer', 'consumer:c10f2:consumer', 'consumer:p11:consumer'])
+        self.assertEqual(1, len({r['offlineBundle']['ref'] for r in rows}))
+        del consumer['x-targetProfiles']['p11']
+        changed = PLAN.build_deployment_plan(snapshot(), value, runtime(), bundle_artifact_sources=inputs)
+        self.assertNotEqual(result['executionManifest']['planFingerprint'], changed['executionManifest']['planFingerprint'])
+
     def test_deterministic_public_private_and_schema_safe(self):
         first = PLAN.build_deployment_plan(snapshot(), catalog(), runtime(), bundle_artifact_sources=sources())
         second = PLAN.build_deployment_plan(snapshot(), catalog(), runtime(), "2099-01-01T00:00:00Z", sources())

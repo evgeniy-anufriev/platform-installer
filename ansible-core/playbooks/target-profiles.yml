@@ -1,0 +1,30 @@
+---
+- name: Проверка платформ всех выбранных серверов до установки
+  hosts: all
+  gather_facts: false
+  become: false
+  any_errors_fatal: true
+  tasks:
+    - name: Чтение ОС, ветки и архитектуры узла
+      ansible.builtin.raw: |
+        LC_ALL=C /usr/bin/awk -F= '
+          /^ID=/ { id=$2 }
+          /^VERSION_ID=/ { version=$2 }
+          /^ALT_BRANCH_ID=/ { branch=$2 }
+          END { gsub(/"/,"",id); gsub(/"/,"",version); gsub(/"/,"",branch);
+                print id ":" version ":" branch }' /etc/os-release && /usr/bin/uname -m
+      register: _platform_probe
+      changed_when: false
+      when: inventory_hostname in platform_profile_targets
+      no_log: true
+
+    - name: Сохранение наблюдений для проверки совместимости в Core
+      ansible.builtin.copy:
+        dest: "{{ platform_profile_result }}"
+        mode: "0600"
+        content: "{{ dict(platform_profile_targets | zip(platform_profile_targets | map('extract', hostvars, ['_platform_probe', 'stdout_lines']))) | to_json }}"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      no_log: true

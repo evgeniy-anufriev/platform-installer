@@ -1,5 +1,10 @@
 # V2 roadmap and milestone gates
 
+Universal Runtime Bundle covers RED OS 8 and ALT c10f2/p11 targets in one
+project. Gate on one catalog, verified shared artifacts, automatic per-host
+selection, cluster compatibility before mutation and single-profile regression.
+See [ADR-049](architecture-decisions.md#universal-service-dependencies).
+
 Owner-requested execution journal output (2026-11-03): publish bounded original
 Ansible module results for tasks without effective `no_log` in a separate
 «Вывод Ansible» column. Preserve all role no_log settings, lifecycle/approval

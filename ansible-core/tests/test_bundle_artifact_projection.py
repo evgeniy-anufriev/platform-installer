@@ -33,6 +33,53 @@ def archive(path, root, kafka=False, registry=False):
 
 
 class BundleArtifactProjectionTests(unittest.TestCase):
+    def test_universal_shared_payloads_and_isolated_dependencies(self):
+        pins = {}
+        for name in ('clickhouse', 'kafka'):
+            directory = self.inputs(name)
+            for entry in self.read('services/' + name + '/artifacts.yml')['artifacts']:
+                if entry['id'] == 'kafka-binary':
+                    continue
+                path = directory / entry['filename']
+                pins[path.name] = entry
+                if name == 'kafka':
+                    archive(path, 'confluent-8.3.2', kafka=True, registry=True)
+                else:
+                    path.write_bytes(b'fixture')
+        with self.assertRaisesRegex(ValueError, 'unapproved ClickHouse'):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'universal')
+        apache = self.read('services/kafka/artifacts.yml')['artifacts'][1]
+        old = self.root / 'runtime/artifacts/kafka' / apache['filename']
+        old.write_bytes(b'unknown')
+        with self.assertRaisesRegex(ValueError, 'pinned shared files'):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'universal')
+        pins[old.name] = apache
+        self.inputs('redis').joinpath('redis.rpm').write_bytes(b'redos')
+        original = BUILDER.digest_file
+        def checksum(path):
+            return 'sha256:' + pins[path.name]['sha256'] if path.name in pins else original(path)
+        def rpm(path):
+            return dict(path=path, name=pins.get(path.name, {}).get('name', 'redis'),
+                        version='8.6.4' if path.name == 'redis.rpm' else '26.8.14.3', release='1')
+        with patch.object(BUILDER, 'digest_file', side_effect=checksum), patch.object(BUILDER, 'rpm_identity', side_effect=rpm):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'universal')
+            BUILDER.write_service_catalog(self.root)
+            sources = BUILDER.artifact_sources(self.root)
+        self.assertEqual(5, len({s['ref'] for s in sources}))
+        self.assertFalse(old.exists())
+        self.assertEqual(11, len(sources))
+        self.assertEqual(['redos'], [s['os'] for s in sources if s['serviceType'] == 'redis'])
+        redis = self.defaults('redis', 'redis_tls')
+        self.assertIn('_platform_redis_alt', redis['platform_redis_version'])
+        self.assertEqual('8.6.4-1', redis['_platform_redis_redos_build'])
+        services = self.read('catalog/service-catalog.yml')['definitions']
+        for name in ('docker', 'redis', 'vault', 'clickhouse', 'kafka', 'keepalived', 'bind',
+                     'postgresql', 'dns-client', 'haproxy', 'chrony'):
+            self.assertEqual(set(services[name]['x-targetProfiles']), {'c10f2', 'p11'}, name)
+        self.assertEqual({}, services['podman']['x-targetProfiles'])
+        pg = services['postgresql']['x-targetProfiles']
+        self.assertEqual(['15.x', '16.x'], [pg[k]['runtimeRequirements'][0]['version'] for k in ('c10f2', 'p11')])
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)

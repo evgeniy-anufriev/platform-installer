@@ -352,11 +352,26 @@ runtime-input/
 RUNTIME_INPUT=/build-input/runtime
 ```
 
-Версия bundle по умолчанию — `ci-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA`;
-её можно изменить переменной `RUNTIME_BUNDLE_VERSION`. Платформы сборщик
-определяет по структуре RPM-входа, а при его отсутствии — по ОС Linux-контейнера.
-Для другой целевой ОС добавьте к команде сборки явный
-`--platform OS:VERSION:ARCH`; для нескольких платформ повторите параметр.
+Версию бандла `ci-$CI_PIPELINE_IID-$CI_COMMIT_SHORT_SHA` можно изменить
+переменной `RUNTIME_BUNDLE_VERSION`. Шаблон использует `--target-os universal`.
+Аргументы `--platform redos:8.0:x86_64 --platform redos:8.0.3:x86_64`
+относятся к узлу выполнения. ОС серверов выбирает установщик.
+
+Для универсальной сборки в `RUNTIME_INPUT/artifacts` нужны четыре файла.
+
+```text
+clickhouse/clickhouse-common-static-26.8.14.3.x86_64.rpm
+clickhouse/clickhouse-server-26.8.14.3.x86_64.rpm
+clickhouse/clickhouse-client-26.8.14.3.x86_64.rpm
+kafka/confluent-community-8.3.2.tar.gz
+```
+
+Сборщик сверяет имена и SHA-256 с `services/*/artifacts.yml`. Если во входе
+также есть штатный `kafka_2.13-4.3.1.tgz`, его проверенная копия исключается
+из бандла. Исходный каталог не меняется. Остальные пакеты RED OS можно
+оставить. Для пакетов ALT на серверах нужен настроенный репозиторий APT-RPM
+соответствующей ветки с актуальным индексом.
+
 Чтобы включить образы приложений, укажите в переменной GitLab CI
 `RUNTIME_APPLICATION_IMAGES_FILE` путь к файлу списка, доступному runner.
 При ручной сборке передайте `--application-images-file images.txt`.

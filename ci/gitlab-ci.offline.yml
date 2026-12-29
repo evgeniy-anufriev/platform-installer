@@ -24,6 +24,7 @@ variables:
       set -- --runtime-input "$RUNTIME_INPUT" \
         --output "$CI_PROJECT_DIR/.runtime/ci-output/execution-bundle" \
         --bundle-version "$RUNTIME_BUNDLE_VERSION" \
+        --target-os universal \
         --platform redos:8.0:x86_64 --platform redos:8.0.3:x86_64
       if [ -n "${bundle_image_index:-}" ]; then
         set -- "$@" --application-images-file "$bundle_image_index"

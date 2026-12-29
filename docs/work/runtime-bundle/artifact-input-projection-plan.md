@@ -1,5 +1,8 @@
 # Bundle-local artifact metadata projection
 
+The [universal target selection](universal-targets.md) extends this projection
+for one CI build with a RED OS Execution Node and multiple target OS profiles.
+
 Owner request, 2026-10-31: derive bundled service metadata/defaults from supplied
 local artifacts; use --platform OS/architecture. Keep source/defaults and runtime
 input unchanged during build. Supersedes removal of compatibility checks.

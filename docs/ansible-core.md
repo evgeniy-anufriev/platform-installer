@@ -202,6 +202,17 @@ A service manifest describes capability, not project intent. A project can insta
 
 ## Role contract
 
+For universal bundles the catalog carries compiled ALT alternatives in
+`x-targetProfiles` keyed by branch. The baseline applies to RED OS. The
+opaque plan requirement ID is `deployment:profile:requirementId` for these
+entries. Logical role IDs and the artifact identity fields remain unchanged.
+After approval Core reads the OS identity and architecture of selected service
+hosts before the first operation. Each host receives its matching source map.
+The package gate checks the observed OS and branch again before resolving a
+source. An unsupported profile, unreachable host or mixed profile within a
+uniform cluster fails the run. Verify-only uses the bound catalog without
+reconstructing installation permissions.
+
 `platform.core.resolve_application_libraries` is the A1 controller-only library
 resolver. Project snapshot/validate entrypoints call it only when application
 deployments are declared. It loads validated library defaults into independent
