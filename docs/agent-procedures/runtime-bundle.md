@@ -20,8 +20,8 @@ Confluent archive. No downloads or source/defaults mutation occur. See
 [artifact projection](../work/runtime-bundle/artifact-input-projection-plan.md).
 
 The CI universal build uses `--target-os universal` and RED OS x86_64
-Execution Node platforms. It requires the pinned ClickHouse RPM trio and
-Confluent archive listed in the [builder guide](../../ci/redos-builder/README.md).
+Execution Node platforms. It derives ClickHouse and Confluent versions and
+SHA-256 digests from trusted CI files described in the [builder guide](../../ci/redos-builder/README.md).
 The empty-input bootstrap option remains available for single-profile builds.
 
 EMPTY-PACKAGES-BOOTSTRAP-01 allows an existing empty `--runtime-input` directory.

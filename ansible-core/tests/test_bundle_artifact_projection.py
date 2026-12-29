@@ -17,18 +17,20 @@ SPEC.loader.exec_module(BUILDER)
 PLATFORM = ['redos:8.0:x86_64']
 
 
-def archive(path, root, kafka=False, registry=False):
+def archive(path, root, kafka=False, registry=False, storage=0o755):
     names = []
     if kafka:
         names += ['bin/kafka-server-start' + ('.sh' if root.startswith('kafka_') else '')]
         if root.startswith('kafka_'):
             names += ['libs/' + root + '.jar']
+        elif storage is not None:
+            names.append('bin/kafka-storage')
     if registry:
         names += ['bin/schema-registry-start', 'share/java/schema-registry/kafka-schema-registry-' + root.removeprefix('confluent-') + '.jar']
     with tarfile.open(path, 'w:gz') as stream:
         for name in names:
             info = tarfile.TarInfo(root + '/' + name)
-            info.mode = 0o755
+            info.mode = storage if name == 'bin/kafka-storage' else 0o755
             stream.addfile(info, io.BytesIO())
 
 
@@ -40,31 +42,30 @@ class BundleArtifactProjectionTests(unittest.TestCase):
             for entry in self.read('services/' + name + '/artifacts.yml')['artifacts']:
                 if entry['id'] == 'kafka-binary':
                     continue
-                path = directory / entry['filename']
+                path = directory / entry['filename'].replace('26.8.14.3', '26.4.4.38').replace('8.3.2', '7.8.0')
                 pins[path.name] = entry
                 if name == 'kafka':
-                    archive(path, 'confluent-8.3.2', kafka=True, registry=True)
+                    archive(path, 'confluent-7.8.0', kafka=True, registry=True)
                 else:
                     path.write_bytes(b'fixture')
-        with self.assertRaisesRegex(ValueError, 'unapproved ClickHouse'):
+        with self.assertRaisesRegex(ValueError, 'RPM metadata'):
             BUILDER.project_service_artifacts(self.root, PLATFORM, 'universal')
         apache = self.read('services/kafka/artifacts.yml')['artifacts'][1]
         old = self.root / 'runtime/artifacts/kafka' / apache['filename']
         old.write_bytes(b'unknown')
-        with self.assertRaisesRegex(ValueError, 'pinned shared files'):
+        with self.assertRaisesRegex(ValueError, 'invalid service archive'):
             BUILDER.project_service_artifacts(self.root, PLATFORM, 'universal')
-        pins[old.name] = apache
+        archive(old, 'kafka_2.13-4.3.1', kafka=True)
         self.inputs('redis').joinpath('redis.rpm').write_bytes(b'redos')
-        original = BUILDER.digest_file
-        def checksum(path):
-            return 'sha256:' + pins[path.name]['sha256'] if path.name in pins else original(path)
         def rpm(path):
             return dict(path=path, name=pins.get(path.name, {}).get('name', 'redis'),
-                        version='8.6.4' if path.name == 'redis.rpm' else '26.8.14.3', release='1')
-        with patch.object(BUILDER, 'digest_file', side_effect=checksum), patch.object(BUILDER, 'rpm_identity', side_effect=rpm):
+                        version='8.6.4' if path.name == 'redis.rpm' else '26.4.4.38', release='1', arch='x86_64')
+        with patch.object(BUILDER.subprocess, 'run'), patch.object(BUILDER, 'rpm_identity', side_effect=rpm):
             BUILDER.project_service_artifacts(self.root, PLATFORM, 'universal')
             BUILDER.write_service_catalog(self.root)
             sources = BUILDER.artifact_sources(self.root)
+        self.assertEqual('26.4.4.38', self.defaults('clickhouse', 'clickhouse_tls')['platform_clickhouse_package_version'])
+        self.assertEqual('7.8.0', self.defaults('kafka', 'kafka_kraft')['platform_kafka_version'])
         self.assertEqual(5, len({s['ref'] for s in sources}))
         self.assertFalse(old.exists())
         self.assertEqual(11, len(sources))
@@ -126,34 +127,38 @@ class BundleArtifactProjectionTests(unittest.TestCase):
         BUILDER.write_service_catalog(self.root)
         self.assertEqual(before, (self.root / 'catalog/service-catalog.yml').read_bytes())
 
-    def test_alt_uses_one_pinned_confluent_for_both_requirements(self):
+    def test_alt_uses_one_confluent_for_both_requirements(self):
         # Each projection normally starts from fresh manifests. Scope repeated
         # target projections to Kafka so no other service consumes its variant.
         original = self.root
         self.root = original / 'kafka-only'
         BUILDER.copy_tree(original / 'services/kafka', self.root / 'services/kafka')
         BUILDER.copy_tree(original / 'contracts', self.root / 'contracts')
-        pin = self.read('services/kafka/artifacts.yml')['artifacts'][0]
-        path = self.inputs('kafka') / pin['filename']
-        archive(path, 'confluent-8.3.2', kafka=True, registry=True)
-        with self.assertRaisesRegex(ValueError, 'approved Confluent'):
-            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
-        with patch.object(BUILDER, 'digest_file', return_value='sha256:' + pin['sha256']):
-            for target, branch in [('altlinux', 'c10f2'), ('altlinux-p11', 'p11')]:
-                BUILDER.project_service_artifacts(self.root, PLATFORM, target)
-                defaults = self.defaults('kafka', 'kafka_kraft')
-                self.assertEqual(branch, defaults['_platform_kafka_bundle_branch'])
-                self.assertTrue(defaults['platform_kafka_schema_registry_use_kafka_distribution'])
-                meta = self.read('services/kafka/artifacts.yml')['artifacts']
-                self.assertEqual({e['id'] for e in meta}, {'kafka-binary', 'schema-registry-binary'})
-                self.assertEqual({(e['filename'], e['sha256'], e['os']) for e in meta},
-                                 {(pin['filename'], pin['sha256'], 'altlinux')})
-                service = self.read('services/kafka/service.yml')
-                self.assertEqual('altlinux', service['runtimeRequirements'][0]['os'])
-                self.assertEqual('schemaRegistryEnabled', service['artifacts'][0]['x-enabledBy'])
-            archive(path.parent / 'apache.tgz', 'kafka_2.13-4.3.1', kafka=True)
-            with self.assertRaisesRegex(ValueError, 'approved Confluent'):
+        path = self.inputs('kafka') / 'confluent-community-7.8.0.tar.gz'
+        for mode in (None, 0o644):
+            archive(path, 'confluent-7.8.0', kafka=True, registry=True, storage=mode)
+            with self.assertRaisesRegex(ValueError, 'kafka-storage'):
                 BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+        archive(path, 'confluent-8.3.2', kafka=True, registry=True)
+        with self.assertRaisesRegex(ValueError, 'one Confluent'):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+        archive(path, 'confluent-7.8.0', kafka=True, registry=True)
+        digest = BUILDER.digest_file(path).split(':')[1]
+        for target, branch in [('altlinux', 'c10f2'), ('altlinux-p11', 'p11')]:
+            BUILDER.project_service_artifacts(self.root, PLATFORM, target)
+            defaults = self.defaults('kafka', 'kafka_kraft')
+            self.assertEqual(branch, defaults['_platform_kafka_bundle_branch'])
+            self.assertTrue(defaults['platform_kafka_schema_registry_use_kafka_distribution'])
+            meta = self.read('services/kafka/artifacts.yml')['artifacts']
+            self.assertEqual({e['id'] for e in meta}, {'kafka-binary', 'schema-registry-binary'})
+            self.assertEqual({(e['filename'], e['sha256'], e['os']) for e in meta},
+                             {(path.name, digest, 'altlinux')})
+            service = self.read('services/kafka/service.yml')
+            self.assertEqual('altlinux', service['runtimeRequirements'][0]['os'])
+            self.assertEqual('schemaRegistryEnabled', service['artifacts'][0]['x-enabledBy'])
+        archive(path.parent / 'apache.tgz', 'kafka_2.13-4.3.1', kafka=True)
+        with self.assertRaisesRegex(ValueError, 'one Confluent'):
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
 
     def test_apache_and_separate_registry_versions(self):
         directory = self.inputs('kafka')
@@ -187,18 +192,42 @@ class BundleArtifactProjectionTests(unittest.TestCase):
         entry = self.read('services/clickhouse/artifacts.yml')['artifacts'][0]
         path = directory / entry['filename']
         path.write_bytes(b'changed')
-        with self.assertRaisesRegex(ValueError, 'unapproved ClickHouse'):
+        with self.assertRaisesRegex(ValueError, 'RPM metadata'):
             BUILDER.project_service_artifacts(self.root, PLATFORM, target)
 
     def test_alt_clickhouse_rejects_partial_inputs(self):
         entry = self.read('services/clickhouse/artifacts.yml')['artifacts'][0]
         path = self.inputs('clickhouse') / entry['filename']
         path.write_bytes(b'partial')
-        with patch.object(BUILDER, 'digest_file', return_value='sha256:' + entry['sha256']), \
+        with patch.object(BUILDER.subprocess, 'run'), \
                 patch.object(BUILDER, 'rpm_identity', return_value=dict(
-                    path=path, name=entry['name'], version=entry['version'], release='1')):
+                    path=path, name=entry['name'], version=entry['version'], release='1', arch='x86_64')):
             with self.assertRaisesRegex(ValueError, 'complete RPM trio'):
                 BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux-c10f2')
+
+    def test_alt_clickhouse_header_and_release(self):
+        original = self.root
+        self.root = original / 'clickhouse-only'
+        BUILDER.copy_tree(original / 'services/clickhouse', self.root / 'services/clickhouse')
+        BUILDER.copy_tree(original / 'contracts', self.root / 'contracts')
+        directory = self.inputs('clickhouse')
+        names = ('clickhouse-client', 'clickhouse-server', 'clickhouse-common-static')
+        for name in names:
+            (directory / (name + '-26.4.4.38-2.x86_64.rpm')).write_bytes(b'fixture')
+        identity = dict(version='26.4.4.38', release='2', arch='x86_64')
+        def rpm(path):
+            return dict(identity, path=path, name=path.name.split('-26.')[0])
+        with patch.object(BUILDER.subprocess, 'run') as check, patch.object(BUILDER, 'rpm_identity', side_effect=rpm):
+            for key, value in [('arch', 'aarch64'), ('version', '26.4.4.39'), ('release', '1')]:
+                with patch.dict(identity, {key: value}), self.assertRaisesRegex(ValueError, 'incompatible ClickHouse'):
+                    BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+            check.side_effect = BUILDER.subprocess.CalledProcessError(1, 'rpm')
+            with self.assertRaisesRegex(ValueError, 'invalid ClickHouse RPM digest'):
+                BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+            self.assertEqual(check.call_args.args[0][:3], ['rpm', '-K', '--nosignature'])
+            check.side_effect = None
+            BUILDER.project_service_artifacts(self.root, PLATFORM, 'altlinux')
+            self.assertEqual(dict.fromkeys(names, '2'), self.defaults('clickhouse', 'clickhouse_tls')['platform_clickhouse_package_releases'])
 
     def test_clickhouse_release_two_is_projected_without_restriction(self):
         directory = self.inputs('clickhouse')

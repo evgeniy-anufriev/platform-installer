@@ -25,15 +25,15 @@ class AltBundleTests(unittest.TestCase):
             authorities, decisions = {}, {}
             for name in names:
                 artifact = dict(sha256='sha256:' + pins[name],
-                                ref='runtime/artifacts/clickhouse/' + name + '-26.8.14.3.x86_64.rpm')
-                authorities[name] = dict(requirement=dict(serviceDeployment='db', serviceType='clickhouse'),
+                                ref='runtime/artifacts/clickhouse/' + name + '-26.4.4.38.x86_64.rpm')
+                authorities[name] = dict(requirement=dict(serviceDeployment='db', serviceType='clickhouse', version='26.4.4.38'),
                                          offlineBundle=dict(artifact, bundleDigest='sha256:' + hashlib.sha256(b'qa').hexdigest()))
                 decisions[name] = dict(source='OFFLINE_BUNDLE', artifacts=[artifact])
-            installed = [name + '\t26.8.14.3-1.x86_64' for name in names]
+            installed = [name + '\t26.4.4.38-1.x86_64' for name in names]
             variables = dict(platform_artifact_source_authorities_by_deployment=dict(db=authorities),
                              platform_execution_service_deployment='db', platform_execution_bundle_root=directory,
                              platform_artifact_source_target_os=dict(stdout_lines=['altlinux', 'c10f2']),
-                             platform_clickhouse_package_version='26.8.14.3', platform_clickhouse_rpm_paths={},
+                             platform_clickhouse_package_version='26.4.4.38', platform_clickhouse_rpm_paths={},
                              platform_clickhouse_package_architecture='x86_64',
                              platform_clickhouse_package_releases=dict.fromkeys(names, '1'),
                              platform_clickhouse_expected_rpm_digests=pins,

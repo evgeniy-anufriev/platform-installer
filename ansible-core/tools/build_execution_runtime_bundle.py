@@ -254,7 +254,7 @@ class BoundedTarInfo(tarfile.TarInfo):
         return super()._proc_gnulong(archive)
 
 
-def kafka_archive(path):
+def kafka_archive(path, *, shared_required=False):
     """Inspect names/markers only; never extract or run supplied programs."""
     members, roots, metadata_bytes, expanded_size = {}, set(), 0, 0
     try:
@@ -308,19 +308,24 @@ def kafka_archive(path):
             raise ValueError('Kafka distribution markers do not match version')
     elif not registry:
         raise ValueError('Confluent distribution markers do not match version')
+    if shared_required:
+        for program in ('kafka-storage', 'kafka-server-start', 'schema-registry-start'):
+            member = members.get(root + '/bin/' + program)
+            if not member or not member.isfile() or not member.mode & 0o111:
+                raise ValueError('missing or non-executable Confluent program: ' + program)
     return dict(path=path, version=version, root=root, extension=extension, kafka=kafka, registry=registry)
 
 
 def rpm_identity(path):
     try:
-        result = subprocess.run(['rpm', '-qp', '--qf', '%{NAME}\t%{VERSION}\t%{RELEASE}', str(path)],
+        result = subprocess.run(['rpm', '-qp', '--qf', '%{NAME}\t%{VERSION}\t%{RELEASE}\t%{ARCH}', str(path)],
                                 capture_output=True, text=True, timeout=20, check=True)
     except (OSError, subprocess.SubprocessError) as error:
         raise ValueError('cannot read RPM metadata: %s' % path.name) from error
     parts = result.stdout.split('\t')
-    if len(result.stdout) > 1024 or len(parts) != 3 or any(re.fullmatch(r'[A-Za-z0-9._+~-]+', part) is None for part in parts):
+    if len(result.stdout) > 1024 or len(parts) != 4 or any(re.fullmatch(r'[A-Za-z0-9._+~-]+', part) is None for part in parts):
         raise ValueError('invalid RPM identity: %s' % path.name)
-    return dict(name=parts[0], version=parts[1], release=parts[2], path=path)
+    return dict(name=parts[0], version=parts[1], release=parts[2], arch=parts[3], path=path)
 
 
 def project_universal_artifacts(root, declared_platforms):
@@ -330,18 +335,17 @@ def project_universal_artifacts(root, declared_platforms):
         raise ValueError('universal requires a RED OS x86_64 Execution Node')
     shared = ('clickhouse', 'kafka')
     for service in shared:
-        pins = load_yaml(REPOSITORY / 'services' / service / 'artifacts.yml')['artifacts']
-        expected = {p['filename'] for p in pins if service == 'clickhouse' or p['id'] == 'schema-registry-binary'}
         directory = root / 'runtime/artifacts' / service
+        files = list(directory.iterdir()) if directory.is_dir() else []
+        if not files or any(p.is_symlink() or not p.is_file() for p in files):
+            raise ValueError('universal requires shared files for ' + service)
         if service == 'kafka':
-            # Older RED OS inputs carry a second, Apache-only distribution.
-            # Drop only its exact pinned copy from the private staging tree.
-            apache = next(p for p in pins if p['id'] == 'kafka-binary')
-            old = directory / apache['filename']
-            if old.is_file() and not old.is_symlink() and digest_file(old) == 'sha256:' + apache['sha256']:
-                old.unlink()
-        if not directory.is_dir() or {p.name for p in directory.iterdir()} != expected:
-            raise ValueError('universal requires the pinned shared files for ' + service)
+            # Legacy RED OS inputs may also contain one Apache distribution.
+            apache = [p for p in files if p.name.startswith('kafka_')]
+            if len(apache) == 1 and apache[0].name.endswith(('.tgz', '.tar.gz')):
+                legacy = kafka_archive(apache[0])
+                if legacy['root'].startswith('kafka_') and len(files) == 2:
+                    apache[0].unlink()  # private staging only
 
     variants = {}
     # Only profile-specific metadata is writable. Large shared payloads have
@@ -470,26 +474,26 @@ def project_service_artifacts(root, declared_platforms, target_os=None, *, share
         selected = {}
         alt_kafka = service == 'kafka' and target_os in ('altlinux', 'altlinux-c10f2', 'altlinux-p11')
         if alt_kafka:
-            pin = next(item for item in load_yaml(REPOSITORY / 'services/kafka/artifacts.yml')['artifacts']
-                       if item['id'] == 'schema-registry-binary')
             files = list(directory.iterdir())
             if not files:
                 continue
-            if (len(files) != 1 or files[0].name != pin['filename'] or files[0].is_symlink()
-                    or not files[0].is_file() or digest_file(files[0]) != 'sha256:' + pin['sha256']):
-                raise ValueError('ALT Kafka requires only the approved Confluent archive')
+            if len(files) != 1 or files[0].is_symlink() or not files[0].is_file():
+                raise ValueError('ALT Kafka requires only one Confluent archive')
         alt_clickhouse = service == 'clickhouse' and target_os in ('altlinux', 'altlinux-c10f2', 'altlinux-p11')
-        if alt_clickhouse:
-            pins = {entry['filename']: entry for entry in load_yaml(
-                REPOSITORY / 'services/clickhouse/artifacts.yml')['artifacts']}
+        if alt_clickhouse and any(p.is_symlink() or not p.is_file() or p.suffix != '.rpm' for p in directory.iterdir()):
+            raise ValueError('unexpected ClickHouse input for ALT')
         for path in sorted(directory.glob('*.rpm')):
-            if alt_clickhouse and (path.name not in pins or path.is_symlink() or
-                                   digest_file(path) != 'sha256:' + pins[path.name]['sha256']):
-                raise ValueError('unapproved ClickHouse RPM for ALT')
             identity = rpm_identity(path)
-            if alt_clickhouse and (identity['name'] != pins[path.name]['name'] or
-                                   identity['version'] != '26.8.14.3' or identity['release'] != '1'):
-                raise ValueError('incompatible ClickHouse RPM for ALT')
+            if alt_clickhouse:
+                stem = identity['name'] + '-' + identity['version']
+                if (identity['arch'] != 'x86_64' or identity['name'] not in by_name
+                        or not re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', identity['version'])
+                        or path.name not in (stem + '.x86_64.rpm', stem + '-' + identity['release'] + '.x86_64.rpm')):
+                    raise ValueError('incompatible ClickHouse RPM for ALT')
+                try:
+                    subprocess.run(['rpm', '-K', '--nosignature', str(path)], capture_output=True, timeout=60, check=True)
+                except (OSError, subprocess.SubprocessError) as error:
+                    raise ValueError('invalid ClickHouse RPM digest: ' + path.name) from error
             requirement = by_name.get(identity['name'])
             if requirement is None:
                 continue  # dependency closure stays in components
@@ -500,13 +504,14 @@ def project_service_artifacts(root, declared_platforms, target_os=None, *, share
         archives = [path for path in sorted(directory.iterdir()) if path.name.endswith(('.tar.gz', '.tgz'))]
         if archives and service != 'kafka':
             raise ValueError('unsupported service archive layout: %s' % service)
-        distributions = [kafka_archive(path) for path in archives]
+        distributions = [kafka_archive(path, shared_required=alt_kafka) for path in archives]
         kafka = [entry for entry in distributions if entry['kafka'] and not entry['registry']]
         registry = [entry for entry in distributions if entry['registry']]
         if len(kafka) > 1 or len(registry) > 1:
             raise ValueError('ambiguous Kafka/Confluent distributions')
         shared = not kafka and registry and registry[0]['kafka']
-        if alt_kafka and (not shared or registry[0]['version'] != pin['version'] or registry[0]['extension']):
+        if alt_kafka and (not shared or registry[0]['extension'] or
+                          files[0].name != 'confluent-community-' + registry[0]['version'] + '.tar.gz'):
             raise ValueError('ALT requires Kafka and Schema Registry in one Confluent distribution')
         if kafka or shared:
             selected['kafka-binary'] = (kafka or registry)[0]
@@ -523,6 +528,8 @@ def project_service_artifacts(root, declared_platforms, target_os=None, *, share
                 raise ValueError('ALT Kafka requires x86_64')
             platform_os = 'altlinux'
         if alt_clickhouse:
+            if len({entry['release'] for entry in selected.values()}) != 1:
+                raise ValueError('ClickHouse requires one RPM release')
             if architecture != 'x86_64':
                 raise ValueError('ALT ClickHouse requires x86_64')
             platform_os = 'altlinux'
@@ -539,10 +546,7 @@ def project_service_artifacts(root, declared_platforms, target_os=None, *, share
             if key not in policies:
                 raise ValueError('undeclared service artifact: %s/%s' % (service, key))
             path = identity['path']
-            if alt_kafka:
-                sha256 = pin['sha256']
-            else:
-                sha256 = pins[path.name]['sha256'] if alt_clickhouse else digest_file(path).removeprefix('sha256:')
+            sha256 = digest_file(path).removeprefix('sha256:')
             entries[key] = dict(id=key, name=policies[key].get('name', key), version=identity['version'],
                                 os=platform_os, architecture=architecture, filename=path.name,
                                 mediaType='application/x-rpm' if path.suffix == '.rpm' else 'application/gzip',

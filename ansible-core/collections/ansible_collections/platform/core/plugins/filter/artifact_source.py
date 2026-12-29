@@ -87,28 +87,30 @@ def resolve_artifact_source(authority, requirement, target, target_os="", stdout
         return result
     offline = authority.get("offlineBundle")
     if isinstance(offline, dict) and set(offline) == {"kind", "bundleDigest", "ref", "sha256", "size", "type"} and offline.get("kind") == "OFFLINE_BUNDLE":
+        version = source_requirement.get("version")
         if clickhouse:
             name = source_requirement.get("name")
             if not (compatible and target_branch in ("c10f2", "p11")
                     and name in ("clickhouse-common-static", "clickhouse-server", "clickhouse-client")
                     and source_requirement["requirementId"] == name
                     and source_requirement.get("architecture") == "x86_64"
-                    and source_requirement.get("version") == "26.8.14.3"
+                    and isinstance(version, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version)
                     and source_requirement.get("requiredOffline") is True
                     and source_requirement.get("digest") == offline["sha256"]
                     and re.fullmatch(r"sha256:[0-9a-f]{64}", str(offline["sha256"]))
                     and offline["type"] == "package"
-                    and offline["ref"] == "runtime/artifacts/clickhouse/" + name + "-26.8.14.3.x86_64.rpm"):
+                    and re.fullmatch("runtime/artifacts/clickhouse/" + name + "-" + re.escape(version)
+                                     + r"(?:-[A-Za-z0-9._+~-]+)?\.x86_64\.rpm", str(offline["ref"]))):
                 return result
         elif kafka_archive:
             if not (compatible and target_branch in ("c10f2", "p11")
                     and source_requirement.get("architecture") == "x86_64"
                     and source_requirement.get("requiredOffline") is True
-                    and source_requirement.get("version") == "8.3.2"
+                    and isinstance(version, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)+(?:[-+][A-Za-z0-9.]+)?", version)
                     and source_requirement.get("digest") == offline["sha256"]
                     and re.fullmatch(r"sha256:[0-9a-f]{64}", str(offline["sha256"]))
                     and offline["type"] == "archive"
-                    and offline["ref"] == "runtime/artifacts/kafka/confluent-community-8.3.2.tar.gz"):
+                    and offline["ref"] == "runtime/artifacts/kafka/confluent-community-" + version + ".tar.gz"):
                 return result
         elif offline["type"] == "package" and (not compatible or target_os == "altlinux"):
             return result

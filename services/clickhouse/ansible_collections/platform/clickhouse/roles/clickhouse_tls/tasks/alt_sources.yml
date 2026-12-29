@@ -7,7 +7,7 @@
       - platform_artifact_source_target_os.stdout_lines == ['altlinux', _clickhouse_bundle_branch | default(platform_target_profile | default('c10f2'))]
       - platform_execution_bundle_root is defined
       - platform_clickhouse_rpm_paths | length == 0
-      - platform_clickhouse_package_version == '26.8.14.3'
+      - platform_clickhouse_package_version | length > 0
       - platform_clickhouse_package_architecture == 'x86_64'
     fail_msg: CLICKHOUSE_ALT_BUNDLE_REQUIRED
 
@@ -37,13 +37,15 @@
       - _authority.requirement.serviceType == 'clickhouse'
       - _authority.offlineBundle.bundleDigest == 'sha256:' ~ _clickhouse_manifest.stat.checksum
       - _authority.offlineBundle.sha256 == 'sha256:' ~ platform_clickhouse_expected_rpm_digests[item]
-      - platform_clickhouse_package_releases[item] == '1'
+      - _authority.requirement.version == platform_clickhouse_package_version
+      - _authority.offlineBundle.ref in [_stem ~ '.x86_64.rpm', _stem ~ '-' ~ platform_clickhouse_package_releases[item] ~ '.x86_64.rpm']
       - _decision.source == 'OFFLINE_BUNDLE'
       - _decision.artifacts | length == 1
       - _decision.artifacts[0].sha256 == _authority.offlineBundle.sha256
-      - _decision.artifacts[0].ref == 'runtime/artifacts/clickhouse/' ~ item ~ '-26.8.14.3.x86_64.rpm'
+      - _decision.artifacts[0].ref == _authority.offlineBundle.ref
     fail_msg: CLICKHOUSE_ALT_BUNDLE_MISMATCH
   vars:
+    _stem: "runtime/artifacts/clickhouse/{{ item }}-{{ platform_clickhouse_package_version }}"
     _authority: "{{ platform_artifact_source_authorities_by_deployment[platform_execution_service_deployment][item] }}"
     _decision: "{{ platform_resolved_artifact_sources[item] }}"
   loop: [clickhouse-common-static, clickhouse-server, clickhouse-client]

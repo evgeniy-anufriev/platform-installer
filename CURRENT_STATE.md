@@ -19,12 +19,12 @@ passed initialization and audit creation with the owner-approved permanent
 ALT API setting. BIND primary and secondary on p11 passed zone transfer,
 authenticated update, repeat Apply and Verify. The ALT DNS client on p11
 passed split routing and reboot checks with resolved and networkd.
-ClickHouse c10f2 and p11 use separate profiles with the same pinned
+ClickHouse c10f2 and p11 use separate profiles with the same CI-supplied
 Runtime Bundle trio. Live SP acceptance remains open.
 Rootless Docker on ALT p11 passed LXC restart, reboot, container DNS,
 Compose with inherited `init: true` and mutual TLS checks. SP package pins
 match the c10f2 indexes. Live SP installation remains unverified.
-Kafka and Schema Registry share Confluent 8.3.2 on ALT. KALT-D01 remains
+Kafka and Schema Registry share the CI-supplied Confluent archive on ALT. KALT-D01 remains
 open by owner decision for destructive reinstallation.
 Three clean p11 VMs passed all 23 standalone operations in one run,
 including PostgreSQL HA, Keepalived, ClickHouse with Keeper, Vault HA

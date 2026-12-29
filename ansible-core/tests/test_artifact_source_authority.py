@@ -19,10 +19,10 @@ class ArtifactSourceAuthorityTests(unittest.TestCase):
     def test_alt_confluent_is_not_an_apt_package(self):
         for key, name in (("kafka-binary", "kafka"), ("schema-registry-binary", "confluent-schema-registry")):
             auth = authority()
-            auth["requirement"].update(serviceType="kafka", os="altlinux", version="8.3.2", name=name,
+            auth["requirement"].update(serviceType="kafka", os="altlinux", version="7.8.0", name=name,
                                        requirementId=key, requiredOffline=True, digest=DIGEST)
-            auth["offlineBundle"]["ref"] = "runtime/artifacts/kafka/confluent-community-8.3.2.tar.gz"
-            apt = f"Package: {name}\nVersion: 8.3.2-alt1\nArchitecture: x86_64\nFilename: x.rpm"
+            auth["offlineBundle"]["ref"] = "runtime/artifacts/kafka/confluent-community-7.8.0.tar.gz"
+            apt = f"Package: {name}\nVersion: 7.8.0-alt1\nArchitecture: x86_64\nFilename: x.rpm"
 
             def source(branch="c10f2", os_id="altlinux"):
                 return SOURCE.resolve_artifact_source(auth, dict(id=key, name=name), "node",
@@ -39,11 +39,11 @@ class ArtifactSourceAuthorityTests(unittest.TestCase):
     def test_clickhouse_requires_pinned_sp_bundle_even_with_apt_candidate(self):
         auth = authority()
         name = "clickhouse-server"
-        auth["requirement"].update(serviceType="clickhouse", os="altlinux", version="26.8.14.3",
+        auth["requirement"].update(serviceType="clickhouse", os="altlinux", version="26.4.4.38",
                                    requirementId=name, name=name, digest=DIGEST, requiredOffline=True)
         auth["offlineBundle"].update(type="package",
-                                     ref="runtime/artifacts/clickhouse/clickhouse-server-26.8.14.3.x86_64.rpm")
-        apt = "Package: clickhouse-server\nVersion: 26.8.14.3-alt1\nArchitecture: x86_64\nFilename: x.rpm"
+                                     ref="runtime/artifacts/clickhouse/clickhouse-server-26.4.4.38.x86_64.rpm")
+        apt = "Package: clickhouse-server\nVersion: 26.4.4.38-alt1\nArchitecture: x86_64\nFilename: x.rpm"
 
         def resolve(branch="c10f2"):
             return SOURCE.resolve_artifact_source(auth, dict(id=name, name=name), "db", "altlinux",

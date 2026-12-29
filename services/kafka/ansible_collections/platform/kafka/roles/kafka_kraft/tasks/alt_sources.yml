@@ -5,9 +5,12 @@
 - name: Выбор профиля ALT и контрольной суммы Confluent
   vars:
     _metadata: "{{ lookup('ansible.builtin.file', role_path ~ '/../../../../../artifacts.yml') | from_yaml }}"
+    _archive: "{{ _metadata.artifacts | selectattr('id', 'equalto', 'schema-registry-binary') | first }}"
   ansible.builtin.set_fact:
     _kafka_builds: "{{ _kafka_alt_profiles.get(_kafka_branch, {}) }}"
-    _kafka_confluent_digest: "{{ 'sha256:' ~ (_metadata.artifacts | selectattr('id', 'equalto', 'schema-registry-binary') | first).sha256 }}"
+    _kafka_confluent_digest: "{{ 'sha256:' ~ _archive.sha256 }}"
+    _kafka_confluent_version: "{{ _archive.version }}"
+    _kafka_confluent_ref: "runtime/artifacts/kafka/{{ _archive.filename }}"
 
 - name: Проверка архитектуры узла Kafka
   ansible.builtin.command: uname -m
@@ -22,8 +25,8 @@
       - _platform_kafka_bundle_branch | default(_kafka_branch) == _kafka_branch
       - platform_kafka_java_package == 'java-21-openjdk-headless'
       - platform_kafka_schema_registry_use_kafka_distribution
-      - platform_kafka_version == '8.3.2' and platform_kafka_schema_registry_version == platform_kafka_version
-      - platform_kafka_archive_directory == 'confluent-8.3.2' and platform_kafka_script_extension == ''
+      - platform_kafka_version == _kafka_confluent_version and platform_kafka_schema_registry_version == platform_kafka_version
+      - platform_kafka_archive_directory == 'confluent-' ~ platform_kafka_version and platform_kafka_script_extension == ''
       - platform_kafka_install_directory == '/opt/' ~ platform_kafka_archive_directory
       - platform_kafka_schema_registry_install_directory == platform_kafka_install_directory
       - >-
@@ -44,6 +47,7 @@
         (platform_resolved_artifact_sources['schema-registry-binary'].source == 'OFFLINE_BUNDLE' and
          platform_resolved_artifact_sources['schema-registry-binary'].artifacts == platform_resolved_artifact_sources['kafka-binary'].artifacts)
       - platform_resolved_artifact_sources['kafka-binary'].source == 'OFFLINE_BUNDLE'
+      - platform_resolved_artifact_sources['kafka-binary'].artifacts[0].ref == _kafka_confluent_ref
       - platform_resolved_artifact_sources['kafka-binary'].artifacts[0].sha256 == _kafka_confluent_digest
     fail_msg: KAFKA_ALT_SOURCE_MISMATCH
   when: platform_resolved_artifact_sources is defined
